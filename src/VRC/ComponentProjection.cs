@@ -125,11 +125,24 @@ internal sealed partial class SceneBinding
 
     // This optional projection runs last. Raw input can carry SDK fields
     // outside the current player's schema, so the default output retains it.
-    internal void ProjectComponents()
+    internal void ProjectComponents(bool localTest=false)
     {
         RequireMenuIcons();
         ProjectRenderers();
         var raw=Scene.Nodes.SelectMany(node=>node.Components.Select(source=>(node,source))).ToList();
+        if(localTest)
+        {
+            // Preserve opaque scripts throughout NDMF and dependency tracing.
+            // They have no runtime in the SDK test avatar. Omit them only at
+            // this explicit export boundary. Known scripts still resolve strictly.
+            int omitted=raw.RemoveAll(pair=>
+            {
+                if(pair.source.ClassId!=114 || Local[pair.source.FileId] is not StoredComponent)return false;
+                pair.node.Remove(pair.source);
+                return true;
+            });
+            if(omitted!=0)Console.Error.WriteLine($"Local Test omitted {omitted} unrecognized MonoBehaviour(s).");
+        }
         var keys=new Dictionary<long,string>();
         SceneComponent pipeline=null;
         foreach(var (node,source) in raw)

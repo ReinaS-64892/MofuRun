@@ -17,6 +17,7 @@
     <Compile Include="$(Uni)/src/Unilacrum/*.cs" />
     <Compile Include="$(Uni)/src/Unilacrum.Yaml/*.cs" Exclude="$(Uni)/src/Unilacrum.Yaml/Forwarders.cs" />
     <Compile Include="$(Models)/AvatarPlayback*.cs;$(Models)/Fbx*.cs;$(Models)/Ufbx*.cs" />
+    <Compile Include="$(Models)/LilToon*.cs" />
     <Compile Include="$(Models)/LegacyClipBounds.cs;$(Models)/SecondaryUV.cs;$(Models)/ModelImporter.cs" />
     <PackageReference Include="AssimpNetter" Version="6.0.6" ExcludeAssets="native" />
     <None Include="$(UfbxPath)/libunilacrum_ufbx.so" Condition="Exists('$(UfbxPath)/libunilacrum_ufbx.so')" Link="libunilacrum_ufbx.so" CopyToOutputDirectory="PreserveNewest" />

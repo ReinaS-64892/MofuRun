@@ -17,6 +17,12 @@ bool cliSmoke = true;
 var dir = Directory.CreateTempSubdirectory();
 try
 {
+    if (args is ["--local-test",var package])
+    {
+        LocalTestTests.Write(dir,package,Check);
+        Console.WriteLine("PASS Local Test");
+        return;
+    }
     if (args is ["--ttt"])
     {
         cliSmoke=false;
@@ -36,6 +42,8 @@ try
         Check(MofuRun.Build.Main(["--list-components"])==0 && text.ToString().Contains(trace+"\tAnatawa12.AvatarOptimizer.TraceAndOptimize") &&
             text.ToString().Contains("ModularAvatarMergeArmature"),"CLI script catalog");
         Check(MofuRun.Build.Main(["in","out","--assets","--project-components"])==2 &&
+            MofuRun.Build.Main(["in","out","--local-test"])==2 &&
+            MofuRun.Build.Main(["in","out","--local-test","--project",".","--build-target","android"])==2 &&
             MofuRun.Build.Main(["in","out","--build-target","quest"])==2 &&
             MofuRun.Build.Main(["in","out","--sync-from"])==2 &&
             MofuRun.Build.Main(["in","out","--trace-settings","--dump-aao"])==2 &&
@@ -324,6 +332,7 @@ try
     DynamicsTests.ExternalInputs(RunOptions,Check);
     DescriptorTests.Verify(Run,Check);
     ProjectionTests.Verify(RunOptions,Check);
+    LocalTestTests.Verify(RunOptions,Check);
     ConstraintTests.Verify(Run,Check);
     HumanoidTests.Verify(Run,Check);
     var bad = new SceneDocument();

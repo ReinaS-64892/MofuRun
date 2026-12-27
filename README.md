@@ -37,6 +37,23 @@ dotnet build -c Release
 
 TTT の Inspector、プレビュー、Unity 用の描画バックエンド、PSD インポーターは対象外です。`--list-components` は GUID から識別できる型の一覧です。各コンポーネントで使える設定と検証範囲は異なります。
 
+### VRChat の Local Test で確認する
+
+Linux で Win64 向けの Humanoid を試す場合は、上のビルド手順に加えて Wine、MinGW-w64 の `x86_64-w64-mingw32-gcc`、`flock`、curl、tar、sha256sum が必要です。プロジェクトの `Packages/jp.lilxyzw.liltoon` に lilToon 本体とライセンス文書を置きます。Unilacrum のコンパイルスクリプトに、スタンドアロンの x64 D3DCompiler_47 を `ULAC_D3DCOMPILER` で指定します。同スクリプトによるハッシュ検証付きの取得を許可する場合は、代わりに `ULAC_FETCH_D3DCOMPILER=1` を指定できます。ビルトインシェーダーのヘッダーもスクリプトが取得・検証します。手元の `Shaders/CGIncludes` と `license.txt` を使うにはその親ディレクトリを `ULAC_BUILTIN_SHADERS` で指定します。
+
+```sh
+export ULAC_D3DCOMPILER=/path/to/d3dcompiler_47.dll
+./write-local-test.sh ./Project ./Project/Assets/Avatar.prefab ./Preview.vrca
+# 次回から同じファイルを更新する
+./write-local-test.sh --replace ./Project ./Project/Assets/Avatar.prefab ./Preview.vrca
+```
+
+スクリプトは Lavapipe を選択し、MofuRun の `--project` と `--local-test` で一時的な `.ulac` を生成します。入力には `.ulac` も使えます。必要なら出力名の後に `--trace-and-optimize` などを付けます。バンドルの作成は Unilacrum の `checks/LocalAvatar/Writer` に任せます。VRChat の Local Test から参照できる場所に `.vrca` と付属の `.vrca.licenses.txt` を一緒に置いてください。アップロードやクライアントの起動は行いません。
+
+既定では新規作成のみです。`--replace` は既存の通常ファイル 2 点を指定したときだけ使えます。ファイルをシンボリックリンクで公開している場合は、リンク先の実体を指定してください。ビルドとバンドル作成が成功した後に同じファイル名で差し替えるため、ビルド失敗時も前の版を使えます。
+
+このモードには Humanoid のリグ、Avatar Descriptor、プロジェクトから解決できる lilToon マテリアルが必要です。NDMF 処理後のテクスチャを使って D3D11 シェーダーをコンパイルします。`--local-test` は PC 向けの VRChat 用コンポーネント変換を有効にし、PipelineManager を取り除きます。未対応の MonoBehaviour は最適化まで保持し、最後の変換で件数を警告して除外します。通常の出力では保持し、`--project-components` のみを指定した場合は変換に失敗します。
+
 ### Trace and Optimize
 
 ルートに AAO Trace and Optimize があればそのまま設定を使います。次のコマンドでは未設定のときだけ上流の既定値で追加します。
@@ -157,7 +174,7 @@ jq '.stages[] | select(.stage == "AfterAutoMergeSkinnedMesh" or .stage == "After
 ### 入出力とオプション
 
 ```text
-MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY | --project DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--aao-trace AREAS] [--dump-reactive | --dump-aao] [--build-target TARGET] [--sync-from PRIMARY]
+MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY | --project DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--local-test] [--aao-trace AREAS] [--dump-reactive | --dump-aao] [--build-target TARGET] [--sync-from PRIMARY]
 MofuRun --list-components
 MofuRun --help
 ```
@@ -236,6 +253,7 @@ dotnet run -c Release --project verification -- --noheader
 - `--corpus` は上流のテスト・サンプル 122 プレハブを通常設定と Trace and Optimize 追加の両方で処理します。成功した出力は外部アセットディレクトリを指定せずに再ビルドします。エラーを期待するケースは [FixtureMatrix.cs](tests/FixtureMatrix.cs) に理由を列挙しています。
 - `--bundle-corpus` は同じ 122 件に `--project-components` を適用し、再ビルド後に Unilacrum のバンドルライターを実行します。通常設定で 113 件、Trace and Optimize 追加時で 114 件が再ビルドに成功し、そのうち 103 件と 104 件がバンドル作成まで通ります。残る各 10 件はルート名、外部マテリアル、画像の欠落、非有限のアニメーション値、Play Audio のいずれかで書き出しが失敗することを確認します。
 - MA の重み付きカーブの組み合わせを追加で検査するには `dotnet run -c Release --project verification -p:CurveStress=true -- --test=nadena.dev.modular_avatar.test.Tests.BlendShapeSyncRemapCurveTest` を使います。
+- Local Test の依存関係を用意した環境では `dotnet run -c Release --project tests -- --local-test /path/to/jp.lilxyzw.liltoon` で合成 Humanoid に TTT と AAO を適用し、実際のシェーダーコンパイル、バンドルの新規作成、更新と失敗時の保護を検査できます。lilToon 2.4.1 で確認しています。
 - MA Native Facial Tracking の設定では、上流の Inspector から自動入力、Descriptor とのコピー、表情ごとの部分編集、Prefab の継承、取り消しとやり直しを検査します。テスト用の入力と選択、イベント処理をメモリ上で実行します。レイアウトや描画の再現は対象外です。
 - `verification` は上流のテストソースを選んで直接コンパイルし、NUnitLite で実行します。AAO のエンドツーエンドテストやプレハブの上書き、NDMF の Animator 再有効化や MA のリアクティブコンポーネントも含みます。[UpstreamTests.csproj](verification/UpstreamTests.csproj) に対象ファイルを列挙しています。テスト用のプロジェクト、アセットの読み込み、ログの取得などをインメモリで提供します。
 

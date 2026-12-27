@@ -56,8 +56,13 @@ internal class Build
                 or ModularAvatarVisibleHeadAccessory or ModularAvatarFloorAdjuster or ModularAvatarSyncParameterSequence
                 or ModularAvatarNativeFT or ModularAvatarGlobalCollider or ModularAvatarConvertConstraints
                 or ModularAvatarWorldFixedObject or ModularAvatarWorldScaleObject);
-    internal void Run(string platform,bool projectComponents=false,bool trace=false,ObjectSnapshot syncFrom=null)
+    internal void Run(string platform,bool projectComponents=false,bool trace=false,ObjectSnapshot syncFrom=null,bool localTest=false)
     {
+        if(localTest)
+        {
+            platform=WellKnownPlatforms.VRChatAvatar30;
+            projectComponents=true;
+        }
         if(trace && !binding.Root.GetComponent<TraceAndOptimize>())binding.Root.AddComponent<TraceAndOptimize>();
         platform??=DefaultsToVRChat(binding.Root) ? WellKnownPlatforms.VRChatAvatar30 : WellKnownPlatforms.Generic;
         if(platform==WellKnownPlatforms.VRChatAvatar30)
@@ -76,7 +81,7 @@ internal class Build
         {
             binding.Enter();
             if(ttt)TexTrans.BeginBuild();
-            Execute(provider,projectComponents,syncFrom,ttt);
+            Execute(provider,projectComponents,syncFrom,ttt,localTest);
         }
         finally
         {
@@ -84,7 +89,7 @@ internal class Build
             finally { binding.Exit(); }
         }
     }
-    private void Execute(INDMFPlatformProvider platform,bool projectComponents,ObjectSnapshot syncFrom,bool ttt)
+    private void Execute(INDMFPlatformProvider platform,bool projectComponents,ObjectSnapshot syncFrom,bool ttt,bool localTest)
     {
         binding.PrepareShapeChannels();
         bool syncApplied=false;
@@ -178,7 +183,7 @@ internal class Build
         binding.RemapBindings();
         binding.RemapLegacyBindings();
         binding.WritePlayback();
-        if(projectComponents)binding.ProjectComponents();
+        if(projectComponents)binding.ProjectComponents(localTest);
         binding.RefreshComponentOrder();
         binding.PruneReplacedResources();
         Unilacrum.AssetBundle.HumanoidRigBuilder.UpdateGeneric(binding.Scene,projectComponents);
@@ -200,6 +205,7 @@ internal class Build
         --trace-and-optimize    Add AAO Trace and Optimize if absent on the root
         --trace-settings FILE   Add or override Trace and Optimize settings using JSON
         --print-trace-settings  Print AAO component defaults as editable JSON
+        --local-test            Prepare a Win64 Humanoid .ulac for Unilacrum Local Test (requires --project)
         --project-components    Convert supported raw components to player snapshots
         --aao-settings FILE     Use ignored script references from AvatarOptimizerSettings.asset
         --aao-trace AREAS       Log AAO decisions on stderr (All or comma-separated names)
@@ -228,7 +234,7 @@ internal class Build
             foreach(var (guid,name) in ScriptCatalog.BuildScripts)Console.WriteLine($"{guid}\t{name}");
             return 0;
         }
-        bool trace=false,projection=false,dump=false,dumpAao=false,project=false;
+        bool trace=false,projection=false,dump=false,dumpAao=false,project=false,localTest=false;
         TracingArea? areas=null;
         BuildTarget? target=null;
         string assets=null,syncFile=null,optimizerSettings=null,traceSettings=null;
@@ -238,6 +244,7 @@ internal class Build
             switch(args[i])
             {
                 case "--trace-and-optimize" when !trace:trace=true;break;
+                case "--local-test" when !localTest:localTest=true;break;
                 case "--project-components" when !projection:projection=true;break;
                 case "--dump-aao" when !dump && !dumpAao:dumpAao=true;break;
                 case "--dump-reactive" when !dump && !dumpAao:dump=true;break;
@@ -278,6 +285,8 @@ internal class Build
             }
         }
         if(paths.Count is <2 or >3)return InvalidArguments();
+        if(localTest && (!project || (target!=null && target!=BuildTarget.StandaloneWindows64) ||
+            paths.Count==3 && paths[2]!=WellKnownPlatforms.VRChatAvatar30))return InvalidArguments();
 
         static int InvalidArguments()
         {
@@ -308,12 +317,13 @@ internal class Build
             var build=new Build(scene,assets,project);
             if(optimizerSettings!=null)build.binding.ReadOptimizerSettings(optimizerSettings);
             if(traceSettings!=null)build.binding.ReadTraceSettings(traceSettings);
-            build.Run(paths.Count==3 ? paths[2] : null,projection,trace,syncFrom);
+            build.Run(paths.Count==3 ? paths[2] : null,projection,trace,syncFrom,localTest);
+            string licenses=localTest ? build.binding.CompileLocalTest() : null;
             scene=build.Output;
             using var buffer = new MemoryStream();
             ScenePackage.Write(buffer, new SceneDocument(scene.Manifest,scene.Data), ScenePackage.AvatarSceneLimit);
             var json=logging.ReadDump();
-            WriteOutput(paths[0],paths[1],buffer);
+            WriteOutput(paths[0],paths[1],buffer,licenses);
             if(json!=null)Console.WriteLine(json);
             return 0;
         }
@@ -324,7 +334,7 @@ internal class Build
         }
     }
 
-    static void WriteOutput(string input,string output,MemoryStream package)
+    static void WriteOutput(string input,string output,MemoryStream package,string licenses)
     {
         const string suffix=".licenses.txt";
         bool includeNotices=File.Exists(input+suffix);
@@ -335,12 +345,17 @@ internal class Build
         {
             using var stream=new FileStream(output,FileMode.CreateNew,FileAccess.Write);
             created=true;
-            if(includeNotices)
+            if(includeNotices || licenses!=null)
             {
-                using var source=File.OpenRead(input+suffix);
                 using var notices=new FileStream(output+suffix,FileMode.CreateNew,FileAccess.Write);
                 companion=true;
-                source.CopyTo(notices);
+                if(includeNotices)
+                {
+                    using var source=File.OpenRead(input+suffix);
+                    source.CopyTo(notices);
+                    if(licenses!=null)notices.WriteByte(10);
+                }
+                if(licenses!=null)notices.Write(System.Text.Encoding.UTF8.GetBytes(licenses));
             }
             package.WriteTo(stream);
         }

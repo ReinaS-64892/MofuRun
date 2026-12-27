@@ -11,7 +11,7 @@ internal static class HumanoidTests
     const string Vha="33dac8cfeaeb4c399ddd90597f849f70";
     const string Floor="ba18e6eae93342fd8774b3f3f132928a";
 
-    static SceneNode Model()
+    internal static SceneNode Model()
     {
         var scene=new SceneDocument();
         var root=scene.CreateGameObject("Avatar");
