@@ -122,6 +122,7 @@ static class MeshTests
             var face=result.Roots.Single().Find("Face");
             check(face.MaterialIds.Count==1 && result.Meshes[face.MeshId].SubMeshIndexCounts.Single()==6,"merge material slots");
         }
+        foreach(bool general in new[]{true,false})
         {
             var root=Model(true);
             var skin=Skin(root,"Clothes");
@@ -132,16 +133,19 @@ static class MeshTests
                 root.Scene.AddMaterial(key,Vector3.One,[new SceneTextureBinding(key,"DiffuseColor","","",Matrix3x2.Identity,embedded:true)]);
             }
             skin.SetMaterials(["red","blue"]);
-            ComponentValue Half(int index,string x) => Mapping(("materialIndex",Text(index.ToString())),
+            ComponentValue Half(int index,string x) => Mapping(general
+                ? ("material",Mapping(("$snapshot",Text(index==0?"red":"blue"))))
+                : ("materialIndex",Text(index.ToString())),
                 ("targetRect",Mapping(("x",Text(x)),("y",Text("0")),("width",Text("0.5")),("height",Text("1")))));
-            var atlas=Mapping(("source",Sequence(Half(0,"0"),Half(1,"0.5"))),
+            var atlas=Mapping(("source",Sequence(Half(0,"0"),Half(1,"0.5"))),("textureConfigOverrides",Sequence()),
                 ("textureSize",Mapping(("x",Text("4")),("y",Text("2")))));
-            skin.AddMonoBehaviour("885785ecaa724d6d8bb45dd0d62241f7",("merges",Sequence(atlas)));
+            skin.AddMonoBehaviour(general?"9c47a2477e3743d48a58cab026e1416d":"885785ecaa724d6d8bb45dd0d62241f7",("merges",Sequence(atlas)));
             var result=run(root.Scene,true);
             var clothes=result.Roots.Single().Find("Clothes");
             var texture=result.Textures[result.Materials[clothes.MaterialIds.Single()].Textures.Single().Id];
             check(texture.Width==4 && texture.Height==2 && texture.Rgba32[0]==255 && texture.Rgba32[14]==255 &&
-                result.Meshes[clothes.MeshId].SubMeshIndexCounts.Single()==6,"texture atlas");
+                result.Meshes[clothes.MeshId].SubMeshIndexCounts.Single()==6,"texture atlas, MergeMaterial="+general);
+            PlaybackTests.Bundle(result);
         }
         {
             var root=Model();
