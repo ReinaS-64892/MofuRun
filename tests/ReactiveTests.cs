@@ -37,8 +37,66 @@ static class ReactiveTests
         return (root,obj,limb);
     }
 
+    static void Liltoon(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        const string shader="df12117ecd77c31469c224178886498e";
+        const string material="30485464e29340be84797b89acee7172";
+        const string emission="bb6b34af8d3146d0a4cae3081608ae38";
+        var dir=Directory.CreateTempSubdirectory();
+        try
+        {
+            var source=Path.Combine(dir.FullName,"test.shader");
+            var asset=Path.Combine(dir.FullName,"test.mat");
+            File.WriteAllText(source+".meta","guid: "+shader+"\n");
+            File.WriteAllText(asset+".meta","guid: "+material+"\n");
+            foreach(var (version,shadow,glow) in new[]{(45,0,1),(46,0,0),(45,1,0)})
+            {
+                File.WriteAllText(source,$$"""
+                    Shader "lilToon" { Properties {
+                      _DummyProperty ("A", Float) = 0
+                      _DummyProperty ("B", Float) = 0
+                      [MainTexture] _MainTex ("Base", 2D) = "white" {}
+                      _ShadowColorTex ("Mask", 2D) = "white" {}
+                      _EmissionMap ("Glow", 2D) = "black" {}
+                      _UseShadow ("Shadow", Int) = 1
+                      _UseEmission ("Glow", float) = {{glow}}
+                      _MainTex_ScrollRotate ("Scroll", Vector) = (0,0,0,0)
+                      _lilToonVersion ("Version", Int) = {{version}}
+                    } }
+                    """);
+                File.WriteAllText(asset,$$"""
+                    %YAML 1.1
+                    %TAG !u! tag:unity3d.com,2011:
+                    --- !u!21 &2100000
+                    Material:
+                      m_Shader: {fileID: 4800000, guid: {{shader}}, type: 3}
+                      m_SavedProperties:
+                        m_Floats:
+                        - _UseShadow: {{shadow}}
+                        m_TexEnvs:
+                        - _ShadowColorTex: {m_Texture: {fileID: 2800000, guid: {{MaskId}}, type: 3} }
+                        - _EmissionMap: {m_Texture: {fileID: 2800000, guid: {{emission}}, type: 3} }
+                    """);
+                var (avatar,body,_)=Model();
+                avatar.Scene.AddTexture(MaskId,"mask",1,1,[210,40,90,255]);
+                avatar.Scene.AddTexture(emission,"emission",1,1,[60,200,90,255]);
+                avatar.Scene.AddExternalMaterial("lit",material,2100000);
+                body.MaterialId="lit";
+                var bound=run(avatar.Scene,true,["--assets",dir.FullName]);
+                var result=run(bound,true,["--trace-and-optimize"]);
+                var props=result.Roots.Single().Snapshots["ShaderProperties."+shader]["m_PropInfo"]["m_Props"].Children;
+                check(props.Count==8 && result.Textures.ContainsKey(MaskId)==(version>45 || shadow==1) &&
+                    result.Textures.ContainsKey(emission)==(version>45 || glow==1),
+                    "AAO lilToon version, saved override and shader default "+(version,shadow,glow));
+                run(result,true,[]);
+            }
+        }
+        finally {dir.Delete(true);}
+    }
+
     internal static void Materials(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
+        Liltoon(run,check);
         const string standard="14fe6d8ede57a1a45955b9a0181223ae";
         const string other="3a2e36f3d1742de498d35f6211fad533";
         foreach(var guid in new[]{standard,other})

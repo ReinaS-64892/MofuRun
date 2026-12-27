@@ -26,10 +26,19 @@ internal sealed partial class SceneBinding
             if(name.Length==0 || type is <0 or >5)
                 return capturedShaders[key]=new Shader{name=shader.name,Imported=true};
             shader.Declare(name,(ShaderPropertyType)type);
+            int id=Shader.PropertyToID(name);
+            var f=prop.Children;
+            if(f.Find("defaultValue")!=null)shader.DefaultFloats[id]=f.FloatOf("defaultValue");
+            if(f.Find("x")!=null)shader.DefaultVectors[id]=new(f.FloatOf("x"),f.FloatOf("y"),f.FloatOf("z"),f.FloatOf("w"));
+            if(type==(int)ShaderPropertyType.Texture)shader.DefaultVectors[Shader.PropertyToID(name+"_ST")]=new(1,1,0,0);
         }
         shader.SavedPropertiesOnly=data.Fields.FlagOf("mofuRunSavedPropertiesOnly");
         string guid=data.Fields.TextOf("guid");
-        if(Guid.TryParseExact(guid,"N",out _))RegisterAssetPath(guid,AssetPath(guid)??guid,shader);
+        if(Guid.TryParseExact(guid,"N",out _))
+        {
+            shader.Guid=guid;
+            RegisterAssetPath(guid,AssetPath(guid)??guid,shader);
+        }
         return shader;
     }
 

@@ -23,6 +23,7 @@ internal sealed partial class SceneBinding
         previous=current;
         current = this;
         registry=new(new SceneRegistry(Root.transform));
+        RegisterShaderProviders();
         UnityEditor.EditorApplication.FlushDelayed();
         // Imported prefab layers now belong to a standalone scene. Let AAO
         // normalize them before passes make further changes to their sets.
@@ -51,6 +52,7 @@ internal sealed partial class SceneBinding
     internal void Exit()
     {
         UnityEditor.EditorApplication.delayCall=null;
+        ReleaseShaderProviders();
         registry?.Dispose();
         registry=null;
         current=previous;

@@ -30,6 +30,8 @@ namespace UnityEngine
         // shader, independent of materials seen by this or previous builds.
         readonly List<(string Name,Property Type)> properties=new();
         readonly Dictionary<string,int> indices=new(StringComparer.Ordinal);
+        internal readonly Dictionary<int,float> DefaultFloats=new();
+        internal readonly Dictionary<int,Vector4> DefaultVectors=new();
         internal bool HasDeclarations=>properties.Count!=0;
         internal void Declare(string key,Property type)
         {
@@ -62,15 +64,17 @@ namespace UnityEngine
     {
         internal readonly Dictionary<int, float> scalars=new();
         internal readonly Dictionary<int, Vector4> vectors=new();
-        public bool HasFloat(string key)=>scalars.ContainsKey(Shader.PropertyToID(key));
+        public bool HasFloat(string key)=>scalars.ContainsKey(Shader.PropertyToID(key)) ||
+            shader && shader.DefaultFloats.ContainsKey(Shader.PropertyToID(key));
         public bool HasInteger(string key)=>HasFloat(key);
         public bool HasInt(string key)=>HasFloat(key);
-        public bool HasVector(string key)=>vectors.ContainsKey(Shader.PropertyToID(key));
+        public bool HasVector(string key)=>vectors.ContainsKey(Shader.PropertyToID(key)) ||
+            shader && shader.DefaultVectors.ContainsKey(Shader.PropertyToID(key));
         public bool HasColor(string key)=>HasVector(key);
-        public float GetFloat(string key)=>scalars.GetValueOrDefault(Shader.PropertyToID(key));
+        public float GetFloat(string key)=>GetFloat(Shader.PropertyToID(key));
         public int GetInteger(string key)=>(int)GetFloat(key);
         public int GetInt(string key)=>GetInteger(key);
-        public Vector4 GetVector(string key)=>vectors.GetValueOrDefault(Shader.PropertyToID(key));
+        public Vector4 GetVector(string key)=>GetVector(Shader.PropertyToID(key));
         public Color GetColor(string key)=>GetVector(key);
     }
 }
@@ -146,8 +150,8 @@ namespace UnityEngine
         public Texture mainTexture {get=>GetTexture("_MainTex");set=>SetTexture("_MainTex",value);}
         public Texture GetTexture(string key)=>GetTexture(Shader.PropertyToID(key));
         public Texture GetTexture(int key)=>textures.GetValueOrDefault(key);
-        public Vector4 GetVector(int key)=>vectors.GetValueOrDefault(key);
-        public float GetFloat(int key)=>scalars.GetValueOrDefault(key);
+        public Vector4 GetVector(int key)=>vectors.TryGetValue(key,out var v)?v:shader?.DefaultVectors.GetValueOrDefault(key)??default;
+        public float GetFloat(int key)=>scalars.TryGetValue(key,out var v)?v:shader?.DefaultFloats.GetValueOrDefault(key)??0;
         public string[] GetTexturePropertyNames()=>System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(textures.Keys,Shader.IDToProperty));
         internal bool Modified;
         public void SetInt(int key,int value)=>scalars[key]=value;

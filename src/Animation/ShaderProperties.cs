@@ -59,48 +59,67 @@ internal sealed partial class SceneBinding
         Expect("{");
         Expect("Properties");
         Expect("{");
-        var declarations=new List<F>();
-        var seen=new HashSet<string>(StringComparer.Ordinal);
+        float Numeric()
+        {
+            string literal="";
+            while(token is "+" or "-" or "." || char.IsAsciiDigit(token[0]) || token=="e" || token=="E")
+            {
+                literal+=Advance();
+                if(literal.Length>64)throw new InvalidDataException("Invalid shader property default");
+            }
+            if(!float.TryParse(literal,System.Globalization.NumberStyles.Float,Invariant,out float value) || !float.IsFinite(value))
+                throw new InvalidDataException("Unsupported shader property default");
+            return value;
+        }
+        var declarations=new Dictionary<string,F>(StringComparer.Ordinal);
         while(token!="}")
         {
             while(token=="[")Skip("[","]");
             string key=Advance();
-            if(!key.All(c=>c=='_' || char.IsAsciiLetterOrDigit(c)) || !seen.Add(key))return null;
+            if(!key.All(c=>c=='_' || char.IsAsciiLetterOrDigit(c)))return null;
             Expect("(");
             if(!token.StartsWith('"'))return null;
             Advance();
             Expect(",");
-            var type=Advance() switch
+            var type=Advance().ToLowerInvariant() switch
             {
-                "Float" or "Int"=>ShaderPropertyType.Float,
-                "Integer"=>ShaderPropertyType.Int,
-                "Color"=>ShaderPropertyType.Color,
-                "Vector"=>ShaderPropertyType.Vector,
-                "Range"=>ShaderPropertyType.Range,
-                "2D" or "3D" or "Cube" or "2DArray" or "CubeArray"=>ShaderPropertyType.Texture,
+                "float" or "int"=>ShaderPropertyType.Float,
+                "integer"=>ShaderPropertyType.Int,
+                "color"=>ShaderPropertyType.Color,
+                "vector"=>ShaderPropertyType.Vector,
+                "range"=>ShaderPropertyType.Range,
+                "2d" or "3d" or "cube" or "2darray" or "cubearray"=>ShaderPropertyType.Texture,
                 _=>throw new InvalidDataException("Unsupported ShaderLab property type")
             };
             if(type==ShaderPropertyType.Range)Skip("(",")");
             Expect(")");
             Expect("=");
-            if(token=="(")Skip("(",")");
-            else if(token.StartsWith('"'))
+            var fields=new List<F>{S("m_Name",key),I("m_Type",(int)type)};
+            if(type is ShaderPropertyType.Vector or ShaderPropertyType.Color)
             {
-                Advance();
+                Expect("(");
+                foreach(var axis in new[]{"x","y","z","w"})
+                {
+                    if(axis!="x")Expect(",");
+                    fields.Add(N(axis,Numeric()));
+                }
+                Expect(")");
+            }
+            else if(type==ShaderPropertyType.Texture)
+            {
+                if(!token.StartsWith('"'))return null;
+                fields.Add(S("defaultTexture",Advance()[1..]));
                 if(token=="{")Skip("{","}");
             }
-            else
-            {
-                string literal="";
-                while(token is "+" or "-" or "." || char.IsAsciiDigit(token[0]) || token=="e" || token=="E")
-                    literal+=Advance();
-                if(!float.TryParse(literal,System.Globalization.NumberStyles.Float,Invariant,out _))return null;
-            }
-            declarations.Add(Row("SerializedProperty",S("m_Name",key),I("m_Type",(int)type)));
+            else fields.Add(N("defaultValue",Numeric()));
+            // Some shader inspectors reuse the same dummy declaration with
+            // different display text. Conflicting defaults remain ambiguous.
+            var declaration=Row("SerializedProperty",fields.ToArray());
+            if(!declarations.TryAdd(key,declaration) && !declarations[key].Data.Equals(declaration.Data))return null;
         }
         if(declarations.Count==0)return null;
         return new("ShaderProperties."+guid,"Shader",[S("name",name),S("guid",guid),
-            F.Group("m_PropInfo","SerializedProperties",[Vec("m_Props","SerializedProperty",declarations)])]);
+            F.Group("m_PropInfo","SerializedProperties",[Vec("m_Props","SerializedProperty",declarations.Values)])]);
     }
 
     // Keep the original external material link. Record the editable portion
