@@ -153,23 +153,34 @@ namespace UnityEditor
             {
                 if(properties==null && boxedValue is IList list)
                 {
-                    var item=list.GetType().GetElementType() ?? list.GetType().GenericTypeArguments[0];
-                    if(list is Array array)
-                    {
-                        var updated=Array.CreateInstance(item,value);
-                        Array.Copy(array,updated,Math.Min(value,array.Length));
-                        boxedValue=updated;
-                    }
-                    else
-                    {
-                        while(list.Count>value)list.RemoveAt(list.Count-1);
-                        while(list.Count<value)list.Add(Activator.CreateInstance(item));
-                    }
+                    var resized=Resize(list,value);
+                    if(!ReferenceEquals(resized,list))boxedValue=resized;
                     return;
                 }
                 if(value<0 || value>arraySize) throw new ArgumentOutOfRangeException();
                 while(properties.Count>value) DeleteArrayElementAtIndex(properties.Count-1);
             }
+        }
+        internal static IList Resize(IList list,int count)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
+            var item=list.GetType().GetElementType() ?? list.GetType().GenericTypeArguments[0];
+            if(list is Array array)
+            {
+                var updated=Array.CreateInstance(item,count);
+                Array.Copy(array,updated,Math.Min(count,array.Length));
+                list=updated;
+                if(array.Length>=count)return list;
+                for(int i=array.Length;i<count;i++)list[i]=NewElement();
+            }
+            else
+            {
+                while(list.Count>count)list.RemoveAt(list.Count-1);
+                while(list.Count<count)list.Add(NewElement());
+            }
+            return list;
+            object NewElement()=>item==typeof(string) ? "" :
+                typeof(Object).IsAssignableFrom(item) || item.IsAbstract ? null : Activator.CreateInstance(item,true);
         }
         public SerializedProperty GetArrayElementAtIndex(int i)
         {
@@ -181,7 +192,7 @@ namespace UnityEditor
             copy.index=i;
             return copy;
         }
-        public bool NextVisible(bool enterChildren)=>++index<arraySize;
+        public bool NextVisible(bool enterChildren)=>properties!=null ? ++index<arraySize : Next(enterChildren);
         public bool MoveArrayElement(int from,int to)
         {
             if((uint)from>=arraySize || (uint)to>=arraySize)return false;
@@ -253,7 +264,7 @@ namespace UnityEditor
             get=>boxedValue is AnimationCurve c ? new AnimationCurve((Keyframe[])c.keys.Clone()){Data=c.Data} : new();
             set=>boxedValue=value;
         }
-        public void CopyDataFrom(SerializedProperty property) => boxedValue=property.boxedValue;
+        public Object exposedReferenceValue {get=>objectReferenceValue;set=>objectReferenceValue=value;}
     }
 }
 namespace Anatawa12.AvatarOptimizer.PrefabSafeSet

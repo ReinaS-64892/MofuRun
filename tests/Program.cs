@@ -221,6 +221,7 @@ try
     ReactiveTests.Materials(RunOptions,Check);
     PlaybackTests.Verify(Run,Check);
     ControllerTests.Verify(Run,Check);
+    SerializedPropertyTests.Verify(Check);
     DynamicsTests.Verify(Run,Check);
     DynamicsTests.ExternalInputs(RunOptions,Check);
     DescriptorTests.Verify(Run,Check);

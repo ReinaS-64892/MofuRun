@@ -190,11 +190,17 @@ static class DynamicsTests
             }).ToArray();
             if(auto) avatar.AddMonoBehaviour(Trace,("removeUnusedObjects",Text("0")));
             else avatar.CreateChild("Combined").AddMonoBehaviour(Merge,("componentsSet",Mapping(("mainSet",Sequence(refs)))),
-                ("pullConfig",Mapping(("override",Text("1")),("value",Text("0.85")))));
+                ("pullConfig",Mapping(("override",Text("1")),("value",Text("0.85")))),
+                ("allowCollisionConfig",Mapping(("override",Text("1")),("value",Text("2")),
+                    ("filter",Mapping(("allowSelf",Text("1")),("allowOthers",Text("0")),("contentTypes",Text("-1")))))));
             var result=run(scene,true);
             var merged=result.Nodes.SelectMany(n=>n.Components).Single().Properties;
             check(merged["rootTransform"]["fileID"].Scalar==hair.TransformReference["fileID"].Scalar &&
                 merged["spring"].Scalar=="0.3" && merged["pull"].Scalar==(auto?"0.45":"0.85"),"merged PhysBone properties");
+            if(!auto)
+                check(merged["allowCollision"].Scalar=="2" && merged["collisionFilter"]["allowSelf"].Scalar=="1" &&
+                    merged["collisionFilter"]["allowOthers"].Scalar=="0" && merged["collisionFilter"]["contentTypes"].Scalar=="-1",
+                    "AAO recursive copy of PhysBone permission filter");
             check(run(result,true).Nodes.Count==result.Nodes.Count,"import generated PhysBone");
         }
         {

@@ -85,7 +85,7 @@ namespace UnityEditor
 
         // Animator processors also inspect scalar properties and array lengths.
         // Keep geometry buffers and caches out of the object reference walk.
-        internal static IEnumerable<Link> Properties(Object target,bool detailed)
+        internal static IEnumerable<Link> Properties(Object target,bool detailed,SerializedProperty subtree=null)
         {
             var seen=new HashSet<object>(ReferenceEqualityComparer.Instance);
             IEnumerable<Link> Walk(Link link,Type type,int depth=0)
@@ -110,7 +110,14 @@ namespace UnityEditor
                 {
                     var itemType=value.GetType().GetElementType() ?? value.GetType().GenericTypeArguments.FirstOrDefault();
                     if(detailed)
-                        yield return new(link.Path+".Array.size",()=>list.Count,null,SerializedPropertyType.ArraySize,depth+1);
+                    {
+                        void Resize(object size)
+                        {
+                            var resized=SerializedProperty.Resize(list,(int)size);
+                            if(!ReferenceEquals(list,resized))link.Write(list=resized);
+                        }
+                        yield return new(link.Path+".Array.size",()=>list.Count,Resize,SerializedPropertyType.ArraySize,depth+1);
+                    }
                     else if(itemType?.IsPrimitive==true || itemType==typeof(string))yield break;
                     for(int i=0;i<list.Count;i++)
                     {
@@ -142,6 +149,11 @@ namespace UnityEditor
                     }
                 }
             }
+            if(subtree!=null)
+            {
+                var start=new Link(subtree.propertyPath,()=>subtree.boxedValue,v=>subtree.boxedValue=v);
+                return Walk(start,subtree.boxedValue?.GetType()??typeof(object),1).Skip(1);
+            }
             return Walk(new("",()=>target,null),target.GetType());
         }
     }
@@ -166,11 +178,42 @@ namespace UnityEditor
                     AnimatorTransitionBase or BlendTree or AvatarMask or StateMachineBehaviour).GetEnumerator()
         };
         int depth=-1;
+        string subtreePath;
+        bool atEnd;
+        // A field cursor is scoped to the selected subtree. Copies must
+        // advance independently while writes still reach the same object.
+        public SerializedProperty Copy()
+        {
+            var copy=(SerializedProperty)MemberwiseClone();
+            copy.iterator=null;
+            return copy;
+        }
+        public SerializedProperty GetEndProperty()=>new()
+        {
+            serializedObject=serializedObject,subtreePath=propertyPath,atEnd=true
+        };
+        public static bool EqualContents(SerializedProperty a,SerializedProperty b)=>
+            ReferenceEquals(a,b) || a!=null && b!=null && a.serializedObject==b.serializedObject &&
+            (a.atEnd || b.atEnd ? a.atEnd && b.atEnd && a.subtreePath==b.subtreePath : a.propertyPath==b.propertyPath);
         public bool Next(bool enterChildren)
         {
+            if(atEnd)return false;
+            if(iterator==null)
+            {
+                subtreePath=propertyPath;
+                depth=1;
+                iterator=AssetGraph.Properties(serializedObject.targetObject,true,Copy()).GetEnumerator();
+                parent=null;
+                field=null;
+            }
             do
             {
-                if(!iterator.MoveNext())return false;
+                if(!iterator.MoveNext())
+                {
+                    atEnd=true;
+                    iterator.Dispose();
+                    return false;
+                }
             }while(!enterChildren && depth>=0 && iterator.Current.Depth>depth);
             var link=iterator.Current;
             depth=link.Depth;
