@@ -106,3 +106,18 @@ public static partial class Mathf
     public static float HalfToFloat(ushort v) => (float)BitConverter.UInt16BitsToHalf(v);
     public static bool Approximately(float a,float b) => Abs(a-b) < Max(1e-6f*Max(Abs(a),Abs(b)),float.Epsilon*8);
 }
+public partial record struct Vector2
+{
+    public static Vector2 operator *(Vector2 a, Vector2 b) => N.Vector2.Multiply(a,b);
+    public static Vector2 operator +(Vector2 a, Vector2 b) => N.Vector2.Add(a,b);
+}
+public partial record struct Vector4
+{
+    public static Vector4 zero => default;
+}
+public static partial class Mathf
+{
+    public static float Floor(float value)=>MathF.Floor(value);
+    public static float Cos(float value)=>MathF.Cos(value);
+    public static float Sin(float value)=>MathF.Sin(value);
+}

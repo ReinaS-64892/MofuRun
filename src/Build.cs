@@ -21,6 +21,7 @@ internal class HierarchyPlugin : Plugin<HierarchyPlugin>
     protected override void Configure()
     {
         InPhase(BuildPhase.Resolving).Run(PlatformFilterPass.Instance)
+            .Then.Run(FetchOriginalStatePass.Instance)
             .Then.Run("Early Make Children", ctx => new MakeChildrenProcessor(true).Process(ctx));
         InPhase(BuildPhase.Transforming)
             .Run(MoveToPluginPass.Instance)
@@ -33,28 +34,42 @@ internal class HierarchyPlugin : Plugin<HierarchyPlugin>
                     UnityEngine.Object.DestroyImmediate(c);
             });
         InPhase(BuildPhase.Optimizing)
-            .Run("Index animation bindings", ctx => {
-                ctx.GetState<AAOEnabled>().Enabled = ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>().Length != 0;
-                if (ctx.GetState<AAOEnabled>().Enabled) ctx.GetState<AnimationIndex>().Index(ctx);
-            })
-            .Then.Run(LoadTraceAndOptimizeConfiguration.Instance)
-            .Then.Run("Prepare PhysBones", ctx =>
-            {
-                if (ctx.GetState<AAOEnabled>().Enabled)
-                    ((IPass)MirrorIgnoreOtherPhysBonesToIgnoreTransform.Instance).Execute(ctx);
-            })
-            .Then.WithRequiredExtensions(new[] {typeof(MeshInfo2Context),typeof(GCComponentInfoContext)}, seq =>
-                seq.Run(ClearEndpointPositionProcessor.Instance)
+            .Run("Detect AAO components", ctx =>
+                ctx.GetState<AAOEnabled>().Enabled = ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>().Length != 0)
+            .Then.WithRequiredExtensions(new[] {typeof(DestroyTracker.ExtensionContext),typeof(ObjectMappingContext),typeof(MeshInfo2Context)}, plan =>
+                plan.Run(LoadTraceAndOptimizeConfiguration.Instance)
+                    .Then.Run(FetchAnimatorAvatarRootPass.Instance)
+                    .Then.Run("Index animation bindings", ctx =>
+                    {
+                        if (ctx.GetState<AAOEnabled>().Enabled) ctx.GetState<AnimationIndex>().Index(ctx);
+                    })
+                    .Then.Run(OptimizationWarnings.Instance)
+                    .Then.Run("Prepare PhysBones", ctx =>
+                    {
+                        if (ctx.GetState<AAOEnabled>().Enabled)
+                            ((IPass)MirrorIgnoreOtherPhysBonesToIgnoreTransform.Instance).Execute(ctx);
+                    })
+                    .Then.Run(GatherShaderMaterialInformation.Instance)
+                    .Then.WithRequiredExtensions(new[]{typeof(GCComponentInfoContext)},seq =>
+                seq.Run(RemoveSubMeshesWithoutMaterial.Instance)
+                    .Then.Run(AddRemoveEmptySubMesh.Instance)
+                    .Then.Run(AutoFreezeNonAnimatedBlendShape.Instance)
+                    .Then.Run(AutoFreezeConstantlyAnimatedBlendShape.Instance)
+                    .Then.Run(ClearEndpointPositionProcessor.Instance)
+                    .Then.Run(EditSkinnedMeshComponentProcessor.Instance)
                     .Then.Run("Make Children", ctx => new MakeChildrenProcessor(false).Process(ctx))
                     .Then.Run(OptimizePhysBoneIsAnimated.Instance)
                     .Then.Run(MergePhysBoneCollider.Instance)
                     .Then.Run(ReplaceEndBoneWithEndpointPositionPass.Instance)
                     .Then.Run(ReplaceEndBoneWithEndpointPositionProcessor.Instance)
+                    .Then.Run(AutoMergeSkinnedMesh.Instance)
+                    .Then.Run(MergeMaterialSlots.Instance)
                     .Then.Run(SweepComponentsOrGameObjects.Instance)
                     .Then.Run(ConfigureMergeBone.Instance)
                     .Then.Run(ConfigureRemoveZeroSizedPolygon.Instance)
                     .Then.Run(MergeBoneProcessor.Instance)
-                    .Then.Run(RemoveZeroSizedPolygonProcessor.Instance));
+                    .Then.Run(RemoveZeroSizedPolygonProcessor.Instance)
+                    .Then.Run(ValidateAnimatorAvatarRootPass.Instance)));
     }
 }
 
@@ -113,7 +128,7 @@ internal class Build
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine(ex.Message);
+            Console.Error.WriteLine(Environment.GetEnvironmentVariable("MOFURUN_DEBUG") == "1" ? ex.ToString() : ex.Message);
             return 1;
         }
     }

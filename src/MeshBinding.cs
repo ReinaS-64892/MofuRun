@@ -28,7 +28,7 @@ internal sealed partial class SceneBinding
 
     void BindMeshes()
     {
-        foreach (var id in Scene.Materials.Keys) Materials[id]=new Material{Id=id,name=id};
+        BindMaterials();
         var shared = new Dictionary<string,Mesh>();
         foreach (var go in Objects.Values)
         {
@@ -50,6 +50,8 @@ internal sealed partial class SceneBinding
                 smr.bones=skin.Bones.Select(b=>Objects[b.NodeId].transform).ToArray();
                 smr.rootBone=skin.RootBoneId==null ? null : Objects[skin.RootBoneId].transform;
                 smr.updateWhenOffscreen=skin.Renderer?.UpdateWhenOffscreen ?? false;
+                smr.quality=(SkinQuality)(skin.Renderer?.Quality ?? SceneSkinQuality.Auto);
+                smr.skinnedMotionVectors=skin.Renderer?.SkinnedMotionVectors ?? true;
                 smr.localBounds=skin.Renderer is {} r ? new(r.LocalBounds.Center,r.LocalBounds.Extents*2) : mesh.bounds;
                 int i=0;
                 foreach (var channel in skin.Frames.GroupBy(f=>(f.Name,f.NameOccurrence)))
@@ -120,7 +122,7 @@ internal sealed partial class SceneBinding
             var node=renderer.gameObject.Node;
             var mesh=renderer is MeshRenderer ? renderer.GetComponent<MeshFilter>()?.sharedMesh : renderer.sharedMesh;
             if (!mesh) continue;
-            var slots=renderer.sharedMaterials.Select(m=>m?.Id ?? throw new InvalidDataException($"Missing material on {node.Name}")).ToList();
+            var slots=renderer.sharedMaterials.Select(ExportMaterial).ToList();
             if (mesh.subMeshCount==0 && slots.Count==0 && node.MaterialIds.Count!=0) slots.Add(node.MaterialIds[0]);
             if (!node.MaterialIds.SequenceEqual(slots)) node.SetMaterials(slots);
             if (!mesh.Temporary) continue;
@@ -220,7 +222,7 @@ internal sealed partial class SceneBinding
         if (render!=null || weights.Count==0)
             render=new SceneSkinnedRenderer(new(mesh.bounds.center,mesh.bounds.extents),
                 new(renderer.localBounds.center,renderer.localBounds.extents),renderer.updateWhenOffscreen,
-                render?.SkinnedMotionVectors ?? true,render?.Quality ?? SceneSkinQuality.Auto);
+                renderer.skinnedMotionVectors,(SceneSkinQuality)renderer.quality);
         string root=renderer.rootBone && bones.Count!=0 ? renderer.rootBone.gameObject.Node.Id : null;
         if (old?.RootBoneId==null && renderer.rootBone==renderer.transform) root=null;
         node.SetDeformation(bones,weights,Frames(mesh,renderer),root,render);

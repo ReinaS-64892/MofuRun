@@ -175,6 +175,7 @@ try
     var restored=Run(extended,true).Roots.Single().Find("Strand");
     Check(restored.Components.Single().Properties["endpointPosition"]["y"].Scalar=="1" &&
         restored.Components.Single().Properties["ignoreTransforms"].Items.Count()==1,"endpoint replacement");
+    MeshTests.Verify(Run,Check);
     var bad = new SceneDocument();
     bad.CreateGameObject("Unsupported").AddMonoBehaviour("2df373bf91cf30b4bbd495e11cb1a2ec");
     Run(bad,false);

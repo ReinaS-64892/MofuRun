@@ -7,60 +7,25 @@ using Unilacrum;
 using MofuRun;
 using VRC.Dynamics;
 using VRC.SDK3.Avatars.Components;
-using Object = UnityEngine.Object;
+using Anatawa12.AvatarOptimizer.AnimatorParsersV2;
 
 namespace Anatawa12.AvatarOptimizer;
 
-static class Props
-{
-    public const string IsActive = "m_IsActive";
-    public static string EnabledFor(Object component) => "m_Enabled";
-    public static string EnabledFor(Type type) => "m_Enabled";
-}
-
-// A missing controller is not evidence that a property is constant.
-internal sealed partial class PropertyInfo
-{
-    internal readonly HashSet<Component> SourceComponents = new();
-    public bool RequestPreserve => SourceComponents.Count != 0;
-    public void Remove(Component source) => SourceComponents.Remove(source);
-}
-internal sealed class AnimationComponentInfo<T>
-{
-    private readonly Dictionary<string,PropertyInfo> properties = new();
-    internal bool Unknown;
-    internal bool HasBindings => Unknown || properties.Values.Any(p => p.RequestPreserve);
-    internal PropertyInfo GetFloatNode(string name)
-    {
-        if (!properties.TryGetValue(name,out var info)) properties[name] = info = new();
-        return info;
-    }
-    internal bool IsAnimatedFloat(string name) => Unknown || GetFloatNode(name).RequestPreserve;
-    internal bool ContainsAnimationForFloat(string name) => IsAnimatedFloat(name);
-}
-
-internal static partial class Utils
-{
-    public static AnimationComponentInfo<PropertyInfo> GetAnimationComponent(this BuildContext context, Object obj)
-        => context.GetState<AnimationIndex>().For(obj);
-    public static bool? GetConstantValue(this BuildContext context,Object obj,string prop,bool initial) =>
-        context.GetAnimationComponent(obj).IsAnimatedFloat(prop) ? null : initial;
-}
-
 internal sealed class AnimationIndex
 {
-    readonly Dictionary<Object,AnimationComponentInfo<PropertyInfo>> entries = new();
     internal readonly HashSet<GameObject> Referenced = new();
     internal bool OpaqueController;
-    internal AnimationComponentInfo<PropertyInfo> For(Object obj)
-    {
-        if (!entries.TryGetValue(obj,out var entry)) entries.Add(obj,entry = new());
-        return entry;
-    }
     internal void Index(BuildContext context)
     {
         var root = context.AvatarRootObject;
         var binding = context.Scene;
+        var source = new VariableComponentPropModNode(root.transform,true);
+        void Preserve(ComponentOrGameObject target, string property)
+        {
+            var entry = context.GetAnimationComponent(target);
+            if (!entry.ContainsAnimationForFloat(property))
+                entry.AddModification(property,source,ApplyState.Partially);
+        }
         var objects = binding.Objects;
         var scene = binding.Scene;
         GameObject At(string path) => path.Length == 0 ? root : root.transform.Find(path)?.gameObject;
@@ -68,16 +33,16 @@ internal sealed class AnimationIndex
         {
             if (!go) return;
             Referenced.Add(go);
-            if (property == Props.IsActive) For(go).GetFloatNode(property).SourceComponents.Add(root.transform);
+            if (property == Props.IsActive) Preserve(go,property);
             else foreach (var c in go.Components)
-                For(c).GetFloatNode(property).SourceComponents.Add(root.transform);
+                Preserve(c,property);
         }
         void Motion(string id)
         {
             if (id == "" || !objects.TryGetValue(id,out var go) || !go) return;
             Referenced.Add(go);
             foreach (var prop in Processors.TraceAndOptimizes.Properties.TransformProperties)
-                For(go.transform).GetFloatNode(prop).SourceComponents.Add(root.transform);
+                Preserve(go.transform,prop);
         }
         foreach (var clip in scene.Data.Animations.Concat(scene.Data.AnimationPreviews))
         {
@@ -135,8 +100,10 @@ internal sealed class AnimationIndex
             foreach (var obj in objects.Values.Where(g=>g))
             {
                 Referenced.Add(obj);
-                For(obj).Unknown = true;
-                foreach (var c in obj.Components) For(c).Unknown = true;
+                Preserve(obj,Props.IsActive);
+                foreach (var c in obj.Components) Preserve(c,Props.EnabledFor(c));
+                if (obj.GetComponent<SkinnedMeshRenderer>() is { sharedMesh: {} mesh } smr)
+                    foreach (var shape in mesh.Shapes) Preserve(smr,"blendShape."+shape.Name);
                 Motion(obj.Node.Id);
             }
             Console.Error.WriteLine("External animator controller: preserving potentially animated objects and channels.");

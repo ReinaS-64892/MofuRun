@@ -74,6 +74,8 @@ internal sealed partial class SceneBinding
         if (typeof(Object).IsAssignableFrom(type))
         {
             if (Field(value,"$snapshot") is {} snapshotKey) return SnapshotTarget(snapshotKey.Scalar,type);
+            if ((type==typeof(Material) || typeof(Texture).IsAssignableFrom(type)) && Field(value,"guid")!=null)
+                return ResolveRenderingAsset(type,new ResourceReference(value));
             if (typeof(RuntimeAnimatorController).IsAssignableFrom(type) && Field(value,"guid") is {} guid)
             {
                 var key = (type,guid.Scalar,value["fileID"].Scalar);

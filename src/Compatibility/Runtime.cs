@@ -89,15 +89,9 @@ namespace UnityEditor
     {
         // There is no asset database outside the scene package.
         public static string[] FindAssets(string filter) => Array.Empty<string>();
-        public static string GUIDToAssetPath(string guid) => "";
-        public static string GetAssetPath(Object obj) => "";
-        public static T LoadAssetAtPath<T>(string path) where T : Object => null;
-    }
-}
-namespace Anatawa12.AvatarOptimizer
-{
-    internal static partial class Utils
-    {
-        internal static T GetOrAddComponent<T>(this GameObject obj) where T : Component => obj.GetComponent<T>() ?? obj.AddComponent<T>();
+        public static string GUIDToAssetPath(string guid) => guid;
+        public static string GetAssetPath(Object obj) => obj is Shader shader ? shader.Guid : "";
+        public static string AssetPathToGUID(string path) => path;
+        public static T LoadAssetAtPath<T>(string path) where T : Object => typeof(T)==typeof(Shader) ? Shader.FromGuid(path) as T : null;
     }
 }

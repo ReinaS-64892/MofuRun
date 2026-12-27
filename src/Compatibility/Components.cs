@@ -28,7 +28,7 @@ namespace UnityEngine
     }
     public partial class RuntimeAnimatorController : Object {}
     public partial class AnimationClip : Object {}
-    public partial class Animator : Behaviour { public RuntimeAnimatorController runtimeAnimatorController; }
+    public partial class Animator : Behaviour { public Transform avatarRoot => transform; public void Rebind(bool writeDefaultValues) {} public RuntimeAnimatorController runtimeAnimatorController; }
     public class Cloth : Component { public bool enabled = true; }
     public class Collider : Component { public bool enabled = true; }
     public class LODGroup : Component { public bool enabled = true; }
@@ -58,15 +58,7 @@ namespace Anatawa12.AvatarOptimizer
     {
         public static T EnumAllOne<T>() where T : struct,Enum => (T)Enum.ToObject(typeof(T),-1);
     }
-    internal static partial class Utils
-    {
-        public static void Assert(bool condition,string explanation = null)
-        {
-            if (!condition) throw new InvalidOperationException(explanation ?? "AAO assertion failed");
-        }
-        public static bool ScaledEvenly(Vector3 v) => Math.Abs(v.x-v.y)<1e-6f && Math.Abs(v.x-v.z)<1e-6f;
-    }
-    internal enum TracingArea { TraceAndOptimizeDecision }
+    internal enum TracingArea { BuildObjectMapping, TraceAndOptimizeDecision }
     internal static class Tracing
     {
         [System.Diagnostics.Conditional("MOFURUN_TRACE")]

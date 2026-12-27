@@ -23,6 +23,9 @@ internal static class ScriptCatalog
         typeof(ModularAvatarPlatformFilter), typeof(ModularAvatarMoveTo), typeof(ModularAvatarRemoveVertexColor),
         typeof(ModularAvatarPBBlocker), typeof(ModularAvatarRenameVRChatCollisionTags),
         typeof(ClearEndpointPosition),typeof(ReplaceEndBoneWithEndpointPosition),
+        typeof(FreezeBlendShape), typeof(RenameBlendShape), typeof(RemoveMeshByBlendShape),
+        typeof(RemoveMeshInBox), typeof(RemoveMeshByUVTile), typeof(RemoveMeshByMask),
+        typeof(MergeSkinnedMesh), typeof(MergeMaterial), typeof(MergeToonLitMaterial),
         typeof(MergeBone), typeof(MakeChildren), typeof(RemoveZeroSizedPolygon), typeof(TraceAndOptimize)
     ];
     private static readonly Type[] SDK =

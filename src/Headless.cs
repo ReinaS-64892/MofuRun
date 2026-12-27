@@ -20,7 +20,7 @@ namespace UnityEditor
 namespace UnityEngine
 {
 
-    public partial class Texture2D : Object { }
+    public partial class Texture2D : Texture { }
     public class SerializeField : Attribute { }
     public class ExecuteInEditMode : Attribute { }
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
@@ -148,12 +148,9 @@ namespace nadena.dev.modular_avatar.core
 }
 namespace Anatawa12.AvatarOptimizer
 {
-    internal static class DestroyTracker
-    {
-        internal static void DestroyImmediate(UnityEngine.Object component) => UnityEngine.Object.DestroyImmediate(component);
-    }
     internal static class BuildLog
     {
+        internal static void LogErrorWithAutoFix(string message,Action fix,params object[] args) => LogError(message,args);
         internal static void LogError(string message, params object[] args) =>
             throw new InvalidOperationException(message + " " + string.Join(", ",args));
         internal static void LogInfo(string message, params object[] args) => Debug.Log(message + " " + string.Join(", ",args));

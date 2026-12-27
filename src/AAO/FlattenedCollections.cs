@@ -30,6 +30,7 @@ namespace Anatawa12.AvatarOptimizer.PrefabSafeSet
             return Values.Count != count;
         }
         public void Clear() => Values.Clear();
+        public void SetValueNonPrefab(IEnumerable<T> items) { Values.Clear(); Values.UnionWith(items); }
         public void RemoveIf(Func<T, bool> predicate) => Values.RemoveWhere(predicate.Invoke);
         internal readonly HashSet<T> Values = new();
     }

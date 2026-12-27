@@ -1,0 +1,126 @@
+using System;
+using System.Linq;
+using System.Numerics;
+using Unilacrum;
+using static Unilacrum.ComponentValue;
+
+static class MeshTests
+{
+    const string Trace="8ad67726f6714ccbbb27913837ce7b15";
+    const string Freeze="0556b75ec8ef4868ab20ce8404c1edae";
+    const string Merge="d95379eb5690423ebd102a3902be341b";
+    const string Mask="92c51c31bb4e473d896f4f0e824d35b2";
+    const string MaskId="f00dcafeab17f00dcafeab17f00dcafe";
+    const string Rename="71ba6c5e4332471bb8048f7890eaab73";
+    const string ByShape="61169fc9b8aa6df4291a9fe95d961ec2";
+    const string ByTile="9c28afa2e4d445a5b6c8beffa8daa0e2";
+    const string Box="a9fd0617dd174314b0a375fb2188510c";
+
+    static SceneNode Model(bool split=false)
+    {
+        var scene=new SceneDocument();
+        scene.AddMaterial("base",Vector3.One);
+        scene.AddMesh("two",
+            [new(0,0,0),new(1,0,0),new(0,1,0),new(2,0,0),new(3,0,0),new(2,1,0)],
+            [0,1,2,3,4,5],null,null,null,
+            [new(.1f,.1f),new(.2f,.2f),new(.1f,.2f),new(1.7f,.2f),new(1.7f,.1f),new(1.8f,.2f)],
+            split ? [3,3]:[6],null);
+        return scene.CreateGameObject("Avatar");
+    }
+    static SceneNode Skin(SceneNode root,string name,params SceneBlendFrame[] frames)
+    {
+        var skin=root.CreateChild(name);
+        skin.MeshId="two";
+        skin.SetMaterials(Enumerable.Repeat("base",root.Scene.Meshes["two"].SubMeshIndexCounts.Count));
+        skin.SetDeformation([new(root.Id,Matrix4x4.Identity)], Enumerable.Range(0,6).Select(i=>new SceneInfluence(i,0,1)),frames,root.Id);
+        return skin;
+    }
+    static SceneBlendFrame Frame(string name,float delta,float weight=0,float frame=100) =>
+        new(name,frame,Enumerable.Range(0,6).Select(i=>i<3 ? Vector3.UnitZ*delta : Vector3.Zero),weight:weight);
+    static ComponentValue Set(params ComponentValue[] items) => Mapping(("mainSet",Sequence(items)));
+    internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
+    {
+        foreach(bool auto in new[]{true,false})
+        {
+            var root=Model();
+            var face=Skin(root,"Face",Frame("A",1,75,50),Frame("A",3,75),Frame("Blink",1));
+            root.Scene.AddAnimation(new SceneAnimation("blink",0,1,1,[],[new(face.Id,"Blink",[0,100])]));
+            if(auto) root.AddMonoBehaviour(Trace);
+            else face.AddMonoBehaviour(Freeze,("shapeKeysSet",Set(Text("A"))));
+            var result=run(root.Scene,true);
+            var output=result.Roots.Single().Find("Face");
+            check(output.Deformation.Frames.Single().Name=="Blink" && result.Animations.Single().BlendShapes.Single().ShapeName=="Blink",
+                "keep animated shape");
+            var mesh=result.Meshes[output.MeshId];
+            check(Math.Abs(mesh.Vertices[0].Z-2)<1e-5 && mesh.Vertices[4].Z==0,"freeze multi-frame shape");
+        }
+        foreach (var op in new[]{ByTile,ByShape,Box,Mask})
+        {
+            var root=Model();
+            var skin=Skin(root,"Jacket",Frame("Cut",1));
+            switch(op)
+            {
+                case ByShape: skin.AddMonoBehaviour(op,("shapeKeysSet",Set(Text("Cut"))));break;
+                case ByTile: skin.AddMonoBehaviour(op,("materials",Sequence(Mapping(("removeTile0",Text("1"))))));break;
+                case Box:
+                    skin.AddMonoBehaviour(op,("boxes",Sequence(Mapping(
+                        ("size",Mapping(("x",Text("3")),("y",Text("3")),("z",Text("3")))),
+                        ("rotation",Mapping(("w",Text("1"))))))));
+                    break;
+                case Mask:
+                    root.Scene.AddTexture(MaskId,"mask",2,1,[255,255,255,255,0,0,0,255]);
+                    skin.AddMonoBehaviour(op,("materials",Sequence(Mapping(("enabled",Text("1")),("mode",Text("1")),("mask",Reference(2800000,MaskId,3))))));
+                    break;
+            }
+            var result=run(root.Scene,true);
+            var node=result.Roots.Single().Find("Jacket");
+            var mesh=result.Meshes[node.MeshId];
+            check(mesh.Vertices.Count==3 && mesh.Triangles.Count==3 && mesh.Vertices.Min(p=>p.X)==2 &&
+                node.Deformation.Influences.Count==3,"remove mesh "+op);
+        }
+        {
+            var root=Model(true);
+            Skin(root,"Face");
+            root.AddMonoBehaviour(Trace);
+            var result=run(root.Scene,true);
+            var face=result.Roots.Single().Find("Face");
+            check(face.MaterialIds.Count==1 && result.Meshes[face.MeshId].SubMeshIndexCounts.Single()==6,"merge material slots");
+        }
+        {
+            var root=Model(true);
+            var skin=Skin(root,"Clothes");
+            int i=0;
+            foreach(var key in new[]{"red","blue"})
+            {
+                root.Scene.AddTexture(key,key,1,1,i++==0 ? [255,0,0,255] : [0,0,255,255]);
+                root.Scene.AddMaterial(key,Vector3.One,[new SceneTextureBinding(key,"DiffuseColor","","",Matrix3x2.Identity,embedded:true)]);
+            }
+            skin.SetMaterials(["red","blue"]);
+            ComponentValue Half(int index,string x) => Mapping(("materialIndex",Text(index.ToString())),
+                ("targetRect",Mapping(("x",Text(x)),("y",Text("0")),("width",Text("0.5")),("height",Text("1")))));
+            var atlas=Mapping(("source",Sequence(Half(0,"0"),Half(1,"0.5"))),
+                ("textureSize",Mapping(("x",Text("4")),("y",Text("2")))));
+            skin.AddMonoBehaviour("885785ecaa724d6d8bb45dd0d62241f7",("merges",Sequence(atlas)));
+            var result=run(root.Scene,true);
+            var clothes=result.Roots.Single().Find("Clothes");
+            var texture=result.Textures[result.Materials[clothes.MaterialIds.Single()].Textures.Single().Id];
+            check(texture.Width==4 && texture.Height==2 && texture.Rgba32[0]==255 && texture.Rgba32[14]==255 &&
+                result.Meshes[clothes.MeshId].SubMeshIndexCounts.Single()==6,"texture atlas");
+        }
+        foreach (bool auto in new[]{true,false})
+        {
+            var root=Model();
+            var a=Skin(root,"A");
+            var b=Skin(root,"B");
+            if(auto) root.AddMonoBehaviour(Trace);
+            else
+            {
+                var refs=new[]{a,b}.Select(n=>n.AddComponent(137,"SkinnedMeshRenderer").Reference).ToArray();
+                root.CreateChild("Merged").AddMonoBehaviour(Merge,("renderersSet",Set(refs)));
+            }
+            var result=run(root.Scene,true);
+            var node=result.Nodes.Single(n=>n.MeshId!="");
+            check(result.Meshes[node.MeshId].Triangles.Count==12 && node.Deformation.Influences.Count==12,"merge skinned meshes");
+        }
+    }
+}

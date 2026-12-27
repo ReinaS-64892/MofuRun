@@ -17,7 +17,7 @@ namespace UnityEngine.Rendering
 }
 namespace UnityEngine
 {
-    public static class SystemInfo
+    public static partial class SystemInfo
     {
         public static GraphicsDeviceType graphicsDeviceType => GraphicsDeviceType.Managed;
     }
@@ -44,6 +44,7 @@ namespace UnityEngine
     }
     public record struct Color(float r,float g,float b,float a=1)
     {
+        public static Color clear => default;
         public static Color white => new(1,1,1,1);
         public static implicit operator Color(Vector4 v) => new(v.x,v.y,v.z,v.w);
         public static implicit operator Vector4(Color c) => new(c.r,c.g,c.b,c.a);

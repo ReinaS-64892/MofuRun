@@ -32,6 +32,9 @@ internal sealed partial class SceneBinding
     internal SceneBinding(SceneDocument scene)
     {
         Scene = scene;
+        // Capture the ID set before any build pass removes objects. Never recycle
+        // an input reference for a generated object during the same build.
+        _ = scene.AllocateId();
         if (scene.PrefabInstances.Count != 0 || scene.Roots.Count() != 1)
             throw new InvalidDataException("Expected one flattened avatar root");
         foreach (var node in scene.Nodes)
@@ -59,7 +62,10 @@ internal sealed partial class SceneBinding
                 try
                 {
                     var type = ScriptCatalog.Resolve(source,schemas.GetValueOrDefault(source));
-                    var component = obj.AddComponent(type);
+                    if(type==typeof(MergeSkinnedMesh) && !obj.GetComponent<Renderer>()) obj.AddComponent<SkinnedMeshRenderer>();
+                    Component component = source.ClassId==137
+                        ? obj.GetComponent<SkinnedMeshRenderer>() ?? obj.AddComponent<SkinnedMeshRenderer>()
+                        : obj.AddComponent(type);
                     Local.Add(source.FileId,component);
                     component.Source = source;
                 }
@@ -79,12 +85,18 @@ internal sealed partial class SceneBinding
     internal readonly Dictionary<(Type,string,string),Object> Assets = new();
     private void Bind(Component component,ComponentValue fields)
     {
+        if(component is Renderer renderer)
+        {
+            renderer.enabled=Flag(fields,"m_Enabled",renderer.enabled);
+            if(Field(fields,"m_ProbeAnchor") is {} anchor) renderer.probeAnchor=(Transform)Read(typeof(Transform),anchor);
+            return;
+        }
         if (component is Behaviour behaviour) behaviour.enabled = Flag(fields,"m_Enabled",true);
         if (component is TraceAndOptimize && (component.gameObject != Root || Root.GetComponents<TraceAndOptimize>().Length != 1))
             throw new InvalidDataException("Trace and Optimize must appear once on the avatar root");
         if (component is MergeBone && component.gameObject == Root)
             throw new InvalidDataException("Cannot merge avatar root");
-        if (component is RemoveZeroSizedPolygon && !component.GetComponent<SkinnedMeshRenderer>())
+        if (component is RemoveZeroSizedPolygon or EditSkinnedMeshComponent && !component.GetComponent<SkinnedMeshRenderer>())
             throw new InvalidDataException("Expected skinned mesh");
         if (component is MakeChildren && Field(fields,"children") == null)
             throw new InvalidDataException("Missing children set");

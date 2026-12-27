@@ -1,0 +1,65 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEditor;
+
+namespace UnityEngine
+{
+    public partial class AnimationClip
+    {
+        internal readonly Dictionary<EditorCurveBinding,AnimationCurve> curves=new();
+    }
+    public partial class AnimationCurve
+    {
+        public AnimationCurve(params Keyframe[] frames) => keys=frames;
+        public int length => keys.Length;
+        public Keyframe this[int index] => keys[index];
+
+        public float Evaluate(float time)
+        {
+            if(length==0) return 0;
+            if(time<=keys[0].time) return keys[0].value;
+            int i=Array.FindIndex(keys,k=>k.time>time);
+            if(i<0) return keys[^1].value;
+            var a=keys[i-1];
+            var b=keys[i];
+            if(!float.IsFinite(a.outTangent) || !float.IsFinite(b.inTangent)) return a.value;
+            float dt=b.time-a.time;
+            float pos=(time-a.time)/dt;
+            float right=(a.weightedMode&WeightedMode.Out)!=0 ? a.outWeight : 1f/3;
+            float left=(b.weightedMode&WeightedMode.In)!=0 ? b.inWeight : 1f/3;
+            static float Bezier(float a,float b,float c,float d,float t)
+            {
+                float s=1-t;
+                return s*s*s*a+3*s*s*t*b+3*s*t*t*c+t*t*t*d;
+            }
+            float t=pos;
+            if(right!=1f/3 || left!=1f/3)
+            {
+                float lo=0,hi=1;
+                for(int step=0;step<24;step++)
+                {
+                    t=(lo+hi)*.5f;
+                    if(Bezier(0,right,1-left,1,t)<pos) lo=t; else hi=t;
+                }
+            }
+            return Bezier(a.value,a.value+dt*right*a.outTangent,b.value-dt*left*b.inTangent,b.value,t);
+        }
+    }
+}
+namespace UnityEditor
+{
+    public static partial class AnimationUtility
+    {
+        public static AnimationCurve GetEditorCurve(AnimationClip clip,EditorCurveBinding binding) =>
+            clip.curves.TryGetValue(binding,out var curve) ? new AnimationCurve((Keyframe[])curve.keys.Clone()) : null;
+        // Keys are held as independent numerical tangents throughout the build.
+        public enum TangentMode {Free}
+        public static void SetKeyBroken(AnimationCurve curve,int index,bool broken)
+        {
+            if(!broken) throw new NotSupportedException("Linked tangents");
+        }
+        public static void SetKeyLeftTangentMode(AnimationCurve curve,int index,TangentMode mode) {}
+        public static void SetKeyRightTangentMode(AnimationCurve curve,int index,TangentMode mode) {}
+    }
+}

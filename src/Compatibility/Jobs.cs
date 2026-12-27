@@ -34,6 +34,7 @@ namespace Unity.Jobs
     public readonly struct JobHandle
     {
         public void Complete() {}
+        public static JobHandle CombineDependencies(JobHandle first,JobHandle second) => default;
         public static JobHandle CombineDependencies(Unity.Collections.NativeArray<JobHandle> jobs) => default;
     }
     public static class Scheduler
@@ -56,36 +57,5 @@ namespace UnityEngine.Profiling
     {
         public static void BeginSample(string name) {}
         public static void EndSample() {}
-    }
-}
-namespace Anatawa12.AvatarOptimizer
-{
-    internal static partial class Utils
-    {
-        public static void DisposeAll<T>(IEnumerable<T> resources) where T:IDisposable
-        {
-            foreach (var item in resources) item.Dispose();
-        }
-        public static T DistinctSingleOrDefaultIfNoneOrMultiple<T>(this IEnumerable<T> items,IEqualityComparer<T> comparer=null)
-        {
-            using var it = items.Distinct(comparer).GetEnumerator();
-            if (!it.MoveNext()) return default;
-            var value = it.Current;
-            return it.MoveNext() ? default : value;
-        }
-        public static void FlattenMapping<T>(this Dictionary<T,T> map)
-        {
-            foreach (var key in map.Keys.ToArray())
-            {
-                var item = map[key];
-                int remaining = map.Count;
-                while (map.TryGetValue(item,out var next))
-                {
-                    if (--remaining == 0) throw new InvalidOperationException("Cycle in object mapping");
-                    item = next;
-                }
-                map[key] = item;
-            }
-        }
     }
 }

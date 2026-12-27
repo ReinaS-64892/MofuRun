@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using UnityEngine;
+using Unilacrum;
+using N = System.Numerics;
+
+namespace MofuRun;
+
+internal sealed partial class SceneBinding
+{
+    readonly Dictionary<string,Texture2D> textures=new();
+    readonly Dictionary<Texture,string> outputTextures=new();
+
+    Texture2D TextureAsset(string id)
+    {
+        if (textures.TryGetValue(id,out var tex)) return tex;
+        var input=Scene.Textures[id];
+        tex=new Texture2D(input.Width,input.Height) {
+            name=input.Name,Id=id,wrapModeU=(TextureWrapMode)input.WrapU,wrapModeV=(TextureWrapMode)input.WrapV,
+            filterMode=(FilterMode)input.Filter
+        };
+        input.Rgba32[..checked(input.Width*input.Height*4)].CopyTo(MemoryMarshal.AsBytes(tex.pixels.AsSpan()));
+        return textures[id]=tex;
+    }
+
+    UnityEngine.Object ResolveRenderingAsset(Type type,ResourceReference reference)
+    {
+        if(reference.IsNull) return null;
+        string guid=reference.Guid;
+        if(type==typeof(Material))
+        {
+            var external=Scene.Materials.Values.FirstOrDefault(m=>m.External?.Guid==guid && m.External?.FileId==reference.FileId);
+            if(external!=null) return Materials[external.Id];
+        }
+        foreach(var id in new[]{guid+":"+reference.FileId,guid+"-"+reference.FileId,guid})
+        {
+            if(type==typeof(Material) && Materials.TryGetValue(id,out var material)) return material;
+            if(type.IsAssignableFrom(typeof(Texture2D)) && Scene.Textures.ContainsKey(id)) return TextureAsset(id);
+        }
+        throw new InvalidDataException($"Missing {type.Name} resource {guid}:{reference.FileId}");
+    }
+
+    static string TextureKey(string property) => property switch
+    {
+        "Diffuse" or "DiffuseColor" or "BaseColor" or "Albedo" or "MainTex" => "_MainTex",
+        "NormalMap" or "Bump" => "_BumpMap",
+        "Emission" or "EmissiveColor" => "_EmissionMap",
+        _ => property
+    };
+
+    void BindMaterials()
+    {
+        // The stock AAO shader providers register from editor initialization hooks.
+        System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(
+            typeof(Anatawa12.AvatarOptimizer.APIInternal.StandardShaderInformation).TypeHandle);
+        foreach (var (id,input) in Scene.Materials)
+        {
+            var mat=Materials[id]=new Material { Id=id,name=id };
+            if(input.External!=null)
+            {
+                mat.shader=Shader.Find("External");
+                continue;
+            }
+            mat.SetVector("_Color",new(input.BaseColor.X,input.BaseColor.Y,input.BaseColor.Z,input.Opacity));
+            if(input.Smoothness is {} smoothness) mat.SetFloat("_Glossiness",smoothness);
+            if(input.NormalScale is {} scale) mat.SetFloat("_BumpScale",scale);
+            if(input.EmissionColor is {} emission) mat.SetVector("_EmissionColor",emission);
+            foreach(var binding in input.Textures)
+            {
+                if(!Scene.Textures.ContainsKey(binding.Id)) continue;
+                var key=TextureKey(binding.Property);
+                mat.SetTexture(key,TextureAsset(binding.Id));
+                var uv=binding.MaterialUVTransform;
+                mat.SetVector(key+"_ST",new(uv.M11,uv.M22,uv.M31,uv.M32));
+            }
+        }
+    }
+
+    string ExportTexture(Texture texture)
+    {
+        if(texture.Id!=null) return texture.Id;
+        if(outputTextures.TryGetValue(texture,out var existing)) return existing;
+        string id;
+        int next=1;
+        do id="texture-mofu-"+next++; while(Scene.Textures.ContainsKey(id));
+        Scene.AddTexture(id,texture.name,texture.width,texture.height,MemoryMarshal.AsBytes(texture.pixels.AsSpan()),
+            wrapU:(TextureWrap)texture.wrapModeU,wrapV:(TextureWrap)texture.wrapModeV,filter:(TextureFilter)texture.filterMode);
+        return outputTextures[texture]=id;
+    }
+
+    string ExportMaterial(Material material)
+    {
+        if(!material) throw new InvalidDataException("Missing renderer material");
+        if(material.Id!=null) return material.Id;
+        string id;
+        int next=1;
+        do id="material-mofu-"+next++; while(Scene.Materials.ContainsKey(id));
+        var bindings=new List<SceneTextureBinding>();
+        foreach(var key in new[]{"_MainTex","_BumpMap","_EmissionMap","_MetallicGlossMap","_OcclusionMap"})
+        {
+            if(material.GetTexture(key) is not {} texture) continue;
+            var property=key switch {"_MainTex"=>"DiffuseColor","_BumpMap"=>"NormalMap","_EmissionMap"=>"EmissiveColor",_=>key};
+            var st=material.HasVector(key+"_ST") ? material.GetVector(key+"_ST") : new Vector4(1,1);
+            bindings.Add(new SceneTextureBinding(ExportTexture(texture),property,"","",new N.Matrix3x2(st.x,0,0,st.y,st.z,st.w),
+                texture.wrapModeU==TextureWrapMode.Clamp,texture.wrapModeV==TextureWrapMode.Clamp,true));
+        }
+        var color=material.HasColor("_Color")?material.GetColor("_Color"):Color.white;
+        Scene.AddStandardMaterial(id,new(color.r,color.g,color.b),material.GetFloat("_Glossiness"),false,
+            bindings,color.a,material.HasColor("_EmissionColor")?(N.Vector4)material.GetVector("_EmissionColor"):null,
+            normalScale:bindings.Any(t=>t.IsNormalMap) ? material.GetFloat("_BumpScale") : null);
+        return material.Id=id;
+    }
+}

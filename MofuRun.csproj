@@ -38,6 +38,17 @@
     <Compile Include="$(AA)/Editor/Processors/TraceAndOptimize/FindUnusedObjectsProcessor.cs;$(AA)/Editor/Processors/TraceAndOptimize/OptimizePhysBone.cs" />
     <Compile Include="$(AA)/Editor/Processors/ClearEndpointPositionProcessor.cs;$(AA)/Editor/Processors/ReplaceEndBoneWithEndpointPositionProcessor.cs" />
     <Compile Include="$(AA)/Internal/MeshInfo2/*.cs;$(AA)/Internal/Utils/ReferenceCount.cs;$(AA)/Internal/Utils/Matrix3x3.cs;$(AA)/Internal/Utils/Matrix4x4.cs" />
+    <Compile Include="$(AA)/Internal/Utils/Utils.cs;$(AA)/Internal/Utils/Utils.BoundsCornersEnumerable.cs;$(AA)/Internal/Utils/Utils.CastDic.cs;$(AA)/Internal/Utils/Utils.Float.cs;$(AA)/Internal/Utils/Utils.TemporaryActivateInHierarchy.cs" />
+    <Compile Include="$(AA)/Editor/APIInternal/ShaderInformation.Builtin.cs;$(AA)/Editor/APIInternal/ShaderInformation.VRC*.cs;$(AA)/Editor/APIInternal/VRCFallbackShaderInformations.cs;$(AA)/Editor/Utils/Assets.cs;$(AA)/Internal/Utils/Utils.StreamingMipMapSettings.cs" />
+    <Compile Include="$(AA)/Editor/ShaderKnowledge.cs;$(AA)/Editor/Processors/ShaderMaterialInformation.cs;$(AA)/API-Editor/ShaderInformation.cs" />
+    <Compile Include="$(AA)/Internal/Utils/EqualsHashSet.cs;$(AA)/Internal/Utils/Utils.DisposableList.cs;$(AA)/Internal/Utils/Utils.GetHashCode2.cs;$(AA)/Editor/Utils/ComponentOrGameObject.cs" />
+    <Compile Include="$(AA)/Internal/Utils/UnityObjectIDHelper.cs;$(AA)/Internal/Utils/DestroyTracker.cs;$(AA)/Editor/ContextExtensions.cs;$(AA)/Editor/Processors/AnimatorAvatarRoot.cs" />
+    <Compile Include="$(AA)/Editor/AnimatorParserV2/PropModNode.cs;$(AA)/Editor/AnimatorParserV2/AnimatorControllerPropModNode.cs;$(AA)/Editor/AnimatorParserV2/NodeContainer.cs;$(AA)/Editor/Utils/AnimationLocation.cs" />
+    <Compile Include="$(AA)/Editor/ObjectMapping/ObjectMapping.cs;$(AA)/Editor/ObjectMapping/ObjectMappingBuilder.cs;$(AA)/Editor/ObjectMapping/AnimationObjectMapper.cs;$(AA)/Editor/ObjectMapping/PropertyInfo.cs" />
+    <Compile Include="$(AA)/Editor/InternalComponents.cs;$(AA)/Editor/Processors/OriginalState.cs;$(AA)/Editor/Processors/EditSkinnedMeshComponentProcessor.cs;$(AA)/Editor/EditSkinnedMeshComponentUtil.cs" />
+    <Compile Include="$(AA)/Editor/Processors/SkinnedMeshes/*.cs" />
+    <Compile Include="$(AA)/Editor/Processors/TraceAndOptimize/AutoFreezeBlendShape.cs;$(AA)/Editor/Processors/TraceAndOptimize/AddRemoveEmptySubMesh.cs;$(AA)/Editor/Processors/TraceAndOptimize/OptimizationWarnings.cs;$(AA)/Editor/Processors/TraceAndOptimize/RemoveSubMeshesWithoutMaterial.cs" />
+    <Compile Include="$(AA)/Editor/Processors/TraceAndOptimize/MergeMaterialSlots.cs;$(AA)/Editor/Processors/TraceAndOptimize/AutoMergeSkinnedMesh.cs" />
     <Compile Include="$(AA)/Editor/Processors/MergeBoneProcessor.cs" />
     <Compile Include="$(AA)/Editor/Processors/RemoveZeroSizedPolygonProcessor.cs" />
     <Compile Include="$(AA)/Editor/Processors/MakeChildrenProcessor.cs" />

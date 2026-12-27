@@ -1,0 +1,166 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object=UnityEngine.Object;
+
+namespace Unity.Collections.LowLevel.Unsafe
+{
+    public class NativeDisableContainerSafetyRestrictionAttribute : Attribute {}
+}
+namespace UnityEngine.Rendering
+{
+    public enum ShadowCastingMode { Off, On, TwoSided, ShadowsOnly }
+    public enum LightProbeUsage { Off, BlendProbes, UseProxyVolume, CustomProvided }
+    public enum ReflectionProbeUsage { Off, BlendProbes, BlendProbesAndSkybox, Simple }
+}
+namespace UnityEngine.Assertions
+{
+    public static class Assert
+    {
+        public static void IsTrue(bool condition,string message=null)
+        {
+            if(!condition) throw new InvalidOperationException(message ?? "Assertion failed");
+        }
+    }
+}
+namespace UnityEngine
+{
+    public enum SkinQuality {Auto, Bone1=1,Bone2=2,Bone4=4}
+    public partial class Renderer
+    {
+        public ShadowCastingMode shadowCastingMode=ShadowCastingMode.On;
+        public LightProbeUsage lightProbeUsage;
+        public ReflectionProbeUsage reflectionProbeUsage;
+        public bool receiveShadows=true, allowOcclusionWhenDynamic=true;
+        public GameObject lightProbeProxyVolumeOverride;
+        public Transform probeAnchor;
+    }
+    public partial class SkinnedMeshRenderer
+    {
+        public bool skinnedMotionVectors=true;
+        public SkinQuality quality;
+    }
+    public partial class GameObject
+    {
+        public int layer {get => Node.Layer;set => Node.Layer=value;}
+    }
+    public partial class Transform
+    {
+        public int GetSiblingIndex() => parent ? parent.gameObject.Children.IndexOf(gameObject) : 0;
+    }
+    public enum FindObjectsSortMode { None, InstanceID }
+    public static class Resources
+    {
+        public static T[] FindObjectsOfTypeAll<T>() where T:Object =>
+            MofuRun.SceneBinding.Current.Objects.Values.Where(o=>o)
+            .SelectMany(o=>o.Components.Cast<Object>().Append(o)).OfType<T>().ToArray();
+    }
+    public partial class Object
+    {
+        private static int nextId;
+        private readonly int id = System.Threading.Interlocked.Increment(ref nextId);
+        public int GetInstanceID() => id;
+        public static T[] FindObjectsByType<T>(FindObjectsSortMode sort) where T:Object => Resources.FindObjectsOfTypeAll<T>();
+    }
+    public class Animation : Behaviour {}
+    public class BoxCollider : Collider {}
+    public enum WeightedMode { None, In, Out, Both }
+    public record struct Keyframe(float time,float value,float inTangent=0,float outTangent=0,float inWeight=1f/3,float outWeight=1f/3)
+    {
+        public int tangentMode;
+        public WeightedMode weightedMode;
+    }
+    public partial class AnimationCurve
+    {
+        public Keyframe[] keys=[];
+    }
+}
+namespace UnityEditor
+{
+    public class InitializeOnLoadAttribute : Attribute {}
+    public static partial class EditorUtility
+    {
+        public static Object InstanceIDToObject(int id) => Resources.FindObjectsOfTypeAll<Object>().FirstOrDefault(o=>o.GetInstanceID()==id);
+        public static bool IsPersistent(Object obj) => false;
+    }
+    public partial class SerializedProperty
+    {
+        public int objectReferenceInstanceIDValue => objectReferenceValue?.GetInstanceID() ?? 0;
+    }
+    public record struct EditorCurveBinding(string path,Type type,string propertyName);
+    public struct ObjectReferenceKeyframe {public float time; public Object value;}
+    namespace Animations
+    {
+        public partial class AnimatorState : Object {}
+        public enum AnimatorLayerBlendingMode { Override, Additive }
+        public enum BlendTreeType {Simple1D,SimpleDirectional2D,FreeformDirectional2D,FreeformCartesian2D,Direct}
+    }
+}
+namespace Unilacrum
+{
+    public sealed partial class SceneDocument { public bool IsValid() => true; }
+}
+namespace nadena.dev.ndmf
+{
+    public record ObjectReference(Object Object);
+    public static partial class ObjectRegistry
+    {
+        public static ObjectReference GetReference(Object value) => new(value);
+    }
+    public interface IErrorContext { IEnumerable<ObjectReference> ContextReferences {get;} }
+}
+namespace VRC.SDK3.Avatars.Components { public class VRCStation : Behaviour {} }
+namespace Unity.Collections.LowLevel.Unsafe
+{
+    public static class UnsafeUtility { public static int SizeOf<T>() => System.Runtime.CompilerServices.Unsafe.SizeOf<T>(); }
+}
+namespace UnityEngine
+{
+    public class GUIStyle {public static readonly GUIStyle none = new();}
+    public static class GUILayoutUtility
+    {
+        public static Rect GetRect(float minWidth,float maxWidth,float minHeight,float maxHeight,GUIStyle style) => throw new NotSupportedException("Inspector UI");
+    }
+    public partial class Component
+    {
+        public Component GetComponent(Type type) => GetComponents(type).FirstOrDefault();
+    }
+    public static partial class Mathf
+    {
+        public static int FloorToInt(float x) => (int)MathF.Floor(x);
+        public static int Max(int x,int y) => Math.Max(x,y);
+    }
+    public partial record struct Vector3
+    {
+        public static Vector3 negativeInfinity => new(float.NegativeInfinity,float.NegativeInfinity,float.NegativeInfinity);
+    }
+    public partial class AnimationClip
+    {
+        internal readonly Dictionary<UnityEditor.EditorCurveBinding,UnityEditor.ObjectReferenceKeyframe[]> objectCurves = new();
+    }
+}
+namespace UnityEditor
+{
+    public static class EditorGUIUtility {public static float fieldWidth => 0;}
+    public static class EditorGUI { public static void DrawRect(Rect bounds,Color color) => throw new NotSupportedException("Inspector UI"); }
+    public static class ArrayUtility
+    {
+        public static void Add<T>(ref T[] items, T item)
+        {
+            Array.Resize(ref items,items.Length+1);
+            items[^1]=item;
+        }
+    }
+    public static partial class AnimationUtility
+    {
+        public static ObjectReferenceKeyframe[] GetObjectReferenceCurve(AnimationClip clip,EditorCurveBinding binding) => clip.objectCurves.GetValueOrDefault(binding);
+    }
+    public class AssetImporter : Object
+    {
+        public static AssetImporter GetAtPath(string path) => null;
+        public void SaveAndReimport() => throw new NotSupportedException("Asset import");
+    }
+    public class TextureImporter : AssetImporter { public bool isReadable; }
+}

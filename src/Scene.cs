@@ -51,6 +51,19 @@ namespace UnityEngine
             }
             else if (obj is Component component)
             {
+                if (component is Renderer renderer)
+                {
+                    var node = renderer.gameObject.Node;
+                    if(node.MeshCollider || node.RetainedMeshFilterId!="")
+                        throw new InvalidOperationException($"Cannot remove renderer sharing mesh data on {node.Name}");
+                    node.MeshId="";
+                    node.MaterialId="";
+                    node.RendererEnabled=true;
+                    node.SetDeformation([],[],[]);
+                    node.Data.ComponentOrder.Remove(node.Data.MeshFilterFileId);
+                    node.Data.ComponentOrder.Remove(node.Data.MeshRendererFileId);
+                    node.Data.MeshFilterFileId=node.Data.MeshRendererFileId=0;
+                }
                 if (component.Source != null) component.gameObject.Node.Remove(component.Source);
                 component.gameObject.Components.Remove(component);
             }
