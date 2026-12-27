@@ -15,6 +15,7 @@ internal sealed class SerializedAsset
     internal ComponentValue Fields {get;}
     internal ReadOnlyMemory<byte> ShapeVertices {get;private set;}
     internal byte[]? Indices {get;private set;}
+    internal byte[]? ImageData {get;private set;}
     internal byte[]? VertexBuffer {get;private set;}
 
     // Embedded type trees describe the wire layout. They do not select
@@ -34,7 +35,11 @@ internal sealed class SerializedAsset
     }
     internal static SerializedAsset Read(Stream stream,long fileId,int classId)
     {
-        if(classId is not (43 or 90))throw new NotSupportedException("Serialized asset class "+classId);
+        string expected=classId switch
+        {
+            28=>"Texture2D",43=>"Mesh",90=>"Avatar",
+            _=>throw new NotSupportedException("Serialized asset class "+classId)
+        };
         Span<byte> header=stackalloc byte[48];
         stream.Position=0;
         stream.ReadExactly(header);
@@ -87,7 +92,7 @@ internal sealed class SerializedAsset
         if(location<0||!layouts.TryGetValue(type,out var layout))throw Error($"missing class {classId} subasset {fileId}");
         stream.Position=layout.Location;
         var root=ReadTree(reader,layout.Count,layout.Strings);
-        Check(root.Type==(classId==43?"Mesh":"Avatar"),"wrong object type");
+        Check(root.Type==expected,"wrong object type");
         stream.Position=location;
         return new SerializedAsset(root,reader.ReadBytes(size));
     }
@@ -155,7 +160,12 @@ internal sealed class SerializedAsset
         else if(field.Type=="TypelessData")
         {
             var data=Take(Count());
-            if(field.Name=="m_DataSize")
+            if(field.Name=="image data")
+            {
+                ImageData=data.ToArray();
+                Text("");
+            }
+            else if(field.Name=="m_DataSize")
             {
                 VertexBuffer=data.ToArray();
                 Text("");

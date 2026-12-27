@@ -160,9 +160,14 @@ internal sealed partial class SceneBinding
             string texture="";
             if(!link.IsNull)
             {
-                if(link.FileId!=2800000 || link.Guid==null || (!Scene.Textures.ContainsKey(link.Guid) &&
-                    (!resourceFiles.TryGetValue(link.Guid,out var image) || !ImagePath(image))))return;
-                texture=ReadTextureAsset(link.Guid);
+                if(link.Guid==null)return;
+                if(EmbeddedImage(link) is {} embedded)texture=embedded.Id;
+                else
+                {
+                    if(!resourceFiles.TryGetValue(link.Guid,out var image) ||
+                        !(image.EndsWith(".asset",StringComparison.OrdinalIgnoreCase)||ImagePath(image)&&link.FileId==2800000))return;
+                    texture=ReadTextureAsset(link.Guid,link.FileId);
+                }
             }
             slots.Add(Row("TextureSlot",S("property",name),Link("texture","Texture2D",texture),
                 Vector("m_Scale",Field(data,"m_Scale"),1),Vector("m_Offset",Field(data,"m_Offset"),0)));

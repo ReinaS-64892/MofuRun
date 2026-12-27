@@ -181,27 +181,7 @@ internal sealed partial class SceneBinding
     {
         int size=int.Parse(Field(info,"size")?.Scalar??"0",Invariant);
         if(size==0)return buffer??Convert.FromHexString(data["_typelessdata"].Scalar);
-        long offset=long.Parse(info["offset"].Scalar,Invariant);
-        var path=info["path"].Scalar.Replace('\\','/');
-        if(size<0 || offset<0 || assetRoot==null || Path.IsPathRooted(path))
-            throw new InvalidDataException("Invalid mesh stream location");
-        // Only sidecars indexed below --assets can supply vertices. An archive
-        // path denotes its extracted relative path, never a live archive.
-        string target;
-        if(path.StartsWith("archive:/",StringComparison.Ordinal))
-            target=Path.GetFullPath(path["archive:/".Length..],assetRoot);
-        else
-        {
-            target=Path.GetFullPath(path,Path.GetDirectoryName(Path.GetFullPath(file)));
-            if(!geometryStreams.Contains(target))target=Path.GetFullPath(path,assetRoot);
-        }
-        if(!geometryStreams.Contains(target))throw new InvalidDataException("Missing mesh stream "+path);
-        using var stream=File.OpenRead(target);
-        if(offset>stream.Length-size)throw new InvalidDataException("Truncated mesh stream "+path);
-        stream.Position=offset;
-        var bytes=new byte[size];
-        stream.ReadExactly(bytes);
-        return bytes;
+        return ReadAssetStream(file,info,size,"mesh");
     }
 
     void ReadVertexData(Mesh mesh,V data,string file,V info,byte[] buffer)

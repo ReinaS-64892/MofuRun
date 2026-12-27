@@ -1,4 +1,5 @@
 using System;
+using TextureFormat=UnityEngine.TextureFormat;
 using System.IO;
 using System.Numerics;
 using System.Linq;
@@ -62,6 +63,8 @@ internal static class SerializedAssetTests
 
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check,string directory)
     {
+        PixelFormats(check);
+        Textures(run,check,directory);
         string path=Path.Combine(directory,"geometry.asset");
         File.WriteAllText(path+".meta","guid: "+WeightTests.Guid+"\n");
         var fixture=new SceneDocument();
@@ -115,5 +118,109 @@ internal static class SerializedAssetTests
             WriteInt32BigEndian(bytes.AsSpan(20),4);
             Reject(bytes,4300000);
         }
+    }
+    static void Textures(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check,string directory)
+    {
+        const string guid="a007a007a007a007a007a007a007a007",mat="11113333222266663333444488887777";
+        string path=Path.Combine(directory,"texture.asset");
+        File.WriteAllText(path+".meta","guid: "+guid+"\n");
+        var fixture=new SceneDocument();
+        byte[] rgba=[5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,90,100,110,120];
+        var image=fixture.AddTexture("map","Tartan",2,2,rgba,2,true,TextureWrap.Clamp,TextureWrap.Mirror,TextureFilter.Trilinear,5,-.25f);
+        var mask=fixture.AddTexture("mask","Cut",1,2,[255,255,255,255,0,0,0,255]);
+        var write=typeof(PrefabBundleWriter).GetMethod("Texture",BindingFlags.NonPublic|BindingFlags.Static);
+        var file=Asset(true,(28,2800000,w=>write.Invoke(null,[w,mask,null])),(28,-7911244053,w=>write.Invoke(null,[w,image,null])));
+        File.WriteAllBytes(path,file);
+        var material=Path.Combine(directory,"dress.mat");
+        File.WriteAllText(material+".meta","guid: "+mat+"\n");
+        File.WriteAllText(material,$$"""
+            %YAML 1.1
+            %TAG !u! tag:unity3d.com,2011:
+            --- !u!21 &2100000
+            Material:
+              m_Shader: {fileID: 46, guid: 0000000000000000f000000000000000, type: 0}
+              m_SavedProperties:
+                m_TexEnvs:
+                - _MainTex:
+                    m_Texture: {fileID: -7911244053, guid: {{guid}}, type: 2}
+            """);
+        SceneDocument Model()
+        {
+            var scene=new SceneDocument();
+            var avatar=scene.CreateGameObject("Avatar");
+            var skin=avatar.CreateChild("Dress");
+            scene.AddMesh("mesh", [new(0,0,0),new(1,0,0),new(0,1,0),new(2,0,0),new(3,0,0),new(2,1,0)],
+                [0,1,2,3,4,5],null,null,null,
+                [new(.1f,.1f),new(.2f,.1f),new(.1f,.2f),new(.1f,.7f),new(.1f,.8f),new(.2f,.8f)],[6],null);
+            scene.AddExternalMaterial("dress",mat,2100000);
+            skin.MeshId="mesh";
+            skin.MaterialId="dress";
+            skin.SetDeformation([new(avatar.Id,Matrix4x4.Identity)],Enumerable.Range(0,6).Select(i=>new SceneInfluence(i,0,1)),[],avatar.Id);
+            skin.AddMonoBehaviour("92c51c31bb4e473d896f4f0e824d35b2",("materials",Sequence(Mapping(("enabled",Text("1")),
+                ("mode",Text("1")),("mask",Reference(2800000,guid,2))))));
+            return scene;
+        }
+        void VerifyBuild()
+        {
+            var result=run(Model(),true,["--assets",directory,"--trace-and-optimize"]);
+            foreach(var scene in new[]{result,run(result,true,[])})
+            {
+                var mesh=scene.Meshes[scene.Roots.Single().Find("Dress").MeshId];
+                check(mesh.Vertices.Count==3&&mesh.Vertices.Min(v=>v.X)==2,"AAO removes bottom half from serialized mask");
+                var map=scene.Textures[guid+":-7911244053"];
+                check(map.Rgba32.SequenceEqual(rgba)&&map.MipCount==2&&map.Linear&&map.MipBias==-.25f&&
+                    map.WrapV==TextureWrap.Mirror&&map.WrapU==TextureWrap.Clamp&&map.Filter==TextureFilter.Trilinear&&map.Aniso==5,
+                    "serialized texture mip levels and sampler on a second subasset");
+                check(!scene.Textures.ContainsKey(guid+":2800000"),"build-only texture discarded");
+            }
+        }
+        VerifyBuild();
+        File.WriteAllBytes(path+".resS",[1,2,3,..rgba]);
+        File.WriteAllText(path,$$"""
+            %YAML 1.1
+            %TAG !u! tag:unity3d.com,2011:
+            --- !u!28 &2800000
+            Texture2D:
+              m_Name: Cut
+              m_Width: 1
+              m_Height: 2
+              m_TextureFormat: 3
+              image data: 6
+              _typelessdata: ffffff000000
+            --- !u!28 &-7911244053
+            Texture2D:
+              m_Name: Tartan
+              m_Width: 2
+              m_Height: 2
+              m_ColorSpace: 0
+              m_TextureFormat: 4
+              m_MipCount: 2
+              m_TextureSettings: {m_WrapU: 1, m_WrapV: 2, m_FilterMode: 2, m_Aniso: 5, m_MipBias: -0.25}
+              image data: 0
+              _typelessdata:
+              m_StreamData: {offset: 3, size: 20, path: texture.asset.resS}
+            """);
+        VerifyBuild();
+        File.WriteAllBytes(path+".resS",rgba);
+        run(Model(),false,["--assets",directory]);
+    }
+    static void PixelFormats(Action<bool,string> check)
+    {
+        void Pixel(TextureFormat format,byte[] bytes,params byte[] rgba)=>
+            check(MofuRun.TexturePixels.Decode(1,1,1,format,bytes).SequenceEqual(rgba),"pixel format "+format);
+        Pixel(TextureFormat.RGB565,[0,248],255,0,0,255);
+        Pixel(TextureFormat.ARGB4444,[0x23,0x41],17,34,51,68);
+        Pixel(TextureFormat.RGBA4444,[0x34,0x12],17,34,51,68);
+        Pixel(TextureFormat.R16,[0,128],128,0,0,255);
+        Pixel(TextureFormat.RGBAHalf,[0,60,0,56,0,0,0,60],255,128,0,255);
+        Pixel(TextureFormat.BGRA32,[3,2,1,4],1,2,3,4);
+        Pixel(TextureFormat.ARGB32,[4,1,2,3],1,2,3,4);
+        Pixel(TextureFormat.Alpha8,[17],255,255,255,17);
+        Pixel(TextureFormat.DXT1,[0,248,0,0,0,0,0,0],255,0,0,255);
+        Pixel(TextureFormat.DXT5,[21,0,0,0,0,0,0,0,0,248,0,0,0,0,0,0],255,0,0,21);
+        Pixel(TextureFormat.BC4,[223,0,0,0,0,0,0,0],223,0,0,255);
+        Pixel(TextureFormat.BC5,[223,0,0,0,0,0,0,0,125,0,0,0,0,0,0,0],223,125,0,255);
+        var mips=MofuRun.TexturePixels.Decode(2,2,2,TextureFormat.DXT1,[0,248,0,0,0,0,0,0,31,0,0,0,0,0,0,0]);
+        check(mips.Length==20 && mips[0]==255&&mips[18]==255,"independent compressed mip blocks");
     }
 }

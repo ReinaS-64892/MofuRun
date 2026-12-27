@@ -28,11 +28,13 @@ dotnet run -c Release --no-build -- avatar.ulac optimized.ulac \
 
 メッシュの `.asset` では、通常の頂点ウェイト、ボーン番号だけを記録した重み 1 の頂点、`m_VariableBoneCountWeights.m_Data` を読み取ります。可変長の表がある場合は、1 頂点あたり最大 255 本のウェイトを MA と AAO に渡します。`m_StreamData` で参照する頂点バッファーは `--assets` 内の `.resS` または `.resource` ファイルから読み込みます。相対パスをメッシュのディレクトリ、次にアセットルートから解決します。`archive:/` で始まる場合は接頭辞を除いた相対パスに展開済みのファイルが必要です。
 
-Mesh と Avatar は YAML に加え、型情報を含むリトルエンディアンの [SerializedFile v22](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/SerializedFile.cs) を読み取ります。複数のオブジェクトがある場合は参照のファイル ID とクラス ID を照合します。[テスト](tests/SerializedAssetTests.cs) では Unilacrum が書き出したデータを使っています。型情報の省略されたファイルや AssetBundle 自体の入力には対応していません。
+Mesh、Avatar、Texture2D は YAML に加え、型情報を含むリトルエンディアンの [SerializedFile v22](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/SerializedFile.cs) を読み取ります。複数のオブジェクトがある場合は参照のファイル ID とクラス ID を照合します。[テスト](tests/SerializedAssetTests.cs) では Unilacrum が書き出したデータを使っています。型情報の省略されたファイルや AssetBundle 自体の入力には対応していません。
 
 圧縮メッシュは `m_CompressedMesh` から位置、法線、接線、頂点色、UV、ウェイト、インデックスを展開します。[AssetStudio のメッシュ処理](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/Mesh.cs) と [ビット列の形式](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/AnimationClip.cs) を参照し、合成データで検証しています。
 
 画像は PNG、JPEG、TGA、BMP と、[StbImageSharp](https://github.com/StbSharp/StbImageSharp) が読み取れる PSD の合成画像に対応します。PSD のレイヤーは展開しません。`.meta` にあるミップマップやフィルター、ストリーミングなどの設定を SceneTexture と `AvatarTexture.*` に格納します。画像はビルド中に RGBA32 として読み取ります。 ミップを生成するときは画素の重なり面積で重み付けし、[sRGB の色成分](https://www.w3.org/TR/css-color-4/#predefined-sRGB) を線形に変換してから平均します。
+
+Texture2D の `.asset` は画像の向き、ミップマップ、サンプラー設定を保持します。非圧縮の [TextureFormat](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/TextureFormat.html) のうち対応する形式は [TexturePixels.cs](src/Animation/TexturePixels.cs) を参照してください。DXT1、DXT5、BC4、BC5、BC7 は [BCnEncoder.Net](https://github.com/Nominom/BCnEncoder.NET) で展開します。出力は RGBA32 で、高精度画像の各成分は 0〜1 に制限し、8 ビットに変換します。Crunch、ASTC、ETC は未対応です。
 
 画像の [TextureImporter 設定](https://docs.unity3d.com/2022.3/Documentation/Manual/texture-type-default.html) から、2 のべき乗への変換、最大サイズ、アルファの生成、法線マップの緑チャンネル反転、[チャンネルの入れ替え](https://docs.unity3d.com/ja/2022.3/ScriptReference/TextureImporterSwizzle.html) を読み取ります。`--build-target` に対応する `Standalone`、`Android`、`iPhone` のサイズ上書きが有効な場合はその値を使います。拡大縮小は面積平均による近似で、端末用の圧縮データは生成しません。
 

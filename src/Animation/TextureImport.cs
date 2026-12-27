@@ -15,10 +15,12 @@ internal sealed partial class SceneBinding
     readonly Dictionary<string,string> resourceFiles=new(StringComparer.OrdinalIgnoreCase);
     static bool ImagePath(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".tga" or ".bmp" or ".psd";
 
-    internal Texture2D LoadTexture(string guid)=>TextureAsset(ReadTextureAsset(guid));
+    internal Texture2D LoadTexture(string guid,long fileId=2800000)=>TextureAsset(ReadTextureAsset(guid,fileId));
 
-    string ReadTextureAsset(string guid)
+    string ReadTextureAsset(string guid,long fileId=2800000)
     {
+        if(resourceFiles.TryGetValue(guid,out var asset)&&asset.EndsWith(".asset",StringComparison.OrdinalIgnoreCase))
+            return ReadSerializedTexture(guid,fileId,asset);
         if(Scene.Textures.ContainsKey(guid))return guid;
         if(!resourceFiles.TryGetValue(guid,out var path) || !ImagePath(path))
             throw new InvalidDataException("Missing image "+guid);

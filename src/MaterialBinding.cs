@@ -53,7 +53,7 @@ internal sealed partial class SceneBinding
         if(type.IsAssignableFrom(typeof(Texture2D)))
         {
             if(EmbeddedImage(reference) is {} texture)return texture;
-            if(resourceFiles.ContainsKey(guid))return LoadTexture(guid);
+            if(resourceFiles.ContainsKey(guid))return LoadTexture(guid,reference.FileId);
         }
         if(type==typeof(Material) && HasMaterialFile(reference))return ReadMaterialAsset(reference);
         if(type==typeof(Material) && ModelMaterial(reference) is {} source)return BindModelMaterial(reference,source);
