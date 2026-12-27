@@ -28,6 +28,21 @@ internal sealed partial class SceneBinding
             shader.Declare(name,(ShaderPropertyType)type);
             int id=Shader.PropertyToID(name);
             var f=prop.Children;
+            // AvatarShader snapshots carry the four serialized defaults.
+            // Range properties store their minimum and maximum after slot 0.
+            if(f.Find("m_DefValue[0]")!=null)
+            {
+                float Value(int i)=>f.FloatOf($"m_DefValue[{i}]");
+                switch((ShaderPropertyType)type)
+                {
+                    case ShaderPropertyType.Color or ShaderPropertyType.Vector:
+                        shader.DefaultVectors[id]=new(Value(0),Value(1),Value(2),Value(3));
+                        break;
+                    case ShaderPropertyType.Float or ShaderPropertyType.Int or ShaderPropertyType.Range:
+                        shader.DefaultFloats[id]=Value(0);
+                        break;
+                }
+            }
             if(f.Find("defaultValue")!=null)shader.DefaultFloats[id]=f.FloatOf("defaultValue");
             if(f.Find("x")!=null)shader.DefaultVectors[id]=new(f.FloatOf("x"),f.FloatOf("y"),f.FloatOf("z"),f.FloatOf("w"));
             if(type==(int)ShaderPropertyType.Texture)shader.DefaultVectors[Shader.PropertyToID(name+"_ST")]=new(1,1,0,0);

@@ -260,6 +260,31 @@ static class MeshTests
                 "AAO shader GUID recognition "+recognized+" "+result.Textures[texture].Width);
             run(result,true);
         }
+        foreach(var (editor,version,shadow) in new[]{
+            (true,45,0),(true,45,1),(false,45,0),(true,46,0)})
+        {
+            var root=Model();
+            var scene=root.Scene;
+            scene.AddTexture("mask","mask",1,1,[255,10,126,128]);
+            scene.AddMaterial("lil",Vector3.One,[new("mask","_ShadowColorTex","","",Matrix3x2.Identity,embedded:true)]);
+            Skin(root,"Body").MaterialId="lil";
+            root.AddSnapshot(new("AvatarMaterial.lil","Material",[
+                F.Reference("shader","Shader","AvatarShader.0"),
+                Vec("textureSlots","TextureSlot",[Row("TextureSlot",S("property","_ShadowColorTex"))])]));
+            F Prop(string name,int type,int defaultValue)=>Row("SerializedProperty",S("m_Name",name),
+                I("m_Type",type),N("m_DefValue[0]",defaultValue),N("m_DefValue[1]",0),N("m_DefValue[2]",0),N("m_DefValue[3]",0));
+            root.AddSnapshot(new("AvatarShader.0","Shader",[
+                S("name","lilToon"),S("m_CustomEditorName",editor?"lilToon.lilToonInspector":"Custom"),
+                F.Group("m_PropInfo","SerializedProperties",[
+                    Vec("m_Props","SerializedProperty",[Prop("_ShadowColorTex",4,0),Prop("_UseShadow",2,shadow),
+                        Prop("_lilToonVersion",2,version)])])]));
+            root.AddMonoBehaviour(Trace);
+            var result=run(scene,true);
+            bool expected=!editor || version>45 || shadow!=0;
+            check(result.Textures.ContainsKey("mask")==expected && result.Materials["lil"].Textures.Any()==expected,
+                "T&O reads Unilacrum AvatarShader defaults "+(editor,version,shadow));
+            run(result,true);
+        }
         foreach(var mode in new[]{"declared","opaque","skip"})
         {
             var root=Model();
