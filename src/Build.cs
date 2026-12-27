@@ -179,6 +179,7 @@ internal class Build
         --aao-trace AREAS       Log AAO decisions on stderr (All or comma-separated names)
                                 TraceAndOptimizeDecision,OptimizeTexture,AnimatorParser,
                                 OptimizationMetrics,ApplyObjectMapping,BuildObjectMapping,Assertions
+        --dump-aao              Print AAO settings, animation and GC diagnostics as JSON on stdout
         --dump-reactive         Print MA reactive diagnostics as JSON on stdout
         --list-components       List build script GUIDs and component types
         --help                  Print this help
@@ -196,7 +197,7 @@ internal class Build
             foreach(var (guid,name) in ScriptCatalog.BuildScripts)Console.WriteLine($"{guid}\t{name}");
             return 0;
         }
-        bool trace=false,projection=false,dump=false;
+        bool trace=false,projection=false,dump=false,dumpAao=false;
         TracingArea? areas=null;
         BuildTarget? target=null;
         string assets=null,syncFile=null,optimizerSettings=null;
@@ -207,7 +208,8 @@ internal class Build
             {
                 case "--trace-and-optimize" when !trace:trace=true;break;
                 case "--project-components" when !projection:projection=true;break;
-                case "--dump-reactive" when !dump:dump=true;break;
+                case "--dump-aao" when !dump && !dumpAao:dumpAao=true;break;
+                case "--dump-reactive" when !dump && !dumpAao:dump=true;break;
                 case "--build-target" when target==null && i+1<args.Length:
                     target=args[++i].ToLowerInvariant() switch
                     {
@@ -261,7 +263,7 @@ internal class Build
             }
             SceneDocument scene;
             using (var input = File.OpenRead(paths[0])) scene = ScenePackage.Read(input, ScenePackage.AvatarSceneLimit);
-            using var logging=new BuildLogging(areas??TracingArea.None,dump,target??BuildTarget.StandaloneWindows64);
+            using var logging=new BuildLogging(areas??TracingArea.None,dump,target??BuildTarget.StandaloneWindows64,dumpAao);
             var build=new Build(scene,assets);
             if(optimizerSettings!=null)build.binding.ReadOptimizerSettings(optimizerSettings);
             build.Run(paths.Count==3 ? paths[2] : null,projection,trace,syncFrom);

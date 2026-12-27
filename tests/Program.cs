@@ -31,6 +31,8 @@ try
             MofuRun.Build.Main(["in","out","--sync-from"])==2 &&
             MofuRun.Build.Main(["in","out","--aao-trace","TraceAndOptimizeDecision,noSuchArea"])==2 &&
             MofuRun.Build.Main(["in","out","--aao-trace","1"])==2 &&
+            MofuRun.Build.Main(["in","out","--dump-aao","--dump-reactive"])==2 &&
+            MofuRun.Build.Main(["in","out","--dump-aao","--dump-aao"])==2 &&
             MofuRun.Build.Main(["in","out","--dump-reactive","--dump-reactive"])==2 &&
             MofuRun.Build.Main(["in","out","--trace-and-optimize","--trace-and-optimize"])==2,"CLI invalid options");
     }
@@ -255,7 +257,25 @@ try
         Check(log.ToString().Contains("[AAO TRACING:"),"AAO trace area log");
         dump.GetStringBuilder().Clear();
         log.GetStringBuilder().Clear();
-        RunOptions(avatar.Scene,true,"--trace-and-optimize");
+        var withReport=RunOptions(avatar.Scene,true,"--trace-and-optimize","--dump-aao");
+        using var report=System.Text.Json.JsonDocument.Parse(dump.ToString());
+        var settings=report.RootElement.GetProperty("configuration");
+        var stages=report.RootElement.GetProperty("stages");
+        Check(report.RootElement.GetProperty("enabled").GetBoolean() &&
+            settings.GetProperty("flags").GetProperty("SweepComponents").GetBoolean() &&
+            stages.GetArrayLength()==7 && stages[0].GetProperty("stage").GetString()=="AtTheBeginning" &&
+            stages[6].GetProperty("stage").GetString()=="AtTheEnd","AAO stage report");
+        Check(stages[3].GetProperty("dependencies").GetString().Contains("Body(SkinnedMeshRenderer)") &&
+            !stages[4].GetProperty("dependencies").GetString().Contains("Body(SkinnedMeshRenderer)") &&
+            withReport.Roots.Single().Find("Body")==null,"AAO dependency sweep report");
+        Check(stages[0].GetProperty("renderers")[0].GetProperty("vertices").GetInt32()==3 &&
+            stages[0].GetProperty("materials")[0].GetProperty("users")[0].GetString()=="Body" &&
+            report.RootElement.GetProperty("animation").GetString().Contains("Body"),"AAO renderer and animation analysis");
+        dump.GetStringBuilder().Clear();
+        var plain=RunOptions(avatar.Scene,true,"--trace-and-optimize");
+        Check(plain.Nodes.Select(n=>n.Name).SequenceEqual(withReport.Nodes.Select(n=>n.Name)) &&
+            plain.Meshes.Values.Select(x=>x.Triangles.Count).SequenceEqual(withReport.Meshes.Values.Select(x=>x.Triangles.Count)),
+            "AAO diagnostic collection leaves output intact");
         Check(dump.ToString()=="" && !log.ToString().Contains("[AAO TRACING:"),"Diagnostic options are local to a run");
     }
     finally {Console.SetOut(stdout); Console.SetError(stderr);}

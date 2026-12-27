@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Anatawa12.AvatarOptimizer;
+using ReportContext=Anatawa12.AvatarOptimizer.BugReportHelper.Context;
 using nadena.dev.modular_avatar.core.editor.rc;
 using UnityEditor;
 using UnityEngine;
@@ -16,6 +17,8 @@ internal sealed class BuildLogging:IDisposable
     readonly bool previousDump=ReactiveDebugDump.Enabled;
     readonly BuildTarget previousTarget=EditorUserBuildSettings.activeBuildTarget;
     readonly string previousDirectory=Application.ProjectDirectory;
+    readonly ReportContext previousReport=ReportContext.Current;
+    readonly OptimizationReport report;
     readonly DirectoryInfo project;
 
     internal static bool Areas(string names,out TracingArea areas)
@@ -29,13 +32,15 @@ internal sealed class BuildLogging:IDisposable
         return true;
     }
 
-    internal BuildLogging(TracingArea areas,bool dump,BuildTarget target)
+    internal BuildLogging(TracingArea areas,bool dump,BuildTarget target,bool dumpAao)
     {
         if(dump)
         {
             project=Directory.CreateTempSubdirectory("mofurun-dump-");
             Application.ProjectDirectory=project.FullName;
         }
+        report=dumpAao?new OptimizationReport():null;
+        ReportContext.Current=report;
         Tracing.Enabled=areas;
         ReactiveDebugDump.Enabled=dump;
         EditorUserBuildSettings.activeBuildTarget=target;
@@ -43,7 +48,7 @@ internal sealed class BuildLogging:IDisposable
 
     internal string ReadDump()
     {
-        if(project==null)return null;
+        if(project==null)return report?.Serialize();
         string folder=Path.Combine(project.FullName,"Library","nadena.dev.modular-avatar","ReactiveComponentDumps");
         var path=Directory.Exists(folder)?Directory.EnumerateFiles(folder,"*.json").SingleOrDefault():null;
         if(path==null)throw new InvalidDataException("The MA reactive pass did not produce a diagnostic dump");
@@ -52,6 +57,7 @@ internal sealed class BuildLogging:IDisposable
 
     public void Dispose()
     {
+        ReportContext.Current=previousReport;
         Tracing.Enabled=previousTracing;
         ReactiveDebugDump.Enabled=previousDump;
         EditorUserBuildSettings.activeBuildTarget=previousTarget;

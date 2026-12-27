@@ -35,12 +35,15 @@ internal static class FixtureMatrix
                 var scene=UpstreamTests.Read(path);
                 string name=Path.GetFileNameWithoutExtension(path);
                 var stderr=Console.Error;
+                var stdout=Console.Out;
+                using var report=new StringWriter();
                 using var log=new StringWriter();
                 try
                 {
                     Console.SetError(log);
+                    Console.SetOut(report);
                     bool rejected=Invalid.TryGetValue(name,out var expected) || Missing.TryGetValue(name,out expected);
-                    var output=run(scene,!rejected,trace?["--assets",root,"--trace-and-optimize"]:["--assets",root]);
+                    var output=run(scene,!rejected,trace?["--assets",root,"--trace-and-optimize","--dump-aao"]:["--assets",root]);
                     if(rejected)
                     {
                         if(!log.ToString().Contains(expected,StringComparison.Ordinal))
@@ -48,6 +51,12 @@ internal static class FixtureMatrix
                         if(Invalid.ContainsKey(name))invalid++;
                         else missing++;
                         continue;
+                    }
+                    if(trace)
+                    {
+                        using var parsed=System.Text.Json.JsonDocument.Parse(report.ToString());
+                        if(parsed.RootElement.GetProperty("stages").GetArrayLength()!=7)
+                            throw new InvalidOperationException("Missing AAO diagnostics");
                     }
                     if(output.Nodes.SelectMany(n=>n.Components).Any(c=>MofuRun.ScriptCatalog.IsBuildScript(c)))
                         throw new InvalidOperationException("Build-only components survived");
@@ -59,7 +68,7 @@ internal static class FixtureMatrix
                 {
                     throw new InvalidOperationException($"Fixture {path}, trace={trace}\n{log}",e);
                 }
-                finally { Console.SetError(stderr); }
+                finally { Console.SetError(stderr); Console.SetOut(stdout); }
             }
             Console.WriteLine($"Trace={trace}  rebuilt={built}  invalid={invalid}  missing assets={missing}");
             if(invalid!=Invalid.Count || missing!=Missing.Count || built!=116)

@@ -85,6 +85,8 @@ namespace UnityEngine
     }
     public static partial class GUILayout
     {
+        public static Vector2 BeginScrollView(Vector2 position,params GUILayoutOption[] options)=>throw new NotSupportedException("Editor UI");
+        public static void EndScrollView()=>throw new NotSupportedException("Editor UI");
         public static GUILayoutOption Width(float value)=>throw new NotSupportedException("Editor UI");
         public static GUILayoutOption Height(float value)=>throw new NotSupportedException("Editor UI");
         public static GUILayoutOption ExpandHeight(bool value)=>throw new NotSupportedException("Editor UI");
@@ -124,6 +126,7 @@ namespace UnityEditor
     }
     public static partial class EditorGUI
     {
+        public static Rect IndentedRect(Rect rect)=>throw new NotSupportedException("Editor UI");
         public sealed class DisabledScope:IDisposable
         {
             public DisabledScope(bool disabled)=>throw new NotSupportedException("Editor UI");
@@ -138,6 +141,8 @@ namespace UnityEditor
     }
     public static partial class EditorGUILayout
     {
+        public static Enum EnumPopup(Enum value)=>throw new NotSupportedException("Editor UI");
+        public static UnityEngine.Object ObjectField(UnityEngine.Object obj,Type type,bool allowSceneObjects,params GUILayoutOption[] options)=>throw new NotSupportedException("Editor UI");
         public static void BeginVertical(GUIStyle style=null)=>throw new NotSupportedException("Editor UI");
         public static void EndVertical()=>throw new NotSupportedException("Editor UI");
         public static bool Foldout(bool value,GUIContent label)=>throw new NotSupportedException("Editor UI");

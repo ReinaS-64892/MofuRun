@@ -26,7 +26,7 @@ namespace Anatawa12.AvatarOptimizer
     {
         internal abstract class Context
         {
-            public static Context Current=>null;
+            [ThreadStatic] public static Context Current;
             public abstract void AddTraceAndOptimizeStateReport(BuildContext context);
             public abstract void AddGcDebugInfo(InternalGcDebugPosition position,string text,GameObject root,
                 Func<Renderer,MeshInfo2> mesh,IEnumerable<MaterialInformation> info,AnimatorAvatarRootState state);
