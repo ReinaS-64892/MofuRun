@@ -5,7 +5,7 @@ using System;
 namespace Unity.Mathematics
 {
 #pragma warning disable CS8981
-    public static class math
+    public static partial class math
     {
         public static Vector3 normalizesafe(Vector3 v)=>v.normalized;
     }
@@ -43,4 +43,3 @@ namespace UnityEngine
         public static float Asin(float x)=>MathF.Asin(x);
     }
 }
-namespace VRC.Dynamics { public abstract class VRCConstraintBase:Behaviour {} }

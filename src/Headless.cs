@@ -6,7 +6,9 @@ using nadena.dev.ndmf.platform;
 namespace JetBrains.Annotations
 {
     public class PublicAPIAttribute : Attribute { }
-    public class MeansImplicitUseAttribute:Attribute {}
+    public enum ImplicitUseKindFlags { InstantiatedWithFixedConstructorSignature }
+    public enum ImplicitUseTargetFlags { Itself }
+    public class MeansImplicitUseAttribute:Attribute {public MeansImplicitUseAttribute(){} public MeansImplicitUseAttribute(ImplicitUseKindFlags kind,ImplicitUseTargetFlags target=ImplicitUseTargetFlags.Itself){} }
     public class BaseTypeRequiredAttribute:Attribute {public BaseTypeRequiredAttribute(Type type){}}
     public class CanBeNullAttribute : Attribute { }
 }
@@ -31,7 +33,7 @@ namespace UnityEngine
         public readonly Type m_Type0=type, m_Type1=second, m_Type2=third;
     }
     public class DisallowMultipleComponent : Attribute { }
-    public class AddComponentMenu : Attribute { public AddComponentMenu(string name) { } }
+    public class AddComponentMenu : Attribute { public string componentMenu {get;} public AddComponentMenu(string name) { componentMenu=name; } }
     public class HelpURL : Attribute { public HelpURL(string url) { } }
     public interface ISerializationCallbackReceiver
     {
@@ -118,22 +120,30 @@ namespace nadena.dev.ndmf
         }
         public T Extension<T>() where T : IExtensionContext => (T)active[typeof(T)];
     }
-    internal enum ErrorSeverity { Error }
+    internal enum ErrorSeverity { Information, NonFatal, Error }
     internal static class ErrorReport
     {
         public static void WithContextObject(Component component,Action action)=>action();
         public static IDisposable WithContextObject(UnityEngine.Object component) => null;
         public static void ReportException(Exception e)=>Debug.LogException(e);
-        public static void ReportError(object localizer, ErrorSeverity severity, string message) =>
-            throw new InvalidOperationException(message);
+        public static void ReportError(object localizer, ErrorSeverity severity, string message,params object[] args)
+        {
+            string detail=message+" "+string.Join(", ",args);
+            if(severity==ErrorSeverity.Error) throw new InvalidOperationException(detail);
+            if(severity==ErrorSeverity.NonFatal) Debug.LogWarning(detail);
+        }
     }
 }
 namespace nadena.dev.modular_avatar.editor.ErrorReporting
 {
+    using nadena.dev.ndmf;
     internal static class BuildReport
     {
-        public static void LogFatal(string message,string[] args,params UnityEngine.Object[] context)=>throw new InvalidOperationException(message+" "+string.Join(", ",args));
-        public static void ReportingObject(Component component, Action action) => action();
+        public static void LogFatal(string message, params object[] args)=>Log(ErrorSeverity.Error,message,args);
+        public static void Log(ErrorSeverity severity,string message,params object[] args)=>ErrorReport.ReportError(null,severity,message,args);
+        public static void LogException(Exception e)=>System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e).Throw();
+        public static void ReportingObject(UnityEngine.Object component, Action action) => action();
+        public static T ReportingObject<T>(UnityEngine.Object component, Func<T> action) => action();
     }
 }
 namespace nadena.dev.modular_avatar.core

@@ -19,6 +19,7 @@ internal sealed partial class SceneBinding
     internal void Enter()
     {
         current = this;
+        BindSceneReferences();
         foreach(var obj in Objects.Values)
         {
             foreach(var component in obj.Components) RegisterEntity(component);
@@ -101,6 +102,7 @@ internal sealed partial class SceneBinding
             {
                 var animator=obj.GetComponent<Animator>() ?? obj.AddComponent<Animator>();
                 if(description!=null) animator.BindSkeleton(description);
+                if(obj==Root && !obj.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>()) animator.runtimeAnimatorController??=new UnityEditor.Animations.AnimatorController();
             }
         }
         foreach (var obj in Objects.Values)
@@ -131,6 +133,9 @@ internal sealed partial class SceneBinding
         if (component is MakeChildren && Field(fields,"children") == null)
             throw new InvalidDataException("Missing children set");
         Populate(component,fields);
+        if(component is VRC.SDK3.Avatars.Components.VRCAvatarDescriptor descriptor &&
+            descriptor.customizeAnimationLayers && descriptor.specialAnimationLayers.Concat(descriptor.baseAnimationLayers)
+                .Any(layer=>!layer.isDefault && layer.animatorController)) AnimationIndex.OpaqueController=true;
         TrackSdkFields(component);
         if (component is ModularAvatarMoveTo move && !move.target.Get(move))
             throw new InvalidDataException("Unresolved Move To target");

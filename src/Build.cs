@@ -13,28 +13,7 @@ using Anatawa12.AvatarOptimizer;
 using Anatawa12.AvatarOptimizer.Processors;
 using Anatawa12.AvatarOptimizer.ndmf;
 
-[assembly:ExportsPlugin(typeof(MofuRun.HierarchyPlugin))]
-
 namespace MofuRun;
-
-[RunsOnAllPlatforms]
-internal class HierarchyPlugin : Plugin<HierarchyPlugin>
-{
-    protected override void Configure()
-    {
-        InPhase(BuildPhase.Resolving).Run(PlatformFilterPass.Instance);
-        InPhase(BuildPhase.Transforming)
-            .Run(MoveToPluginPass.Instance)
-            .Then.Run(RenameCollisionTagsPass.Instance)
-            .Then.Run("PhysBone Blocker",ctx => PhysboneBlockerPass.Process(ctx.AvatarRootObject))
-            .Then.Run(RemoveVertexColorPass.Instance)
-            .Then.Run("Strip MA Components",ctx =>
-            {
-                foreach (var c in ctx.GetComponents<nadena.dev.modular_avatar.core.AvatarTagComponent>())
-                    UnityEngine.Object.DestroyImmediate(c);
-            });
-    }
-}
 
 internal class Build
 {
@@ -46,8 +25,15 @@ internal class Build
             platform = binding.Root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
                 || c is ModularAvatarRenameVRChatCollisionTags)
                 ? WellKnownPlatforms.VRChatAvatar30 : WellKnownPlatforms.Generic;
-        binding.Enter();
-        try { Execute(platform); }
+        if(platform==WellKnownPlatforms.VRChatAvatar30)
+        {
+            var root=binding.Root;
+            var descriptor=root.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>()
+                ?? root.AddComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>();
+            descriptor.InitializeLayers();
+            if(!root.GetComponent<Animator>()) root.AddComponent<Animator>();
+        }
+        try { binding.Enter(); Execute(platform); }
         finally { binding.Exit(); }
     }
     private void Execute(string platform)

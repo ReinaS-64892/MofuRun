@@ -34,12 +34,20 @@ namespace VRC.SDK3.Avatars.ScriptableObjects
             public ValueType valueType;
             public float defaultValue;
             public bool saved, networkSynced=true;
+            public const int MinBitWidth=2,MaxBitWidth=8;
+            public const float MinLerpDuration=0,MaxLerpDuration=300;
+            public enum ValueRepresentation { Unsigned,Signed }
+            public int bitWidth=8;
+            public bool flippedRepresentation,useCustomLerpDuration;
+            public float customLerpDuration;
+            public int GetBitWidthByType()=>valueType==ValueType.Bool?1:bitWidth==0?8:System.Math.Clamp(bitWidth,2,8);
+            public ValueRepresentation GetRepresentationByType()=>(valueType==ValueType.Float)^flippedRepresentation ? ValueRepresentation.Signed : ValueRepresentation.Unsigned;
         }
         public const int MAX_PARAMETER_COST = 256;
         public Parameter[] parameters = [];
         public Parameter FindParameter(string name) => parameters.FirstOrDefault(p=>p.name==name);
         public static int TypeCost(ValueType type) => type == ValueType.Bool ? 1 : 8;
-        public int CalcTotalCost() => parameters.Where(p=>p.networkSynced).Sum(p=>TypeCost(p.valueType));
+        public int CalcTotalCost() => parameters.Where(p=>p.networkSynced).Sum(p=>p.GetBitWidthByType());
     }
 }
 

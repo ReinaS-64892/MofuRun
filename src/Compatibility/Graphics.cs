@@ -11,7 +11,7 @@ namespace UnityEngine.Rendering
     }
     public enum VertexAttributeFormat { Float32,Float16,UNorm8,SNorm8,UNorm16,SNorm16,UInt8,SInt8,UInt16,SInt16,UInt32,SInt32 }
     public record struct VertexAttributeDescriptor(VertexAttribute attribute, VertexAttributeFormat format=VertexAttributeFormat.Float32,int dimension=3,int stream=0);
-    public record struct SubMeshDescriptor(int indexStart,int indexCount,MeshTopology topology);
+    public record struct SubMeshDescriptor(int indexStart,int indexCount,MeshTopology topology,int baseVertex=0);
     public enum IndexFormat { UInt16,UInt32 }
     public enum GraphicsDeviceType { Null, Managed }
 }
@@ -26,21 +26,11 @@ namespace UnityEngine
         static readonly System.Random generator = new(0);
         public static int Range(int min,int max) => generator.Next(min,max);
     }
-    public sealed class GraphicsBuffer(Array data, int width)
+    public sealed class GraphicsBuffer(byte[] data,int vertexStride)
     {
-        public int count => data.Length;
-        public int stride => width * sizeof(float);
-        public void GetData(byte[] dest)
-        {
-            switch (data)
-            {
-                case Vector2[] a: MemoryMarshal.AsBytes(a.AsSpan()).CopyTo(dest); break;
-                case Vector3[] a: MemoryMarshal.AsBytes(a.AsSpan()).CopyTo(dest); break;
-                case Vector4[] a: MemoryMarshal.AsBytes(a.AsSpan()).CopyTo(dest); break;
-                case Color[] a: MemoryMarshal.AsBytes(a.AsSpan()).CopyTo(dest); break;
-                default: throw new NotSupportedException(data.GetType().Name);
-            }
-        }
+        public int count=>vertexStride==0?0:data.Length/vertexStride;
+        public int stride=>vertexStride;
+        public void GetData(byte[] dest)=>data.CopyTo(dest,0);
     }
     public record struct Color(float r,float g,float b,float a=1)
     {

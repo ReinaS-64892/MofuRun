@@ -45,16 +45,16 @@ namespace MofuRun
     {
         internal static AnimatorController Lookup(string guid)
         {
-            string layer=guid switch
+            string layer=System.IO.Path.GetFileName(guid) switch
             {
-                "4e4e1a372a526074884b7311d6fc686b"=>"Base",
-                "573a1373059632b4d820876efe2d277f"=>"Additive",
-                "404d228aeae421f4590305bc4cdaba16"=>"Gesture",
-                "3e479eeb9db24704a828bffb15406520"=>"Action",
-                "d40be620cf6c698439a2f0a5144919fe"=>"FX",
-                "1268460c14f873240981bf15aa88b21a"=>"Sitting",
-                "00121b5812372b74f9012473856d8acf"=>"TPose",
-                "a9b90a833b3486e4b82834c9d1f7c4ee"=>"IKPose",
+                "4e4e1a372a526074884b7311d6fc686b" or "vrc_AvatarV3LocomotionLayer.controller"=>"Base",
+                "573a1373059632b4d820876efe2d277f" or "vrc_AvatarV3IdleLayer.controller"=>"Additive",
+                "404d228aeae421f4590305bc4cdaba16" or "vrc_AvatarV3HandsLayer.controller"=>"Gesture",
+                "3e479eeb9db24704a828bffb15406520" or "vrc_AvatarV3ActionLayer.controller"=>"Action",
+                "d40be620cf6c698439a2f0a5144919fe" or "vrc_AvatarV3FaceLayer.controller"=>"FX",
+                "1268460c14f873240981bf15aa88b21a" or "vrc_AvatarV3SittingLayer.controller"=>"Sitting",
+                "00121b5812372b74f9012473856d8acf" or "vrc_AvatarV3UtilityTPose.controller"=>"TPose",
+                "a9b90a833b3486e4b82834c9d1f7c4ee" or "vrc_AvatarV3UtilityIKPose.controller"=>"IKPose",
                 _=>null
             };
             if(layer==null) return null;
@@ -69,6 +69,7 @@ namespace UnityEditor
     public class AnimationWindow {}
     public partial class AnimationClipSettings
     {
+        public bool loopTime;
         public bool hasAdditiveReferencePose;
         public AnimationClip additiveReferencePoseClip;
         public float additiveReferencePoseTime;

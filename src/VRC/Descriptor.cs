@@ -4,7 +4,8 @@ namespace VRC.SDKBase
 {
     public class VRC_AvatarDescriptor : MonoBehaviour
     {
-        public enum LipSyncStyle { Default, JawFlapBone, JawFlapBlendShape, VisemeBlendShape, VisemeParameterOnly }
+        public enum LipSyncStyle { Default, JawFlapBone, JawFlapBlendShape, VisemeBlendShape, VisemeParameterOnly,VisemeBlendShapeFaceTracking }
+        public enum Viseme { sil,PP,FF,TH,DD,kk,CH,SS,nn,RR,aa,E,ih,oh,ou,Count }
         public Vector3 ViewPosition;
         public LipSyncStyle lipSync;
         public Transform lipSyncJawBone;
@@ -20,6 +21,8 @@ namespace VRC.SDK3.Avatars.Components
         public enum EyelidType { None, Bones, Blendshapes }
         public class CustomEyeLookSettings
         {
+            public enum EyeGazeMode { Default, FaceTracking, Both }
+            public EyeGazeMode eyeGazeMode;
             public Transform leftEye, rightEye;
             public EyelidType eyelidType;
             public SkinnedMeshRenderer eyelidsSkinnedMesh;
@@ -66,6 +69,7 @@ namespace VRC.SDKBase
         public class Parameter
         {
             public string name,source;
+            public string destParam,sourceParam;
             public float value,valueMin,valueMax,chance,sourceMin,sourceMax,destMin,destMax;
             public ChangeType type;
             public bool convertRange;
@@ -79,4 +83,19 @@ namespace VRC.SDK3.Avatars.Components
     public class VRCAvatarParameterDriver:VRC.SDKBase.VRC_AvatarParameterDriver {}
     public class VRCAnimatorLayerControl:VRC.SDKBase.VRC_AnimatorLayerControl {}
     public class VRCPlayableLayerControl:VRC.SDKBase.VRC_PlayableLayerControl {}
+}
+namespace VRC.SDK3.Avatars.Components
+{
+    public class VRCHeadChop : MonoBehaviour
+    {
+        public class HeadChopBone
+        {
+            public enum ApplyCondition {AlwaysApply,VRModeOnly,NonVRModeOnly}
+            public ApplyCondition applyCondition;
+            public Transform transform;
+            public float scaleFactor;
+        }
+        public float globalScaleFactor;
+        public HeadChopBone[] targetBones=[];
+    }
 }

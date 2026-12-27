@@ -96,6 +96,8 @@ namespace VRC.Dynamics
     public class ContactSender : ContactBase { }
     public class ContactReceiver : ContactBase
     {
+        public enum ReceiverType {Constant,OnEnter,Proximity}
+        public ReceiverType receiverType;
         public string parameter = "";
         public bool allowSelf, allowOthers;
     }

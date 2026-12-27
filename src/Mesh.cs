@@ -76,6 +76,7 @@ namespace UnityEngine
         {
             // Plain channel data is immutable between property assignments in the build passes.
             var copy = (Mesh)MemberwiseClone();
+            copy.RenewId();
             copy.Temporary=true;
             copy.channels=channels.ToArray();
             copy.parts=parts.ToArray();
@@ -100,11 +101,11 @@ namespace UnityEngine
             if (baseVertex!=0) for(int i=0;i<count;i++) values[i]+=baseVertex;
             parts[index]=(topology,values);
         }
-        public SubMeshDescriptor GetSubMesh(int index) => new(0,parts[index].indices.Length,parts[index].topology);
+        public SubMeshDescriptor GetSubMesh(int index) => new(parts.Take(index).Sum(p=>p.indices.Length),parts[index].indices.Length,parts[index].topology);
         public void SetUVs(int channel,Vector2[] values) => channels[channel]=values.ToArray();
         public void SetUVs(int channel,Vector3[] values) => channels[channel]=Array.ConvertAll(values,v=>(Vector2)v);
         public void SetUVs(int channel,Vector4[] values) => channels[channel]=Array.ConvertAll(values,v=>(Vector2)v);
-        // One float32 stream per nonempty attribute. Unilacrum UV channels are pairs.
+        // Keep all float attributes in one interleaved stream for the build tools.
         private IEnumerable<(VertexAttribute attr,Array values,int width)> Streams()
         {
             if (vertices.Length>0) yield return (VertexAttribute.Position,vertices,3);
@@ -113,18 +114,6 @@ namespace UnityEngine
             if (vertexColors.Length>0) yield return (VertexAttribute.Color,vertexColors,4);
             for (int i=0;i<8;i++) if(channels[i].Length>0) yield return (VertexAttribute.TexCoord0+i,channels[i],2);
         }
-        public int vertexBufferCount => Streams().Count();
-        public GraphicsBuffer GetVertexBuffer(int index)
-        {
-            var (_,values,width)=Streams().ElementAt(index);
-            return new(values,width);
-        }
-        public VertexAttributeDescriptor[] GetVertexAttributes() => Streams().Select((s,i) =>
-            new VertexAttributeDescriptor(s.attr, VertexAttributeFormat.Float32,s.width,i)).ToArray();
-        public int GetVertexAttributeOffset(VertexAttribute attribute) => 0;
-        public int GetVertexAttributeStream(VertexAttribute attribute) => Array.FindIndex(GetVertexAttributes(),a=>a.attribute == attribute);
-        public VertexAttributeFormat GetVertexAttributeFormat(VertexAttribute attribute) => VertexAttributeFormat.Float32;
-        public int GetVertexAttributeDimension(VertexAttribute attribute) => Streams().FirstOrDefault(a => a.attr==attribute).width;
     }
 
     public abstract class MeshComponent : Component

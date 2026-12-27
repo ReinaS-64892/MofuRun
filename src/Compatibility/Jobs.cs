@@ -11,7 +11,7 @@ namespace Unity.Collections
     public enum NativeArrayOptions { ClearMemory, UninitializedMemory }
     public class ReadOnlyAttribute : Attribute {}
     public class WriteOnlyAttribute : Attribute {}
-    public struct NativeArray<T> : IEnumerable<T>, IDisposable
+    public partial struct NativeArray<T> : IEnumerable<T>, IDisposable
     {
         T[] storage;
         public NativeArray(int count, Allocator allocator, NativeArrayOptions options = NativeArrayOptions.ClearMemory) => storage = new T[count];

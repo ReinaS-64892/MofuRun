@@ -158,3 +158,21 @@ namespace UnityEditor
         public static void CompressTexture(Texture2D texture,TextureFormat format,TextureCompressionQuality quality) => texture.format=format;
     }
 }
+namespace UnityEngine
+{
+    public partial class Texture2D { public Hash128 imageContentsHash=>new(GetInstanceID()); }
+    public partial class RenderTexture
+    {
+        public static RenderTexture GetTemporary(int width,int height,int depth,RenderTextureFormat format,RenderTextureReadWrite read=RenderTextureReadWrite.Default)
+            =>new(width,height,depth,read==RenderTextureReadWrite.Linear ? GraphicsFormat.R8G8B8A8_UNorm : GraphicsFormat.R8G8B8A8_SRGB);
+    }
+    public static partial class Graphics
+    {
+        public static void Blit(Texture source,RenderTexture target)
+        {
+            for(int y=0;y<target.height;y++)
+                for(int x=0;x<target.width;x++)
+                    target.pixels[y*target.width+x]=source.Sample((x+.5f)/target.width,(y+.5f)/target.height);
+        }
+    }
+}

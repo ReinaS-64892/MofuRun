@@ -91,8 +91,6 @@ internal sealed class AnimationIndex
                 // Keep the channel order since the SDK stores numeric eyelid indices.
                 if (frames != null) foreach (var frame in frames) Add(eyes.eyelidsSkinnedMesh.gameObject,"blendShape."+frame.Name);
             }
-            if (descriptor.customizeAnimationLayers && descriptor.specialAnimationLayers.Concat(descriptor.baseAnimationLayers)
-                .Any(layer => !layer.isDefault && layer.animatorController)) OpaqueController = true;
         }
         if (OpaqueController)
         {

@@ -82,6 +82,7 @@ namespace UnityEditor
     public class InitializeOnLoadMethodAttribute : Attribute { }
     public static class EditorApplication
     {
+        public static bool isPlayingOrWillChangePlaymode=>false;
         public static Action hierarchyChanged, delayCall;
     }
     namespace SceneManagement
@@ -97,6 +98,8 @@ namespace UnityEditor
         public static string AssetPathToGUID(string path) => path;
         public static T LoadAssetAtPath<T>(string path) where T : Object
         {
+            if(path=="024fb8ef5b3988c46b446863c92f4522") return new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu() as T;
+            if(path=="03a6d797deb62f0429471c4e17ea99a7") return new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionParameters() as T;
             if(typeof(T)==typeof(Shader)) return Shader.FromGuid(path) as T;
             if(typeof(T)==typeof(Animations.AnimatorController)) return MofuRun.DefaultControllers.Lookup(path) as T;
             return null;

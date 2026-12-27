@@ -60,7 +60,8 @@ namespace UnityEngine
     public partial class Object
     {
         private static int nextId;
-        private readonly int id = System.Threading.Interlocked.Increment(ref nextId);
+        private int id = System.Threading.Interlocked.Increment(ref nextId);
+        internal void RenewId()=>id=System.Threading.Interlocked.Increment(ref nextId);
         public int GetInstanceID() => id;
         public static T[] FindObjectsByType<T>(FindObjectsSortMode sort) where T:Object => Resources.FindObjectsOfTypeAll<T>();
     }

@@ -6,6 +6,7 @@ namespace UnityEngine;
 public partial record struct Vector3
 {
     public static Vector3 up => new(0, 1, 0);
+    public static Vector3 down=>new(0,-1,0);
     public static Vector3 forward => new(0, 0, 1);
     public static Vector3 right => new(1, 0, 0);
     public static Vector3 left => new(-1,0,0);

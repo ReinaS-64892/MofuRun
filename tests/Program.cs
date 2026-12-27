@@ -24,6 +24,7 @@ try
         var item = root.CreateChild("Item");
         item.AddBoxCollider(Vector3.One);
         var target = root.CreateChild("Target");
+        target.AddBoxCollider(Vector3.One); // Keep the destination live through MA object collection.
         target.LocalPosition = new Vector3(3,4,6);
         target.LocalRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY,1);
         item.AddMonoBehaviour(move,("target",Mapping(("targetObject",target.GameObjectReference))));
@@ -42,7 +43,7 @@ try
         Check(Vector3.Distance(result.LocalScale,new Vector3(.5f)) < 1e-5,"scale");
         Check(Math.Abs(Quaternion.Dot(result.LocalRotation,target.LocalRotation)) > .99999,"rotation");
         Check(result.Components.Count == 1 && result.GetComponent("BoxCollider") != null,"preserve collider");
-        Check(avatar.Find("Target").Components.Count == 0 && avatar.Find("Mount").Components.Count == 0,"strip");
+        Check(avatar.Find("Target").Components.Count == 1 && avatar.Find("Mount").Components.Count == 0,"strip");
     }
     const string color = "dc5f8bfae24244aeaedcd6c2bb7264f9";
     var model = new SceneDocument();
@@ -178,7 +179,7 @@ try
     MeshTests.Verify(Run,Check);
     DynamicsTests.Verify(Run,Check);
     var bad = new SceneDocument();
-    bad.CreateGameObject("Unsupported").AddMonoBehaviour("2df373bf91cf30b4bbd495e11cb1a2ec");
+    bad.CreateGameObject("Unsupported").AddMonoBehaviour("88db121b9ca3f4245a63b3de7c28fa18");
     Run(bad,false);
     var cycle = new SceneDocument();
     var a = cycle.CreateGameObject("root").CreateChild("A");

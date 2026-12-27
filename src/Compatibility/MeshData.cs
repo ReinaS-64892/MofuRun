@@ -1,0 +1,252 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Unity.Collections;
+
+namespace Unity.Jobs
+{
+    [AttributeUsage(AttributeTargets.Assembly,AllowMultiple=true)]
+    public sealed class RegisterGenericJobTypeAttribute : Attribute {public RegisterGenericJobTypeAttribute(Type type){}}
+}
+namespace Unity.Collections
+{
+    public class DeallocateOnJobCompletionAttribute:Attribute {}
+    public class NativeDisableParallelForRestrictionAttribute:Attribute {}
+    public struct NativeSlice<T>
+    {
+        NativeArray<T> source;
+        int start;
+        public int Length {get;}
+        public NativeSlice(NativeArray<T> source,int start,int length)=>(this.source,this.start,Length)=(source,start,length);
+        public static implicit operator NativeSlice<T>(NativeArray<T> source)=>new(source,0,source.Length);
+        public T this[int i]{get=>source[start+i];set=>source[start+i]=value;}
+    }
+    public partial struct NativeArray<T>
+    {
+        public static void Copy(NativeArray<T> src,int start,NativeArray<T> dst,int offset,int length)=>Array.Copy(src.storage,start,dst.storage,offset,length);
+        public U ReinterpretLoad<U>(int offset) where U : unmanaged =>
+            MemoryMarshal.Read<U>(((byte[])(object)storage).AsSpan(offset));
+        public NativeArray<U> Reinterpret<U>(int size) where U : unmanaged
+        {
+            if(size!=4 || storage is not float[] values) throw new NotSupportedException(typeof(T).Name);
+            return new(MemoryMarshal.Cast<float,U>(values.AsSpan()).ToArray(),Allocator.TempJob);
+        }
+    }
+}
+namespace Unity.Mathematics
+{
+#pragma warning disable CS8981
+    public record struct half(Half value) { public static explicit operator float(half h)=>(float)h.value; }
+    public record struct float2(float x,float y)
+    {
+        public static float2 zero=>default;
+        public static float2 operator +(float2 a,float2 b)=>new(a.x+b.x,a.y+b.y);
+        public static float2 operator /(float2 a,float b)=>new(a.x/b,a.y/b);
+        public static implicit operator float2(Vector2 v)=>new(v.x,v.y);
+        public static implicit operator Vector2(float2 v)=>new(v.x,v.y);
+    }
+    public record struct float3(float x,float y,float z)
+    {
+        public static float3 zero=>default;
+        public static float3 operator +(float3 a,float3 b)=>new(a.x+b.x,a.y+b.y,a.z+b.z);
+        public static float3 operator /(float3 a,float b)=>new(a.x/b,a.y/b,a.z/b);
+        public static implicit operator float3(Vector3 v)=>new(v.x,v.y,v.z);
+        public static implicit operator Vector3(float3 v)=>new(v.x,v.y,v.z);
+        public static float3 operator -(float3 a,float3 b)=>(Vector3)a-(Vector3)b;
+    }
+    public record struct float4x4(Matrix4x4 value)
+    {
+        public static float4x4 identity=>new(Matrix4x4.identity);
+        public static implicit operator float4x4(Matrix4x4 m)=>new(m);
+    }
+    public static partial class math
+    {
+        public static float4x4 mul(float4x4 a,float4x4 b)=>a.value*b.value;
+        public static float3 transform(float4x4 m,float3 point)=>m.value.MultiplyPoint3x4(point);
+        public static float dot(float3 a,float3 b)=>Vector3.Dot(a,b);
+        public static int clamp(int a,int min,int max)=>Math.Clamp(a,min,max);
+        public static float floor(float v)=>MathF.Floor(v);
+        public static float max(float a,float b)=>MathF.Max(a,b);
+    }
+#pragma warning restore CS8981
+}
+namespace UnityEngine
+{
+    public record struct Hash128(int Id);
+    public partial class Mesh
+    {
+        public static MeshDataArray AcquireReadOnlyMeshData(Mesh mesh)=>new(mesh);
+        public readonly struct MeshDataArray(Mesh mesh) : IDisposable
+        {
+            public MeshData this[int i]=>i==0 ? new(mesh) : throw new IndexOutOfRangeException();
+            public void Dispose(){}
+        }
+        public readonly struct MeshData(Mesh mesh)
+        {
+            public int vertexCount=>mesh.vertexCount;
+            public int subMeshCount=>mesh.subMeshCount;
+            public IndexFormat indexFormat=>mesh.vertexCount>ushort.MaxValue ? IndexFormat.UInt32 : mesh.indexFormat;
+            public SubMeshDescriptor GetSubMesh(int submesh)=>mesh.GetSubMesh(submesh);
+            public int GetVertexAttributeOffset(VertexAttribute attr)=>mesh.GetVertexAttributeOffset(attr);
+            public int GetVertexAttributeStream(VertexAttribute attr)=>mesh.GetVertexAttributeStream(attr);
+            public int GetVertexAttributeDimension(VertexAttribute attr)=>mesh.GetVertexAttributeDimension(attr);
+            public VertexAttributeFormat GetVertexAttributeFormat(VertexAttribute attr)=>mesh.GetVertexAttributeFormat(attr);
+            public int GetVertexBufferStride(int stream)=>mesh.GetVertexBufferStride(stream);
+            public bool HasVertexAttribute(VertexAttribute attr)=>mesh.GetVertexAttributeStream(attr)>=0;
+            public NativeArray<T> GetIndexData<T>() where T : unmanaged
+            {
+                var indices=mesh.parts.SelectMany(p=>p.indices).ToArray();
+                if(typeof(T)==typeof(int)) return new((T[])(object)indices,Allocator.Temp);
+                if(typeof(T)==typeof(ushort)) return new((T[])(object)Array.ConvertAll(indices,i=>checked((ushort)i)),Allocator.Temp);
+                throw new NotSupportedException(typeof(T).Name);
+            }
+            public NativeArray<T> GetVertexData<T>(int stream) where T : unmanaged
+            {
+                var bytes=mesh.Interleave(stream);
+                return new(MemoryMarshal.Cast<byte,T>(bytes.AsSpan()).ToArray(),Allocator.Temp);
+            }
+        }
+    }
+}
+namespace UnityEngine
+{
+    public partial class Mesh
+    {
+        public int vertexBufferCount => vertexCount==0 ? 0 : 1;
+        public int GetVertexBufferStride(int stream) => stream==0 ? Streams().Sum(s=>s.width)*sizeof(float) : 0;
+        public GraphicsBuffer GetVertexBuffer(int stream)=>new(Interleave(stream),GetVertexBufferStride(stream));
+        public VertexAttributeDescriptor[] GetVertexAttributes() => Streams().Select(s =>
+            new VertexAttributeDescriptor(s.attr, VertexAttributeFormat.Float32,s.width,0)).ToArray();
+        public int GetVertexAttributeOffset(VertexAttribute attribute) =>
+            Streams().TakeWhile(a=>a.attr!=attribute).Sum(a=>a.width)*sizeof(float);
+        public int GetVertexAttributeStream(VertexAttribute attribute) => Streams().Any(a=>a.attr==attribute) ? 0:-1;
+        public VertexAttributeFormat GetVertexAttributeFormat(VertexAttribute attribute) => VertexAttributeFormat.Float32;
+        public int GetVertexAttributeDimension(VertexAttribute attribute) => Streams().FirstOrDefault(a=>a.attr==attribute).width;
+
+        static Span<byte> ChannelBytes(Array values)=>values switch
+        {
+            Vector2[] a=>MemoryMarshal.AsBytes(a.AsSpan()),
+            Vector3[] a=>MemoryMarshal.AsBytes(a.AsSpan()),
+            Vector4[] a=>MemoryMarshal.AsBytes(a.AsSpan()),
+            Color[] a=>MemoryMarshal.AsBytes(a.AsSpan()),
+            _=>throw new NotSupportedException(values.GetType().Name)
+        };
+        byte[] Interleave(int stream)
+        {
+            if(stream!=0) throw new ArgumentOutOfRangeException(nameof(stream));
+            int stride=GetVertexBufferStride(stream);
+            var bytes=new byte[checked(stride*vertexCount)];
+            int offset=0;
+            foreach(var (_,values,width) in Streams())
+            {
+                int size=width*sizeof(float);
+                var source=ChannelBytes(values);
+                for(int i=0;i<vertexCount;i++)
+                    source.Slice(i*size,size).CopyTo(bytes.AsSpan(i*stride+offset));
+                offset+=size;
+            }
+            return bytes;
+        }
+        public void SetVertexBufferParams(int count,params VertexAttributeDescriptor[] attributes)
+        {
+            vertices=normals=[]; tangents=[]; vertexColors=[];
+            for(int i=0;i<channels.Length;i++) channels[i]=[];
+            foreach(var a in attributes)
+            {
+                switch(a.attribute)
+                {
+                    case VertexAttribute.Position: vertices=new Vector3[count];break;
+                    case VertexAttribute.Normal:normals=new Vector3[count];break;
+                    case VertexAttribute.Tangent:tangents=new Vector4[count];break;
+                    case VertexAttribute.Color:vertexColors=new Color[count];break;
+                    case >=VertexAttribute.TexCoord0 and <=VertexAttribute.TexCoord7:
+                        channels[a.attribute-VertexAttribute.TexCoord0]=new Vector2[count];break;
+                    default:throw new NotSupportedException(a.attribute.ToString());
+                }
+            }
+        }
+        public void SetVertexBufferData(byte[] data,int start,int offset,int count,int stream)
+        {
+            var stride=GetVertexBufferStride(stream);
+            if(offset!=0 || count!=stride*vertexCount || stream!=0) throw new NotSupportedException("Partial vertex buffer");
+            foreach(var (_,values,width) in Streams())
+            {
+                int size=width*sizeof(float);
+                var dest=ChannelBytes(values);
+                for(int i=0;i<vertexCount;i++)
+                    data.AsSpan(start+i*stride+offset,size).CopyTo(dest.Slice(i*size));
+                offset+=size;
+            }
+        }
+        public int bindposeCount=>bindposes.Length;
+        public void GetBindposes(List<Matrix4x4> output){output.Clear();output.AddRange(bindposes);}
+        public void ClearBlendShapes()=>Shapes.Clear();
+        public MeshTopology GetTopology(int index)=>parts[index].topology;
+        public int[] GetIndices(int index)=>parts[index].indices.ToArray();
+        public void SetIndices(int[] indices,MeshTopology topology,int index,bool calculateBounds=true,int baseVertex=0)
+            =>SetIndices(indices,0,indices.Length,topology,index,baseVertex);
+        public void SetIndices(List<int> indices,int start,int count,MeshTopology topology,int index)
+            =>SetIndices(indices.ToArray(),start,count,topology,index);
+        public void SetIndices(IReadOnlyList<ushort> indices,int start,int count,MeshTopology topology,int index,bool calculateBounds,int baseVertex)
+            =>SetIndices(indices.Select(i=>(int)i).ToArray(),start,count,topology,index,baseVertex);
+    }
+}
+namespace UnityEngine
+{
+    public partial class SkinnedMeshRenderer
+    {
+        // Mesh selectors request positions after applying shape frames and skinning.
+        public void BakeMesh(Mesh target,bool useScale=false)
+        {
+            var mesh=sharedMesh;
+            target.Clear();
+            var positions=mesh.vertices.ToArray();
+            for(int i=0;i<mesh.Shapes.Count;i++)
+            {
+                float weight=GetBlendShapeWeight(i);
+                if(weight==0) continue;
+                var frames=mesh.Shapes[i].Frames;
+                var keys=frames.Select(f=>(f.Weight,f.Positions)).ToList();
+                if(!keys.Any(f=>f.Weight==0)) keys.Add((0,[]));
+                keys.Sort((a,b)=>a.Weight.CompareTo(b.Weight));
+                if(keys.Count<2) continue;
+                int high=keys.FindIndex(f=>f.Weight>=weight);
+                high=high<0 ? keys.Count-1 : Math.Max(1,high);
+                var a=keys[high-1];
+                var b=keys[high];
+                float factor=(weight-a.Weight)/(b.Weight-a.Weight);
+                for(int j=0;j<positions.Length;j++)
+                {
+                    if(a.Positions.Length>0) positions[j]+=a.Positions[j]*(1-factor);
+                    if(b.Positions.Length>0) positions[j]+=b.Positions[j]*factor;
+                }
+            }
+            if(mesh.Weights.Length>0)
+            {
+                var inverse=transform.worldToLocalMatrix;
+                var matrices=bones.Select((b,i)=>b ? inverse*b.localToWorldMatrix*mesh.bindposes[i] : Matrix4x4.identity).ToArray();
+                for(int i=0,j=0;i<positions.Length;i++)
+                {
+                    if(mesh.Counts[i]==0) continue;
+                    Vector3 vertex=default;
+                    for(int k=0;k<mesh.Counts[i];k++)
+                    {
+                        var w=mesh.Weights[j++];
+                        vertex+=matrices[w.boneIndex].MultiplyPoint3x4(positions[i])*w.weight;
+                    }
+                    positions[i]=vertex;
+                }
+            }
+            if(useScale)
+            {
+                var scale=transform.lossyScale;
+                for(int i=0;i<positions.Length;i++) positions[i]=Vector3.Scale(positions[i],scale);
+            }
+            target.vertices=positions;
+            target.parts=mesh.parts.ToArray();
+        }
+    }
+}

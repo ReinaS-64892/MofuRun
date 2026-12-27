@@ -22,6 +22,9 @@ internal static class ScriptCatalog
     [
         typeof(ModularAvatarPlatformFilter), typeof(ModularAvatarMoveTo), typeof(ModularAvatarRemoveVertexColor),
         typeof(ModularAvatarPBBlocker), typeof(ModularAvatarRenameVRChatCollisionTags),
+        typeof(ModularAvatarMergeArmature),typeof(ModularAvatarBoneProxy),typeof(ModularAvatarScaleAdjuster),
+        typeof(ModularAvatarMeshSettings),typeof(ModularAvatarReplaceObject),typeof(ModularAvatarFloorAdjuster),
+        typeof(ModularAvatarOutfitRoot),typeof(MAMoveIndependently),
 #pragma warning disable CS0618
         typeof(UnusedBonesByReferencesTool), typeof(MergePhysBone),
 #pragma warning restore CS0618
@@ -80,4 +83,4 @@ internal static class ScriptCatalog
 }
 
 // An opaque component remains serialized and participates in dependency tracing.
-internal sealed class StoredComponent : Component {}
+internal sealed class StoredComponent : Component { [SerializeField] internal UnityEngine.Object[] references=[]; }

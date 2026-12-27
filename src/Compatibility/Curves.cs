@@ -20,6 +20,19 @@ namespace UnityEngine
         }
         public AnimationCurve(params Keyframe[] frames) => keys=frames;
         public static AnimationCurve Constant(float start,float end,float value)=>new(new(start,value),new(end,value));
+        public WrapMode preWrapMode,postWrapMode;
+        public static AnimationCurve Linear(float t0,float v0,float t1,float v1)
+        {
+            if(t0==t1)return new(new Keyframe(t0,v0));
+            float slope=(v1-v0)/(t1-t0);
+            return new(new(t0,v0,slope,slope),new(t1,v1,slope,slope));
+        }
+        public int AddKey(Keyframe key)
+        {
+            int index=AddKey(key.time,key.value);
+            if(index>=0)keys[index]=key;
+            return index;
+        }
         public int AddKey(float time,float value)
         {
             int index=Array.FindIndex(keys,k=>k.time>=time);
