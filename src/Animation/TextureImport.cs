@@ -19,7 +19,7 @@ internal sealed partial class SceneBinding
 
     string ReadTextureAsset(string guid,long fileId=2800000)
     {
-        if(resourceFiles.TryGetValue(guid,out var asset)&&asset.EndsWith(".asset",StringComparison.OrdinalIgnoreCase))
+        if(resourceFiles.TryGetValue(guid,out var asset)&&Path.GetExtension(asset).ToLowerInvariant() is ".asset" or ".mat")
             return ReadSerializedTexture(guid,fileId,asset);
         if(Scene.Textures.ContainsKey(guid))return guid;
         if(!resourceFiles.TryGetValue(guid,out var path) || !ImagePath(path))

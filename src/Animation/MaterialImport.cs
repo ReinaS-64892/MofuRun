@@ -5,6 +5,7 @@ using System.Linq;
 using UnityEngine;
 using Unilacrum;
 using Unilacrum.Yaml;
+using Unilacrum.AssetBundle;
 using N=System.Numerics;
 using V=Unilacrum.ComponentValue;
 
@@ -15,7 +16,36 @@ internal sealed partial class SceneBinding
     readonly Dictionary<(string,long),string> externalMaterials=new();
 
     bool HasMaterialFile(ResourceReference link)=>link.Guid!=null && resourceFiles.TryGetValue(link.Guid,out var path)
-        && path.EndsWith(".mat",StringComparison.OrdinalIgnoreCase);
+        && Path.GetExtension(path).ToLowerInvariant() is ".mat" or ".asset";
+
+    // Normalize local texture references before merging variant properties,
+    // while the GUID of the file containing each layer is still known.
+    static V QualifyTextures(V fields,string guid)
+    {
+        if(Field(Field(fields,"m_SavedProperties"),"m_TexEnvs") is not {} slots)return fields;
+        static V Map(V source,Func<string,V,V> convert)=>V.Mapping(source.Entries
+            .Select(e=>(e.Key.Scalar,convert(e.Key.Scalar,e.Value))).ToArray());
+        V Environment(string _,V value)=>Map(value,(key,item)=>
+        {
+            if(key!="m_Texture")return item;
+            var link=new ResourceReference(item);
+            return link.IsLocal ? V.Reference(link.FileId,guid,2):item;
+        });
+        var textures=V.Sequence(Items(slots).Select(entry=>Map(entry,Environment)).ToArray());
+        return Map(fields,(key,value)=>key=="m_SavedProperties" ?
+            Map(value,(name,data)=>name=="m_TexEnvs"?textures:data) : value);
+    }
+
+    static V MaterialDocument(string path,long id)
+    {
+        using var stream=File.OpenRead(path);
+        Span<byte> header=stackalloc byte[12];
+        if(stream.Read(header)==header.Length && System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header[8..])==22)
+            return SerializedAsset.Read(stream,id,21).Fields;
+        stream.Position=0;
+        var document=UnityYamlFile.Read(stream).Documents.SingleOrDefault(d=>d.ClassId==21 && d.FileId==id);
+        return document==null?null:V.FromDocument(YamlProtobuf.ToDocument(document))["Material"];
+    }
 
     V MaterialFields(ResourceReference link)
     {
@@ -27,11 +57,10 @@ internal sealed partial class SceneBinding
             string path=resourceFiles[link.Guid];
             if(visited.Count>=128 || !visited.Add((path,link.FileId)))
                 throw new InvalidDataException($"Circular or excessively deep material variant {path}:{link.FileId}");
-            using var stream=File.OpenRead(path);
-            var document=UnityYamlFile.Read(stream).Documents.SingleOrDefault(d=>d.FileId==link.FileId);
-            if(document==null && layers.Count!=0)return null;
-            if(document==null)throw new InvalidDataException($"No material {link.FileId} in {path}");
-            var fields=V.FromDocument(YamlProtobuf.ToDocument(document))["Material"];
+            var fields=MaterialDocument(path,link.FileId);
+            if(fields==null && layers.Count!=0)return null;
+            if(fields==null)throw new InvalidDataException($"No material {link.FileId} in {path}");
+            fields=QualifyTextures(fields,link.Guid);
             layers.Push(fields);
             if(Field(fields,"m_Parent") is not {} pointer)break;
             var parent=new ResourceReference(pointer);

@@ -37,7 +37,7 @@ internal sealed class SerializedAsset
     {
         string expected=classId switch
         {
-            28=>"Texture2D",43=>"Mesh",90=>"Avatar",
+            21=>"Material",28=>"Texture2D",43=>"Mesh",90=>"Avatar",
             _=>throw new NotSupportedException("Serialized asset class "+classId)
         };
         Span<byte> header=stackalloc byte[48];
@@ -90,11 +90,57 @@ internal sealed class SerializedAsset
         }
         Check(stream.Position<=limit,"truncated metadata");
         if(location<0||!layouts.TryGetValue(type,out var layout))throw Error($"missing class {classId} subasset {fileId}");
+        var references=classId==21?ReadReferences(reader,limit):[];
         stream.Position=layout.Location;
         var root=ReadTree(reader,layout.Count,layout.Strings);
         Check(root.Type==expected,"wrong object type");
         stream.Position=location;
-        return new SerializedAsset(root,reader.ReadBytes(size));
+        return new SerializedAsset(root,reader.ReadBytes(size),references);
+    }
+
+    readonly record struct External(string Guid,int Type);
+    static External[] ReadReferences(BinaryReader reader,long limit)
+    {
+        var stream=reader.BaseStream;
+        int scripts=reader.ReadInt32();
+        Check(scripts>=0 && scripts<=(limit-stream.Position)/12,"invalid script count");
+        if(scripts!=0)stream.Position+=((-stream.Position)&3)+12L*scripts;
+        int count=reader.ReadInt32();
+        Check(count>=0&&count<=(limit-stream.Position)/22,"invalid reference count");
+        var references=new External[count];
+        string PathLabel()
+        {
+            long start=stream.Position;
+            while(stream.Position<limit && stream.Position-start<4096)
+            {
+                if(reader.ReadByte()!=0)continue;
+                int size=checked((int)(stream.Position-start));
+                stream.Position=start;
+                return Utf8.GetString(reader.ReadBytes(size),0,size-1);
+            }
+            throw Error("unterminated file reference");
+        }
+        for(int i=0;i<count;i++)
+        {
+            PathLabel();
+            // UnityGuid spells each serialized byte with the low nibble first.
+            // https://github.com/AssetRipper/AssetRipper.Primitives/blob/master/AssetRipper.Primitives/UnityGuid.cs
+            var raw=reader.ReadBytes(16);
+            for(int j=0;j<raw.Length;j++)raw[j]=(byte)(raw[j]>>4|raw[j]<<4);
+            int type=reader.ReadInt32();
+            string label=PathLabel().Replace('\\','/');
+            string guid=Convert.ToHexStringLower(raw);
+            if(guid=="00000000000000000000000000000000")
+                guid=label.ToLowerInvariant() switch
+                {
+                    "resources/unity_builtin_extra"=>"0000000000000000f000000000000000",
+                    "library/unity default resources"=>"0000000000000000e000000000000000",
+                    _=>guid
+                };
+            references[i]=new(guid,type);
+        }
+        Check(stream.Position<=limit,"truncated reference table");
+        return references;
     }
 
     static Field ReadTree(BinaryReader reader,int count,int stringLength)
@@ -128,8 +174,12 @@ internal sealed class SerializedAsset
     readonly Document document=new();
     readonly byte[] bytes;
     int position;
-    SerializedAsset(Field root,byte[] bytes)
+    readonly External[] references;
+    readonly bool resolveLinks;
+    SerializedAsset(Field root,byte[] bytes,External[] references)
     {
+        this.references=references;
+        resolveLinks=root.Type=="Material";
         this.bytes=bytes;
         Value(root);
         Check(position==bytes.Length,"object length does not match its type tree");
@@ -156,6 +206,22 @@ internal sealed class SerializedAsset
         {
             Text(Utf8.GetString(Take(Count())));
             Align();
+        }
+        else if(field.Children is [{Name:"m_FileID",Width:4},{Name:"m_PathID",Width:8}] && resolveLinks)
+        {
+            int slot=ReadInt32LittleEndian(Take(4));
+            long id=ReadInt64LittleEndian(Take(8));
+            Check(slot>=0&&slot<=references.Length,"invalid file reference");
+            document.Nodes.Add(new Node{Mapping=slot==0?1u:3u,Flow=true});
+            Text("fileID");
+            Text(id.ToString(CultureInfo.InvariantCulture));
+            if(slot!=0)
+            {
+                var reference=references[slot-1];
+                if(reference.Guid=="00000000000000000000000000000000")throw Error("missing external GUID");
+                Text("guid"); Text(reference.Guid);
+                Text("type"); Text(reference.Type.ToString(CultureInfo.InvariantCulture));
+            }
         }
         else if(field.Type=="TypelessData")
         {
@@ -194,7 +260,21 @@ internal sealed class SerializedAsset
         if(array.Children is not [{Width:4},var item])throw Error("invalid array layout");
         int count=Count();
         if(item.Width>0)Check((long)count*item.Width<=bytes.Length-position,"truncated array");
-        if(item.Type is "UInt8" or "char" && item.Width==1&&!item.Aligned)
+        if(field.Type=="map" && item.Children is [{Type:"string"} key,var value])
+        {
+            // Saved property maps are represented as a sequence of single
+            // entries in material YAML. Tags use a single mapping instead.
+            bool tags=field.Name=="stringTagMap";
+            document.Nodes.Add(tags?new Node{Mapping=(uint)count}:new Node{Sequence=(uint)count});
+            for(int i=0;i<count;i++)
+            {
+                if(!tags)document.Nodes.Add(new Node{Mapping=1});
+                Value(key);
+                Value(value);
+                if(item.Aligned)Align();
+            }
+        }
+        else if(item.Type is "UInt8" or "char" && item.Width==1&&!item.Aligned)
         {
             var data=Take(count);
             if(field.Name=="m_IndexBuffer")

@@ -46,7 +46,19 @@ internal static class SerializedAssetTests
             writer.Write(i);
         }
         writer.Write(0);
-        writer.Write(0);
+        if(records.Any(r=>r.Class==21))
+        {
+            writer.Write(2);
+            writer.Write((byte)0);
+            writer.Write(new byte[16]);
+            writer.Write(0);
+            writer.Write("Resources/unity_builtin_extra\0"u8);
+            writer.Write((byte)0);
+            writer.Write(Convert.FromHexString("0a700a700a700a700a700a700a700a70"));
+            writer.Write(2);
+            writer.Write("Assets/texture.asset\0"u8);
+        }
+        else writer.Write(0);
         writer.Write(0);
         writer.Write((byte)0);
         int metadata=(int)file.Length-48;
@@ -119,6 +131,36 @@ internal static class SerializedAssetTests
             Reject(bytes,4300000);
         }
     }
+    // Fixture for the Material layout described by Unilacrum RenderingTree.
+    static void Material(BinaryWriter writer,int textureFile)
+    {
+        void Text(string value)
+        {
+            writer.Write(value.Length);
+            writer.Write(System.Text.Encoding.ASCII.GetBytes(value));
+            while(writer.BaseStream.Position%4!=0)writer.Write((byte)0);
+        }
+        Text("Dress");
+        writer.Write(1);
+        writer.Write(46L);
+        writer.Write(0);
+        writer.Write(0);
+        writer.Write(4);
+        writer.Write(0);
+        writer.Write(-1);
+        writer.Write(1); Text("RenderType"); Text("Opaque");
+        writer.Write(0);
+        writer.Write(1); Text("_MainTex");
+        writer.Write(textureFile);
+        writer.Write(-7911244053L);
+        writer.Write(1f);writer.Write(1f);
+        writer.Write(0f);writer.Write(0f);
+        writer.Write(0);
+        writer.Write(1); Text("_Glossiness");writer.Write(.25f);
+        writer.Write(1); Text("_Color");
+        writer.Write(.5f);writer.Write(.25f);writer.Write(1f);writer.Write(1f);
+        writer.Write(0);
+    }
     static void Textures(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check,string directory)
     {
         const string guid="a007a007a007a007a007a007a007a007",mat="11113333222266663333444488887777";
@@ -144,7 +186,7 @@ internal static class SerializedAssetTests
                 - _MainTex:
                     m_Texture: {fileID: -7911244053, guid: {{guid}}, type: 2}
             """);
-        SceneDocument Model()
+        SceneDocument Model(bool local=false)
         {
             var scene=new SceneDocument();
             var avatar=scene.CreateGameObject("Avatar");
@@ -152,7 +194,7 @@ internal static class SerializedAssetTests
             scene.AddMesh("mesh", [new(0,0,0),new(1,0,0),new(0,1,0),new(2,0,0),new(3,0,0),new(2,1,0)],
                 [0,1,2,3,4,5],null,null,null,
                 [new(.1f,.1f),new(.2f,.1f),new(.1f,.2f),new(.1f,.7f),new(.1f,.8f),new(.2f,.8f)],[6],null);
-            scene.AddExternalMaterial("dress",mat,2100000);
+            scene.AddExternalMaterial("dress",local?guid:mat,2100000);
             skin.MeshId="mesh";
             skin.MaterialId="dress";
             skin.SetDeformation([new(avatar.Id,Matrix4x4.Identity)],Enumerable.Range(0,6).Select(i=>new SceneInfluence(i,0,1)),[],avatar.Id);
@@ -160,13 +202,16 @@ internal static class SerializedAssetTests
                 ("mode",Text("1")),("mask",Reference(2800000,guid,2))))));
             return scene;
         }
-        void VerifyBuild()
+        void VerifyBuild(bool local=false,bool binaryMaterial=false)
         {
-            var result=run(Model(),true,["--assets",directory,"--trace-and-optimize"]);
+            var result=run(Model(local),true,["--assets",directory,"--trace-and-optimize"]);
             foreach(var scene in new[]{result,run(result,true,[])})
             {
                 var mesh=scene.Meshes[scene.Roots.Single().Find("Dress").MeshId];
                 check(mesh.Vertices.Count==3&&mesh.Vertices.Min(v=>v.X)==2,"AAO removes bottom half from serialized mask");
+                var output=scene.Materials[scene.Roots.Single().Find("Dress").MaterialId];
+                if(binaryMaterial)check(output.BaseColor==new Vector3(.5f,.25f,1)&&output.Smoothness==.25f,
+                    "binary material colors and floats");
                 var map=scene.Textures[guid+":-7911244053"];
                 check(map.Rgba32.SequenceEqual(rgba)&&map.MipCount==2&&map.Linear&&map.MipBias==-.25f&&
                     map.WrapV==TextureWrap.Mirror&&map.WrapU==TextureWrap.Clamp&&map.Filter==TextureFilter.Trilinear&&map.Aniso==5,
@@ -175,6 +220,11 @@ internal static class SerializedAssetTests
             }
         }
         VerifyBuild();
+        File.WriteAllBytes(material,Asset(true,(21,2100000,w=>Material(w,2))));
+        VerifyBuild(binaryMaterial:true);
+        File.WriteAllBytes(path,Asset(false,(28,2800000,w=>write.Invoke(null,[w,mask,null])),
+            (28,-7911244053,w=>write.Invoke(null,[w,image,null])),(21,2100000,w=>Material(w,0))));
+        VerifyBuild(true,true);
         File.WriteAllBytes(path+".resS",[1,2,3,..rgba]);
         File.WriteAllText(path,$$"""
             %YAML 1.1
@@ -199,8 +249,16 @@ internal static class SerializedAssetTests
               image data: 0
               _typelessdata:
               m_StreamData: {offset: 3, size: 20, path: texture.asset.resS}
+            --- !u!21 &2100000
+            Material:
+              m_Shader: {fileID: 46, guid: 0000000000000000f000000000000000, type: 0}
+              m_SavedProperties:
+                m_TexEnvs:
+                - _MainTex:
+                    m_Texture: {fileID: -7911244053}
             """);
-        VerifyBuild();
+        VerifyBuild(binaryMaterial:true);
+        VerifyBuild(true);
         File.WriteAllBytes(path+".resS",rgba);
         run(Model(),false,["--assets",directory]);
     }

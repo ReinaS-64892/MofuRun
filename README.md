@@ -28,7 +28,7 @@ dotnet run -c Release --no-build -- avatar.ulac optimized.ulac \
 
 メッシュの `.asset` では、通常の頂点ウェイト、ボーン番号だけを記録した重み 1 の頂点、`m_VariableBoneCountWeights.m_Data` を読み取ります。可変長の表がある場合は、1 頂点あたり最大 255 本のウェイトを MA と AAO に渡します。`m_StreamData` で参照する頂点バッファーは `--assets` 内の `.resS` または `.resource` ファイルから読み込みます。相対パスをメッシュのディレクトリ、次にアセットルートから解決します。`archive:/` で始まる場合は接頭辞を除いた相対パスに展開済みのファイルが必要です。
 
-Mesh、Avatar、Texture2D は YAML に加え、型情報を含むリトルエンディアンの [SerializedFile v22](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/SerializedFile.cs) を読み取ります。複数のオブジェクトがある場合は参照のファイル ID とクラス ID を照合します。[テスト](tests/SerializedAssetTests.cs) では Unilacrum が書き出したデータを使っています。型情報の省略されたファイルや AssetBundle 自体の入力には対応していません。
+Mesh、Avatar、Texture2D、Material は YAML に加え、型情報を含むリトルエンディアンの [SerializedFile v22](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/SerializedFile.cs) を読み取ります。複数のオブジェクトがある場合は参照のファイル ID とクラス ID を照合します。[テスト](tests/SerializedAssetTests.cs) では Unilacrum が書き出したデータを使っています。マテリアルと画像を同じファイルに保存した場合のローカル参照にも対応します。外部参照では [UnityGuid の表記](https://github.com/AssetRipper/AssetRipper.Primitives/blob/master/AssetRipper.Primitives/UnityGuid.cs) に変換した GUID を照合します。型情報の省略されたファイルや AssetBundle 自体の入力には対応していません。
 
 圧縮メッシュは `m_CompressedMesh` から位置、法線、接線、頂点色、UV、ウェイト、インデックスを展開します。[AssetStudio のメッシュ処理](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/Mesh.cs) と [ビット列の形式](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/AnimationClip.cs) を参照し、合成データで検証しています。
 

@@ -165,7 +165,7 @@ internal sealed partial class SceneBinding
                 else
                 {
                     if(!resourceFiles.TryGetValue(link.Guid,out var image) ||
-                        !(image.EndsWith(".asset",StringComparison.OrdinalIgnoreCase)||ImagePath(image)&&link.FileId==2800000))return;
+                        !(Path.GetExtension(image).ToLowerInvariant() is ".asset" or ".mat"||ImagePath(image)&&link.FileId==2800000))return;
                     texture=ReadTextureAsset(link.Guid,link.FileId);
                 }
             }
