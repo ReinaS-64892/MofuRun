@@ -6,12 +6,20 @@
     <AA>../upstream/AvatarOptimizer/Test~</AA>
     <MA>../upstream/modular-avatar/UnitTests~</MA>
     <ND>../upstream/ndmf/UnitTests~</ND>
+    <MG>$(MA)/GenericTests</MG>
+    <MV>$(MA)/VRChatTests</MV>
   </PropertyGroup>
   <ItemGroup>
+    <!-- NUnit invokes parameterized cases through reflection. Generated
+         InvokeStub methods have no DeclaringType for NDMF's stack walker. -->
+    <RuntimeHostConfigurationOption Include="Switch.System.Reflection.ForceInterpretedInvoke" Value="true" />
     <ProjectReference Include="../MofuRun.csproj" />
     <PackageReference Include="NUnitLite" Version="3.14.0" />
     <Compile Include="$(AA)/AnimatorParser/AnimationTest.cs;$(AA)/AnimatorParser/AnimatorTest.cs;$(AA)/AnimatorParser/TestUtil.cs" />
     <Compile Include="$(AA)/AnimatorOptimizer/Ranges/*.cs;$(AA)/AnimatorOptimizer/CompleteGraphToEntryExit/OptimizeConditionTest.cs;$(AA)/AnimatorOptimizer/ConditionsTest.cs;$(AA)/AnimatorOptimizer/IsTimeDependentClipTest.cs" />
+    <Compile Include="$(MA)/_SharedInterfaces/ITestSupport.cs;$(MA)/TestBase.cs" />
+    <Compile Include="$(MG)/ReactiveComponentIL/*.cs" Exclude="$(MG)/ReactiveComponentIL/ILBuildIntegrationTests.cs;$(MG)/ReactiveComponentIL/EffectLayerRuntimeTests.cs;$(MG)/ReactiveComponentIL/ILBuildPortableTests.cs;$(MG)/ReactiveComponentIL/ReactiveComponentILTestSharedBaseTests.cs" />
+    <Compile Include="$(MG)/CubicSolverTest.cs;$(MG)/ReactionRuleTest.cs;$(MG)/MoveToTest.cs;$(MG)/BoneProxyTest.cs;$(MG)/ModularAvatarPlatformFilterTests.cs;$(MG)/NaNimationFilterTest.cs;$(MG)/RemoveVerticesFromMeshTest.cs" />
     <Compile Include="$(AA)/MeshInfo2/MeshInfo2Test.cs" />
     <Compile Include="$(AA)/Basic/EnumValues.cs;$(AA)/Basic/AutoMergeSkinnedMeshTest.cs;$(AA)/Basic/RemoveMeshByMaskAPITest.cs" />
     <Compile Include="$(AA)/Utils/AnimatorControllerGenerator.cs;$(AA)/Utils/TestUtils.cs;$(AA)/Utils/LogTest.cs" />

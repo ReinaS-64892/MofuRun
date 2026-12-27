@@ -13,7 +13,7 @@ internal sealed partial class SceneBinding
 {
     internal readonly Dictionary<string,Material> Materials = new();
     readonly Dictionary<Mesh,string> outputMeshes = new();
-    static Bounds BoundsOf(IEnumerable<Vector3> vertices)
+    internal static Bounds BoundsOf(IEnumerable<Vector3> vertices)
     {
         using var enumerator = vertices.GetEnumerator();
         if (!enumerator.MoveNext()) return default;
@@ -170,7 +170,7 @@ internal sealed partial class SceneBinding
         N.Vector4[] tangents=empty ? [] : mesh.tangents.Select(v=>(N.Vector4)v).ToArray();
         N.Vector4[] colors=empty ? [] : mesh.colors.Select(v=>new N.Vector4(v.r,v.g,v.b,v.a)).ToArray();
         var uv=Enumerable.Range(0,8).ToDictionary(i=>i,i=>(IReadOnlyList<N.Vector2>)
-            (empty ? Array.Empty<N.Vector2>() : mesh.channels[i].Select(v=>(N.Vector2)v).ToArray()));
+            (empty ? Array.Empty<N.Vector2>() : mesh.UV2(i).Select(v=>(N.Vector2)v).ToArray()));
         if (source!=null && source.Vertices.SequenceEqual(positions) && source.Triangles.SequenceEqual(triangles)
             && source.Normals.SequenceEqual(normals) && source.Tangents.SequenceEqual(tangents) && source.Colors.SequenceEqual(colors)
             && source.SubMeshIndexCounts.SequenceEqual(counts) && source.QuadSubMeshes.SequenceEqual(quads)

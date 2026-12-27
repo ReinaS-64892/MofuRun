@@ -42,6 +42,20 @@ static class MeshTests
     static ComponentValue Set(params ComponentValue[] items) => Mapping(("mainSet",Sequence(items)));
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
+        {
+            var mesh=new UnityEngine.Mesh{vertices=[UnityEngine.Vector3.zero,UnityEngine.Vector3.one]};
+            mesh.SetUVs(6,new UnityEngine.Vector4[]{new(1,2,3,4),new(5,6,7,8)});
+            mesh.Counts=[5,1];
+            mesh.Weights=Enumerable.Range(0,6).Select(i=>new UnityEngine.BoneWeight1{boneIndex=i,weight=i==5?1:.2f}).ToArray();
+            var copy=new UnityEngine.Mesh();
+            nadena.dev.modular_avatar.core.editor.MeshVertexCopyUtil.TransferVertexData(copy,mesh,[1,0,1]);
+            var uv=new System.Collections.Generic.List<UnityEngine.Vector4>();
+            copy.GetUVs(6,uv);
+            check(copy.Counts.SequenceEqual(new byte[]{1,5,1}) &&
+                copy.Weights.Select(w=>w.boneIndex).SequenceEqual(new[]{5,0,1,2,3,4,5}) &&
+                copy.Weights.Sum(w=>w.weight) is >2.999f and <3.001f &&
+                uv.Select(v=>v.w).SequenceEqual(new float[]{8,4,8}),"MA duplicates vertices with all UV and skin components");
+        }
         foreach(bool auto in new[]{true,false})
         {
             var root=Model();

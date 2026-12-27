@@ -115,16 +115,78 @@ namespace UnityEngine
 {
     public partial class Mesh
     {
-        public int vertexBufferCount => vertexCount==0 ? 0 : 1;
-        public int GetVertexBufferStride(int stream) => stream==0 ? Streams().Sum(s=>s.width)*sizeof(float) : 0;
+        // A separate stream lets MeshVertexCopyUtil reorder vertices and
+        // weights together, including vertices with more than four influences.
+        int pendingBoneWidth;
+        int BoneWidth=>pendingBoneWidth>0 ? pendingBoneWidth :
+            Weights.Length==0 ? 0 : Math.Max(4,(int)Counts.Max());
+        public int vertexBufferCount=>vertexCount==0 ? 0 : BoneWidth==0 ? 1 : 2;
+        public int GetVertexBufferStride(int stream)=>stream switch
+        {
+            0=>Streams().Sum(s=>s.width)*sizeof(float),
+            1=>BoneWidth*(sizeof(float)+sizeof(int)),
+            _=>0
+        };
         public GraphicsBuffer GetVertexBuffer(int stream)=>new(Interleave(stream),GetVertexBufferStride(stream));
-        public VertexAttributeDescriptor[] GetVertexAttributes() => Streams().Select(s =>
-            new VertexAttributeDescriptor(s.attr, VertexAttributeFormat.Float32,s.width,0)).ToArray();
-        public int GetVertexAttributeOffset(VertexAttribute attribute) =>
-            Streams().TakeWhile(a=>a.attr!=attribute).Sum(a=>a.width)*sizeof(float);
-        public int GetVertexAttributeStream(VertexAttribute attribute) => Streams().Any(a=>a.attr==attribute) ? 0:-1;
-        public VertexAttributeFormat GetVertexAttributeFormat(VertexAttribute attribute) => VertexAttributeFormat.Float32;
-        public int GetVertexAttributeDimension(VertexAttribute attribute) => Streams().FirstOrDefault(a=>a.attr==attribute).width;
+        public VertexAttributeDescriptor[] GetVertexAttributes()
+        {
+            var attrs=Streams().Select(s=>new VertexAttributeDescriptor(s.attr,VertexAttributeFormat.Float32,s.width,0)).ToList();
+            int width=BoneWidth;
+            if(width>0)
+            {
+                attrs.Add(new(VertexAttribute.BlendWeight,VertexAttributeFormat.Float32,width,1));
+                attrs.Add(new(VertexAttribute.BlendIndices,VertexAttributeFormat.UInt32,width,1));
+            }
+            return attrs.ToArray();
+        }
+        public int GetVertexAttributeOffset(VertexAttribute attribute)=>attribute switch
+        {
+            VertexAttribute.BlendWeight=>0,VertexAttribute.BlendIndices=>BoneWidth*sizeof(float),
+            _=>Streams().TakeWhile(a=>a.attr!=attribute).Sum(a=>a.width)*sizeof(float)
+        };
+        public int GetVertexAttributeStream(VertexAttribute attribute)=>
+            attribute is VertexAttribute.BlendWeight or VertexAttribute.BlendIndices ? (BoneWidth>0?1:-1) : Streams().Any(a=>a.attr==attribute)?0:-1;
+        public VertexAttributeFormat GetVertexAttributeFormat(VertexAttribute attribute)=>
+            attribute==VertexAttribute.BlendIndices ? VertexAttributeFormat.UInt32 : VertexAttributeFormat.Float32;
+        public int GetVertexAttributeDimension(VertexAttribute attribute)=>
+            attribute is VertexAttribute.BlendWeight or VertexAttribute.BlendIndices ? BoneWidth : Streams().FirstOrDefault(a=>a.attr==attribute).width;
+
+        byte[] PackBones()
+        {
+            int width=BoneWidth;
+            var bytes=new byte[checked(vertexCount*width*8)];
+            var words=MemoryMarshal.Cast<byte,int>(bytes);
+            int next=0;
+            if(Weights.Length==0)return bytes;
+            for(int i=0;i<vertexCount;i++)
+                for(int j=0;j<Counts[i];j++)
+                {
+                    var w=Weights[next++];
+                    int offset=i*2*width+j;
+                    words[offset]=BitConverter.SingleToInt32Bits(w.weight);
+                    words[offset+width]=w.boneIndex;
+                }
+            return bytes;
+        }
+
+        void UnpackBones(ReadOnlySpan<byte> data)
+        {
+            int width=BoneWidth;
+            var words=MemoryMarshal.Cast<byte,int>(data);
+            Counts=new byte[vertexCount];
+            var weights=new List<BoneWeight1>();
+            for(int i=0;i<vertexCount;i++)
+                for(int j=0;j<width;j++)
+                {
+                    int offset=i*2*width+j;
+                    float w=BitConverter.Int32BitsToSingle(words[offset]);
+                    if(w==0)continue;
+                    Counts[i]++;
+                    weights.Add(new(){boneIndex=words[offset+width],weight=w});
+                }
+            Weights=weights.ToArray();
+            pendingBoneWidth=0;
+        }
 
         static Span<byte> ChannelBytes(Array values)=>values switch
         {
@@ -136,6 +198,7 @@ namespace UnityEngine
         };
         byte[] Interleave(int stream)
         {
+            if(stream==1)return PackBones();
             if(stream!=0) throw new ArgumentOutOfRangeException(nameof(stream));
             int stride=GetVertexBufferStride(stream);
             var bytes=new byte[checked(stride*vertexCount)];
@@ -153,17 +216,28 @@ namespace UnityEngine
         public void SetVertexBufferParams(int count,params VertexAttributeDescriptor[] attributes)
         {
             vertices=normals=[]; tangents=[]; vertexColors=[];
-            for(int i=0;i<channels.Length;i++) channels[i]=[];
+            Counts=[];Weights=[];pendingBoneWidth=0;
+            for(int i=0;i<channels.Length;i++) channels[i]=Array.Empty<Vector2>();
             foreach(var a in attributes)
             {
                 switch(a.attribute)
                 {
+                    case VertexAttribute.BlendWeight or VertexAttribute.BlendIndices:
+                        if(a.stream!=1 || a.dimension is <1 or >255 || pendingBoneWidth!=0 && a.dimension!=pendingBoneWidth)
+                            throw new NotSupportedException("Invalid bone stream");
+                        pendingBoneWidth=a.dimension;
+                        break;
                     case VertexAttribute.Position: vertices=new Vector3[count];break;
                     case VertexAttribute.Normal:normals=new Vector3[count];break;
                     case VertexAttribute.Tangent:tangents=new Vector4[count];break;
                     case VertexAttribute.Color:vertexColors=new Color[count];break;
                     case >=VertexAttribute.TexCoord0 and <=VertexAttribute.TexCoord7:
-                        channels[a.attribute-VertexAttribute.TexCoord0]=new Vector2[count];break;
+                        channels[a.attribute-VertexAttribute.TexCoord0]=a.dimension switch
+                        {
+                            2=>new Vector2[count],3=>new Vector3[count],4=>new Vector4[count],
+                            _=>throw new NotSupportedException($"UV dimension {a.dimension}")
+                        };
+                        break;
                     default:throw new NotSupportedException(a.attribute.ToString());
                 }
             }
@@ -171,7 +245,8 @@ namespace UnityEngine
         public void SetVertexBufferData(byte[] data,int start,int offset,int count,int stream)
         {
             var stride=GetVertexBufferStride(stream);
-            if(offset!=0 || count!=stride*vertexCount || stream!=0) throw new NotSupportedException("Partial vertex buffer");
+            if(offset!=0 || count!=stride*vertexCount || stream is <0 or >1) throw new NotSupportedException("Partial vertex buffer");
+            if(stream==1){UnpackBones(data.AsSpan(start,count));return;}
             foreach(var (_,values,width) in Streams())
             {
                 int size=width*sizeof(float);
@@ -188,8 +263,8 @@ namespace UnityEngine
         public int[] GetIndices(int index)=>parts[index].indices.ToArray();
         public void SetIndices(int[] indices,MeshTopology topology,int index,bool calculateBounds=true,int baseVertex=0)
             =>SetIndices(indices,0,indices.Length,topology,index,baseVertex);
-        public void SetIndices(List<int> indices,int start,int count,MeshTopology topology,int index)
-            =>SetIndices(indices.ToArray(),start,count,topology,index);
+        public void SetIndices(List<int> indices,int start,int count,MeshTopology topology,int index,int baseVertex=0)
+            =>SetIndices(indices.ToArray(),start,count,topology,index,baseVertex);
         public void SetIndices(IReadOnlyList<ushort> indices,int start,int count,MeshTopology topology,int index,bool calculateBounds,int baseVertex)
             =>SetIndices(indices.Select(i=>(int)i).ToArray(),start,count,topology,index,baseVertex);
     }

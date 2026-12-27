@@ -52,10 +52,27 @@ namespace UnityEditor
             while(type!=null)
             {
                 if(type.GetField(fieldName,Flags|BindingFlags.DeclaredOnly) is {} f)
-                    return new SerializedProperty{parent=parent,field=f,serializedObject=root,name=key};
+                    return new SerializedProperty{parent=parent,field=f,serializedObject=root,name=key,propertyType=PropertyType(f.FieldType)};
                 type=type.BaseType;
             }
             return null;
+        }
+        static SerializedPropertyType PropertyType(Type type)
+        {
+            if(typeof(Object).IsAssignableFrom(type))return SerializedPropertyType.ObjectReference;
+            if(type.IsEnum)return SerializedPropertyType.Enum;
+            if(type==typeof(bool))return SerializedPropertyType.Boolean;
+            if(type==typeof(float) || type==typeof(double))return SerializedPropertyType.Float;
+            if(type==typeof(string))return SerializedPropertyType.String;
+            if(type.IsPrimitive)return SerializedPropertyType.Integer;
+            if(type==typeof(Vector2))return SerializedPropertyType.Vector2;
+            if(type==typeof(Vector3))return SerializedPropertyType.Vector3;
+            if(type==typeof(Vector4))return SerializedPropertyType.Vector4;
+            if(type==typeof(Quaternion))return SerializedPropertyType.Quaternion;
+            if(type==typeof(Color))return SerializedPropertyType.Color;
+            if(type==typeof(AnimationCurve))return SerializedPropertyType.AnimationCurve;
+            if(type==typeof(Bounds))return SerializedPropertyType.Bounds;
+            return SerializedPropertyType.Generic;
         }
         public SerializedProperty FindPropertyRelative(string key)
         {

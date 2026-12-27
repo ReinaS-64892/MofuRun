@@ -38,3 +38,16 @@ namespace UnityEngine
         }
     }
 }
+
+namespace UnityEngine
+{
+    public partial record struct Vector3 {public static Vector3 back=>new(0,0,-1);}
+    public partial class Transform
+    {
+        public void SetPositionAndRotation(Vector3 pos,Quaternion rot){position=pos;rotation=rot;}
+    }
+}
+namespace UnityEditor
+{
+    public static class Selection {public static GameObject activeGameObject=>null;}
+}

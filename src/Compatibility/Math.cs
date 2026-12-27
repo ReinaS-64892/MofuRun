@@ -44,7 +44,14 @@ public partial record struct Quaternion(float x, float y, float z, float w)
         set=>this=Euler(value);
     }
     public static Quaternion identity => new(0,0,0,1);
-    public static float Angle(Quaternion a,Quaternion b)=>2*MathF.Acos(MathF.Min(1,MathF.Abs(N.Quaternion.Dot(a,b))))*180/MathF.PI;
+    public static float Angle(Quaternion a,Quaternion b)
+    {
+        // atan2 on the relative rotation retains precision for nearly
+        // identical orientations and is independent of roundoff in |q|.
+        N.Quaternion delta=N.Quaternion.Conjugate(a)*(N.Quaternion)b;
+        float sine=new N.Vector3(delta.X,delta.Y,delta.Z).Length();
+        return 2*MathF.Atan2(sine,MathF.Abs(delta.W))*Mathf.Rad2Deg;
+    }
     public static implicit operator N.Quaternion(Quaternion q) => new(q.x,q.y,q.z,q.w);
     public static implicit operator Quaternion(N.Quaternion q) => new(q.X,q.Y,q.Z,q.W);
     public static Quaternion Inverse(Quaternion q) => N.Quaternion.Inverse(q);

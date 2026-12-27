@@ -24,9 +24,9 @@ namespace UnityEngine
             set => vertexColors = Array.ConvertAll(value,c => (Color)c);
         }
         public int vertexCount => vertices.Length;
-        internal Vector2[][] channels = Enumerable.Range(0,8).Select(_ => Array.Empty<Vector2>()).ToArray();
+        internal Array[] channels = Enumerable.Repeat<Array>(Array.Empty<Vector2>(),8).ToArray();
         internal (MeshTopology topology,int[] indices)[] parts = [];
-        public Vector2[] uv {get=>channels[0].ToArray();set=>SetUVs(0,value);}
+        public Vector2[] uv {get=>UV2(0).ToArray();set=>SetUVs(0,value);}
         int[] indexBuffer;
         public int[] triangles
         {
@@ -85,8 +85,9 @@ namespace UnityEngine
         public void Clear()
         {
             indexBuffer=null;
+            pendingBoneWidth=0;
             vertices=[]; normals=[]; tangents=[]; vertexColors=[]; parts=[]; bindposes=[]; Counts=[]; Weights=[];
-            for(int i=0;i<channels.Length;i++) channels[i]=[];
+            for(int i=0;i<channels.Length;i++) channels[i]=Array.Empty<Vector2>();
             Shapes.Clear();
         }
         internal Mesh Copy()
@@ -107,7 +108,8 @@ namespace UnityEngine
             Counts=counts.ToArray();
             Weights=weights.ToArray();
         }
-        public void GetIndices(List<int> result,int index)
+        public void RecalculateBounds()=>bounds=MofuRun.SceneBinding.BoundsOf(vertices);
+        public void GetIndices(List<int> result,int index,bool applyBaseVertex=true)
         {
             result.Clear();
             result.AddRange(parts[index].indices);
@@ -120,8 +122,25 @@ namespace UnityEngine
         }
         public SubMeshDescriptor GetSubMesh(int index) => new(parts.Take(index).Sum(p=>p.indices.Length),parts[index].indices.Length,parts[index].topology);
         public void SetUVs(int channel,Vector2[] values) => channels[channel]=values.ToArray();
-        public void SetUVs(int channel,Vector3[] values) => channels[channel]=Array.ConvertAll(values,v=>(Vector2)v);
-        public void SetUVs(int channel,Vector4[] values) => channels[channel]=Array.ConvertAll(values,v=>(Vector2)v);
+        public void SetUVs(int channel,Vector3[] values) => channels[channel]=values.ToArray();
+        public void SetUVs(int channel,Vector4[] values) => channels[channel]=values.ToArray();
+        internal IEnumerable<Vector2> UV2(int channel)=>channels[channel] switch
+        {
+            Vector3[] v=>v.Select(x=>new Vector2(x.x,x.y)),
+            Vector4[] v=>v.Select(x=>new Vector2(x.x,x.y)),
+            Vector2[] v=>v,
+            _=>throw new NotSupportedException()
+        };
+        IEnumerable<Vector4> UV4(int channel)=>channels[channel] switch
+        {
+            Vector2[] v=>v.Select(x=>new Vector4(x.x,x.y)),
+            Vector3[] v=>v.Select(x=>new Vector4(x.x,x.y,x.z)),
+            Vector4[] v=>v,
+            _=>throw new NotSupportedException()
+        };
+        public void GetUVs(int channel,List<Vector2> values){values.Clear();values.AddRange(UV2(channel));}
+        public void GetUVs(int channel,List<Vector3> values){values.Clear();values.AddRange(UV4(channel).Select(v=>new Vector3(v.x,v.y,v.z)));}
+        public void GetUVs(int channel,List<Vector4> values){values.Clear();values.AddRange(UV4(channel));}
         // Keep all float attributes in one interleaved stream for the build tools.
         private IEnumerable<(VertexAttribute attr,Array values,int width)> Streams()
         {
@@ -129,7 +148,7 @@ namespace UnityEngine
             if (normals.Length>0) yield return (VertexAttribute.Normal,normals,3);
             if (tangents.Length>0) yield return (VertexAttribute.Tangent,tangents,4);
             if (vertexColors.Length>0) yield return (VertexAttribute.Color,vertexColors,4);
-            for (int i=0;i<8;i++) if(channels[i].Length>0) yield return (VertexAttribute.TexCoord0+i,channels[i],2);
+            for (int i=0;i<8;i++) if(channels[i].Length>0) yield return (VertexAttribute.TexCoord0+i,channels[i],channels[i] switch {Vector4[]=>4,Vector3[]=>3,_=>2});
         }
     }
 

@@ -12,6 +12,7 @@ namespace UnityEngine.TestTools;
 internal static class LogAssert
 {
     internal static readonly Queue<(LogType Type,Regex Pattern)> Expected=new();
+    public static void Expect(LogType type,string text)=>Expect(type,new Regex("^"+Regex.Escape(text)+"$"));
     public static void Expect(LogType type,Regex pattern)=>Expected.Enqueue((type,pattern));
 }
 
