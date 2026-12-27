@@ -172,7 +172,7 @@ internal sealed partial class SceneBinding
             format=(VertexAttributeFormat)Number(c,"format"),size=(int)Number(c,"dimension")
         }).Where(c=>c.size!=0).ToArray();
         if(channels.Any(c=>c.size is <1 or >4 || c.stream<0 || c.offset<0 || c.index>13 ||
-            c.index is >=4 and <12 && c.size!=2) || count<0 || count>bytes.Length/3)
+            c.index is >=4 and <12 && c.size<2) || count<0 || count>bytes.Length/3)
             throw new NotSupportedException("Invalid or unsupported vertex channels");
         var strides=channels.GroupBy(c=>c.stream).ToDictionary(g=>g.Key,g=>g.Max(c=>checked(c.offset+Width(c.format)*c.size)));
         var starts=new Dictionary<int,int>();
@@ -201,7 +201,16 @@ internal sealed partial class SceneBinding
         if(Size(2)!=0)mesh.tangents=range.Select(i=>new Vector4(Value(2,i,0),Value(2,i,1),Value(2,i,2),Value(2,i,3))).ToArray();
         if(Size(3)!=0)mesh.colors=range.Select(i=>new Color(Value(3,i,0),Value(3,i,1),Value(3,i,2),Size(3)==4?Value(3,i,3):1)).ToArray();
         for(int slot=0;slot<8;slot++)
-            if(Size(slot+4)!=0)mesh.channels[slot]=range.Select(i=>new Vector2(Value(slot+4,i,0),Value(slot+4,i,1))).ToArray();
+        {
+            int c=slot+4;
+            mesh.channels[slot]=Size(c) switch
+            {
+                2=>range.Select(i=>new Vector2(Value(c,i,0),Value(c,i,1))).ToArray(),
+                3=>Vectors(c),
+                4=>range.Select(i=>new Vector4(Value(c,i,0),Value(c,i,1),Value(c,i,2),Value(c,i,3))).ToArray(),
+                _=>Array.Empty<Vector2>()
+            };
+        }
         mesh.Counts=new byte[count];
         var weights=new List<BoneWeight1>();
         int influences=Size(12);

@@ -40,6 +40,7 @@ internal sealed partial class SceneBinding
             if (skin!=null || !shared.TryGetValue(n.MeshId,out var mesh))
             {
                 mesh=ImportMesh(Scene.Meshes[n.MeshId],skin);
+                ReadExtendedUV(mesh,Root.Node.Snapshots.GetValueOrDefault(MeshUvPrefix+n.MeshId));
                 if(skin==null) shared.Add(n.MeshId,mesh);
             }
             Renderer renderer;
@@ -178,17 +179,19 @@ internal sealed partial class SceneBinding
         N.Vector4[] colors=empty ? [] : mesh.colors.Select(v=>new N.Vector4(v.r,v.g,v.b,v.a)).ToArray();
         var uv=Enumerable.Range(0,8).ToDictionary(i=>i,i=>(IReadOnlyList<N.Vector2>)
             (empty ? Array.Empty<N.Vector2>() : mesh.UV2(i).Select(v=>(N.Vector2)v).ToArray()));
+        SnapshotField[] extended=empty ? [] : ExtendedUV(mesh).ToArray();
         if (source!=null && source.Vertices.SequenceEqual(positions) && source.Triangles.SequenceEqual(triangles)
             && source.Normals.SequenceEqual(normals) && source.Tangents.SequenceEqual(tangents) && source.Colors.SequenceEqual(colors)
             && source.SubMeshIndexCounts.SequenceEqual(counts) && source.QuadSubMeshes.SequenceEqual(quads)
-            && uv.All(pair=>source.GetUVs(pair.Key).SequenceEqual(pair.Value))) return source.Id;
+            && uv.All(pair=>source.GetUVs(pair.Key).SequenceEqual(pair.Value)) && SameExtendedUV(source.Id,extended)) return source.Id;
         var uv0=uv[0];
         uv.Remove(0);
         string id;
         int next=1;
-        do id=$"{source?.Id ?? "mesh"}-mofu-{next++}"; while (Scene.Meshes.ContainsKey(id));
+        do id=$"{source?.Id ?? "mesh"}-mofu-{next++}"; while (Scene.Meshes.ContainsKey(id) || Root.Node.Snapshots.ContainsKey(MeshUvPrefix+id));
         Scene.AddMesh(id,positions,triangles,normals,tangents,colors,uv0,counts,uv,quads,
             source?.IsReadable ?? true,source?.Uses32BitIndices==true || mesh.indexFormat==IndexFormat.UInt32,source?.Name ?? mesh.name);
+        if(extended.Length!=0)Root.Node.AddSnapshot(new(MeshUvPrefix+id,MeshUvType,extended));
         return id;
     }
 

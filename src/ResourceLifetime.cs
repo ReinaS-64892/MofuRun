@@ -53,6 +53,7 @@ internal sealed partial class SceneBinding
                 root.Snapshots.TryGetValue(shader,out var declaration) && declaration.TypeName=="Shader")
                 metadata[shader]=declaration;
         }
+        foreach(var id in inputMeshes)if(id.Length!=0)Attach(new(ResourceKind.Mesh,id),MeshUvPrefix+id);
         foreach(var id in inputMaterials)
         {
             Attach(new(ResourceKind.Material,id),"AvatarMaterial."+id);

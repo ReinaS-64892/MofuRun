@@ -261,6 +261,7 @@ try
     finally {Console.SetOut(stdout); Console.SetError(stderr);}
     PrefabTests.Verify(RunOptions,Check);
     MeshTests.Verify(Run,Check);
+    ExtendedUvTests.Verify(RunOptions,Check,dir.CreateSubdirectory("extended-uv").FullName);
     ModularAvatarTests.Verify(Run,Check);
     MenuExtractionTests.Verify(Check);
     ReactiveTests.Verify(Run,Check);

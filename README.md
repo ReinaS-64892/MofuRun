@@ -122,14 +122,15 @@ dotnet run -c Legacy --no-build -- android.ulac built-android.ulac --build-targe
 
 ### 制約
 
-- 互換 API の対象はアバタービルドです。Editor の GUI・プレビュー、実機の物理演算、ネットワーク、VRChat へのアップロード、外部プラグインの動的ロードは対象外です。
+- 互換 API の対象はアバタービルドです。一部のプレビュー計算や設定変更はテストで実行します。Editor の画面表示や描画、実機の物理演算、ネットワーク、VRChat へのアップロード、外部プラグインの動的ロードは対象外です。
 - SDK 既定コントローラーは、`--assets` 内で [AAO が参照する GUID](upstream/AvatarOptimizer/Editor/Utils/VRCSDKUtils.cs) に対応するテキスト形式の `.controller` が見つかれば読み込みます。未提供のレイヤーには空の代替データを使います。未変更の代替データは出力時に既定へ戻します。SDK 固有のモーションは同梱していません。最適化の解析結果は参照できるデータに依存します。
 - [VRChat のプロキシアニメーション](https://creators.vrchat.com/avatars/#proxy-animations) のうち `proxy_afk` と `proxy_tpose` は、ファイル未提供時に名前と SDK の識別子を保持するスタブとして扱います。カーブは含みません。
 - SDK のジェスチャー用マスクがない場合、既知の 3 つの GUID に対し全身・左指・右指のスタブを用い、標準エラーに通知します。オリジナルの Transform 設定が必要な場合は `--assets` で対応する `.mask` と `.meta` を指定します。
 - AAO に解析情報がある VRChat のモバイル向けシェーダーは、SDK 本体がなくても GUID と `.mat` の保存値を使って解析します。プロパティーの宣言がない場合、名前だけで保存値を削除する処理は行いません。
 - [lilToon](https://github.com/lilxyzw/lilToon/blob/master/Assets/lilToon/Shader/lts.shader) は `.shader` と `.meta` から取得した GUID、シェーダー名、`_lilToonVersion` の既定値を、[AAO が対応する一覧](upstream/AvatarOptimizer/Editor/APIInternal/ShaderInformation.Liltoon.cs) と照合して、対応する場合にその解析を使います。Unilacrum.Prefabs が生成した GUID のない `AvatarShader.*` では、名前とバージョンに加えて `m_CustomEditorName` が `lilToon.lilToonInspector` であることを確認します。現在の対応上限は 45 です。判定に必要な情報とプロパティーの既定値は `.ulac` に保存されます。lilToon のエディター拡張はロードしません。
 - ShaderLab の `Properties` を解釈できる `.shader` では、マテリアルの外部参照とともに、プロパティー宣言と `.mat` の値・テクスチャをスナップショットに格納します。シェーダーのプログラムは生成しません。宣言が不明な場合は未使用と断定せず外部参照を維持します。
-- 対応する YAML、FBX、シェーダー、メッシュ形式には制限があります。汎用シェーダー実行や圧縮メッシュの復元には対応していません。Unilacrum の SceneMesh に保存する UV は 2 次元です。
+- 対応する YAML、FBX、シェーダー、メッシュ形式には制限があります。汎用シェーダー実行や圧縮メッシュの復元には対応していません。UV は 8 チャンネル、各 2〜4 成分を扱います。
+- UV の XY は Unilacrum の `SceneMesh` に、追加の Z または ZW はルートの `MofuRun.MeshUV.<メッシュ ID>` スナップショットに保存します。`uv0`〜`uv7` の各フィールドは頂点順のリトルエンディアンの単精度浮動小数点列です。MofuRun で再ビルドするときは全成分を復元します。標準の Unilacrum バンドルライターが出力するのは XY までです。
 - Unity との比較や全アバターでの動作保証はありません。プレイヤー向けスナップショットに変換できても、Unilacrum 側のバンドルライターに未対応の機能があります。
 
 ## 検証
