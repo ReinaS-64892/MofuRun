@@ -27,7 +27,14 @@ namespace UnityEngine
         internal void BindSkeleton(SceneHumanDescription description)
         {
             avatar=new Avatar {name=name,humanDescription=new HumanDescription {
-                human=description.Human.Select(h=>new HumanBone{boneName=h.BoneName,humanName=h.HumanName}).ToArray(),
+                upperArmTwist=description.ArmTwist,lowerArmTwist=description.ForeArmTwist,
+                upperLegTwist=description.UpperLegTwist,lowerLegTwist=description.LegTwist,
+                armStretch=description.ArmStretch,legStretch=description.LegStretch,
+                feetSpacing=description.FeetSpacing,hasTranslationDoF=description.TranslationDoF,
+                human=description.Human.Select(h=>new HumanBone{
+                    boneName=h.BoneName,humanName=h.HumanName,
+                    limit=new HumanLimit{useDefaultValues=h.UseDefaultValues,min=h.Min,max=h.Max,center=h.Center,axisLength=h.AxisLength}
+                }).ToArray(),
                 skeleton=description.Skeleton.Select(s=>new SkeletonBone{name=s.Name,parentName=s.ParentName,position=s.Position,rotation=s.Rotation,scale=s.Scale}).ToArray()
             }};
         }
@@ -126,9 +133,21 @@ namespace UnityEngine
         public Vector3 position, scale;
         public Quaternion rotation;
     }
-    public struct HumanBone { public string humanName, boneName; }
+    public struct HumanLimit
+    {
+        public bool useDefaultValues;
+        public Vector3 min,max,center;
+        public float axisLength;
+    }
+    public static class HumanTrait
+    {
+        public static string[] BoneName=>Enum.GetNames<HumanBodyBones>()[..(int)HumanBodyBones.LastBone];
+    }
+    public struct HumanBone { public string humanName, boneName; public HumanLimit limit; }
     public struct HumanDescription
     {
+        public float upperArmTwist,lowerArmTwist,upperLegTwist,lowerLegTwist,armStretch,legStretch,feetSpacing;
+        public bool hasTranslationDoF;
         public HumanBone[] human;
         public SkeletonBone[] skeleton;
     }
@@ -137,6 +156,7 @@ namespace UnityEngine
         public HumanDescription humanDescription=new(){human=[],skeleton=[]};
         internal bool generic;
         internal GameObject sourceRoot;
+        internal string[] rootChildren=[];
         internal string rootMotionTransformName;
         public bool isValid => generic || isHuman;
         public bool isHuman=>humanDescription.human?.Length>0;
@@ -145,22 +165,39 @@ namespace UnityEngine
     {
         public static Avatar BuildGenericAvatar(GameObject root,string rootMotionTransformName)=>new()
         {
-            name=root.name,generic=true,sourceRoot=root,rootMotionTransformName=rootMotionTransformName
+            name=root.name,generic=true,sourceRoot=root,rootMotionTransformName=rootMotionTransformName,
+            rootChildren=root.Children.Select(child=>child.name).Distinct().ToArray()
         };
-        public static Avatar BuildHumanAvatar(GameObject root,HumanDescription description)=>new(){name=root.name,humanDescription=description};
+        public static Avatar BuildHumanAvatar(GameObject root,HumanDescription description)=>new(){name=root.name,sourceRoot=root,humanDescription=description};
     }
     public partial class Animator
     {
         Avatar boundAvatar;
-        public Transform avatarRoot
+        Transform boundRoot;
+        public Transform avatarRoot=>boundRoot ? boundRoot : transform;
+
+        internal void BindAvatarRoot()
         {
-            get
+            boundRoot=null;
+            if(!avatar || !gameObject)return;
+            var source=avatar.sourceRoot;
+            if(source)
+                boundRoot=source.transform.IsChildOf(transform) ? source.transform : transform.Find(source.name);
+            // A generic rig is built relative to its model. Moving its
+            // armature below a new wrapper changes the binding base when
+            // the animator next rebinds, including on a cloned avatar.
+            if(!avatar.generic || avatar.rootChildren.Length==0)return;
+            var children=avatar.rootChildren.ToHashSet(StringComparer.Ordinal);
+            int Score(Transform node)=>node.gameObject.Children.Count(c=>children.Contains(c.name));
+            int best=Score(avatarRoot);
+            if(best>=children.Count)return;
+            foreach(var candidate in GetComponentsInChildren<Transform>(true))
             {
-                var source=avatar?.sourceRoot;
-                if(!source)return transform;
-                if(source.transform.IsChildOf(transform))return source.transform;
-                // A cloned object can share its rig with the original.
-                return transform.Find(source.name)??transform;
+                int score=Score(candidate);
+                if(score<=best)continue;
+                best=score;
+                boundRoot=candidate;
+                if(best>=children.Count)break;
             }
         }
         bool rebind;
@@ -191,6 +228,7 @@ namespace UnityEngine
                 bool refresh=rebind && value;
                 rebind=!value && boundAvatar;
                 boundAvatar=value;
+                BindAvatarRoot();
                 boneMap.Clear();
                 if(!value || !value.isHuman || !gameObject)return;
                 // MA unbinds and reassigns the avatar after replacing bones.

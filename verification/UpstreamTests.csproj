@@ -17,6 +17,7 @@
     <ProjectReference Include="Runtime/AAOTestRuntime.csproj" />
     <Compile Remove="Runtime/**/*.cs" />
     <PackageReference Include="NUnitLite" Version="3.14.0" />
+    <Compile Include="$(AA)/E2E/*.cs;$(AA)/AnimatorOptimizer/UnityBehaviorChecks/AvatarRootBehaviorChecks.cs" />
     <Compile Include="$(AA)/PrefabSafeSet/*.cs" />
     <Compile Include="$(AA)/AnimatorParser/AnimationTest.cs;$(AA)/AnimatorParser/AnimatorTest.cs;$(AA)/AnimatorParser/TestUtil.cs" />
     <Compile Include="$(AA)/AnimatorOptimizer/AnimatorOptimizerTestBase.cs;$(AA)/AnimatorOptimizer/AnyStateToEntryExit/*Test.cs;$(AA)/AnimatorOptimizer/CompleteGraphToEntryExit/CompleteGraphToEntryExitTest.cs" />

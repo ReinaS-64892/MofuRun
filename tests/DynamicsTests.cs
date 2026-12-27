@@ -116,6 +116,35 @@ static class DynamicsTests
             }
             run(result,true);
         }
+        foreach(bool external in new[]{false,true})
+        {
+            var scene=new SceneDocument();
+            var root=scene.CreateGameObject("Avatar");
+            root.AddMonoBehaviour(Trace);
+            var strand=root.CreateChild("Strand");
+            strand.AddMonoBehaviour(Physics,1661641543,("maxStretch",Text("1")),
+                ("ignoreOtherPhysBones",Text("1")));
+            var stop=strand.CreateChild("Bend").CreateChild("Stop");
+            var owner=external ? root.CreateChild("Driver") : stop;
+            owner.AddMonoBehaviour(Physics,1661641543,("rootTransform",stop.TransformReference)).SetField("m_Enabled",Text("0"));
+            var mesh=stop.CreateChild("Tip");
+            scene.AddMaterial("base",System.Numerics.Vector3.One);
+            scene.AddMesh("tri",[new(0,0,0),new(1,0,0),new(0,1,0)],[0,1,2],null);
+            mesh.MeshId="tri";
+            mesh.MaterialId="base";
+            mesh.SetDeformation([new(mesh.Id,System.Numerics.Matrix4x4.Identity)],
+                [new(0,0,1),new(1,0,1),new(2,0,1)],[],mesh.Id);
+            var result=run(scene,true);
+            // AAO may merge Stop into the renderer. Verify the remapped
+            // reference by reloading it and walking the resulting chain.
+            var binding=new MofuRun.SceneBinding(result);
+            var pb=binding.Root.GetComponentsInChildren<VRC.Dynamics.VRCPhysBoneBase>(true).Single();
+            pb.InitTransforms(true);
+            check(pb.bones.Select(b=>b.transform.name).SequenceEqual(["Strand","Bend"]) &&
+                pb.ignoreTransforms.Single().parent==pb.bones.Last().transform,
+                "T&O preserves the end of a chain when removing a disabled child PhysBone");
+            run(result,true);
+        }
         foreach(var test in new[]{"same","different-pull","different-list","different-parent","single"})
         {
             var scene=new SceneDocument();

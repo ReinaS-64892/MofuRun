@@ -47,6 +47,12 @@ namespace VRC.Dynamics
         {
             if(!force && bones.Count!=0)return;
             bones.Clear();
+            var ignored=new HashSet<Transform>(ignoreTransforms);
+            // Includes inactive and disabled PhysBones as well as targets
+            // on a different GameObject than the PhysBone component.
+            if(ignoreOtherPhysBones)
+                foreach(var other in transform.root.GetComponentsInChildren<VRCPhysBoneBase>(true))
+                    if(other!=this)ignored.Add(other.GetRootTransform());
             bones.Add(new(GetRootTransform(),0,-1));
             for(int i=0;i<bones.Count;i++)
             {
@@ -56,7 +62,7 @@ namespace VRC.Dynamics
                 var sum=Vector3.zero;
                 foreach (var child in node)
                 {
-                    if(ignoreTransforms.Contains(child))continue;
+                    if(ignored.Contains(child))continue;
                     bones.Add(new(child,item.boneChainIndex+1,i));
                     sum+=child.localPosition;
                 }

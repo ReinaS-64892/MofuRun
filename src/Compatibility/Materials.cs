@@ -142,6 +142,7 @@ namespace UnityEngine
         public string GetTag(string name,bool searchFallbacks,string defaultValue="")=>tags.GetValueOrDefault(name,defaultValue);
         public bool IsKeywordEnabled(string key)=>keywords.Contains(key);
         public bool HasTexture(string key)=>textures.ContainsKey(Shader.PropertyToID(key));
+        public Texture mainTexture {get=>GetTexture("_MainTex");set=>SetTexture("_MainTex",value);}
         public Texture GetTexture(string key)=>GetTexture(Shader.PropertyToID(key));
         public Texture GetTexture(int key)=>textures.GetValueOrDefault(key);
         public Vector4 GetVector(int key)=>vectors.GetValueOrDefault(key);

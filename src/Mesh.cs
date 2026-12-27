@@ -202,7 +202,9 @@ namespace UnityEngine
                 else auxiliaryEnabled=value;
             }
         }
-        public Material[] sharedMaterials = [];
+        // A newly attached renderer has one unassigned material slot.
+        // Imported renderers replace the array with the authored slots.
+        public Material[] sharedMaterials = [null];
         public Material sharedMaterial
         {
             get=>sharedMaterials.FirstOrDefault();

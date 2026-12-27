@@ -12,7 +12,7 @@ namespace UnityEngine.Experimental.Rendering
     // SceneTexture holds decoded RGBA8, including when the requested target is a compressed format.
     public static partial class GraphicsFormatUtility
     {
-        public static bool IsCrunchFormat(TextureFormat format)=>false;
+        public static bool IsCrunchFormat(TextureFormat format)=>format is TextureFormat.DXT1Crunched or TextureFormat.DXT5Crunched;
         public static bool IsCompressedFormat(TextureFormat format)=>false;
         public static int GetBlockWidth(TextureFormat format)=>1;
         public static int GetBlockHeight(TextureFormat format)=>1;

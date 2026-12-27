@@ -18,6 +18,8 @@ public partial class Animator
     public void Rebind()=>Rebind(true);
     public void Rebind(bool writeDefaultValues)
     {
+        if(!gameObject.activeInHierarchy)return;
+        BindAvatarRoot();
         if(writeDefaultValues)sampler=null;
     }
 
@@ -198,7 +200,7 @@ internal sealed class ControllerSampler
             Parameters[name]=value;
             return;
         }
-        var obj=animator.transform.Find(binding.path);
+        var obj=animator.avatarRoot.Find(binding.path);
         if(!obj)return;
         if(binding.type==typeof(GameObject) && name=="m_IsActive")
         {

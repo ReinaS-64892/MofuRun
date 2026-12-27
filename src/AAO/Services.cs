@@ -12,7 +12,7 @@ using VRC.Dynamics;
 
 namespace Anatawa12.AvatarOptimizer
 {
-    static class OptimizationMetricsSettings { public static bool EnableOptimizationMetrics=>true; }
+    static class OptimizationMetricsSettings { public static bool EnableOptimizationMetrics {get;set;}=true; }
     namespace CheckForUpdate
     {
         static class Checker
@@ -22,7 +22,7 @@ namespace Anatawa12.AvatarOptimizer
             public static bool OutOfDate=>false;
             public static bool IsBeta=>CurrentVersionName.Contains("-beta");
         }
-        static class MenuItems {public static bool CheckForUpdateEnabled=>false;}
+        static class MenuItems {public static bool CheckForUpdateEnabled {get;set;}}
     }
     namespace BugReportHelper
     {

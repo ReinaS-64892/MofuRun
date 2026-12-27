@@ -8,6 +8,7 @@ public interface IConstraint
 {
     int sourceCount {get;}
     ConstraintSource GetSource(int index);
+    int AddSource(ConstraintSource source);
     bool constraintActive {get;set;}
     bool locked {get;set;}
     float weight {get;set;}
@@ -22,6 +23,11 @@ public abstract class Constraint:Behaviour,IConstraint
     public float m_Weight=1;
     public int sourceCount=>m_Sources.Count;
     public ConstraintSource GetSource(int index)=>m_Sources[index];
+    public int AddSource(ConstraintSource source)
+    {
+        m_Sources.Add(source);
+        return m_Sources.Count-1;
+    }
     public bool constraintActive {get=>m_Active;set=>m_Active=value;}
     public bool locked {get=>m_IsLocked;set=>m_IsLocked=value;}
     public float weight {get=>m_Weight;set=>m_Weight=value;}
@@ -29,6 +35,22 @@ public abstract class Constraint:Behaviour,IConstraint
 
 public class PositionConstraint:Constraint
 {
+    public void ActivateAndPreserveOffset()
+    {
+        m_TranslationAtRest=transform.localPosition;
+        var sum=Vector3.zero;
+        float total=0;
+        foreach(var source in m_Sources)
+        {
+            if(!source.sourceTransform)continue;
+            sum+=source.sourceTransform.position*source.weight;
+            total+=source.weight;
+        }
+        var center=total==0 ? transform.position : sum/total;
+        m_TranslationOffset=m_TranslationAtRest-(transform.parent ? transform.parent.InverseTransformPoint(center) : center);
+        constraintActive=true;
+        locked=true;
+    }
     public Vector3 m_TranslationAtRest,m_TranslationOffset;
     public bool m_AffectTranslationX=true,m_AffectTranslationY=true,m_AffectTranslationZ=true;
 }
