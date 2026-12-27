@@ -173,11 +173,13 @@ FBX のテストを含むため、先に `./build-ufbx.sh` を実行します。
 ```sh
 dotnet run -c Release --project tests
 dotnet run -c Release --project tests -- --corpus
+dotnet run -c Release --project tests -- --bundle-corpus
 dotnet run -c Release --project verification -- --noheader
 ```
 
 - `tests` は CLI、シーンの再読込、ビルド結果、参照の整合性、複数のシーンの Unilacrum バンドル書き出しを検査します。意図的なエラーのテストも含み、成功時の最終行は `PASS` です。
 - `--corpus` は上流のテスト・サンプル 122 プレハブを通常設定と Trace and Optimize 追加の両方で処理します。成功した出力は外部アセットディレクトリを指定せずに再ビルドします。エラーを期待するケースは [FixtureMatrix.cs](tests/FixtureMatrix.cs) に理由を列挙しています。
+- `--bundle-corpus` は同じ 122 件に `--project-components` を適用し、再ビルド後に Unilacrum のバンドルライターを実行します。通常設定で 113 件、Trace and Optimize 追加時で 114 件が再ビルドに成功し、そのうち 103 件と 104 件がバンドル作成まで通ります。残る各 10 件はルート名、外部マテリアル、画像の欠落、非有限のアニメーション値、Play Audio のいずれかで書き出しが失敗することを確認します。
 - MA の重み付きカーブの組み合わせを追加で検査するには `dotnet run -c Release --project verification -p:CurveStress=true -- --test=nadena.dev.modular_avatar.test.Tests.BlendShapeSyncRemapCurveTest` を使います。
 - MA Native Facial Tracking の設定では、上流の Inspector から自動入力、Descriptor とのコピー、表情ごとの部分編集、Prefab の継承、取り消しとやり直しを検査します。テスト用の入力と選択、イベント処理をメモリ上で実行します。レイアウトや描画の再現は対象外です。
 - `verification` は上流のテストソースを選んで直接コンパイルし、NUnitLite で実行します。AAO のエンドツーエンドテストやプレハブの上書き、NDMF の Animator 再有効化や MA のリアクティブコンポーネントも含みます。[UpstreamTests.csproj](verification/UpstreamTests.csproj) に対象ファイルを列挙しています。テスト用のプロジェクト、アセットの読み込み、ログの取得などをインメモリで提供します。

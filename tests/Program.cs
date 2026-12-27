@@ -323,6 +323,7 @@ try
     a.CreateChild("B").AddMonoBehaviour(children,("children",Mapping(("mainSet",Sequence(a.TransformReference)))));
     Run(cycle,false);
     if(args.Contains("--corpus"))FixtureMatrix.Verify(RunOptions);
+    if(args.Contains("--bundle-corpus"))FixtureMatrix.Verify(RunOptions,bundle:true);
     Console.WriteLine("PASS");
 }
 finally { dir.Delete(true); }
