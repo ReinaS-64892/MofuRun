@@ -181,22 +181,30 @@ internal sealed partial class SceneBinding
                 if(EmbeddedImage(link) is {} embedded)texture=embedded.Id;
                 else
                 {
-                    if(!resourceFiles.TryGetValue(link.Guid,out var image) ||
-                        !(Path.GetExtension(image).ToLowerInvariant() is ".asset" or ".mat"||ImagePath(image)&&link.FileId==2800000))return;
-                    texture=ReadTextureAsset(link.Guid,link.FileId);
+                    if(resourceFiles.TryGetValue(link.Guid,out var image) &&
+                        (Path.GetExtension(image).ToLowerInvariant() is ".asset" or ".mat"||ImagePath(image)&&link.FileId==2800000))
+                        texture=ReadTextureAsset(link.Guid,link.FileId);
+                    else if(previewMaterials && link.FileId==2800000 && image==null)
+                        missingPreviewImages++;
+                    else if(previewMaterials && link.FileId==8900000 && image!=null && ImagePath(image))
+                        previewCubemaps++;
+                    else return;
                 }
             }
             slots.Add(Row("TextureSlot",S("property",name),Link("texture","Texture2D",texture),
                 Vector("m_Scale",Field(data,"m_Scale"),1),Vector("m_Offset",Field(data,"m_Offset"),0)));
         }
         var tags=Field(fields,"stringTagMap")?.Entries.Select(p=>Pair(p.Key.Scalar,S("second",p.Value.Scalar)))??[];
+        IEnumerable<string> keywords=Field(fields,"m_ValidKeywords") is {} names
+            ? Items(names).Select(p=>p.Scalar)
+            : Field(fields,"m_ShaderKeywords")?.Scalar?.Split(' ',StringSplitOptions.RemoveEmptyEntries)??[];
         var captured=new ObjectSnapshot("AvatarMaterial."+id,"Material",[
             F.Reference("shader","Shader",schema.Key),S("name",Field(fields,"m_Name")?.Scalar??id),
             I("queue",(int)Number(fields,"m_CustomRenderQueue",-1)),I("m_LightmapFlags",(int)Number(fields,"m_LightmapFlags",4)),
             B("m_EnableInstancingVariants",Flag(fields,"m_EnableInstancingVariants")),B("m_DoubleSidedGI",Flag(fields,"m_DoubleSidedGI")),
             Vec("stringTagMap","pair",tags),Vec("textureSlots","TextureSlot",slots),
             Vec("disabledShaderPasses","string",Items(Field(fields,"disabledShaderPasses")).Select(p=>S("data",p.Scalar))),
-            Vec("m_ValidKeywords","string",Items(Field(fields,"m_ValidKeywords")).Select(p=>S("data",p.Scalar))),
+            Vec("m_ValidKeywords","string",keywords.Select(k=>S("data",k))),
             Vec("m_Floats","pair",Entries("m_Floats").Select(e=>Pair(e.Name,N("second",float.Parse(e.Value.Scalar,Invariant))))),
             Vec("m_Ints","pair",Entries("m_Ints").Select(e=>Pair(e.Name,I("second",int.Parse(e.Value.Scalar,Invariant))))),
             Vec("m_Colors","pair",Entries("m_Colors").Select(e=>Pair(e.Name,F.Group("second","ColorRGBA",

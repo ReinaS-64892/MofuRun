@@ -32,6 +32,7 @@ internal static class LocalTestTests
     internal static void Write(DirectoryInfo dir,string package,Action<bool,string> check)
     {
         string shader=Path.Combine(package,"Shader");
+        VerifyMulti(shader,check);
         var project=dir.CreateSubdirectory("Test Project");
         var assets=project.CreateSubdirectory("Assets");
         var target=project.CreateSubdirectory("Packages/jp.lilxyzw.liltoon");
@@ -43,7 +44,12 @@ internal static class LocalTestTests
         }
         Copy("LICENSE");
         if(File.Exists(Path.Combine(package,"Third Party Notices.md")))Copy("Third Party Notices.md");
-        foreach(var file in new[]{"lts.shader","lts.shader.meta","ltspass_opaque.shader"}) Copy("Shader/"+file);
+        foreach(var name in new[]{"lts","ltsmulti_o","lts_fur_two"})
+        {
+            Copy($"Shader/{name}.shader");
+            Copy($"Shader/{name}.shader.meta");
+        }
+        Copy("Shader/ltspass_opaque.shader");
         foreach(var file in Directory.EnumerateFiles(Path.Combine(shader,"Includes"),"*",SearchOption.AllDirectories))
             Copy(Path.GetRelativePath(package,file));
 
@@ -81,6 +87,55 @@ internal static class LocalTestTests
                 m_Colors:
                 - _Color: {r: 1, g: 1, b: 1, a: 1}
             """);
+        // Exercise a second, particle-only shader alongside the skinned
+        // lilToon renderer. The referenced image is an original 2x2 TGA.
+        const string particleMat="adc965028df84ec998f6a5ee079e7469";
+        const string particleImage="a98a60915acd4e96888bdc46caeb2198";
+        string sprite=Path.Combine(assets.FullName,"sprite.tga");
+        File.WriteAllBytes(sprite,[0,0,2,0,0,0,0,0,0,0,0,0,2,0,2,0,32,8,
+            255,255,255,255,255,255,255,0,255,255,255,0,255,255,255,255]);
+        File.WriteAllText(sprite+".meta","guid: "+particleImage+"\n");
+        string particlePath=Path.Combine(assets.FullName,"particle.mat");
+        File.WriteAllText(particlePath+".meta","guid: "+particleMat+"\n");
+        File.WriteAllText(particlePath,File.ReadAllText(mat)
+            .Replace("4800000, guid: "+guid,"200, guid: 0000000000000000f000000000000000")
+            .Replace(Texture,particleImage));
+        foreach(var (variant,id) in new[]{
+            ("ltsmulti_o","20b4fd4713194544be185ffb7b2d874b"),
+            ("lts_fur_two","a1097fd2bb0044efa291ba6c0f930880")})
+        {
+            string variantFile=Path.Combine(assets.FullName,variant+".mat");
+            string source=Path.Combine(shader,variant+".shader.meta");
+            string shaderId=File.ReadLines(source).Single(s=>s.StartsWith("guid: "))[6..].Trim();
+            File.WriteAllText(variantFile+".meta","guid: "+id+"\n");
+            var values=File.ReadAllText(mat).Replace(guid,shaderId)
+                .Replace("  m_Name: Cloth","  m_Name: "+variant+"\n  m_ValidKeywords: [UNITY_UI_ALPHACLIP, _EMISSION]");
+            if(variant=="ltsmulti_o")
+            {
+                values=values.Replace("    - _MainTex:",$$"""
+                        - _ReflectionCubeTex:
+                            m_Texture: {fileID: 8900000, guid: {{particleImage}}, type: 3}
+                            m_Scale: {x: 1, y: 1}
+                            m_Offset: {x: 0, y: 0}
+                        - _EmissionMap:
+                            m_Texture: {fileID: 2800000, guid: 2bde5f16a53e44c6870d664b5514969b, type: 3}
+                            m_Scale: {x: 1, y: 1}
+                            m_Offset: {x: 0, y: 0}
+                        - _MainTex:
+                    """);
+            }
+            File.WriteAllText(variantFile,values);
+            scene.AddExternalMaterial(variant,id,2100000);
+            var instance=root.CreateChild(variant);
+            instance.MeshId="mesh";
+            instance.MaterialId=variant;
+        }
+        var template=UpstreamTests.Read(Path.Combine(UpstreamTests.Source,"ndmf/UnitTests~/MipStreamingChecks/BuiltinResourceTest.prefab"));
+        var effect=root.CreateChild("Particles");
+        foreach(var source in template.Nodes.SelectMany(n=>n.Components).Where(c=>c.ClassId is 198 or 199))
+            effect.AddComponent(source.ClassId,source.TypeName,source.Properties.Entries
+                .Where(p=>p.Key.Scalar!="m_GameObject").Select(p=>(p.Key.Scalar,p.Key.Scalar=="m_Materials"
+                    ? Sequence(Reference(2100000,particleMat,2)) : p.Value)).ToArray());
         string input=Path.Combine(dir.FullName,"input.ulac");
         using(var f=File.Create(input))ScenePackage.Write(f,scene);
         File.WriteAllText(input+".licenses.txt","test notice");
@@ -88,12 +143,18 @@ internal static class LocalTestTests
         int Build(bool replace=false,string source=null,string destination=null)
         {
             var script=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../write-local-test.sh"));
-            var info=new ProcessStartInfo(script){UseShellExecute=false};
+            var info=new ProcessStartInfo(script){UseShellExecute=false,RedirectStandardError=true};
             if(replace)info.ArgumentList.Add("--replace");
             foreach(string option in new[]{project.FullName,source??input,destination??output,"--trace-and-optimize"})
                 info.ArgumentList.Add(option);
             using var p=Process.Start(info);
+            string log=p.StandardError.ReadToEnd();
+            Console.Error.Write(log);
             p.WaitForExit();
+            if(p.ExitCode==0)
+                check(log.Contains("1 missing Texture2D, 1 unsupported cubemap") &&
+                    log.Contains("shadows for 1 Fur material") && log.Contains("particle preview for 1 material"),
+                    "Local Test reports unresolved preview slots, fur and particle approximations");
             return p.ExitCode;
         }
         check(Build()==0 && new FileInfo(output).Length>0 && File.ReadAllText(output+".licenses.txt").StartsWith("test notice"),
@@ -116,5 +177,23 @@ internal static class LocalTestTests
             File.ReadAllText(output+".licenses.txt").StartsWith("updated notice") &&
             dir.EnumerateFiles("*.vrca").Single().FullName==output && !dir.EnumerateDirectories(".mofurun.*").Any(),
             "Replace the same Local Test slot and clean up staging");
+    }
+
+    static void VerifyMulti(string package,Action<bool,string> check)
+    {
+        var scene=new SceneDocument();
+        var root=scene.CreateGameObject("Avatar");
+        var importer=new Unilacrum.Prefabs.LilToon(scene,package,_=>Path.Combine(package,"ltsmulti_o.shader"),
+            _=>throw new Exception("No image expected"),(_,_)=>throw new Exception("No compile expected"));
+        string Variant(string id,params string[] keywords)
+        {
+            importer.Material(id,Mapping(("m_Shader",Reference(4800000,"ed703b982e414bb3a6202cf36e8585dd",3)),
+                ("m_SavedProperties",Mapping()),("m_ValidKeywords",Sequence(keywords.Select(Text).ToArray()))));
+            return root.Snapshots["AvatarMaterial."+id].Fields.TextOf("shader");
+        }
+        string both=Variant("both","UNITY_UI_ALPHACLIP","_EMISSION");
+        check(both==Variant("same","_EMISSION","UNKNOWN_FEATURE","UNITY_UI_ALPHACLIP") &&
+            both!=Variant("different","_EMISSION") && Variant("default")==Variant("unknown","UNKNOWN_FEATURE"),
+            "Multi shader specialization uses the set of declared local keywords");
     }
 }

@@ -47,7 +47,8 @@ internal class Build
                 if(method.IsDefined(typeof(UnityEditor.InitializeOnLoadMethodAttribute),false)) method.Invoke(null,null);
     }
     internal static void EnsureInitialized() { }
-    internal Build(SceneDocument scene,string assets=null,bool project=false) => binding = new SceneBinding(scene,assets,project:project);
+    internal Build(SceneDocument scene,string assets=null,bool project=false,bool previewMaterials=false) =>
+        binding=new SceneBinding(scene,assets,project:project,previewMaterials:previewMaterials);
     internal SceneDocument Output=>binding.Scene;
     internal static bool DefaultsToVRChat(GameObject root)=>root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
                 || c is NDMFViewpoint or PortableBlendshapeVisemes or ModularAvatarRenameVRChatCollisionTags or ModularAvatarMergeAnimator or ModularAvatarMergeBlendTree
@@ -314,7 +315,7 @@ internal class Build
                     ? Unilacrum.Yaml.SceneYaml.Import(Unilacrum.Yaml.UnityYamlFile.Read(input)).Document
                     : ScenePackage.Read(input, ScenePackage.ExtendedAvatarSceneLimit);
             using var logging=new BuildLogging(areas??TracingArea.None,dump,target??BuildTarget.StandaloneWindows64,dumpAao);
-            var build=new Build(scene,assets,project);
+            var build=new Build(scene,assets,project,previewMaterials:localTest);
             if(optimizerSettings!=null)build.binding.ReadOptimizerSettings(optimizerSettings);
             if(traceSettings!=null)build.binding.ReadTraceSettings(traceSettings);
             build.Run(paths.Count==3 ? paths[2] : null,projection,trace,syncFrom,localTest);
