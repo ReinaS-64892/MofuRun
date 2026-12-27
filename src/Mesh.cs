@@ -36,6 +36,7 @@ namespace UnityEngine
     }
     public class Mesh(SceneDocument scene, string id, bool temporary) : Object
     {
+        public int subMeshCount => scene.Meshes[id].SubMeshIndexCounts.Count;
         internal string Id => id;
         internal bool Temporary => temporary;
         internal Mesh Copy() => new(scene, scene.DuplicateMesh(id), true);
@@ -66,15 +67,26 @@ namespace UnityEngine
             }
         }
     }
-    public abstract class MeshComponent : Component { internal Mesh Asset; }
+    public abstract class MeshComponent : Component
+    {
+        internal Mesh Asset;
+        public Mesh sharedMesh => Asset;
+    }
     public class MeshFilter : MeshComponent { }
-    public class SkinnedMeshRenderer : MeshComponent { }
+    public abstract partial class Renderer : MeshComponent
+    {
+        public bool enabled { get => gameObject.Node.RendererEnabled; set => gameObject.Node.RendererEnabled = value; }
+    }
+    public partial class MeshRenderer : Renderer { }
+    public partial class SkinnedMeshRenderer : Renderer { }
+    public partial class Material : Object { }
 }
 namespace UnityEditor
 {
     public class SerializedObject(Component owner)
     {
-        readonly SerializedProperty mesh = new() { objectReferenceValue = ((MeshComponent)owner).Asset };
+        public UnityEngine.Object targetObject => owner;
+        readonly SerializedProperty mesh = new() { objectReferenceValue = (owner as MeshComponent)?.Asset };
         public SerializedProperty FindProperty(string key) => key == "m_Mesh" ? mesh : null;
         public void ApplyModifiedPropertiesWithoutUndo()
         {
@@ -83,5 +95,11 @@ namespace UnityEditor
             component.gameObject.Node.MeshId = component.Asset.Id;
         }
     }
-    public class SerializedProperty { public UnityEngine.Object objectReferenceValue; }
+    public partial class SerializedProperty
+    {
+        public UnityEngine.Object objectReferenceValue;
+        public string stringValue;
+        public SerializedObject serializedObject;
+        public SerializedProperty FindPropertyRelative(string key) => throw new NotSupportedException(key);
+    }
 }

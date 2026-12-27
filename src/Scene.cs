@@ -3,7 +3,7 @@ using System.Linq;
 using System.Collections.Generic;
 using Unilacrum;
 using N = System.Numerics;
-using Quaternion = System.Numerics.Quaternion;
+
 
 namespace Unilacrum
 {
@@ -28,7 +28,7 @@ namespace Unilacrum
 }
 namespace UnityEngine
 {
-    public class Object
+    public partial class Object
     {
         public static Mesh Instantiate(Mesh mesh) => mesh.Copy();
         internal bool destroyed;
@@ -46,12 +46,12 @@ namespace UnityEngine
             }
             else if (obj is Component component)
             {
-                component.gameObject.Node.Remove(component.Source);
+                if (component.Source != null) component.gameObject.Node.Remove(component.Source);
                 component.gameObject.Components.Remove(component);
             }
         }
     }
-    public class Component : Object
+    public partial class Component : Object
     {
         public T[] GetComponentsInChildren<T>(bool includeInactive) where T : Component =>
             gameObject.GetComponentsInChildren<T>(includeInactive);
@@ -70,7 +70,7 @@ namespace UnityEngine
         public GameObject gameObject { get; internal set; }
         public Transform transform => gameObject.transform;
     }
-    public class GameObject : Object
+    public partial class GameObject : Object
     {
         internal readonly SceneNode Node;
         internal readonly List<Component> Components = new();
@@ -101,7 +101,7 @@ namespace UnityEngine
             return result.ToArray();
         }
     }
-    public readonly record struct Vector3(float x, float y, float z)
+    public partial record struct Vector3(float x, float y, float z)
     {
         public static Vector3 zero => default;
         public static Vector3 one => new(1, 1, 1);
@@ -120,9 +120,9 @@ namespace UnityEngine
             N.Vector3.TransformNormal(N.Vector3.UnitY, Value).Length(),
             N.Vector3.TransformNormal(N.Vector3.UnitZ, Value).Length());
     }
-    public class Transform : Component
+    public partial class Transform : Component
     {
-        public string name => Node.Name;
+
         public int childCount => gameObject.Children.Count();
         public IEnumerator<Transform> GetEnumerator() => gameObject.Children.Select(o => o.transform).GetEnumerator();
         public Transform Find(string path) => Node.Find(path) is { } node ? gameObject.Objects[node.Id].transform : null;

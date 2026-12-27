@@ -3,6 +3,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
     <OutputType>Exe</OutputType>
+    <DefineConstants>$(DefineConstants);UNITY_EDITOR;UNITY_2022_3_OR_NEWER;AAO_VRCSDK3_AVATARS;AAO_VRCSDK3_AVATARS_IGNORE_OTHER_PHYSBONE;MA_VRCSDK3_AVATARS</DefineConstants>
     <Nullable>annotations</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Uni Condition="'$(Uni)' == ''">$(HOME)/Unilacrum</Uni>
@@ -21,12 +22,14 @@
     <Compile Include="$(Uni)/src/Unilacrum/*.cs" />
     <Protobuf Include="$(Uni)/schemas/yaml.proto;$(Uni)/schemas/behaviour.proto" ProtoRoot="$(Uni)/schemas" GrpcServices="None" />
     <Protobuf Include="$(Uni)/schemas/scene.proto" ProtoRoot="$(Uni)/schemas" GrpcServices="None" Access="Internal" />
-    <Compile Include="src/*.cs" />
+    <Compile Include="src/**/*.cs" />
     <EmbeddedResource Include="$(MA)/Runtime/**/*.cs.meta;$(AA)/Runtime/**/*.cs.meta" WithCulture="false" />
     <Compile Include="$(ND)/IExtensionContext.cs;$(ND)/Attributes/*.cs;$(ND)/Model/*.cs;$(ND)/Fluent/**/*.cs;$(ND)/Solver/*.cs" />
     <Compile Include="$(MA)/Runtime/RemoveVertexColor.cs;$(MA)/Editor/RemoveVertexColorPass.cs;$(MA)/Runtime/AvatarObjectReference.cs" />
     <Compile Include="$(MA)/Runtime/ModularAvatarMoveTo.cs;$(MA)/Runtime/ModularAvatarPlatformFilter.cs;$(MA)/Editor/MoveToProcessor.cs;$(MA)/Editor/PlatformFilterPass.cs" />
-    <Compile Include="$(AA)/Runtime/RemoveZeroSizedPolygon.cs;$(AA)/Editor/Processors/RemoveZeroSizedPolygonProcessor.cs" />
-    <Compile Include="$(AA)/Runtime/MakeChildren.cs;$(AA)/Editor/Processors/MakeChildrenProcessor.cs" />
+    <Compile Include="$(AA)/Runtime/**/*.cs;$(AA)/Internal/Localization/Runtime/Runtime.cs" />
+    <Compile Include="$(AA)/Internal/TraceAndOptimizeBase/TraceAndOptimizeProcessor.cs;$(AA)/Editor/Processors/TraceAndOptimize/ConfigureRemoveZeroSizedPolygon.cs" />
+    <Compile Include="$(AA)/Editor/Processors/RemoveZeroSizedPolygonProcessor.cs" />
+    <Compile Include="$(AA)/Editor/Processors/MakeChildrenProcessor.cs" />
   </ItemGroup>
 </Project>

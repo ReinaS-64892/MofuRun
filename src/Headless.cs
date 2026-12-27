@@ -20,9 +20,10 @@ namespace UnityEditor
 namespace UnityEngine
 {
     public struct Color { }
-    public class Texture2D { }
+    public partial class Texture2D : Object { }
     public class SerializeField : Attribute { }
     public class ExecuteInEditMode : Attribute { }
+    [AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
     public class RequireComponent : Attribute { public RequireComponent(Type type) { } }
     public class DisallowMultipleComponent : Attribute { }
     public class AddComponentMenu : Attribute { public AddComponentMenu(string name) { } }
@@ -35,8 +36,8 @@ namespace UnityEngine
     namespace Animations { public class NotKeyableAttribute : Attribute { } }
     public static class Debug
     {
-        public static void Log(object value) => Console.Error.WriteLine(value);
-        public static void LogWarning(object value) => Log(value);
+        public static void Log(object value, Object context = null) => Console.Error.WriteLine(value);
+        public static void LogWarning(object value, Object context = null) => Log(value);
         public static void LogException(Exception e) => Log(e);
     }
 }
@@ -59,7 +60,7 @@ namespace nadena.dev.ndmf.preview
 }
 namespace nadena.dev.ndmf.platform
 {
-    public interface INDMFPlatformProvider { string QualifiedName { get; } }
+    public interface INDMFPlatformProvider { string QualifiedName { get; } string DisplayName => QualifiedName; }
     internal record Platform(string QualifiedName) : INDMFPlatformProvider;
     internal static class AmbientPlatform
     {
@@ -84,7 +85,13 @@ namespace nadena.dev.ndmf
         public GameObject AvatarRootObject { get; init; }
         public INDMFPlatformProvider PlatformProvider { get; init; }
         public T[] GetComponents<T>() where T : Component => AvatarRootObject.GetComponentsInChildren<T>(true);
-        public T Extension<T>() where T : new() => new T();
+        private readonly Dictionary<Type, object> state = new();
+        public T GetState<T>() where T : new()
+        {
+            if (!state.TryGetValue(typeof(T), out var obj)) state.Add(typeof(T), obj = new T());
+            return (T)obj;
+        }
+        public T Extension<T>() where T : new() => GetState<T>();
     }
     internal enum ErrorSeverity { Error }
     internal static class ErrorReport
@@ -126,27 +133,17 @@ namespace nadena.dev.modular_avatar.core
 }
 namespace Anatawa12.AvatarOptimizer
 {
-    internal class AvatarTagComponent : Component { }
-    internal class AAOLocalizedAttribute : Attribute { public AAOLocalizedAttribute(params string[] keys) { } }
     internal class GCComponentInfoContext
     {
         public void SetParent(Transform child, Transform parent) => child.parent = parent;
     }
     internal static class DestroyTracker
     {
-        internal static void DestroyImmediate(Component component) => UnityEngine.Object.DestroyImmediate(component);
+        internal static void DestroyImmediate(UnityEngine.Object component) => UnityEngine.Object.DestroyImmediate(component);
     }
-    namespace PrefabSafeSet
+    internal static class BuildLog
     {
-        internal class PrefabSafeSet<T>
-        {
-            public PrefabSafeSet(Component owner) { }
-            public HashSet<T> GetAsSet() => new(Values);
-            internal readonly HashSet<T> Values = new();
-        }
-        internal static class PrefabSafeSet
-        {
-            internal static void OnValidate<T, V>(T owner, Func<T, V> selector) { }
-        }
+        internal static void LogInfo(string message, params object[] args) => Debug.Log(message + " " + string.Join(", ",args));
+        internal static void LogWarning(string message, params object[] args) => Debug.LogWarning(message + " " + string.Join(", ",args));
     }
 }

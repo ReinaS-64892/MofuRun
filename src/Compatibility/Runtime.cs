@@ -1,0 +1,97 @@
+using System;
+using System.Linq;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Unity.Burst { public class BurstCompileAttribute : Attribute { } }
+namespace UnityEngine.Serialization
+{
+    [AttributeUsage(AttributeTargets.Field, AllowMultiple = true)]
+    public class FormerlySerializedAsAttribute(string name) : Attribute { public string oldName => name; }
+}
+namespace UnityEngine
+{
+    public class DefaultExecutionOrder : Attribute { public DefaultExecutionOrder(int priority) {} }
+    public class ExecuteAlways : Attribute {}
+    public class HideInInspector : Attribute {}
+    public class CreateAssetMenuAttribute : Attribute { public string fileName, menuName; }
+    public class PropertyAttribute : Attribute {}
+    public class RangeAttribute : PropertyAttribute { public RangeAttribute(float min,float max) {} }
+    public class TooltipAttribute : PropertyAttribute { public TooltipAttribute(string text) {} }
+    public class InspectorNameAttribute : PropertyAttribute { public InspectorNameAttribute(string text) {} }
+    public class ScriptableObject : Object
+    {
+        public static T CreateInstance<T>() where T : ScriptableObject => (T)System.Activator.CreateInstance(typeof(T), true);
+    }
+    public partial class Object
+    {
+        public virtual string name { get; set; } = "";
+    }
+    public class Behaviour : Component { public bool enabled = true; }
+    public class MonoBehaviour : Behaviour {}
+    public partial class Component
+    {
+        public override string name { get => gameObject.name; set => gameObject.name = value; }
+        public T GetComponent<T>() => gameObject.GetComponent<T>();
+        public T[] GetComponents<T>() => gameObject.GetComponents<T>();
+        public Component[] GetComponents(Type type) => gameObject.GetComponents(type);
+    }
+    public partial class GameObject
+    {
+        public override string name { get => Node.Name; set => Node.Name = value; }
+        public Unilacrum.SceneDocument scene => Node.Scene;
+        public bool activeSelf => Node.Active;
+        public bool activeInHierarchy => activeSelf && (!transform.parent || transform.parent.gameObject.activeInHierarchy);
+        public void SetActive(bool value) => Node.Active = value;
+        public T GetComponent<T>() => Components.OfType<T>().FirstOrDefault();
+        public T[] GetComponents<T>() => Components.OfType<T>().ToArray();
+        public Component[] GetComponents(Type type) => Components.Where(type.IsInstanceOfType).ToArray();
+        public T AddComponent<T>() where T : Component => (T)AddComponent(typeof(T));
+        public Component AddComponent(Type type)
+        {
+            if (!typeof(Component).IsAssignableFrom(type) || type == typeof(Transform)) throw new ArgumentException(type.Name);
+            var component = (Component)System.Activator.CreateInstance(type, true);
+            component.gameObject = this;
+            Components.Add(component);
+            return component;
+        }
+        public T GetComponentInChildren<T>(bool includeInactive = false) where T : Component =>
+            GetComponentsInChildren<T>(includeInactive).FirstOrDefault();
+    }
+    public partial class AnimationCurve { }
+    public record struct Vector2Int(int x, int y);
+    public record struct Rect(float x,float y,float width,float height);
+    public enum TextureFormat
+    {
+        Alpha8=1, ARGB4444=2, RGB24=3, RGBA32=4, ARGB32=5, RGB565=7, R16=9, DXT1=10, DXT5=12, RGBA4444=13,
+        BGRA32=14, BC7=25, BC4=26, BC5=27, ASTC_4x4=48, ASTC_5x5=49, ASTC_6x6=50, ASTC_8x8=51,
+        ASTC_10x10=52, ASTC_12x12=53, RG16=62, R8=63
+    }
+}
+namespace UnityEditor
+{
+    public class InitializeOnLoadMethodAttribute : Attribute { }
+    public static class EditorApplication
+    {
+        public static Action hierarchyChanged, delayCall;
+    }
+    namespace SceneManagement
+    {
+        public static class EditorSceneManager { public static bool MarkSceneDirty(Unilacrum.SceneDocument scene) => true; }
+    }
+    public static partial class AssetDatabase
+    {
+        // There is no asset database outside the scene package.
+        public static string[] FindAssets(string filter) => Array.Empty<string>();
+        public static string GUIDToAssetPath(string guid) => "";
+        public static string GetAssetPath(Object obj) => "";
+        public static T LoadAssetAtPath<T>(string path) where T : Object => null;
+    }
+}
+namespace Anatawa12.AvatarOptimizer
+{
+    internal static partial class Utils
+    {
+        internal static T GetOrAddComponent<T>(this GameObject obj) where T : Component => obj.GetComponent<T>() ?? obj.AddComponent<T>();
+    }
+}
