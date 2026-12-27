@@ -26,13 +26,21 @@ internal sealed partial class SceneBinding
         return ProjectLayout(key,layout,data,component.enabled,ptr=>Field(ptr,"$snapshot")?.Scalar??"");
     }
 
-    static ObjectSnapshot ProjectLayout(string key,ComponentLayout layout,V data,bool enabled,Func<V,string> resolve,bool fill=false)
+    ObjectSnapshot ProjectLayout(string key,ComponentLayout layout,V data,bool enabled,Func<V,string> resolve,bool fill=false,ParticleSystemRenderer particle=null)
     {
         var type=layout.Identity.Name;
         F Project(PlayerField spec,V value,string owner)
         {
             var name=spec.Name;
             var source=spec.Source;
+            if(particle && name=="m_Materials")
+                return F.Group(name,source,particle.sharedMaterials.Select(m=>
+                    F.Reference("data",spec.Element.Source,m?ExportMaterial(m):"")),spec.Element.Source);
+            if(particle && value==null && owner==type && ComponentLayout.RendererFields().Any(f=>f.Name==name))
+                return RendererField(spec,particle,null);
+            if(spec.Element?.Source=="byte" && value?.Kind==Kind.Scalar)
+                return F.Group(name,source,Convert.FromHexString(value.Scalar)
+                    .Select(b=>F.Scalar("data","byte",(uint)b)),"byte");
             if(spec.Element is {} element)
                 return F.Group(name,source,Items(value).Select(item=>Project(element,item,source)),element.Source);
             if(source.StartsWith("PPtr<",StringComparison.Ordinal))
@@ -53,13 +61,6 @@ internal sealed partial class SceneBinding
                     "lightmapBakeType"=>Field(data,"m_Lightmapping"),
                     "mixedLightingMode" or "isBaked" or "m_ForceVisible" or "m_LightUnit" or "m_EnableSpotReflector"=>V.Text("0"),
                     "m_LuxAtDistance"=>V.Text("1"),
-                    _=>null
-                };
-            if(value==null && type=="ParticleSystemRenderer")
-                value=name switch
-                {
-                    "m_RayTracingAccelStructBuildFlagsOverride" or "m_RayTracingAccelStructBuildFlags" or "m_SmallMeshCulling"=>V.Text("0"),
-                    "m_LightmapIndex" or "m_LightmapIndexDynamic"=>V.Text("65535"),
                     _=>null
                 };
             if(value==null && !fill)throw new InvalidDataException($"Missing {type}.{name} ({source})");
@@ -182,7 +183,7 @@ internal sealed partial class SceneBinding
                     var layout=source.ClassId==114 ? ComponentLayout.ManagedLayout(component.GetType().Name) :
                         ComponentLayout.Native(source.ClassId) ?? throw new NotSupportedException("Unknown player class "+source.ClassId);
                     data=ProjectLayout(key,layout,fields,Flag(fields,"m_Enabled",true),Resolve,
-                        layout.Managed || source.ClassId is 54 or 65);
+                        layout.Managed || source.ClassId is 54 or 65,component as ParticleSystemRenderer);
                 }
                 node.AddSnapshot(data);
                 node.Remove(source);

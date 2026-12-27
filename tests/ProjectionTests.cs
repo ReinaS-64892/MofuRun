@@ -113,6 +113,22 @@ internal static class ProjectionTests
             check(numbers.Length>0 && numbers.SequenceEqual(projected),"Built-in meshes for "+file);
             PlaybackTests.Bundle(run(result,true,[]));
         }
+        var particles=UpstreamTests.Read(Path.Combine(UpstreamTests.Source,"ndmf/UnitTests~/MipStreamingChecks/BuiltinResourceTest.prefab"));
+        var projectedParticles=run(particles,true,["--trace-and-optimize","--project-components"]);
+        foreach(int pass in new[]{1,2})
+        {
+            if(pass==2)projectedParticles=run(projectedParticles,true,["--trace-and-optimize"]);
+            var fields=projectedParticles.Nodes.SelectMany(n=>n.Snapshots.Values).Single(s=>s.TypeName=="ParticleSystemRenderer").Fields;
+            check(fields.Rows("m_VertexStreams").Select(f=>f.GetValue<ulong>()).SequenceEqual(new ulong[]{0,1,3,4}) &&
+                fields.Rows("m_LightmapTilingOffset").FloatOf("x")==1 &&
+                projectedParticles.Materials[fields.Rows("m_Materials").Single().GetValue<string>()].External.FileId==10308,
+                "Particle renderer streams, tiling and material references");
+        }
+        particles.AddMaterial("particle",Vector3.One);
+        particles.Nodes.SelectMany(n=>n.Components).Single(c=>c.ClassId==199)
+            .SetField("m_Materials",Sequence(Mapping(("$snapshot",Text("particle")))));
+        var embedded=run(particles,true,["--trace-and-optimize","--project-components"]);
+        PlaybackTests.Bundle(run(embedded,true,[]));
         var unsupported=new SceneDocument();
         unsupported.CreateGameObject("Unrecognized").AddMonoBehaviour("f1111111111111111111111111111111");
         run(unsupported,false,["--project-components"]);

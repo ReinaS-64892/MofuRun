@@ -54,7 +54,7 @@ internal sealed partial class SceneBinding
         var anchor=renderer.probeAnchor;
         var volume=renderer.lightProbeProxyVolumeOverride;
         var links=Field(fields,"m_Materials");
-        bool linked=renderer is MeshRenderer or SkinnedMeshRenderer && links!=null && renderer.gameObject.Node.MeshId.Length==0;
+        bool linked=links!=null && (renderer is not (MeshRenderer or SkinnedMeshRenderer) || renderer.gameObject.Node.MeshId.Length==0);
         if(linked)renderer.sharedMaterials=Items(links).Select(LinkedMaterial).ToArray();
         var ids=renderer.sharedMaterials.Select(m=>m?.Id).ToArray();
         saveSdkChanges.Add(()=>
