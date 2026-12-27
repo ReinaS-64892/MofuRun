@@ -22,7 +22,7 @@ internal sealed partial class AvatarPlayback
         {
             if(pointer==null)return;
             var id=Pointer(pointer,entry.Id.Guid);
-            if(id.Local!=0 && !visited.Contains(id) && !PrepareProxy(id))Prepare(Read(id),level+1);
+            if(id.Local!=0 && !visited.Contains(id) && !PrepareExternalClip(id))Prepare(Read(id),level+1);
         }
         switch(entry.Type)
         {
@@ -110,7 +110,7 @@ internal sealed partial class AvatarPlayback
             var source=Pointer(row["m_OriginalClip"],id.Guid);
             var target=Pointer(row["m_OverrideClip"],id.Guid);
             if(target.Local==0 || !keys.TryGetValue(source,out var asset))continue;
-            if(!keys.ContainsKey(target) && !PrepareProxy(target))Prepare(Read(target,"AnimationClip"));
+            if(!keys.ContainsKey(target) && !PrepareExternalClip(target))Prepare(Read(target,"AnimationClip"));
             replacements[asset.Key]=Asset(target,"AnimationClip");
         }
         void Replace(Wire.SnapshotField field)

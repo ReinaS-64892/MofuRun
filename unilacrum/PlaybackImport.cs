@@ -7,14 +7,23 @@ namespace Unilacrum.Prefabs;
 internal sealed partial class AvatarPlayback
 {
     internal Func<string,string,ObjectSnapshot?>? FallbackClip {get;init;}
-    bool PrepareProxy(Id id)
+    internal Func<string,long,(SceneDocument Model, SceneAnimation Clip)?>? ModelClip {get;init;}
+    bool PrepareExternalClip(Id id,bool required=true)
     {
-        if(id.Local!=7400000 || files.ContainsKey(id.Guid))return false;
         if(keys.ContainsKey(id))return true;
         string key="AvatarClip."+keys.Count;
-        if(FallbackClip?.Invoke(id.Guid,key) is not {} clip)return false;
+        ObjectSnapshot? clip;
+        if(files.TryGetValue(id.Guid,out var path))
+        {
+            if(!Path.GetExtension(path).Equals(".fbx",StringComparison.OrdinalIgnoreCase))return false;
+            clip=ModelClip?.Invoke(id.Guid,id.Local) is {} source
+                ? ProjectModelClip(key,Path.GetRelativePath(assets,path),source.Model,source.Clip):null;
+            if(clip==null && required)throw new InvalidDataException($"Missing animation clip in {path} ({id.Local})");
+        }
+        else clip=id.Local==7400000?FallbackClip?.Invoke(id.Guid,key):null;
+        if(clip==null)return false;
         keys.Add(id,(key,"AnimationClip"));
-        looping[id]=false;
+        looping[id]=clip.Fields.Any(f=>f.Name=="loop" && f.GetValue<bool>());
         root.AddSnapshot(clip);
         return true;
     }
@@ -41,7 +50,13 @@ internal sealed partial class AvatarPlayback
             if(!files.TryGetValue(id.Guid,out var path))
             {
                 PrepareMask(id);
-                PrepareProxy(id);
+                PrepareExternalClip(id);
+                continue;
+            }
+            if(Path.GetExtension(path).Equals(".fbx",StringComparison.OrdinalIgnoreCase))
+            {
+                // Root pointers include meshes, materials and rigs as well as standalone clips.
+                PrepareExternalClip(id,required:false);
                 continue;
             }
             if(Path.GetExtension(path).ToLowerInvariant() is not (".controller" or ".overridecontroller" or ".anim" or ".asset" or ".mask"))

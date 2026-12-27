@@ -26,6 +26,8 @@ dotnet run -c Release --no-build -- avatar.ulac optimized.ulac \
 
 `--assets` は外部参照がある場合に、アセット本体と対応する `.meta` があるディレクトリを指定します。サブディレクトリも検索します。ファイル名だけで依存先を推定せず、GUID とファイル ID で解決します。プレハブの入れ子や FBX、メッシュ、マテリアル、画像、アニメーション、コントローラー、アバターマスク、表情メニューなどが対象です。DLL は参照しません。
 
+FBX 内のアニメーションは、`.meta` の `internalIDToNameTable`、`fileIDToRecycleName` またはクリップの `internalID` で解決します。これらがなく、クリップが 1 個だけの場合は従来の ID `7400000` にも対応します。Unilacrum のサンプル列からローカル座標、回転、スケール、BlendShape、表示状態などのカーブを生成します。元の FBX の補間ハンドルやヒューマノイドの筋肉カーブを復元する機能はありません。
+
 外部 Animator Controller を解決できない場合、元の参照を維持してアニメーションの対象になり得るオブジェクトや BlendShape を保護します。未解決レイヤーへ MA Merge Animator で追記するには `--assets` が必要です。明示的な置換は元のコントローラーを読み込まずに行えます。
 
 Trace and Optimize の対象には未使用オブジェクトの削除、BlendShape の固定、PhysBone の整理、Animator の最適化、スキンメッシュとマテリアルスロットの統合、テクスチャの最適化があります。実行条件は [上流の設定](upstream/AvatarOptimizer/Runtime/TraceAndOptimize.cs) と各パスの解析結果に従います。入力に特定の設定を持たせる場合は、Unilacrum の `SceneNode` にコンポーネントのシリアライズ済みフィールドを追加できます。

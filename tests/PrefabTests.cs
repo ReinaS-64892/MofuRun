@@ -25,6 +25,7 @@ internal static class PrefabTests
             }
 
             VerifyModelMaterials(run,check);
+            VerifyModelAnimation(folder.FullName,run,check);
             var template=new SceneDocument();
             var parent=template.CreateGameObject("Prefab");
             var child=parent.CreateChild("Child");
@@ -73,6 +74,59 @@ internal static class PrefabTests
             run(input,false,["--assets",folder.FullName]);
         }
         finally { folder.Delete(true); }
+    }
+
+    static void VerifyModelAnimation(string directory,Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        string fixtures=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../Fixtures"));
+        foreach(string file in new[]{"Bounce.fbx","Bounce.fbx.meta"})
+            File.Copy(Path.Combine(fixtures,file),Path.Combine(directory,file));
+        var template=Path.Combine(UpstreamTests.Source,
+            "modular-avatar/UnitTests~/GenericTests/MergeArmatureTests/TransformLookthrough/ac.controller");
+        const string guid="ef33d8b94f49e3bb0c31f55881e03125";
+        const long id=-5378281657593939422;
+        var controller=Path.Combine(directory,"bounce.controller");
+        File.Copy(template+".meta",controller+".meta");
+        File.WriteAllText(controller,File.ReadAllText(template)
+            .Replace("7400000, guid: 72c58dde7ac8c6741b333a51e1aff2c4, type: 2",$"{id}, guid: {guid}, type: 3"));
+        var scene=new SceneDocument();
+        var root=scene.CreateGameObject("Avatar");
+        root.CreateChild("Ball").AddBoxCollider(Vector3.One);
+        root.AddComponent(95,"Animator",("m_Controller",Reference(9100000,"19d8bfd755e0f6b4581b4da4cfd2cc70",2)));
+        var result=run(scene,true,["--assets",directory]);
+        for(int i=0;i<2;i++)
+        {
+            if(i==1)result=run(result,true,["--trace-and-optimize"]);
+            VerifyCurve(result,"Ball");
+        }
+        void VerifyCurve(SceneDocument result,string expectedPath)
+        {
+            var asset=result.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="AnimationClip" && s.Key=="AvatarClip."+guid+":"+id);
+            var curve=asset.Fields.Rows("curves").Single(c=>c.Children.TextOf("path")==expectedPath &&
+                c.Children.TextOf("property")=="m_LocalPosition.y");
+            var samples=curve["keys"].GetValue<ReadOnlyMemory<byte>>().Span;
+            float peak=BitConverter.ToSingle(samples[(samples.Length/32*16+4)..]);
+            check(MathF.Abs(peak-1)<1e-5 && BitConverter.ToSingle(samples[^16..])==1 &&
+                BitConverter.ToSingle(samples[^12..])==0,"FBX controller sample times and values");
+        }
+        var composed=new SceneDocument();
+        var avatar=composed.CreateGameObject("Avatar");
+        avatar.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242);
+        var outfit=avatar.CreateChild("Outfit");
+        outfit.CreateChild("Ball").AddBoxCollider(Vector3.One);
+        outfit.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",
+            ("animator",Reference(9100000,"19d8bfd755e0f6b4581b4da4cfd2cc70",2)));
+        var merged=run(composed,true,["--assets",directory,"--project-components"]);
+        VerifyCurve(merged,"Outfit/Ball");
+        PlaybackTests.Bundle(merged);
+        var optimized=run(merged,true,["--trace-and-optimize"]);
+        // AAO can merge Outfit into the root and rename the animated child.
+        var ball=optimized.Nodes.Single(n=>n.Snapshots.Values.Any(s=>s.TypeName=="BoxCollider"));
+        check(ball.ParentId==optimized.Roots.Single().Id,"AAO flattened the static parent");
+        VerifyCurve(optimized,ball.Name);
+        PlaybackTests.Bundle(optimized);
+        File.WriteAllText(controller,File.ReadAllText(controller).Replace(id.ToString(),"-1123456789012345678"));
+        run(scene,false,["--assets",directory]);
     }
 
     static void VerifyModelMaterials(Func<SceneDocument,bool,string[],SceneDocument> run, Action<bool,string> check)

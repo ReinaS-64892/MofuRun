@@ -46,7 +46,7 @@ internal sealed partial class AvatarPlayback
             var motions=Overrides("m_Motions").ToDictionary(State,field=>
             {
                 var motion=Pointer(field["m_Motion"],owner);
-                if(motion.Local!=0 && !PrepareProxy(motion))Prepare(Read(motion));
+                if(motion.Local!=0 && !PrepareExternalClip(motion))Prepare(Read(motion));
                 return EditorMotions(motion,Motions(motion,clips,out _));
             });
             F Script(V pointer)

@@ -57,7 +57,7 @@ internal sealed partial class AvatarPlayback
         var output=clip.Fields.Select(f=>f.Name=="curves"?Items(f.Name,"Curve",curves):f).ToList();
         if(pose.Local!=0)
         {
-            if(!keys.ContainsKey(pose) && !PrepareProxy(pose))Prepare(Read(pose,"AnimationClip"),level+1);
+            if(!keys.ContainsKey(pose) && !PrepareExternalClip(pose))Prepare(Read(pose,"AnimationClip"),level+1);
             output.Add(Ref("additiveReferencePoseClip","AnimationClip",keys[pose].Key));
             output.Add(Float("additiveReferencePoseTime",Num(settings,"m_AdditiveReferencePoseTime")));
             output.Add(Flag("hasAdditiveReferencePose",Bool(settings,"m_HasAdditiveReferencePose")));

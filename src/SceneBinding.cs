@@ -174,6 +174,7 @@ internal sealed partial class SceneBinding
             BindLinkedGeometry();
             templates.Clear();
             models.Clear();
+            modelIds.Clear();
         }
     }
 

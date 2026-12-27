@@ -18,8 +18,10 @@ internal sealed partial class SceneBinding
 
     // Older importers assign names to file IDs in the sidecar. Newer ones
     // use the path-based identity convention already supported by Unilacrum.
-    static Dictionary<(int,string),long> NamedIds(string path)
+    readonly Dictionary<string,Dictionary<(int,string),long>> modelIds=new(StringComparer.OrdinalIgnoreCase);
+    Dictionary<(int,string),long> NamedIds(string path)
     {
+        if(modelIds.TryGetValue(path,out var cached))return cached;
         var yaml=new YamlStream();
         using var reader=File.OpenText(path+".meta");
         yaml.Load(reader);
@@ -35,7 +37,32 @@ internal sealed partial class SceneBinding
                 if(!entries.TryAdd((type,name),long.Parse(pair.Value.ToString(),Invariant)))
                     throw new InvalidDataException($"Ambiguous model identity {type}/{name} in {path}");
             }
-        return entries;
+        if(importer.Children.TryGetValue("fileIDToRecycleName",out var oldIds))
+            foreach(var pair in ((YamlMappingNode)oldIds).Children)
+            {
+                long id=long.Parse(pair.Key.ToString(),Invariant);
+                entries.TryAdd(((int)(id/100000),((YamlScalarNode)pair.Value).Value),id);
+            }
+        if(importer.Children.TryGetValue("animations",out var animations) &&
+            ((YamlMappingNode)animations).Children.TryGetValue("clipAnimations",out var clips))
+            foreach(var clip in ((YamlSequenceNode)clips).OfType<YamlMappingNode>())
+                if(clip.Children.TryGetValue("internalID",out var value) && long.TryParse(value.ToString(),out long local) &&
+                    local!=0 && clip.Children.TryGetValue("name",out var name))
+                    entries.TryAdd((74,((YamlScalarNode)name).Value),local);
+        return modelIds[path]=entries;
+    }
+
+    (SceneDocument, SceneAnimation)? LoadModelClip(string guid,long local)
+    {
+        var path=resourceFiles[guid];
+        var ids=NamedIds(path).Where(p=>p.Key.Item1==74).ToArray();
+        var name=ids.SingleOrDefault(p=>p.Value==local).Key.Item2;
+        if(name==null && (ids.Length!=0 || local!=7400000))return null;
+        var model=LoadModel(guid).Scene;
+        var clips=model.Animations.Where(clip=>name==null || clip.Name==name).ToArray();
+        if(clips.Length!=1)
+            throw new InvalidDataException($"Expected one FBX animation {name??local.ToString(Invariant)} in {path}, found {clips.Length}");
+        return (model,clips[0]);
     }
 
     ModelAsset LoadModel(string guid)

@@ -1,0 +1,10 @@
+fileFormatVersion: 2
+guid: ef33d8b94f49e3bb0c31f55881e03125
+ModelImporter:
+  serializedVersion: 22200
+  animationType: 2
+  importAnimation: 1
+  internalIDToNameTable:
+  - first:
+      74: -5378281657593939422
+    second: Bounce
