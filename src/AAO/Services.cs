@@ -13,7 +13,7 @@ using VRC.Dynamics;
 namespace Anatawa12.AvatarOptimizer
 {
     static class OptimizationMetricsSettings { public static bool EnableOptimizationMetrics=>true; }
-    static class AAOL10N { public static string TryTr(string key)=>null; }
+    static class AAOL10N {public static string Tr(string key)=>key; public static string TryTr(string key)=>null; }
     static class AssetDescription { public static void Reload() {} }
     namespace CheckForUpdate
     {

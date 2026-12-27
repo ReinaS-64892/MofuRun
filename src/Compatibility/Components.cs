@@ -58,7 +58,7 @@ namespace Anatawa12.AvatarOptimizer
     {
         public static T EnumAllOne<T>() where T : struct,Enum => (T)Enum.ToObject(typeof(T),-1);
     }
-    internal enum TracingArea { AnimatorParser,OptimizationMetrics,OptimizeTexture, Assertions, BuildObjectMapping, TraceAndOptimizeDecision }
+    internal enum TracingArea { ApplyObjectMapping, AnimatorParser,OptimizationMetrics,OptimizeTexture, Assertions, BuildObjectMapping, TraceAndOptimizeDecision }
     internal static class Tracing
     {
         public static bool IsEnabled(TracingArea area)=>false;

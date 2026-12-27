@@ -86,7 +86,7 @@ namespace UnityEngine
 }
 namespace VRC.SDK3.Avatars.Components
 {
-    public class VRCAnimatorPlayAudio : StateMachineBehaviour { public string SourcePath=""; }
+    public class VRCAnimatorPlayAudio : VRC.SDKBase.VRC_AnimatorPlayAudio {}
     public partial class VRCAvatarDescriptor
     {
         internal void InitializeLayers()
@@ -98,4 +98,30 @@ namespace VRC.SDK3.Avatars.Components
                 specialAnimationLayers=[Layer(AnimLayerType.Sitting),Layer(AnimLayerType.TPose),Layer(AnimLayerType.IKPose)];
         }
     }
+}
+namespace VRC.SDKBase
+{
+    public class VRC_AnimatorPlayAudio : StateMachineBehaviour {public string SourcePath="";}
+}
+namespace UnityEngine
+{
+    public partial class AnimationClip
+    {
+        public bool m_UseHighQualityCurve=true;
+    }
+    public partial class AvatarMask
+    {
+        public struct Element {public string m_Path;public float m_Weight;}
+        public Element[] m_Elements=[];
+        public bool[] body=System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Repeat(true,13));
+        public int transformCount {get=>m_Elements.Length;set=>Array.Resize(ref m_Elements,value);}
+        public string GetTransformPath(int index)=>m_Elements[index].m_Path;
+        public void SetTransformPath(int index,string path)=>m_Elements[index].m_Path=path;
+        public bool GetTransformActive(int index)=>m_Elements[index].m_Weight>0;
+        public void SetTransformActive(int index,bool active)=>m_Elements[index].m_Weight=active ? 1:0;
+    }
+}
+namespace UnityEditor.Animations
+{
+    public partial class BlendTree {public bool m_NormalizedBlendValues;}
 }

@@ -45,7 +45,7 @@
     <Compile Include="$(AA)/Editor/OptimizerPlugin.cs;$(AA)/Editor/ComponentValidation.cs;$(AA)/Editor/BlendShapeGroup.cs;$(AA)/Editor/ShaderKnowledge.cs" />
     <Compile Include="$(AA)/Editor/ContextExtensions.cs;$(AA)/Editor/InternalComponents.cs;$(AA)/Editor/EditSkinnedMeshComponentUtil.cs;$(AA)/Editor/MergePhysBoneEditorModificationUtils*.cs" />
     <Compile Include="$(AA)/Editor/GCComponentInfo/GCComponentInfoContext.cs;$(AA)/Editor/GCComponentInfo/RequireComponentCache.cs" />
-    <Compile Include="$(AA)/Editor/ObjectMapping/*.cs" Exclude="$(AA)/Editor/ObjectMapping/ObjectMappingContext.cs" />
+    <Compile Include="$(AA)/Editor/ObjectMapping/*.cs" />
     <Compile Include="$(AA)/Editor/AnimatorParserV2/*.cs" Exclude="$(AA)/Editor/AnimatorParserV2/AnimatorParserDebugWindow.cs" />
     <Compile Include="$(AA)/Editor/Utils/VRCSDKUtils.cs;$(AA)/Editor/Utils/Utils.VRCSDKWeightChanges.cs;$(AA)/Editor/Utils/AnimatorLayerMap.cs" />
     <Compile Include="$(AA)/Editor/Utils/Assets.cs;$(AA)/Editor/Utils/ComponentOrGameObject.cs;$(AA)/Editor/Utils/AnimationLocation.cs" />

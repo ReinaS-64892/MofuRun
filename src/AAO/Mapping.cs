@@ -3,12 +3,6 @@ using UnityEngine;
 
 namespace Anatawa12.AvatarOptimizer
 {
-    internal class ObjectMappingContext : IExtensionContext
-    {
-        public ObjectMappingBuilder<PropertyInfo> MappingBuilder {get;private set;}
-        public void OnActivate(BuildContext context) => MappingBuilder = new(context.AvatarRootObject);
-        public void OnDeactivate(BuildContext context) => context.Scene.Mapping = MappingBuilder.BuildObjectMapping();
-    }
     namespace APIInternal { internal static class SkinnedMeshRendererInformation
     {
         internal static void AddDependencyInformation(GCComponentInfo entry, Processors.SkinnedMeshes.MeshInfo2 mesh)

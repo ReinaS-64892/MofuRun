@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
@@ -39,7 +40,7 @@ namespace UnityEditor
         {
             if(root.targetObject is Material material && key.StartsWith("m_SavedProperties."))
                 return SavedProperties(root,material,key);
-            var type=parent?.field.FieldType ?? root.targetObject.GetType();
+            var type=parent?.field?.FieldType ?? parent?.boxedValue?.GetType() ?? root.targetObject.GetType();
             var fieldName=key switch
             {
                 "m_Mesh" when typeof(MeshComponent).IsAssignableFrom(type)=>nameof(MeshComponent.Asset),
@@ -85,15 +86,34 @@ namespace UnityEditor
         }
         public int arraySize
         {
-            get=>properties.Count;
+            get=>properties?.Count ?? ((IList)boxedValue).Count;
             set
             {
+                if(properties==null && boxedValue is IList list)
+                {
+                    var item=list.GetType().GetElementType() ?? list.GetType().GenericTypeArguments[0];
+                    if(list is Array array)
+                    {
+                        var updated=Array.CreateInstance(item,value);
+                        Array.Copy(array,updated,Math.Min(value,array.Length));
+                        boxedValue=updated;
+                    }
+                    else
+                    {
+                        while(list.Count>value)list.RemoveAt(list.Count-1);
+                        while(list.Count<value)list.Add(Activator.CreateInstance(item));
+                    }
+                    return;
+                }
                 if(value<0 || value>arraySize) throw new ArgumentOutOfRangeException();
                 while(properties.Count>value) DeleteArrayElementAtIndex(properties.Count-1);
             }
         }
         public SerializedProperty GetArrayElementAtIndex(int i)
         {
+            if(properties==null && boxedValue is IList list)
+                return new(){serializedObject=serializedObject,name=propertyPath+".Array.data["+i+"]",
+                    read=()=>list[i],write=v=>list[i]=v};
             var copy=(SerializedProperty)MemberwiseClone();
             copy.index=i;
             return copy;
@@ -110,9 +130,10 @@ namespace UnityEditor
             remove(properties[i]);
             properties.RemoveAt(i);
         }
-        object Get(Object root)=>field.GetValue(parent==null ? root : parent.Get(root));
+        object Get(Object root)=>read!=null ? read() : field.GetValue(parent==null ? root : parent.Get(root));
         void Set(Object root,object value)
         {
+            if(write!=null){write(value);return;}
             var owner=parent==null ? root : parent.Get(root);
             if(field.FieldType.IsEnum && value is int index) value=Enum.ToObject(field.FieldType,index);
             field.SetValue(owner,value);

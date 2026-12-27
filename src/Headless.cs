@@ -119,6 +119,8 @@ namespace nadena.dev.ndmf
         {
             if(!active.Remove(type,out var instance)) return;
             if(instance is animator.AnimatorServicesContext asc) Scene?.EndObjectRemapping(asc.ObjectPathRemapper);
+            if(instance is Anatawa12.AvatarOptimizer.ObjectMappingContext {MappingBuilder: {} builder})
+                Scene.Mapping=builder.BuildObjectMapping();
             instance.OnDeactivate(this);
         }
         public T Extension<T>() where T : IExtensionContext => (T)active[typeof(T)];
