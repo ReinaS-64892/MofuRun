@@ -34,6 +34,7 @@ internal sealed partial class SceneBinding
             var guid=line[5..].Trim();
             if(!Guid.TryParseExact(guid,"N",out _))throw new InvalidDataException("Invalid GUID in "+meta);
             if(!files.TryAdd(guid,path))throw new InvalidDataException("Duplicate asset GUID "+guid);
+            if(ImagePath(path))imageGuids.Add(path,guid);
             RegisterAssetPath(guid,path);
         }
         files[ScriptCatalog.Avatars]="VRCSDK3A.dll";

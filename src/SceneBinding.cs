@@ -173,7 +173,7 @@ internal sealed partial class SceneBinding
             templates.Clear();
             models.Clear();
             modelIds.Clear();
-            modelMaterials.Clear();
+            modelResources.Clear();
         }
     }
 

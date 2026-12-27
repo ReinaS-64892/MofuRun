@@ -13,7 +13,13 @@ namespace MofuRun;
 
 internal sealed partial class SceneBinding
 {
-    readonly Dictionary<string,Dictionary<long,SceneMaterial>> modelMaterials=new(StringComparer.OrdinalIgnoreCase);
+    sealed class ModelResources
+    {
+        internal readonly Dictionary<long,SceneMaterial> Materials=new();
+        internal readonly Dictionary<string,string> Images=new(StringComparer.Ordinal);
+    }
+    readonly Dictionary<string,ModelResources> modelResources=new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string,string> imageGuids=new(StringComparer.Ordinal);
 
     // UfbxBackend exports the material index as material-N. Resolve names only
     // when a fileID actually addresses an FBX material. Never infer the index
@@ -22,17 +28,19 @@ internal sealed partial class SceneBinding
     {
         if(link.Guid==null || !resourceFiles.TryGetValue(link.Guid,out var path) ||
             !path.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))return null;
-        if(modelMaterials.TryGetValue(link.Guid,out var ready))return ready.GetValueOrDefault(link.FileId);
+        return ResourcesForModel(link.Guid).Materials.GetValueOrDefault(link.FileId);
+    }
+
+    ModelResources ResourcesForModel(string guid)
+    {
+        if(modelResources.TryGetValue(guid,out var ready))return ready;
+        var path=resourceFiles[guid];
         var names=NamedIds(path);
         bool declared=names.Keys.Any(k=>k.Item1==21);
-        if(!declared && link.FileId!=2100000)return null;
-        var materials=LoadModel(link.Guid).Scene.Materials.Values;
-        var ids=modelMaterials[link.Guid]=new();
-        if(!declared)
-        {
-            if(materials.Count()==1)ids.Add(2100000,materials.Single());
-            return ids.GetValueOrDefault(link.FileId);
-        }
+        var materials=LoadModel(guid).Scene.Materials.Values;
+        var resources=modelResources[guid]=new();
+        if(!declared && materials.Count()==1)resources.Materials.Add(2100000,materials.Single());
+        if(!declared && !materials.Any(m=>m.Textures.Count!=0))return resources;
         var bytes=File.ReadAllBytes(path);
         var error=new byte[1024];
         var handle=UfbxNative.ul_load(bytes,(nuint)bytes.Length,error,(nuint)error.Length);
@@ -44,12 +52,25 @@ internal sealed partial class SceneBinding
                 if(!source.Id.StartsWith("material-",StringComparison.Ordinal) ||
                     !int.TryParse(source.Id.AsSpan(9),out int index) || index<0)continue;
                 var name=Marshal.PtrToStringUTF8(UfbxNative.ul_material_name(handle,index));
-                if(name!=null && names.TryGetValue((21,name),out long id) && !ids.TryAdd(id,source))
+                if(name!=null && names.TryGetValue((21,name),out long id) && !resources.Materials.TryAdd(id,source))
                     throw new InvalidDataException($"Ambiguous FBX material {name} in {path}");
+                int slots=UfbxNative.ul_texture_count(handle,index);
+                for(int slot=0;slot<slots;slot++)
+                {
+                    int image=UfbxNative.ul_texture_transforms(handle,index,slot,out _,out var file,out _,out _,new float[10]);
+                    string key="texture-"+image;
+                    if(image<0 || !source.Textures.Any(t=>t.Id==key && !t.Embedded))continue;
+                    // Match the FBX connection exactly against the asset index.
+                    // No filesystem access based on a path supplied by a model.
+                    var relative=Marshal.PtrToStringUTF8(file)?.Replace('\\','/');
+                    if(string.IsNullOrEmpty(relative) || Path.IsPathRooted(relative) || relative.Contains(':'))continue;
+                    string candidate=Path.GetFullPath(relative,Path.GetDirectoryName(path));
+                    if(imageGuids.TryGetValue(candidate,out var texture))resources.Images[key]=texture;
+                }
             }
         }
         finally { UfbxNative.ul_free(handle); }
-        return ids.GetValueOrDefault(link.FileId);
+        return resources;
     }
 
     readonly HashSet<(string,long)> resolvingMaterials=new();
@@ -86,7 +107,12 @@ internal sealed partial class SceneBinding
         var bindings=source.Textures.Select(t=>
         {
             var slot=t.ToWire();
-            slot.Id=guid+"-"+slot.Id;
+            if(ResourcesForModel(guid).Images.TryGetValue(slot.Id,out var image))
+            {
+                slot.Id=ReadTextureAsset(image);
+                slot.Embedded=true;
+            }
+            else slot.Id=guid+"-"+slot.Id;
             return SceneTextureBinding.FromWire(slot);
         });
         if(source.Smoothness is {} smoothness)

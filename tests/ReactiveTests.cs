@@ -78,6 +78,22 @@ static class ReactiveTests
                 check(hair.External==null && hair.Textures.Single().FileName=="shapell_hair.png" && missing.Textures.Count==0,
                     "FBX subasset ID and unresolved image dependency");
             }
+            {
+                var image=Path.Combine(UpstreamTests.Source,"ndmf/UnitTests~/MipStreamingChecks/no-mips.png");
+                var destination=Path.Combine(dir.CreateSubdirectory("tex").FullName,"shapell_hair.png");
+                File.Copy(image,destination);
+                File.Copy(image+".meta",destination+".meta");
+                var (rig,part,_)=Model();
+                rig.AddMonoBehaviour(SetMaterial,("m_objects",Sequence(Mapping(("Object",Ref(part)),
+                    ("Material",Reference(-6123456789,model,3))))));
+                var included=run(rig.Scene,true,["--assets",dir.FullName]);
+                var hair=included.Materials[included.Roots.Single().Find("Body").MaterialId];
+                var binding=hair.Textures.Single();
+                check(binding.Embedded && binding.Id=="f789d0ecf6eaea748a953c68fe17042c" &&
+                    included.Textures[binding.Id].Width==16,"FBX relative texture in supplied asset directory");
+                PlaybackTests.Bundle(included);
+                PlaybackTests.Bundle(run(included,true,["--trace-and-optimize"]));
+            }
             string path=Path.Combine(dir.FullName,"test.mat");
             File.WriteAllText(path+".meta","guid: "+standard+"\n");
             File.WriteAllText(path,"""
