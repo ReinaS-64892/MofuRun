@@ -210,7 +210,13 @@ internal sealed partial class SceneBinding
                 node.Data.MeshFilterFileId=Scene.AllocateId();
                 node.Data.MeshRendererFileId=Scene.AllocateId();
             }
-            return component is Renderer ? node.Data.MeshRendererFileId : node.Data.MeshFilterFileId;
+            // A renderer created by an optimization pass has no input record.
+            // A raw descriptor may point to it before player projection.
+            var id=component is Renderer ? node.Data.MeshRendererFileId : node.Data.MeshFilterFileId;
+            if(Local.TryGetValue(id,out var previous) && previous && previous!=component)
+                throw new InvalidDataException("Conflicting renderer file ID");
+            Local[id]=component;
+            return id;
         }
         throw new InvalidDataException($"No file ID for {component.GetType().Name} on {node.Name}");
     }

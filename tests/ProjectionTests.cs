@@ -12,8 +12,39 @@ internal static class ProjectionTests
     const string Physics="2a2c05204084d904aa4945ccff20d8e5";
     const string Contacts="80f1b8067b0760e4bb45023bc2e9de66";
     const string Trace="8ad67726f6714ccbbb27913837ce7b15";
+    static void MergedViseme(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        var scene=new SceneDocument();
+        scene.AddMaterial("mat",Vector3.One);
+        scene.AddMesh("mesh",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]);
+        var root=scene.CreateGameObject("Avatar");
+        ComponentValue Skin(string name,params SceneBlendFrame[] frames)
+        {
+            var node=root.CreateChild(name);
+            node.MeshId="mesh";
+            node.MaterialId="mat";
+            node.SetDeformation([new(root.Id,Matrix4x4.Identity)],
+                [new(0,0,1),new(1,0,1),new(2,0,1)],frames,root.Id);
+            return node.AddComponent(137,"SkinnedMeshRenderer").Reference;
+        }
+        var face=Skin("Face",new SceneBlendFrame("Lips",100,[Vector3.Zero,Vector3.UnitX,Vector3.UnitZ]));
+        var other=Skin("Hair");
+        var target=root.CreateChild("Merged");
+        target.AddMonoBehaviour("d95379eb5690423ebd102a3902be341b",
+            ("renderersSet",Mapping(("mainSet",Sequence(face,other)))),("blendShapeMode",Text("1")));
+        root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,
+            ("lipSync",Text("3")),("VisemeSkinnedMesh",face),("VisemeBlendShapes",Sequence(Text("Lips"))));
+        var result=run(scene,true,["--project-components"]);
+        var descriptor=result.Roots.Single().Snapshots["AvatarDescriptor"].Fields;
+        check(descriptor.TextOf("VisemeSkinnedMesh")==target.Id &&
+            descriptor.Rows("VisemeBlendShapes").First().GetValue<string>()==
+                result.Roots.Single().Find("Merged").Deformation.Frames.Single().Name,"project newly merged viseme renderer");
+        PlaybackTests.Bundle(result);
+    }
+
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
+        MergedViseme(run,check);
         Raycast(run,check);
         Lines(run,check);
         Standalone(run,check);
