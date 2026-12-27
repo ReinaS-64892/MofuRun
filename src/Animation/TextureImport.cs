@@ -13,7 +13,7 @@ namespace MofuRun;
 internal sealed partial class SceneBinding
 {
     readonly Dictionary<string,string> resourceFiles=new(StringComparer.OrdinalIgnoreCase);
-    static bool ImagePath(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".tga" or ".bmp";
+    static bool ImagePath(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".tga" or ".bmp" or ".psd";
 
     internal Texture2D LoadTexture(string guid)=>TextureAsset(ReadTextureAsset(guid));
 

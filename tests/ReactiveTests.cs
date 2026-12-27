@@ -280,6 +280,26 @@ static class ReactiveTests
                 File.WriteAllText(path,original);
             }
 
+            foreach(bool packed in new[]{false,true})
+            {
+                // 2x2 RGB composite, planar rows in top-to-bottom order.
+                var image=Path.Combine(dir.FullName,"layered.psd");
+                byte[] header=[56,66,80,83,0,1, 0,0,0,0,0,0, 0,3, 0,0,0,2, 0,0,0,2, 0,8, 0,3,
+                    0,0,0,0, 0,0,0,0, 0,0,0,0, 0,(byte)(packed?1:0)];
+                byte[] uncompressed=[200,0,10,40, 1,2,3,4, 5,6,7,8];
+                byte[] rle=[0,3,0,3,0,3,0,3,0,3,0,3, 1,200,0,1,10,40, 1,1,2,1,3,4, 1,5,6,1,7,8];
+                File.WriteAllBytes(image,[..header,..(packed?rle:uncompressed)]);
+                File.WriteAllText(image+".meta","guid: "+MaskId+"\n");
+                var (portrait,part,_)=Model();
+                portrait.Scene.AddExternalMaterial("portrait",standard,2100000);
+                part.MaterialId="portrait";
+                var resultScene=run(portrait.Scene,true,["--assets",dir.FullName,"--trace-and-optimize"]);
+                var texture=resultScene.Textures[resultScene.Materials["portrait"].Textures.Single().Id];
+                check(texture.Width==2 && texture.Height==2 && texture.Rgba32[..4].SequenceEqual((byte[])[10,3,7,255]) &&
+                    texture.Rgba32[8]==200,"PSD composite to RGBA, RLE="+packed);
+                PlaybackTests.Bundle(resultScene);
+            }
+
             const string sdkShader="affc81f3d164d734d8f13053effb1c5c";
             File.WriteAllText(path,File.ReadAllText(path)
                 .Replace("46, guid: 0000000000000000f000000000000000, type: 0","4800000, guid: "+sdkShader+", type: 3")
