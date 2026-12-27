@@ -38,15 +38,25 @@ internal sealed partial class AvatarPlayback
                     Index(Pointer(child["m_StateMachine"],machine.Guid));
             }
             Index(Pointer(layers[sync]["m_StateMachine"],owner));
+            // Old override rows can refer to a state on another layer.
+            // They are not reachable through the current sync source.
+            IEnumerable<V> Overrides(string name)=>List(layers[i],name)
+                .Where(row=>states.ContainsKey(Pointer(row["m_State"],owner)));
             int State(V row)=>states[Pointer(row["m_State"],owner)];
-            var motions=List(layers[i],"m_Motions").ToDictionary(State,field=>
+            var motions=Overrides("m_Motions").ToDictionary(State,field=>
             {
                 var motion=Pointer(field["m_Motion"],owner);
+                if(motion.Local!=0 && !PrepareProxy(motion))Prepare(Read(motion));
                 return EditorMotions(motion,Motions(motion,clips,out _));
             });
-            var behaviours=List(layers[i],"m_Behaviours").ToDictionary(State,field=>
-                Items("behaviours","PPtr<StateMachineBehaviour>",List(field,"m_StateMachineBehaviours").Select(v=>
-                    Ref("data","StateMachineBehaviour",Asset(Pointer(v,owner),"StateMachineBehaviour")))));
+            F Script(V pointer)
+            {
+                var id=Pointer(pointer,owner);
+                if(id.Local!=0)Prepare(Read(id));
+                return Ref("data","StateMachineBehaviour",Asset(id,"StateMachineBehaviour"));
+            }
+            var behaviours=Overrides("m_Behaviours").ToDictionary(State,field=>
+                Items("behaviours","PPtr<StateMachineBehaviour>",List(field,"m_StateMachineBehaviours").Select(Script)));
             var toCopy=rows[sync]["states"].Children.Select((state,index)=>
             {
                 var map=state.Children.ToDictionary(f=>f.Name);

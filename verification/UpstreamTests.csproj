@@ -20,7 +20,7 @@
     <Compile Include="$(AA)/PrefabSafeSet/*.cs" />
     <Compile Include="$(AA)/AnimatorParser/AnimationTest.cs;$(AA)/AnimatorParser/AnimatorTest.cs;$(AA)/AnimatorParser/TestUtil.cs" />
     <Compile Include="$(AA)/AnimatorOptimizer/AnimatorOptimizerTestBase.cs;$(AA)/AnimatorOptimizer/AnyStateToEntryExit/*Test.cs;$(AA)/AnimatorOptimizer/CompleteGraphToEntryExit/CompleteGraphToEntryExitTest.cs" />
-    <Compile Include="$(AA)/AnimatorOptimizer/EntryExitToBlendTree/*Test.cs;$(AA)/AnimatorOptimizer/MergeBlendTreeLayer/*Test.cs;$(AA)/AnimatorOptimizer/RemoveMeaninglessLayer/*Test.cs" />
+    <Compile Include="$(AA)/AnimatorOptimizer/EntryExitToBlendTree/**/*Test.cs;$(AA)/AnimatorOptimizer/MergeBlendTreeLayer/*Test.cs;$(AA)/AnimatorOptimizer/RemoveMeaninglessLayer/*Test.cs" />
     <Compile Include="$(AA)/AnimatorOptimizer/Ranges/*.cs;$(AA)/AnimatorOptimizer/CompleteGraphToEntryExit/OptimizeConditionTest.cs;$(AA)/AnimatorOptimizer/ConditionsTest.cs;$(AA)/AnimatorOptimizer/IsTimeDependentClipTest.cs" />
     <Compile Include="$(MA)/_SharedInterfaces/ITestSupport.cs;$(MA)/_SharedInterfaces/ReactiveComponentILTestSharedBase.cs;$(MA)/_SharedInterfacesImpl/ReactiveComponentILTestBase.cs;$(MA)/TestBase.cs" />
     <Compile Include="$(MG)/ReactiveComponentIL/*.cs" />
@@ -43,7 +43,8 @@
     <Compile Include="$(AA)/Basic/AutoFreezeBlendShapeTest.cs;$(AA)/Basic/MergeBoneTest.cs;$(AA)/Basic/MergePhysBoneTest.cs;$(AA)/Basic/MergeSkinnedMeshTest.cs;$(AA)/Basic/OptimizeTextureTest.cs;$(AA)/Basic/RenameBlendShapeTest.cs;$(AA)/Basic/ReplaceEndBoneWithEndpointPositionTest.cs" />
     <Compile Include="$(ND)/AnimationServices/Virtual*.cs;$(ND)/AnimationServices/AnimationIndexTest.cs;$(ND)/AnimationServices/AssertHelpers.cs;$(ND)/AnimationServices/CloneContextTests.cs;$(ND)/AnimationServices/ObjectPathRemapperTest.cs" />
     <Compile Include="$(ND)/RuntimeTestSupport/*.cs;$(ND)/../Runtime/TestSupport/VirtualizedComponent.cs" />
-    <Compile Include="$(ND)/LocalizationFallback/*.cs" />
+    <Compile Include="$(ND)/LocalizationFallback/*.cs;$(ND)/PortableDynamicBoneTests.cs" />
+    <Compile Include="$(ND)/AnimationServices/AvatarMask/*.cs;$(ND)/AnimationServices/HarmonizeTransitions/*.cs;$(ND)/AnimationServices/StateBehaviorReactivation/*.cs;$(ND)/AnimationServices/TypeAdjustment/*.cs;$(ND)/AnimationServices/BugRepro/LayersLostOnReactivation/*.cs" />
     <Compile Include="$(ND)/TestOrdering.cs;$(ND)/PluginResolverTests/*.cs;$(ND)/BuildStepPlanTests.cs" />
     <Compile Include="$(ND)/AnimationServices/AnimationObjectRegistryTrackingTest.cs;$(ND)/AnimationServices/AnimatorOverrideControllerTest.cs;$(ND)/AnimationServices/GenericPlatformTests.cs;$(ND)/AnimationServices/GlobalTransformationTests.cs;$(ND)/AnimationServices/ReactivationTest.cs;$(ND)/AnimationServices/StateGraphTest.cs;$(ND)/AnimationServices/SyncedLayerOverrideAccessTest.cs;$(ND)/AnimationServices/VRChatTests.cs" />
   </ItemGroup>

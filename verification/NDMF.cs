@@ -2,6 +2,7 @@ using MofuRun;
 using System;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Collections.Generic;
 using UnityEditor.Animations;
 using nadena.dev.ndmf;
@@ -35,26 +36,34 @@ public class TestBase
     [TearDown]
     public virtual void TestBaseTeardown()=>binding?.Exit();
 
-    protected GameObject CreatePrefab(string relPath)
+    static string RelativeToScript(string script,string relative)
     {
+        var path=Path.GetFullPath(relative,Path.GetDirectoryName(script));
+        return Path.GetRelativePath(DirectoryName,path);
+    }
+    protected GameObject CreatePrefab(string relPath,[CallerFilePath] string script="")
+    {
+        relPath=RelativeToScript(script,relPath);
         binding.Exit();
         binding=new SceneBinding(Fixtures.Prefab(Path.Combine(DirectoryName,relPath)),DirectoryName);
         binding.Enter();
         return binding.Root;
     }
-    protected T LoadAsset<T>(string relPath) where T:Object
+    protected T LoadAsset<T>(string relPath,[CallerFilePath] string script="") where T:Object
     {
+        relPath=RelativeToScript(script,relPath);
         if(assets.TryGetValue(relPath,out var previous))return (T)previous;
         var path=Path.Combine(DirectoryName,relPath);
         var guid=Fixtures.Guid(path);
         var id=Path.GetExtension(path).ToLowerInvariant() switch
         {
-            ".anim"=>7400000,".controller"=>9100000,".overridecontroller"=>22100000,_=>throw new NotSupportedException(relPath)
+            ".mask"=>31900000,".anim"=>7400000,".controller"=>9100000,".overridecontroller"=>22100000,_=>throw new NotSupportedException(relPath)
         };
         var doc=new SceneDocument();
         var obj=doc.CreateGameObject("Assets");
         obj.AddComponent(95,"Animator",("asset",ComponentValue.Reference(id,guid,2)));
-        var library=new SceneBinding(doc,DirectoryName,new Dictionary<string,Type>
+        // Some NDMF controllers reference assets in the MA test package.
+        var library=new SceneBinding(doc,Fixtures.Root,new Dictionary<string,Type>
         {
             [Fixtures.Guid(Path.Combine(DirectoryName,"../RuntimeTestSupport/TestStateBehavior.cs"))]
                 =typeof(nadena.dev.ndmf.UnitTestSupport.TestStateBehavior)
@@ -72,6 +81,8 @@ public class TestBase
         return (T)assets[relPath];
     }
 
+    protected static AnimatorState FindStateInLayer(AnimatorControllerLayer layer,string stateName)=>
+        layer.stateMachine.states.Select(c=>c.state).FirstOrDefault(s=>s.name==stateName);
     protected static AnimatorControllerLayer findFxLayer(GameObject prefab,string name)
     {
         var controller=prefab.GetComponent<VRCAvatarDescriptor>().baseAnimationLayers

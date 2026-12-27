@@ -31,9 +31,6 @@ internal sealed partial class AvatarPlayback
                 {
                     PrepareMask(Pointer(Field(layer,"m_Mask"),entry.Id.Guid));
                     Visit(Field(layer,"m_StateMachine"));
-                    foreach(var motion in List(layer,"m_Motions"))Visit(Field(motion,"m_Motion"));
-                    foreach(var row in List(layer,"m_Behaviours"))
-                        foreach(var scriptRef in List(row,"m_StateMachineBehaviours"))Visit(scriptRef);
                 }
                 break;
             case "AnimatorStateMachine":
