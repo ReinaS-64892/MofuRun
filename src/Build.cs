@@ -60,6 +60,7 @@ internal class Build
     private void Execute(INDMFPlatformProvider platform,bool projectComponents)
     {
         var ctx = new BuildContext(binding.Root,null,platform,false);
+        using var diagnostics=new BuildDiagnostics(ctx.ErrorReport);
         var resolver = new PluginResolver(ctx.PlatformProvider);
         foreach (var step in new BuildStepPlan(resolver).Steps)
         {
@@ -68,6 +69,7 @@ internal class Build
             {
                 if(step.ExtensionType==typeof(nadena.dev.ndmf.animator.VirtualControllerContext))binding.CheckControllers();
                 ctx.RunExtensionContextActivation(step.Pass,step.ExtensionType);
+                diagnostics.Check();
                 if(step.ExtensionType==typeof(nadena.dev.ndmf.animator.AnimatorServicesContext))
                     binding.BeginObjectRemapping(ctx.Extension<nadena.dev.ndmf.animator.AnimatorServicesContext>().ObjectPathRemapper);
                 continue;
@@ -83,6 +85,7 @@ internal class Build
                     binding.PrepareRendererMappings();
                 }
                 ctx.RunExtensionContextDeactivation(step.Pass,step.ExtensionType);
+                diagnostics.Check();
                 if(step.ExtensionType==typeof(nadena.dev.ndmf.animator.VirtualControllerContext))binding.RememberControllers();
                 continue;
             }
@@ -91,8 +94,7 @@ internal class Build
             if(Debug.Verbose)Debug.Log($"{step.PhaseName} / {pass.Description}");
             if(pass.InstantiatedPass is EditSkinnedMeshComponentProcessor)binding.TrackShapeRenames(ctx);
             ctx.RunPassBody(pass);
-            if(!ctx.Successful)throw new InvalidDataException(string.Join(Environment.NewLine,ctx.ErrorReport.Errors
-                .Where(e=>e.TheError.Severity>=ErrorSeverity.Error).Select(e=>e.TheError.ToMessage())));
+            diagnostics.Check();
             if(pass.InstantiatedPass is nadena.dev.ndmf.builtin.SyncPlatformConfigPass &&
                 binding.Root.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>() is {} descriptor)
             {
@@ -106,6 +108,7 @@ internal class Build
             if (!binding.Root) throw new InvalidDataException("Avatar root was removed");
         }
         ctx.Finish();
+        diagnostics.Check();
         binding.CommitMeshes();
         foreach(var animator in ctx.GetComponents<Animator>()) animator.WriteSkeleton();
         foreach (var c in ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>())

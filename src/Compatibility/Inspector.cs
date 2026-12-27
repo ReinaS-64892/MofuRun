@@ -32,7 +32,7 @@ namespace UnityEditor
 }
 namespace UnityEngine
 {
-    public class GUIContent {public GUIContent(string text=""){} public static GUIContent none=new();}
+    public class GUIContent {public GUIContent(string text="",string tooltip=null){} public static GUIContent none=new();}
     public static class GUILayout
     {
         public static bool Button(string label,GUIStyle style=null)=>throw new NotSupportedException("Inspector UI");
@@ -43,10 +43,6 @@ namespace UnityEngine
     public static class GUI { public static bool Button(Rect bounds,string text)=>throw new NotSupportedException("Inspector UI"); public static Color color; public static void Label(Rect bounds,string label)=>throw new NotSupportedException("Inspector UI");}
 }
 namespace UnityEngine {public class TextAreaAttribute:Attribute {}}
-namespace nadena.dev.ndmf.localization
-{
-    public static class LanguagePrefs { public static string Language=>System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName; }
-}
 namespace UnityEngine
 {
     public static class Application

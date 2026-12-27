@@ -52,7 +52,8 @@ namespace UnityEngine
             if(type==LogType.Log && !Verbose && Listener==null)return;
             var message=value?.ToString()??"null";
             Listener?.Invoke(type,message);
-            if(type!=LogType.Log || Verbose)Console.Error.WriteLine(message);
+            if((type!=LogType.Log || Verbose) && !MofuRun.BuildDiagnostics.Deferred(type,message))
+                Console.Error.WriteLine(message);
         }
         public static void Log(object value,Object context=null)=>Write(LogType.Log,value);
         public static void LogWarning(object value,Object context=null)=>Write(LogType.Warning,value);
@@ -95,45 +96,6 @@ namespace nadena.dev.ndmf
         public T[] GetComponents<T>() => AvatarRootObject.GetComponentsInChildren<T>(true);
     }
 }
-namespace nadena.dev.modular_avatar.editor.ErrorReporting
-{
-    using nadena.dev.ndmf;
-    internal static class BuildReport
-    {
-        public static void LogFatal(string message, params object[] args)=>Log(ErrorSeverity.Error,message,args);
-        public static void Log(ErrorSeverity severity,string message,params object[] args)=>ErrorReport.ReportError(nadena.dev.ndmf.localization.NDMFLocales.L,severity,message,args);
-        public static void LogException(Exception e)=>System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e).Throw();
-        public static void ReportingObject(UnityEngine.Object component, Action action) => action();
-        public static T ReportingObject<T>(UnityEngine.Object component, Func<T> action) => action();
-    }
-}
-namespace nadena.dev.modular_avatar.core.editor
-{
-    internal static class Localization
-    {
-        public static nadena.dev.ndmf.localization.Localizer L => nadena.dev.ndmf.localization.NDMFLocales.L;
-        public static GUIContent G(string key)=>new(key);
-        public static void ShowLanguageUI()=>throw new NotSupportedException("Inspector UI");
-        public static string S(string key)=>key;
-        public static string S_f(string key,params object[] args)=>key+" "+string.Join(", ",args);
-    }
-
-}
-namespace Anatawa12.AvatarOptimizer
-{
-    using nadena.dev.ndmf;
-    internal static class BuildLog
-    {
-        internal sealed class Warning { public string AutoFixKey {get;set;} }
-        internal static Warning LogWarningWithAutoFix(string message,Action fix,params object[] args) {LogWarning(message,args);return new();}
-        internal static void LogErrorWithAutoFix(string message,Action fix,params object[] args) => LogError(message,args);
-        internal static void LogError(string message, params object[] args) =>
-            ErrorReport.ReportError(nadena.dev.ndmf.localization.NDMFLocales.L,ErrorSeverity.Error,message,args);
-        internal static void LogInfo(string message, params object[] args) => ErrorReport.ReportError(nadena.dev.ndmf.localization.NDMFLocales.L,ErrorSeverity.Information,message,args);
-        internal static void LogWarning(string message, params object[] args) => ErrorReport.ReportError(nadena.dev.ndmf.localization.NDMFLocales.L,ErrorSeverity.NonFatal,message,args);
-    }
-}
-
 namespace UnityEditor
 {
     public static class GameObjectUtility

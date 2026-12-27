@@ -25,6 +25,7 @@ namespace UnityEngine.UIElements
     public class VisualElement
     {
         public readonly Style style=new();
+        public VisualElement this[int index]=>throw new NotSupportedException("Editor UI");
         public void Add(VisualElement e)=>throw new NotSupportedException("Editor UI");
     }
     public class Label:VisualElement {public Label(string text) {}}

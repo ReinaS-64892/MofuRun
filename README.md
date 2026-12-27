@@ -56,6 +56,8 @@ MofuRun --help
 - `--list-components` はビルド用スクリプトの GUID と完全修飾型名をタブ区切りで表示します。登録は [ScriptCatalog.cs](src/ScriptCatalog.cs) で確認できます。
 - 終了コードは成功時に 0、処理失敗時に 1、引数不正時に 2 です。`MOFURUN_DEBUG=1` を設定するとパス名と例外の詳細を標準エラーに出力します。
 
+ビルド診断は重大度、パス名、メッセージのキーと、参照がある場合は対象のオブジェクトパスを表示します。言語は実行環境の設定に従います。例えば `MOFURUN_LANGUAGE=ja-JP` で日本語、`MOFURUN_LANGUAGE=en-US` で英語を選べます。翻訳がない場合は上流のフォールバック規則に従います。
+
 ## 実装範囲
 
 [fetch.sh](fetch.sh) で NDMF 1.15.4、Modular Avatar 1.20.1、Avatar Optimizer 1.9.27-beta.0 の各コミットを固定し、チェックアウトに差分があれば停止します。[MofuRun.csproj](MofuRun.csproj) に列挙した上流のビルド関連ソースを無改変でコンパイルします。[BuildProfile.props](BuildProfile.props) が有効にする VRCSDK 向け分岐も含みます。

@@ -35,20 +35,6 @@ namespace UnityEngine
     public class UnityException(string message):Exception(message);
 }
 
-namespace nadena.dev.ndmf.localization
-{
-    // Diagnostics remain identifiable by their stable upstream keys.
-    public sealed class Localizer
-    {
-        public bool TryGetLocalizedString(string key,out string message)
-        {
-            message=null;
-            return false;
-        }
-    }
-    internal static class NDMFLocales {internal static readonly Localizer L=new();}
-}
-
 namespace nadena.dev.ndmf.ui
 {
     internal static class ErrorReportWindow

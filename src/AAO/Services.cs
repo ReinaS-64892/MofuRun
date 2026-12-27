@@ -13,7 +13,6 @@ using VRC.Dynamics;
 namespace Anatawa12.AvatarOptimizer
 {
     static class OptimizationMetricsSettings { public static bool EnableOptimizationMetrics=>true; }
-    static class AAOL10N {public static void DrawLanguagePicker()=>throw new NotSupportedException("Inspector UI");public static string Tr(string key)=>key; public static string TryTr(string key)=>null; }
     namespace CheckForUpdate
     {
         static class Checker

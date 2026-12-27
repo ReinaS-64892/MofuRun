@@ -21,6 +21,13 @@
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="unilacrum/MofuRun.Unilacrum.csproj" />
     <Compile Include="src/**/*.cs" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <Compile Include="$(ND)/../UI/Localization/Localizer.cs;$(ND)/../UI/Localization/NDMFLocales.cs" />
+    <Compile Include="$(AA)/Internal/Localization/Editor/AAOL10N.cs;$(AA)/Internal/Localization/Editor/BuildLog.cs;$(AA)/Internal/Localization/Editor/ErrorWithAutoFix.cs" />
+    <Compile Include="$(MA)/Editor/ErrorReporting/ErrorLog.cs;$(MA)/Editor/Localization/Localization.cs" />
+    <EmbeddedResource Include="$(AA)/Localization/*.po" LogicalName="AAO.%(Filename).po" WithCulture="false" />
+    <EmbeddedResource Include="$(ND)/../UI/Localization/*.po" LogicalName="NDMF.%(Filename).po" WithCulture="false" />
+    <None Update="$(MA)/Editor/Localization/*.json" TargetPath="Localization/MA/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="$(MA)/Runtime/**/*.cs.meta;$(AA)/Runtime/**/*.cs.meta;upstream/ndmf/Runtime/Components/*.cs.meta" WithCulture="false" />
     <Compile Include="upstream/ndmf/Runtime/RuntimeUtil.cs;upstream/ndmf/Runtime/Components/*.cs;upstream/ndmf/Editor/Platform/*.cs;upstream/ndmf/Editor/VRChat/VRChatPlatform*.cs" />
     <Compile Include="$(ND)/../InternalPasses/*.cs;$(ND)/../ExcludeFromDocs.cs;$(ND)/../../Runtime/Attributes/NDMFInternal.cs" />

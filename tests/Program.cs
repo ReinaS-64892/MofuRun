@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using System.Diagnostics;
 using Unilacrum;
+using nadena.dev.ndmf.localization;
 using static Unilacrum.ComponentValue;
 
 const string trace = "8ad67726f6714ccbbb27913837ce7b15";
@@ -29,6 +30,27 @@ try
             MofuRun.Build.Main(["in","out","--trace-and-optimize","--trace-and-optimize"])==2,"CLI invalid options");
     }
     finally {Console.SetOut(stdout); Console.SetError(stderr);}
+    var language=LanguagePrefs.Language;
+    try
+    {
+        LanguagePrefs.Language="ja-JP";
+        Check(NDMFLocales.L.GetLocalizedString("Errors:InternalError").Contains("内部エラー"),"NDMF catalog");
+        Check(nadena.dev.modular_avatar.core.editor.Localization.S("error.rename_params.type_conflict")
+            .Contains("パラメータの型"),"MA catalog");
+        var message=new nadena.dev.ndmf.InlineError(Anatawa12.AvatarOptimizer.AAOL10N.Localizer,
+            nadena.dev.ndmf.ErrorSeverity.NonFatal,"TraceAndOptimize:warn:unknown-type","Example");
+        Check(message.ToMessage().Contains("未知のコンポーネント'Example'"),"AAO catalog");
+        LanguagePrefs.Language="en-US";
+        Check(message.ToMessage().Contains("Unknown Component Type 'Example'"),"change language");
+        var scene=new SceneDocument();
+        scene.CreateGameObject("Avatar");
+        using var diagnostics=new StringWriter();
+        Console.SetError(diagnostics);
+        new MofuRun.Build(scene).Run(null,trace:true);
+        Check(diagnostics.ToString().Contains("[Information] [T&O: Load Configuration] [NonVRChatPlatformSupport:genericPlatformMessage]")
+            && !diagnostics.ToString().Contains("unknown-type"),"Trace and Optimize diagnostics");
+    }
+    finally {LanguagePrefs.Language=language; Console.SetError(stderr);}
     foreach (bool early in new[] { true,false })
     {
         var scene = new SceneDocument();
