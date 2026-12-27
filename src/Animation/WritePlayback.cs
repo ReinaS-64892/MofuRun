@@ -91,8 +91,17 @@ internal sealed partial class SceneBinding
 
     ObjectSnapshot WriteScript(Object value,string key)
     {
-        var result=ScriptData(key,value.GetType().Name,ScriptMembers(value).Append(("m_Name",V.Text(value.name??""))));
-        return result;
+        if(value is VRCAnimatorPlayAudio audio)
+        {
+            // The current Unilacrum player schema has no PlayAudio writer.
+            // Keep the captured fields in the scene, including the new path.
+            var source=value.Origin;
+            var fields=source?.Fields.ToDictionary(f=>f.Name)??new();
+            fields["SourcePath"]=S("SourcePath",audio.SourcePath);
+            return new(key,nameof(VRCAnimatorPlayAudio),fields.Values,source?.TypeNamespace??typeof(VRCAnimatorPlayAudio).Namespace,
+                source?.AssemblyName??"VRCSDK3A",source?.MonoScriptAssemblyName??"");
+        }
+        return ScriptData(key,value.GetType().Name,ScriptMembers(value).Append(("m_Name",V.Text(value.name??""))));
     }
 
     void Store(ObjectSnapshot snapshot)
@@ -176,10 +185,12 @@ internal sealed partial class SceneBinding
         bool updated=descriptor && ExportDescriptorPlayback(descriptor);
         var animator=Root.GetComponent<Animator>();
         string controller=animator && HasContent(animator.runtimeAnimatorController)?AssetKey(animator.runtimeAnimatorController):"";
-        if(!updated && controller=="" && !Root.Node.Snapshots.ContainsKey("AvatarPlayback"))return;
+        var previous=Root.Node.Snapshots.GetValueOrDefault("AvatarPlayback");
+        if(!updated && controller=="" && previous==null && playbackAssets.Count==0)return;
         if(animator?.Source!=null && controller!="")
             animator.Source.SetField("m_Controller",V.Mapping(("$snapshot",V.Text(controller))));
-        Store(new("AvatarPlayback","PlayableLayers",[Link("controller","RuntimeAnimatorController",controller)]));
+        var localFields=previous?.Fields.Where(f=>f.Name!="controller")??[];
+        Store(new("AvatarPlayback","PlayableLayers",localFields.Append(Link("controller","RuntimeAnimatorController",controller))));
         while(pendingAssets.TryDequeue(out var value))
         {
             var key=savedAssets[value];

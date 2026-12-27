@@ -46,6 +46,25 @@ internal static class ControllerTests
 
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
+        {
+            var root=PlaybackTests.Fixture();
+            var group=root.CreateChild("Group");
+            var voice=group.CreateChild("Voice");
+            voice.AddComponent(82,"AudioSource");
+            group.AddMonoBehaviour(Merge,("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
+            root.AddSnapshot(new("AvatarBehaviour.Audio","VRCAnimatorPlayAudio",[
+                S("SourcePath","Voice"),B("playOnEnter",true),N("delay",.55f)]));
+            root.AddSnapshot(new("AvatarController.1","AnimatorController",[
+                S("name","Audio"),Vec("layers","Layer",[Row("Layer",S("name","Voice"),N("weight",1),
+                    Vec("machines","Machine",[Row("Machine",I("parent",-1),I("default",0),S("path","Voice"))]),
+                    Vec("states","State",[Row("State",S("name","Cue"),I("machine",0),
+                        Vec("behaviours","PPtr<StateMachineBehaviour>",[Link("data","StateMachineBehaviour","AvatarBehaviour.Audio")]))]))])]));
+            root.AddMonoBehaviour(Trace);
+            var output=run(root.Scene,true);
+            var audio=output.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="VRCAnimatorPlayAudio");
+            check(output.Roots.Single().Find(audio.Fields.TextOf("SourcePath"))?.Id==voice.Id && audio.Fields.FloatOf("delay")==.55f &&
+                audio.Fields.FlagOf("playOnEnter"),"MA PlayAudio target and preserved settings " + string.Join(",",audio.Fields.Select(f=>f.Name+"="+f.Value)));
+        }
         // Identical scene, with the animator optimizer enabled or disabled.
         // Two complementary zero-duration transitions can be represented by
         // one state sampling a blend tree with the same animated values.

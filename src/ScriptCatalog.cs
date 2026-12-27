@@ -30,7 +30,7 @@ internal static class ScriptCatalog
         typeof(ModularAvatarOutfitRoot),typeof(MAMoveIndependently),typeof(ModularAvatarVisibleHeadAccessory),
         typeof(ModularAvatarMenuItem),typeof(ModularAvatarMenuInstaller),typeof(ModularAvatarMenuGroup),
         typeof(ModularAvatarMenuInstallTarget),typeof(ModularAvatarMergeAnimator),typeof(ModularAvatarMergeBlendTree),
-        typeof(ModularAvatarParameters),typeof(ModularAvatarVRChatSettings),typeof(ModularAvatarBlendshapeSync),
+        typeof(ModularAvatarParameters),typeof(ModularAvatarSyncParameterSequence),typeof(ModularAvatarVRChatSettings),typeof(ModularAvatarBlendshapeSync),
         typeof(ModularAvatarNativeFT),typeof(ModularAvatarGlobalCollider),typeof(ModularAvatarConvertConstraints),
         typeof(ModularAvatarWorldFixedObject),typeof(ModularAvatarWorldScaleObject),
         typeof(ModularAvatarObjectToggle),typeof(ModularAvatarShapeChanger),typeof(ModularAvatarMeshCutter),
@@ -79,12 +79,13 @@ internal static class ScriptCatalog
         [1818360608]=typeof(PositionConstraint),[1818360609]=typeof(RotationConstraint),[1818360610]=typeof(ScaleConstraint),
         [1773428102]=typeof(ParentConstraint),[895512359]=typeof(AimConstraint),[1183024399]=typeof(LookAtConstraint)
     };
-    internal static Type SnapshotType(string name)=>SdkType(name) ?? NativeConstraints.Values.FirstOrDefault(t=>t.Name==name);
+    internal static Type SnapshotType(string name)=>name=="AudioSource"?typeof(AudioSource):SdkType(name) ?? NativeConstraints.Values.FirstOrDefault(t=>t.Name==name);
     internal static Type SdkType(string name) => SDK.FirstOrDefault(t => t.Name == name || t.FullName == name);
 
     internal static Type Resolve(SceneComponent source,string schema)
     {
         if (NativeConstraints.TryGetValue(source.ClassId,out var native))return native;
+        if (source.ClassId==82)return typeof(AudioSource);
         if (source.ClassId==95) return typeof(Animator);
         if (source.ClassId != 114) return typeof(StoredComponent);
         var script = SceneBinding.Field(source.ScriptReference,"guid")?.Scalar.ToLowerInvariant();
@@ -100,6 +101,7 @@ internal static class ScriptCatalog
             ("80f1b8067b0760e4bb45023bc2e9de66","-802764141") => typeof(VRCContactSender),
             ("80f1b8067b0760e4bb45023bc2e9de66","-1450912254") => typeof(VRCContactReceiver),
             (Avatars,"542108242") => typeof(VRCAvatarDescriptor),
+            (Avatars,"120943834") => typeof(VRCStation),
             _ => SdkType(name) ?? typeof(StoredComponent)
         };
     }

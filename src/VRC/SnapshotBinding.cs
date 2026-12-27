@@ -19,6 +19,7 @@ namespace MofuRun
 
         void BindSnapshots()
         {
+            NormalizeLegacyPlayback();
             foreach (var go in Objects.Values)
             foreach (var snapshot in go.Node.Snapshots.Values)
             {

@@ -26,8 +26,33 @@ namespace MofuRun
             throw new InvalidDataException($"Unknown playback {typeof(T).Name} '{key}'");
         }
 
+        // Older Unilacrum packages placed SDK playback fields next to the
+        // local animator. Normalize them before resolving any asset references.
+        void NormalizeLegacyPlayback()
+        {
+            var snapshots=Root.Node.Snapshots;
+            if(!snapshots.TryGetValue("AvatarPlayback",out var playback))return;
+            var settings=playback.Fields.Where(f=>f.Name is "customExpressions" or "expressionsMenu"
+                or "expressionParameters" or "customizeAnimationLayers" or "baseAnimationLayers" or "specialAnimationLayers").ToArray();
+            if(settings.Length==0)return;
+            if(Root.GetComponent<VRCAvatarDescriptor>())
+                throw new InvalidDataException("Conflicting raw descriptor and legacy playback settings");
+            if(!snapshots.TryGetValue("AvatarDescriptor",out var descriptor))
+                descriptor=ScriptData("AvatarDescriptor",nameof(VRCAvatarDescriptor),[]);
+            var fields=descriptor.Fields.ToDictionary(f=>f.Name);
+            foreach(var field in settings)
+                if(!fields.TryAdd(field.Name,field))throw new InvalidDataException($"Duplicate descriptor field {field.Name}");
+            Store(new(descriptor.Key,descriptor.TypeName,fields.Values,descriptor.TypeNamespace,descriptor.AssemblyName,descriptor.MonoScriptAssemblyName));
+            Store(new(playback.Key,playback.TypeName,playback.Fields.Except(settings)));
+        }
+
         void ReadPlayback()
         {
+            if(Root.Node.Snapshots.TryGetValue("Animator.settings",out var settings))
+            {
+                var animator=Root.GetComponent<Animator>() ?? Root.AddComponent<Animator>();
+                animator.enabled=settings.Fields.FlagOf("m_Enabled",true);
+            }
             // Create all objects before binding fields. Menus may point back to a parent.
             foreach(var source in Root.Node.Snapshots.Values)
             {

@@ -37,6 +37,37 @@ static class PlaybackTests
     }
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
+        {
+            var root=Fixture();
+            root.AddSnapshot(new("AvatarPlayback","PlayableLayers",[
+                B("customExpressions",true),B("customizeAnimationLayers",false),
+                Link("controller","RuntimeAnimatorController",""),
+                Link("expressionsMenu","$VRCExpressionsMenu","AvatarExpressions.Menu"),
+                Link("expressionParameters","$VRCExpressionParameters","AvatarExpressions.Parameters")]));
+            root.AddSnapshot(new("AvatarExpressions.Menu","VRCExpressionsMenu",[
+                S("m_Name","Choices"),Vec("controls","Control",[
+                    Row("Control",S("name","Nested"),I("type",103),Link("subMenu","$VRCExpressionsMenu","AvatarExpressions.Menu"))])]));
+            root.AddSnapshot(new("AvatarExpressions.Parameters","VRCExpressionParameters",[
+                S("m_Name","Choices"),Vec("parameters","Parameter",[
+                    Row("Parameter",S("name","Keep"),I("valueType",0),I("bitWidth",5),B("networkSynced",true))])]));
+            root.AddMonoBehaviour("934543afe4744213b5621aa13a67e3b4",("PrimaryPlatform",Text("0")),
+                ("Parameters",Reference(11400000,"11111111111111111111111111111111",2)));
+            root.AddMonoBehaviour(Trace);
+            var output=run(root.Scene,true);
+            for(int i=0;i<2;i++)
+            {
+                if(i>0)output=run(output,true);
+                var assets=output.Roots.Single().Snapshots;
+                var descriptor=assets["AvatarDescriptor"];
+                var menu=assets[descriptor.Fields.TextOf("expressionsMenu")];
+                var param=assets[descriptor.Fields.TextOf("expressionParameters")].Fields.Rows("parameters").Single().Children;
+                check(assets["AvatarPlayback"].Fields.Count==1 && descriptor.Fields.FlagOf("customExpressions") &&
+                    menu.Fields.Rows("controls").Single().Children.TextOf("subMenu")==menu.Key &&
+                    param.TextOf("name")=="Keep" && Convert.ToInt32(param.Find("bitWidth").Value)==5,
+                    "Legacy descriptor playback, cyclic menus and SDK bit widths");
+                Bundle(output);
+            }
+        }
         foreach(bool trace in new[]{false,true})
         {
             var root=Fixture();

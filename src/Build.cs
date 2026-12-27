@@ -33,7 +33,7 @@ internal class Build
                 || c is ModularAvatarRenameVRChatCollisionTags or ModularAvatarMergeAnimator or ModularAvatarMergeBlendTree
                 or ModularAvatarMenuItem or ModularAvatarMenuInstaller or ModularAvatarMenuGroup or ModularAvatarParameters
                 or ModularAvatarVRChatSettings or ModularAvatarBlendshapeSync or ModularAvatarReactiveMove
-                or ModularAvatarVisibleHeadAccessory or ModularAvatarFloorAdjuster
+                or ModularAvatarVisibleHeadAccessory or ModularAvatarFloorAdjuster or ModularAvatarSyncParameterSequence
                 or ModularAvatarNativeFT or ModularAvatarGlobalCollider or ModularAvatarConvertConstraints
                 or ModularAvatarWorldFixedObject or ModularAvatarWorldScaleObject)
                 ? WellKnownPlatforms.VRChatAvatar30 : WellKnownPlatforms.Generic;
