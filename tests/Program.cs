@@ -1,0 +1,78 @@
+using System;
+using System.IO;
+using System.Numerics;
+using System.Diagnostics;
+using Unilacrum;
+using static Unilacrum.ComponentValue;
+
+const string filter = "8c8a67d5c01849629fa90c3b2eded93f";
+const string move = "4e6bb6a99e499d2489ccf296662fa3cd";
+const string children = "e669ae62d2734783847b8ab34e452617";
+var dir = Directory.CreateTempSubdirectory();
+try
+{
+    foreach (bool early in new[] { true,false })
+    {
+        var scene = new SceneDocument();
+        var root = scene.CreateGameObject("Avatar");
+        var mount = root.CreateChild("Mount");
+        mount.LocalPosition = Vector3.UnitX;
+        mount.LocalScale = new Vector3(2);
+        var item = root.CreateChild("Item");
+        item.AddBoxCollider(Vector3.One);
+        var target = root.CreateChild("Target");
+        target.LocalPosition = new Vector3(3,4,6);
+        target.LocalRotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY,1);
+        item.AddMonoBehaviour(move,("target",Mapping(("targetObject",target.GameObjectReference))));
+        mount.AddMonoBehaviour(children,("executeEarly",Text(early ? "1" : "0")),
+            ("children",Mapping(("mainSet",Sequence(item.TransformReference)))));
+        var excluded = root.CreateChild("Excluded");
+        excluded.CreateChild("Nested");
+        excluded.AddMonoBehaviour(filter,("m_platform",Text("nadena.dev.ndmf.generic")));
+        target.AddMonoBehaviour(filter,("m_platform",Text("other")));
+        root.CreateChild("Temp").Tag = "EditorOnly";
+        var output = Run(scene,true);
+        var avatar = output.Nodes[0];
+        var result = avatar.Find("Mount/Item");
+        Check(output.Nodes.Count == 4 && result != null,"hierarchy");
+        Check(Vector3.Distance(result.LocalPosition,new Vector3(1,2,3)) < 1e-5,"position");
+        Check(Vector3.Distance(result.LocalScale,new Vector3(.5f)) < 1e-5,"scale");
+        Check(Math.Abs(Quaternion.Dot(result.LocalRotation,target.LocalRotation)) > .99999,"rotation");
+        Check(result.Components.Count == 1 && result.GetComponent("BoxCollider") != null,"preserve collider");
+        Check(avatar.Find("Target").Components.Count == 0 && avatar.Find("Mount").Components.Count == 0,"strip");
+    }
+    var bad = new SceneDocument();
+    bad.CreateGameObject("Unsupported").AddMonoBehaviour("2df373bf91cf30b4bbd495e11cb1a2ec");
+    Run(bad,false);
+    var cycle = new SceneDocument();
+    var a = cycle.CreateGameObject("root").CreateChild("A");
+    a.CreateChild("B").AddMonoBehaviour(children,("children",Mapping(("mainSet",Sequence(a.TransformReference)))));
+    Run(cycle,false);
+    Console.WriteLine("PASS");
+}
+finally { dir.Delete(true); }
+
+void Check(bool ok,string message)
+{
+    if (!ok) throw new Exception(message);
+}
+SceneDocument Run(SceneDocument scene,bool success)
+{
+    var input = Path.Combine(dir.FullName,Guid.NewGuid().ToString());
+    var output = input + ".out";
+    using (var stream = File.Create(input)) ScenePackage.Write(stream,scene);
+    int Execute()
+    {
+        using var p = Process.Start(new ProcessStartInfo("dotnet") {
+            ArgumentList = { typeof(UnityEngine.GameObject).Assembly.Location,input,output }
+        });
+        p.WaitForExit();
+        return p.ExitCode;
+    }
+    Check(Execute() == (success ? 0 : 1) && File.Exists(output) == success,"CLI status");
+    if (!success) return null;
+    var bytes = File.ReadAllBytes(output);
+    Check(Execute() == 1 && bytes.AsSpan().SequenceEqual(File.ReadAllBytes(output)),"overwrite");
+    using var file = File.OpenRead(output);
+    return ScenePackage.Read(file);
+}
