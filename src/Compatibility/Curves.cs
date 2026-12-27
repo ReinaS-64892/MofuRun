@@ -11,7 +11,25 @@ namespace UnityEngine
     }
     public partial class AnimationCurve
     {
+        public override bool Equals(object obj)=>obj is AnimationCurve c && keys.AsSpan().SequenceEqual(c.keys);
+        public override int GetHashCode()
+        {
+            var hash=new HashCode();
+            foreach(var key in keys) hash.Add(key);
+            return hash.ToHashCode();
+        }
         public AnimationCurve(params Keyframe[] frames) => keys=frames;
+        public static AnimationCurve Constant(float start,float end,float value)=>new(new(start,value),new(end,value));
+        public int AddKey(float time,float value)
+        {
+            int index=Array.FindIndex(keys,k=>k.time>=time);
+            if(index<0) index=keys.Length;
+            if(index<keys.Length && keys[index].time==time) return -1;
+            Array.Resize(ref keys,keys.Length+1);
+            Array.Copy(keys,index,keys,index+1,keys.Length-index-1);
+            keys[index]=new(time,value);
+            return index;
+        }
         public int length => keys.Length;
         public Keyframe this[int index] => keys[index];
 

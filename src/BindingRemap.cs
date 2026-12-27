@@ -51,6 +51,12 @@ internal sealed partial class SceneBinding
     internal Object Replacement(Object original)
     {
         if(ReferenceEquals(original,null)) return null;
+        int remaining=replacements.Count;
+        while(replacements.TryGetValue(original,out var next))
+        {
+            if(remaining--==0) throw new InvalidOperationException("Component replacement cycle");
+            original=next;
+        }
         if(original is Component source && Mapping!=null &&
             Mapping.MapComponentInstance(source.GetEntityId(),out var mapped)) return mapped;
         return original ? original : null;

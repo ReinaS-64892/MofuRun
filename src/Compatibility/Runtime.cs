@@ -40,6 +40,7 @@ namespace UnityEngine
     {
         public override string name { get => Node.Name; set => Node.Name = value; }
         public Unilacrum.SceneDocument scene => Node.Scene;
+        public bool CompareTag(string tag)=>Node.Tag==tag;
         public bool activeSelf => Node.Active;
         public bool activeInHierarchy => activeSelf && (!transform.parent || transform.parent.gameObject.activeInHierarchy);
         public void SetActive(bool value) => Node.Active = value;

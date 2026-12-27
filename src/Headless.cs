@@ -75,11 +75,7 @@ namespace nadena.dev.ndmf
     [RunsOnAllPlatforms]
     internal class InternalPasses : Plugin<InternalPasses>
     {
-        protected override void Configure() => InPhase(BuildPhase.Resolving).Run("Strip EditorOnly", ctx =>
-        {
-            foreach (var obj in ctx.AvatarRootObject.GetComponentsInChildren<Transform>(true))
-                if (obj.gameObject.Node.Tag == "EditorOnly") UnityEngine.Object.DestroyImmediate(obj.gameObject);
-        });
+        protected override void Configure() => InPhase(BuildPhase.Resolving).Run(builtin.RemoveEditorOnlyPass.Instance);
     }
     public class BuildContext
     {
@@ -111,6 +107,7 @@ namespace nadena.dev.ndmf
     internal enum ErrorSeverity { Error }
     internal static class ErrorReport
     {
+        public static void WithContextObject(Component component,Action action)=>action();
         public static IDisposable WithContextObject(Component component) => null;
         public static void ReportError(object localizer, ErrorSeverity severity, string message) =>
             throw new InvalidOperationException(message);

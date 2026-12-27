@@ -119,7 +119,7 @@ internal sealed partial class SceneBinding
             if (Flag(value,"usingOnSceneLayer")) Layer(value["onSceneLayer"]);
             return existing;
         }
-        if (type == typeof(AnimationCurve)) return new AnimationCurve { Data = value };
+        if (type == typeof(AnimationCurve)) return ReadCurve(value);
         var obj = existing ?? Activator.CreateInstance(type,true);
         Populate(obj,value);
         return obj;

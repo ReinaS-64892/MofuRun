@@ -168,38 +168,3 @@ namespace nadena.dev.ndmf
         }
     }
 }
-namespace UnityEditor
-{
-    public class SerializedObject(UnityEngine.Object owner) : IDisposable
-    {
-        public UnityEngine.Object targetObject => owner;
-        readonly SerializedProperty mesh = new() { objectReferenceValue = (owner as MeshComponent)?.Asset };
-        public void Dispose() {}
-        readonly SerializedProperty stream=new() {boolValue = (owner as Texture2D)?.streamingMipmaps ?? false};
-        readonly SerializedProperty priority=new() {intValue = (owner as Texture2D)?.streamingMipmapsPriority ?? 0};
-        public SerializedProperty FindProperty(string key) => key switch
-        {
-            "m_Mesh"=>mesh, "m_StreamingMipmaps"=>stream, "m_StreamingMipmapsPriority"=>priority, _=>null
-        };
-        public void ApplyModifiedPropertiesWithoutUndo()
-        {
-            if(owner is Texture2D tex)
-            {
-                tex.streamingMipmaps=stream.boolValue;
-                tex.streamingMipmapsPriority=priority.intValue;
-                return;
-            }
-            var component = (MeshComponent)owner;
-            component.Asset = (Mesh)mesh.objectReferenceValue;
-        }
-    }
-    public partial class SerializedProperty
-    {
-        public UnityEngine.Object objectReferenceValue;
-        public string stringValue;
-        public bool boolValue;
-        public int intValue;
-        public SerializedObject serializedObject;
-        public SerializedProperty FindPropertyRelative(string key) => throw new NotSupportedException(key);
-    }
-}

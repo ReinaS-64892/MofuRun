@@ -29,7 +29,11 @@ internal sealed partial class SceneBinding
     internal void Exit() => current = null;
     internal readonly SceneDocument Scene;
     readonly Dictionary<int,Object> entities=new();
-    internal void RegisterEntity(Object obj)=>entities[obj.GetInstanceID()]=obj;
+    internal void RegisterEntity(Object obj)
+    {
+        if(entities.TryAdd(obj.GetInstanceID(),obj) && obj is VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone bone && bone.Source==null && !snapshots.ContainsKey(bone))
+            ObserveGeneratedPhysBone(bone);
+    }
     internal Object FindEntity(int id)=>entities.TryGetValue(id,out var obj) && obj ? obj : null;
     internal readonly Dictionary<string,GameObject> Objects = new();
     internal readonly Dictionary<long,Object> Local = new();

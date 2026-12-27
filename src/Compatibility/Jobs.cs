@@ -34,6 +34,7 @@ namespace Unity.Jobs
     public readonly struct JobHandle
     {
         public void Complete() {}
+        public static JobHandle CombineDependencies(JobHandle first,JobHandle second,JobHandle third)=>default;
         public static JobHandle CombineDependencies(JobHandle first,JobHandle second) => default;
         public static JobHandle CombineDependencies(Unity.Collections.NativeArray<JobHandle> jobs) => default;
     }
@@ -55,7 +56,7 @@ namespace UnityEngine.Profiling
 {
     public static class Profiler
     {
-        public static void BeginSample(string name) {}
+        public static void BeginSample(string name,UnityEngine.Object context=null) {}
         public static void EndSample() {}
     }
 }

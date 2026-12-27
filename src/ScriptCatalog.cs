@@ -22,6 +22,9 @@ internal static class ScriptCatalog
     [
         typeof(ModularAvatarPlatformFilter), typeof(ModularAvatarMoveTo), typeof(ModularAvatarRemoveVertexColor),
         typeof(ModularAvatarPBBlocker), typeof(ModularAvatarRenameVRChatCollisionTags),
+#pragma warning disable CS0618
+        typeof(UnusedBonesByReferencesTool), typeof(MergePhysBone),
+#pragma warning restore CS0618
         typeof(ClearEndpointPosition),typeof(ReplaceEndBoneWithEndpointPosition),
         typeof(FreezeBlendShape), typeof(RenameBlendShape), typeof(RemoveMeshByBlendShape),
         typeof(RemoveMeshInBox), typeof(RemoveMeshByUVTile), typeof(RemoveMeshByMask),

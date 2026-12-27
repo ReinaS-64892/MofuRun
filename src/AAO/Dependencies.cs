@@ -78,14 +78,8 @@ internal class ComponentDependencyRetriever(BuildContext context,bool preserveEn
                 case nadena.dev.modular_avatar.core.AvatarTagComponent:
                     break;
                 case VRCPhysBoneBase pb:
-                    entry.MarkHeavyBehaviour();
-                    if (!string.IsNullOrEmpty(pb.parameter) || index.OpaqueController) entry.MarkEntrypoint();
-                    foreach (var transform in pb.GetAffectedTransforms())
-                    {
-                        entry.AddDependency(transform,Dependency.PhysBone);
-                        if (entry.Activeness != false) info.GetInfo(transform).AddDependency(pb,Dependency.ExternalNormal);
-                    }
-                    foreach (var collider in pb.colliders.Where(x => x)) entry.AddDependency(collider);
+                    APIInternal.VRCSDK.VRCPhysBoneInformation.AddDependencyInformation(entry,pb,info);
+                    if(index.OpaqueController) entry.MarkEntrypoint();
                     break;
                 case VRCPhysBoneColliderBase collider:
                     entry.AddDependency(collider.GetRootTransform());

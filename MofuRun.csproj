@@ -25,6 +25,7 @@
     <Protobuf Include="$(Uni)/schemas/scene.proto" ProtoRoot="$(Uni)/schemas" GrpcServices="None" Access="Internal" />
     <Compile Include="src/**/*.cs" />
     <EmbeddedResource Include="$(MA)/Runtime/**/*.cs.meta;$(AA)/Runtime/**/*.cs.meta" WithCulture="false" />
+    <Compile Include="$(ND)/../InternalPasses/RemoveEditorOnlyPass.cs;$(ND)/../ExcludeFromDocs.cs;$(ND)/../../Runtime/Attributes/NDMFInternal.cs" />
     <Compile Include="$(ND)/IExtensionContext.cs;$(ND)/Attributes/*.cs;$(ND)/Model/*.cs;$(ND)/Fluent/**/*.cs;$(ND)/Solver/*.cs" />
     <Compile Include="$(MA)/Runtime/ModularAvatarPBBlocker.cs;$(MA)/Editor/PhysboneBlockerPass.cs" />
     <Compile Include="$(MA)/Runtime/ModularAvatarRenameVRChatCollisionTags.cs;$(MA)/Editor/RenameCollisionTagsPass.cs" />
@@ -36,6 +37,8 @@
     <Compile Include="$(AA)/Editor/Utils/VRCSDKUtils.cs;$(AA)/Editor/Utils/AnimatorLayerMap.cs;$(AA)/Internal/Utils/CachedGuidLoader.cs;$(AA)/Internal/Utils/RoundError.cs" />
     <Compile Include="$(AA)/Internal/Utils/Utils.TransformParentEnumerable.cs;$(AA)/Internal/Utils/Utils.TransformDirectChildrenEnumerable.cs" />
     <Compile Include="$(AA)/Editor/Processors/TraceAndOptimize/FindUnusedObjectsProcessor.cs;$(AA)/Editor/Processors/TraceAndOptimize/OptimizePhysBone.cs" />
+    <Compile Include="$(AA)/Internal/Utils/Utils.Partition.cs" />
+    <Compile Include="$(AA)/Editor/MergePhysBoneEditorModificationUtils*.cs;$(AA)/Editor/Processors/MergePhysBoneProcessor.cs;$(AA)/Editor/Processors/TraceAndOptimize/AutoMergeCompatiblePhysBone.cs;$(AA)/Editor/Processors/TraceAndOptimize/AutoMergeBlendShape.cs;$(AA)/Editor/Processors/UnusedBonesByReferencesToolEarlyProcessor.cs" />
     <Compile Include="$(AA)/Editor/Processors/ClearEndpointPositionProcessor.cs;$(AA)/Editor/Processors/ReplaceEndBoneWithEndpointPositionProcessor.cs" />
     <Compile Include="$(AA)/Internal/MeshInfo2/*.cs;$(AA)/Internal/Utils/ReferenceCount.cs;$(AA)/Internal/Utils/Matrix3x3.cs;$(AA)/Internal/Utils/Matrix4x4.cs" />
     <Compile Include="$(AA)/Internal/Utils/Utils.cs;$(AA)/Internal/Utils/Utils.BoundsCornersEnumerable.cs;$(AA)/Internal/Utils/Utils.CastDic.cs;$(AA)/Internal/Utils/Utils.Float.cs;$(AA)/Internal/Utils/Utils.TemporaryActivateInHierarchy.cs" />

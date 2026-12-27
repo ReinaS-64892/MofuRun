@@ -123,6 +123,7 @@ namespace MofuRun
 
         internal void FlushSdkFields()
         {
+            WriteGeneratedPhysBones();
             foreach (var save in saveSdkChanges) save();
             foreach (var (c,snapshot) in snapshots)
                 if (!c && c.gameObject) c.gameObject.Node.RemoveSnapshot(snapshot);

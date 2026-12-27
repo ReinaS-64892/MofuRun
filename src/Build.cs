@@ -20,9 +20,12 @@ internal class HierarchyPlugin : Plugin<HierarchyPlugin>
 {
     protected override void Configure()
     {
+        InPhase(BuildPhase.Resolving)
+            .Run(UnusedBonesByReferencesToolEarlyProcessor.Instance)
+            .Then.Run("Early Make Children", ctx => new MakeChildrenProcessor(true).Process(ctx))
+            .BeforePass(nadena.dev.ndmf.builtin.RemoveEditorOnlyPass.Instance);
         InPhase(BuildPhase.Resolving).Run(PlatformFilterPass.Instance)
-            .Then.Run(FetchOriginalStatePass.Instance)
-            .Then.Run("Early Make Children", ctx => new MakeChildrenProcessor(true).Process(ctx));
+            .Then.Run(FetchOriginalStatePass.Instance);
         InPhase(BuildPhase.Transforming)
             .Run(MoveToPluginPass.Instance)
             .Then.Run(RenameCollisionTagsPass.Instance)
@@ -55,7 +58,9 @@ internal class HierarchyPlugin : Plugin<HierarchyPlugin>
                     .Then.Run(AddRemoveEmptySubMesh.Instance)
                     .Then.Run(AutoFreezeNonAnimatedBlendShape.Instance)
                     .Then.Run(AutoFreezeConstantlyAnimatedBlendShape.Instance)
+                    .Then.Run(AutoMergeCompatiblePhysBone.Instance)
                     .Then.Run(ClearEndpointPositionProcessor.Instance)
+                    .Then.Run(MergePhysBoneProcessor.Instance)
                     .Then.Run(EditSkinnedMeshComponentProcessor.Instance)
                     .Then.Run("Make Children", ctx => new MakeChildrenProcessor(false).Process(ctx))
                     .Then.Run(OptimizePhysBoneIsAnimated.Instance)
@@ -67,6 +72,7 @@ internal class HierarchyPlugin : Plugin<HierarchyPlugin>
                     .Then.Run(SweepComponentsOrGameObjects.Instance)
                     .Then.Run(ConfigureMergeBone.Instance)
                     .Then.Run(ConfigureRemoveZeroSizedPolygon.Instance)
+                    .Then.Run(AutoMergeBlendShape.Instance)
                     .Then.Run(MergeBoneProcessor.Instance)
                     .Then.Run(RemoveZeroSizedPolygonProcessor.Instance)
                     .Then.Run(ValidateAnimatorAvatarRootPass.Instance)));

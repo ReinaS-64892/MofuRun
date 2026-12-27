@@ -25,6 +25,12 @@ namespace VRC.Dynamics
             public DynamicsUsageFlags contentTypes;
         }
 
+        public Vector3 CalcLimitRotation(float t)
+        {
+            float Weight(AnimationCurve c)=>c is {length:>0} ? c.Evaluate(t) : 1;
+            return Vector3.Scale(limitRotation,new(Weight(limitRotationXCurve),Weight(limitRotationYCurve),Weight(limitRotationZCurve)));
+        }
+        public void InitTransforms(bool force) {} // Depth is evaluated against the current graph on every read.
         public int maxBoneChainIndex
         {
             get
