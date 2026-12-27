@@ -54,26 +54,11 @@ namespace UnityEditor
         public static string GetAssetOrScenePath(Object obj)=>GetAssetPath(obj);
         public static bool IsForeignAsset(Object obj)=>!string.IsNullOrEmpty(GetAssetPath(obj));
         public static bool IsNativeAsset(Object obj)=>false;
-        public static bool Contains(Object obj)=>obj is Material m ? m.Imported || !m.shader || !m.shader.HasDeclarations :
-            obj is Mesh mesh ? !mesh.Temporary : EditorUtility.IsPersistent(obj);
+        public static bool Contains(Object obj)=>EditorUtility.IsPersistent(obj);
     }
     public static class FileUtil
     {
         public static bool DeleteFileOrDirectory(string path)=>false;
-    }
-}
-
-namespace nadena.dev.ndmf
-{
-    internal sealed class AssetSaver : IAssetSaver
-    {
-        readonly HashSet<Object> generated=new();
-        internal AssetSaver(string path,string avatarName){}
-        public void SaveAsset(Object asset)=>generated.Add(asset);
-        public bool IsTemporaryAsset(Object asset)=>generated.Contains(asset) || !UnityEditor.AssetDatabase.Contains(asset);
-        public Object CurrentContainer=>null;
-        public IEnumerable<Object> GetPersistedAssets()=>generated;
-        public void Dispose()=>generated.Clear();
     }
 }
 

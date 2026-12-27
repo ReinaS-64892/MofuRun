@@ -12,6 +12,33 @@ namespace MofuRun
         readonly Dictionary<string,string> assetGuids=new(StringComparer.Ordinal);
         readonly Dictionary<string,Object> mainAssets=new(StringComparer.Ordinal);
         readonly Dictionary<Object,string> objectPaths=new();
+        readonly Dictionary<string,List<Object>> subAssets=new(StringComparer.Ordinal);
+
+        internal void AttachAsset(Object asset,Object container)
+        {
+            var path=AssetPath(container);
+            if(path==null || !localAssets.Contains(path))throw new ArgumentException("Expected a temporary asset container");
+            if(!asset || asset is GameObject or Component || objectPaths.ContainsKey(asset))
+                throw new ArgumentException("Expected an unsaved asset");
+            if(!subAssets.TryGetValue(path,out var list))subAssets.Add(path,list=new());
+            list.Add(asset);
+            objectPaths.Add(asset,path);
+            asset.Imported=true;
+            if(asset is Mesh mesh)mesh.Temporary=false;
+        }
+
+        internal bool IsSubAsset(Object asset)=>AssetPath(asset) is {} path &&
+            subAssets.TryGetValue(path,out var list) && list.Contains(asset);
+        internal Object[] AllAssets(string path)=>MainAsset(path) is {} asset ?
+            [asset,..(subAssets.GetValueOrDefault(path)??[]).Where(a=>a)] : [];
+
+        internal void DetachAsset(Object asset)
+        {
+            if(AssetPath(asset) is {} path && subAssets.TryGetValue(path,out var list) && list.Remove(asset))
+                objectPaths.Remove(asset);
+            asset.Imported=false;
+            if(asset is Mesh mesh)mesh.Temporary=true;
+        }
 
         // Editor tests and passes can create temporary project assets. Their
         // entire lifetime is scoped to this build, including virtual folders.
@@ -37,9 +64,17 @@ namespace MofuRun
                 removed|=localAssets.Remove(file);
                 assetPaths.Remove(assetGuids[file]);
                 assetGuids.Remove(file);
+                if(subAssets.Remove(file,out var owned))
+                    foreach(var asset in owned)
+                    {
+                        objectPaths.Remove(asset);
+                        asset.Imported=false;
+                        if(asset is Mesh mesh)mesh.Temporary=true;
+                    }
                 if(mainAssets.Remove(file,out var old))
                 {
                     old.Imported=false;
+                    if(old is Mesh mesh)mesh.Temporary=true;
                     objectPaths.Remove(old);
                 }
             }
@@ -105,11 +140,8 @@ namespace UnityEditor
             CreateAsset(copies[asset],destination);
             return true;
         }
-        public static void RemoveObjectFromAsset(Object value)
-        {
-            value.Imported=false;
-            if(value is Mesh mesh)mesh.Temporary=true;
-        }
+        public static void AddObjectToAsset(Object obj,Object container)=>MofuRun.SceneBinding.Current.AttachAsset(obj,container);
+        public static void RemoveObjectFromAsset(Object obj)=>MofuRun.SceneBinding.Current.DetachAsset(obj);
         public static void CreateAsset(Object value,string path)=>MofuRun.SceneBinding.Current.SaveTemporaryAsset(path,value);
         public static string CreateFolder(string parent,string name)=>MofuRun.SceneBinding.Current.SaveTemporaryAsset(parent+"/"+name,null);
         public static bool IsValidFolder(string path)=>path=="Assets" || MofuRun.SceneBinding.Current.AssetGuid(path)!=null && !MofuRun.SceneBinding.Current.MainAsset(path);
@@ -122,7 +154,7 @@ namespace UnityEditor
             return candidate;
         }
         public static Object[] LoadAllAssetsAtPath(string path)=>
-            MofuRun.SceneBinding.Active?.MainAsset(path) is {} asset ? [asset] : [];
+            MofuRun.SceneBinding.Active?.AllAssets(path)??[];
     }
     [AttributeUsage(AttributeTargets.Method,AllowMultiple=true)]
     public class MenuItem(string name,bool validate=false,int priority=1000) : Attribute

@@ -101,7 +101,7 @@ public class TestBase
     }
 
     protected T TrackObject<T>(T obj) where T:Object => obj;
-    protected BuildContext CreateContext(GameObject root)=>new(root,null);
+    protected BuildContext CreateContext(GameObject root)=>new(root,"Assets/ZZZ_Temp");
     protected GameObject CreateRoot(string name)
     {
         var go=new GameObject(name);

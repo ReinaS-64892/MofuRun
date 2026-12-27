@@ -32,6 +32,7 @@
     <Compile Include="upstream/ndmf/Runtime/RuntimeUtil.cs;upstream/ndmf/Runtime/Components/*.cs;upstream/ndmf/Editor/Platform/*.cs;upstream/ndmf/Editor/VRChat/VRChatPlatform*.cs;upstream/ndmf/Editor/VRChat/VRChatPasses.cs;upstream/ndmf/Editor/VRChat/CheckMipStreamingPass.cs" />
     <Compile Include="$(ND)/../InternalPasses/*.cs;$(ND)/../ExcludeFromDocs.cs;$(ND)/../../Runtime/Attributes/NDMFInternal.cs" />
     <Compile Include="$(ND)/BuildContext.cs;$(ND)/../VRChatBuildContextExtensions.cs;$(ND)/../AvatarProcessor.cs;$(ND)/../../Runtime/AlreadyProcessedTag.cs" />
+    <Compile Include="$(ND)/Serialization/AssetSaver.cs;$(ND)/../ProfilerScope.cs;$(ND)/../../Runtime/GeneratedAssets.cs;$(ND)/../../Runtime/SubAssetContainer.cs" />
     <Compile Include="$(ND)/Serialization/IAssetSaver.cs;$(ND)/Serialization/NullAssetSaver.cs;$(ND)/Serialization/SerializationScope.cs" />
     <Compile Include="$(ND)/../Reporting/BuildEvent.cs;$(ND)/../ErrorReporting/*.cs" />
     <Compile Include="$(ND)/../PreviewSystem/IRenderFilter.cs;$(MA)/Editor/BlendshapeSyncPreview.cs" />

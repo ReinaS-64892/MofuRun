@@ -66,7 +66,7 @@ internal class Build
     }
     private void Execute(INDMFPlatformProvider platform,bool projectComponents)
     {
-        var ctx = new BuildContext(binding.Root,null,platform,false);
+        var ctx = new BuildContext(binding.Root,"Assets/MofuRun",platform,false);
         using var diagnostics=new BuildDiagnostics(ctx.ErrorReport);
         var resolver = new PluginResolver(ctx.PlatformProvider);
         foreach (var step in new BuildStepPlan(resolver).Steps)

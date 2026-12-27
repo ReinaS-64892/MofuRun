@@ -47,8 +47,8 @@ namespace UnityEditor
     }
     public static partial class AssetDatabase
     {
-        public static bool IsMainAsset(UnityEngine.Object obj)=>false;
-        public static bool IsSubAsset(UnityEngine.Object obj)=>false;
+        public static bool IsMainAsset(UnityEngine.Object obj)=>obj && MofuRun.SceneBinding.Active?.MainAsset(GetAssetPath(obj))==obj;
+        public static bool IsSubAsset(UnityEngine.Object obj)=>obj && MofuRun.SceneBinding.Active?.IsSubAsset(obj)==true;
         public static string[] FindAssets(string filter,string[] folders)=>MofuRun.SceneBinding.Active?.FindAssets(filter,folders)??[];
     }
     public partial class Editor

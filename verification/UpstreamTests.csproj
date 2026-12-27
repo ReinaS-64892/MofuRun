@@ -45,7 +45,7 @@
     <Compile Include="$(AA)/Basic/AutoFreezeBlendShapeTest.cs;$(AA)/Basic/MergeBoneTest.cs;$(AA)/Basic/MergePhysBoneTest.cs;$(AA)/Basic/MergeSkinnedMeshTest.cs;$(AA)/Basic/OptimizeTextureTest.cs;$(AA)/Basic/RenameBlendShapeTest.cs;$(AA)/Basic/ReplaceEndBoneWithEndpointPositionTest.cs" />
     <Compile Include="$(ND)/AnimationServices/Virtual*.cs;$(ND)/AnimationServices/AnimationIndexTest.cs;$(ND)/AnimationServices/AssertHelpers.cs;$(ND)/AnimationServices/CloneContextTests.cs;$(ND)/AnimationServices/ObjectPathRemapperTest.cs" />
     <Compile Include="$(ND)/RuntimeTestSupport/*.cs;$(ND)/../Runtime/TestSupport/*.cs" />
-    <Compile Include="$(ND)/InlineErrorTests.cs;$(ND)/BuildContextLifecycleTests.cs;$(ND)/AvatarProcessorTests.cs;$(ND)/ParameterIntrospection/*.cs;$(ND)/MipStreamingChecks/CheckMipStreamingPassTests.cs" />
+    <Compile Include="$(ND)/SerializationSweepTest.cs;$(ND)/AvatarNameFilterTests.cs;$(ND)/InlineErrorTests.cs;$(ND)/BuildContextLifecycleTests.cs;$(ND)/AvatarProcessorTests.cs;$(ND)/ParameterIntrospection/*.cs;$(ND)/MipStreamingChecks/CheckMipStreamingPassTests.cs" />
     <Compile Include="$(ND)/LocalizationFallback/*.cs;$(ND)/PortableDynamicBoneTests.cs" />
     <Compile Include="$(ND)/AnimationServices/AvatarMask/*.cs;$(ND)/AnimationServices/HarmonizeTransitions/*.cs;$(ND)/AnimationServices/StateBehaviorReactivation/*.cs;$(ND)/AnimationServices/TypeAdjustment/*.cs;$(ND)/AnimationServices/BugRepro/LayersLostOnReactivation/*.cs" />
     <Compile Include="$(ND)/TestOrdering.cs;$(ND)/PluginResolverTests/*.cs;$(ND)/BuildStepPlanTests.cs" />
