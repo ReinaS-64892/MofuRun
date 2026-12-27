@@ -167,6 +167,7 @@ internal class Build
         --sync-from PRIMARY     Read MA Sync Parameter Sequence from a primary .ulac (Legacy build)
         --trace-and-optimize    Add AAO Trace and Optimize if absent on the root
         --project-components    Convert supported raw components to player snapshots
+        --aao-settings FILE     Use ignored script references from AvatarOptimizerSettings.asset
         --aao-trace AREAS       Log AAO decisions on stderr (All or comma-separated names)
                                 TraceAndOptimizeDecision,OptimizeTexture,AnimatorParser,
                                 OptimizationMetrics,ApplyObjectMapping,BuildObjectMapping,Assertions
@@ -190,7 +191,7 @@ internal class Build
         bool trace=false,projection=false,dump=false;
         TracingArea? areas=null;
         BuildTarget? target=null;
-        string assets=null,syncFile=null;
+        string assets=null,syncFile=null,optimizerSettings=null;
         var paths=new List<string>();
         for(int i=0;i<args.Length;i++)
         {
@@ -211,6 +212,9 @@ internal class Build
                     break;
                 case "--sync-from" when syncFile==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
                     syncFile=args[++i];
+                    break;
+                case "--aao-settings" when optimizerSettings==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
+                    optimizerSettings=args[++i];
                     break;
                 case "--aao-trace" when areas==null && i+1<args.Length:
                     if(!BuildLogging.Areas(args[++i],out var selection))return InvalidArguments();
@@ -251,6 +255,7 @@ internal class Build
             using (var input = File.OpenRead(paths[0])) scene = ScenePackage.Read(input, ScenePackage.AvatarSceneLimit);
             using var logging=new BuildLogging(areas??TracingArea.None,dump,target??BuildTarget.StandaloneWindows64);
             var build=new Build(scene,assets);
+            if(optimizerSettings!=null)build.binding.ReadOptimizerSettings(optimizerSettings);
             build.Run(paths.Count==3 ? paths[2] : null,projection,trace,syncFrom);
             scene=build.Output;
             using var buffer = new MemoryStream();

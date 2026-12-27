@@ -50,6 +50,8 @@ AudioSource と [VRC Animator Play Audio](https://creators.vrchat.com/avatars/st
 
 AAO の `AssetDescription` はパッケージ内の定義に加え、`--assets` に含まれる `.asset` も読み取ります。Generic と VRChat 以外のプラットフォーム ID を指定した場合は、AAO の実験的な `TraceAndOptimizePlatformSettings` を同じディレクトリから検索します。プラットフォーム固有の外部 NDMF プラグインは実行しません。
 
+AAO のプロジェクト設定を使う場合は、`--aao-settings ./ProjectSettings/AvatarOptimizerSettings.asset` を指定します。テキスト形式の [ignoredComponents](upstream/AvatarOptimizer/Editor/AvatarOptimizerSettings.cs) に登録した外部スクリプトは、GUID とファイル ID の両方が一致した場合に、そのビルドの依存関係の追跡対象から外れます。これらだけが参照するオブジェクトも削除の対象になり得ます。指定しない場合は、この設定ファイルを探しません。
+
 Trace and Optimize の対象には未使用オブジェクトの削除、BlendShape の固定、PhysBone の整理、Animator の最適化、スキンメッシュとマテリアルスロットの統合、テクスチャの最適化があります。実行条件は [上流の設定](upstream/AvatarOptimizer/Runtime/TraceAndOptimize.cs) と各パスの解析結果に従います。入力に特定の設定を持たせる場合は、Unilacrum の `SceneNode` にコンポーネントのシリアライズ済みフィールドを追加できます。
 
 ```csharp
@@ -84,7 +86,7 @@ AAO の最適化ログでは、メッシュ、PhysBone、パーティクル、�
 ### 入出力とオプション
 
 ```text
-MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY] [--trace-and-optimize] [--project-components] [--aao-trace AREAS] [--dump-reactive] [--build-target TARGET] [--sync-from PRIMARY]
+MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY] [--trace-and-optimize] [--aao-settings FILE] [--project-components] [--aao-trace AREAS] [--dump-reactive] [--build-target TARGET] [--sync-from PRIMARY]
 MofuRun --list-components
 MofuRun --help
 ```
@@ -130,6 +132,7 @@ dotnet run -c Legacy --no-build -- android.ulac built-android.ulac --build-targe
 ### 制約
 
 - 互換 API の対象はアバタービルドです。一部のプレビュー計算や設定変更はテストで実行します。Editor の画面表示や描画、実機の物理演算、ネットワーク、VRChat へのアップロード、外部プラグインの動的ロードは対象外です。
+- `Animator.Update` を使う再生テストでは、MA Reactive Move が生成した位置・回転・スケールの [VRC 制約](https://creators.vrchat.com/common-components/constraints/) を評価します。時間をかけた追従やワールド固定を含みます。ビルド時には制約をそのまま保存します。クライアントでの実行、ネットワーク同期、Aim や Look At の再生は検証範囲外です。
 - SDK 既定コントローラーは、`--assets` 内で [AAO が参照する GUID](upstream/AvatarOptimizer/Editor/Utils/VRCSDKUtils.cs) に対応するテキスト形式の `.controller` が見つかれば読み込みます。未提供のレイヤーには空の代替データを使います。未変更の代替データは出力時に既定へ戻します。SDK 固有のモーションは同梱していません。最適化の解析結果は参照できるデータに依存します。
 - [VRChat のプロキシアニメーション](https://creators.vrchat.com/avatars/#proxy-animations) のうち `proxy_afk` と `proxy_tpose` は、ファイル未提供時に名前と SDK の識別子を保持するスタブとして扱います。カーブは含みません。
 - SDK のジェスチャー用マスクがない場合、既知の 3 つの GUID に対し全身・左指・右指のスタブを用い、標準エラーに通知します。オリジナルの Transform 設定が必要な場合は `--assets` で対応する `.mask` と `.meta` を指定します。

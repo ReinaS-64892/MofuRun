@@ -22,7 +22,38 @@ internal sealed partial class SceneBinding
         return optimizerSettings.ToArray();
     }
 
-    readonly HashSet<(string,long)> meaninglessScripts = new();
+    // Do not register StoredComponent as a globally ignored type. Many
+    // unrelated external scripts share this class and only some are safe
+    // to ignore. Keep exact MonoScript identities local to this build.
+    readonly HashSet<(Guid,long)> meaninglessScripts = new();
+
+    internal void ReadOptimizerSettings(string path)
+    {
+        const string scriptId="a34c50150bcef4c5483293e67cdcd48d";
+        using var stream=File.OpenRead(path);
+        var document=UnityYamlFile.Read(stream).Documents.Single();
+        var fields=Field(ComponentValue.FromDocument(YamlProtobuf.ToDocument(document)),"MonoBehaviour");
+        if(Field(Field(fields,"m_Script"),"guid")?.Scalar!=scriptId || Field(fields,"ignoredComponents") is not {} ignored)
+            throw new InvalidDataException("Expected a text AvatarOptimizerSettings.asset with ignoredComponents");
+        foreach(var entry in Items(ignored))
+        {
+            if(Field(entry,"fileID")?.Scalar=="0")continue;
+            if(!AddIgnoredScript(entry))throw new InvalidDataException("Invalid ignoredComponents script reference");
+        }
+    }
+
+    bool AddIgnoredScript(ComponentValue entry)
+    {
+        if(!Guid.TryParseExact(Field(entry,"guid")?.Scalar,"N",out var guid) || guid==Guid.Empty ||
+            Field(entry,"fileID") is not {} id)return false;
+        // AAO AssetDescription stores the unsigned GlobalObjectId, whereas
+        // a MonoScript PPtr uses the signed representation of the same ID.
+        var key=long.TryParse(id.Scalar,Invariant,out var signed)
+            ? signed : unchecked((long)ulong.Parse(id.Scalar,Invariant));
+        if(key==0)return false;
+        meaninglessScripts.Add((guid,key));
+        return true;
+    }
     Dictionary<string,AssetDescription> descriptions;
 
     // AAO discovers these even when no component directly links them. Include
@@ -57,12 +88,8 @@ internal sealed partial class SceneBinding
                     asset.Imported=true;
                     Populate(asset,fields);
                     descriptions.Add(path+":"+document.FileId,asset);
-                    // Unloaded third party scripts share one placeholder CLR
-                    // type. Apply the description only to the declared script.
                     foreach(var entry in Items(Field(fields,"meaninglessComponents")))
-                        if(Field(entry,"guid") is {} guid && Field(entry,"fileID") is {} id)
-                            meaninglessScripts.Add((guid.Scalar,long.TryParse(id.Scalar,Invariant,out var signed)
-                                ? signed : unchecked((long)ulong.Parse(id.Scalar,Invariant))));
+                        AddIgnoredScript(entry);
                 }
             }
 
@@ -90,6 +117,7 @@ internal sealed partial class SceneBinding
     }
 
     bool IsMeaningless(SceneComponent source)=>source?.ScriptReference is {} script &&
-        Field(script,"guid") is {} guid && Field(script,"fileID") is {} id &&
-        meaninglessScripts.Contains((guid.Scalar,long.Parse(id.Scalar,Invariant)));
+        Guid.TryParseExact(Field(script,"guid")?.Scalar,"N",out var guid) &&
+        long.TryParse(Field(script,"fileID")?.Scalar,Invariant,out var id) &&
+        meaninglessScripts.Contains((guid,id));
 }

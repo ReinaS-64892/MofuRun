@@ -181,6 +181,13 @@ namespace UnityEditor
     public static partial class EditorGUI { public static void DrawRect(Rect bounds,Color color) => throw new NotSupportedException("Inspector UI"); }
     public static class ArrayUtility
     {
+        public static void Remove<T>(ref T[] items, T item)
+        {
+            var index=Array.IndexOf(items,item);
+            if(index<0)return;
+            Array.Copy(items,index+1,items,index,items.Length-index-1);
+            Array.Resize(ref items,items.Length-1);
+        }
         public static void Add<T>(ref T[] items, T item)
         {
             Array.Resize(ref items,items.Length+1);

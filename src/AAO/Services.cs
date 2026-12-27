@@ -11,7 +11,6 @@ using VRC.Dynamics;
 
 namespace Anatawa12.AvatarOptimizer
 {
-    static class OptimizationMetricsSettings { public static bool EnableOptimizationMetrics {get;set;}=true; }
     namespace CheckForUpdate
     {
         static class Checker

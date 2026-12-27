@@ -34,16 +34,6 @@ namespace UnityEditor
         public Type GetClass()=>Script;
     }
 }
-namespace Anatawa12.AvatarOptimizer
-{
-    internal class AvatarOptimizerSettings:ScriptableObject
-    {
-        public static readonly AvatarOptimizerSettings instance=new();
-        public bool IsIgnored(Type type)=>false;
-        public void AddIgnoredComponent(UnityEditor.MonoScript script)=>throw new NotSupportedException("Editor settings");
-    }
-}
-
 namespace UnityEditor
 {
     public static class Menu

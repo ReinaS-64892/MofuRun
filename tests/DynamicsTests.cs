@@ -52,6 +52,34 @@ static class DynamicsTests
                 check((output.Roots.Single().Find("Unused")!=null)==(target=="org.example.fixture"),
                     "T&O platform settings "+target);
             }
+            var project=Path.Combine(dir.FullName,"AvatarOptimizerSettings.asset");
+            File.WriteAllText(project,"""
+                %YAML 1.1
+                %TAG !u! tag:unity3d.com,2011:
+                --- !u!114 &1
+                MonoBehaviour:
+                  m_Script: {fileID: 11500000, guid: a34c50150bcef4c5483293e67cdcd48d, type: 3}
+                  ignoredComponents:
+                  - {fileID: -12345, guid: aaccbbddddbbbbccaa00009999444333, type: 3}
+                  - {fileID: 0}
+                """);
+            foreach(bool ignored in new[]{false,true,false})
+            {
+                var input=new SceneDocument();
+                var root=input.CreateGameObject("Avatar");
+                var used=root.CreateChild("Referenced");
+                var optional=root.CreateChild("Optional");
+                const string extension="aaccbbddddbbbbccaa00009999444333";
+                root.AddMonoBehaviour(Trace);
+                root.CreateChild("Ignored").AddMonoBehaviour(extension,-12345,("link",optional.TransformReference));
+                root.CreateChild("SameAssembly").AddMonoBehaviour(extension,12345,("link",used.TransformReference));
+                root.CreateChild("OtherAssembly").AddMonoBehaviour("aaccbbddddbbbbccaa00009999444334",-12345);
+                var result=run(input,true,ignored?["--aao-settings",project]:[]).Roots.Single();
+                check((result.Find("Ignored")==null)==ignored && (result.Find("Optional")==null)==ignored &&
+                    result.Find("Referenced")!=null && result.Find("SameAssembly")!=null && result.Find("OtherAssembly")!=null,
+                    "T&O project ignore list only matches exact script IDs in this build");
+                if(ignored)run(input,false,["--aao-settings",path]);
+            }
             foreach(bool external in new[]{false,true,false})
             {
                 var input=new SceneDocument();
