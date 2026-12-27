@@ -357,7 +357,11 @@ namespace UnityEngine
                 for(int i=0;i<positions.Length;i++) positions[i]=Vector3.Scale(positions[i],scale);
             }
             target.vertices=positions;
-            target.parts=mesh.parts.ToArray();
+            // TexTransTool reads both the deformed positions and the original
+            // texture coordinates from this mesh. Empty UV streams collapse
+            // every projected triangle to a single point.
+            target.channels=mesh.channels.Select(channel=>(Array)channel.Clone()).ToArray();
+            target.parts=mesh.parts.Select(part=>(part.topology,part.indices.ToArray())).ToArray();
             target.baseVertices=mesh.baseVertices.ToArray();
             target.indexFormat=mesh.indexFormat;
         }

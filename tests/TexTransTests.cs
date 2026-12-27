@@ -36,6 +36,16 @@ internal static class TexTransTests
         return scene;
     }
 
+    static SceneDocument Skinned()
+    {
+        var scene=Avatar(64,64);
+        var root=scene.Roots.Single();
+        var bone=root.CreateChild("Joint");
+        root.Find("Surface").SetDeformation([new(bone.Id,Matrix4x4.Identity)],
+            [new(0,0,1),new(1,0,1),new(2,0,1)],[],root.Id);
+        return scene;
+    }
+
     static SceneTexture Surface(SceneDocument scene)
     {
         var material=scene.Roots.Single().Find("Surface").MaterialIds.Single();
@@ -76,18 +86,21 @@ internal static class TexTransTests
             check(Math.Abs(ramp.Evaluate(.5f).r-new[]{.5f,1f,.389f}[mode])<.002f &&
                 Math.Abs(ramp.Evaluate(.25f).a-(mode==1 ? 1 : .5f))<.001f,"TTT gradient keys mode "+mode);
         }
-        var decal=Avatar(64,64);
-        decal.Roots.Single().CreateChild("Tint").AddMonoBehaviour(Gradation,("Gradient",gradient),
-            ("RendererSelector",Mapping(("UseMaterialFilteringForAutoSelect",Text("0")))));
-        var tinted=Surface(run(decal,true,["--trace-and-optimize"]));
-        foreach (int y in new[]{0,1,8,16,32,50,60,63})
+        foreach(bool skin in new[]{false,true})
         {
-            var pixel=tinted.Rgba32.Slice((y*64+3)*4,4);
-            check(pixel[0]==0 && Math.Abs(pixel[1]-(254-y*4))<=1 && Math.Abs(pixel[2]-(2+y*4))<=1 && pixel[3]==255,
-                "TTT gradient decal "+y);
+            var decal=skin ? Skinned() : Avatar(64,64);
+            decal.Roots.Single().CreateChild("Tint").AddMonoBehaviour(Gradation,("Gradient",gradient),
+                ("RendererSelector",Mapping(("UseMaterialFilteringForAutoSelect",Text("0")))));
+            var tinted=Surface(run(decal,true,["--trace-and-optimize"]));
+            foreach (int y in new[]{0,1,8,16,32,50,60,63})
+            {
+                var pixel=tinted.Rgba32.Slice((y*64+3)*4,4);
+                check(pixel[0]==0 && Math.Abs(pixel[1]-(254-y*4))<=1 && Math.Abs(pixel[2]-(2+y*4))<=1 && pixel[3]==255,
+                    $"TTT gradient decal y={y} skin={skin}");
+            }
         }
 
-        var paint=Avatar(64,64);
+        var paint=Skinned();
         var avatar=paint.Roots.Single();
         var stamp=avatar.CreateChild("Stamp");
         stamp.LocalPosition=new Vector3(.5f,.5f,-.5f);
