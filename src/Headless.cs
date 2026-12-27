@@ -108,6 +108,7 @@ namespace nadena.dev.ndmf
             if(active.TryGetValue(type,out var instance)) return instance;
             if(!extensions.TryGetValue(type,out instance))
                 extensions.Add(type,instance=(IExtensionContext)System.Activator.CreateInstance(type,true));
+            if(instance is animator.VirtualControllerContext)Scene?.CheckControllers();
             instance.OnActivate(this);
             active.Add(type,instance);
             if(instance is animator.AnimatorServicesContext asc) Scene?.BeginObjectRemapping(asc.ObjectPathRemapper);
@@ -132,6 +133,7 @@ namespace nadena.dev.ndmf
             if(instance is Anatawa12.AvatarOptimizer.ObjectMappingContext {MappingBuilder: {} builder})
                 Scene.Mapping=builder.BuildObjectMapping();
             instance.OnDeactivate(this);
+            if(instance is animator.VirtualControllerContext)Scene?.RememberControllers();
         }
         public T Extension<T>() where T : IExtensionContext => (T)active[typeof(T)];
     }

@@ -31,11 +31,12 @@ namespace UnityEditor
             return fields[type]=all.ToArray();
         }
 
-        public static void Copy(Object from,Object to)
+        public static void Copy(Object from,Object to,IReadOnlyDictionary<Object,Object> replacements=null)
         {
             var seen=new Dictionary<object,object>(ReferenceEqualityComparer.Instance);
             object Clone(object value)
             {
+                if(value is Object fromObject && replacements!=null && replacements.TryGetValue(fromObject,out var target))return target;
                 if(value==null || value is Object or string or Type or Delegate) return value;
                 var type=value.GetType();
                 if(type.IsEnum || type.IsPrimitive || value is EditorCurveBinding || value is decimal) return value;
@@ -163,7 +164,8 @@ namespace UnityEngine
         {
             if(source is Mesh m) return (T)(Object)m.Copy();
             if(source is Material mat) return (T)(Object)new Material(mat);
-            if(source is GameObject or Component) throw new NotSupportedException("Scene cloning requires a hierarchy copy");
+            if(!source)throw new ArgumentNullException(nameof(source));
+            if(source is GameObject or Component)return (T)CloneHierarchy(source);
             T result=(T)Activator.CreateInstance(source.GetType(),true);
             UnityEditor.EditorUtility.CopySerialized(source,result);
             return result;

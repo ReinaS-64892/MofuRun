@@ -28,7 +28,17 @@ namespace MofuRun
         internal string AssetPath(string guid)=>assetPaths.GetValueOrDefault(guid);
         internal string AssetGuid(string path)=>assetGuids.GetValueOrDefault(path);
         internal string AssetPath(Object value)=>value?objectPaths.GetValueOrDefault(value):null;
-        internal Object MainAsset(string path)=>mainAssets.GetValueOrDefault(path);
+        internal readonly Dictionary<string,Func<Object>> assetFactories=new(StringComparer.Ordinal);
+        internal Object MainAsset(string path)
+        {
+            if(!mainAssets.ContainsKey(path) && assetFactories.Remove(path,out var load))
+            {
+                var asset=load();
+                mainAssets[path]=asset;
+                objectPaths[asset]=path;
+            }
+            return mainAssets.GetValueOrDefault(path);
+        }
     }
 }
 

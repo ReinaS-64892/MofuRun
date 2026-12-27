@@ -58,7 +58,12 @@ namespace MofuRun
                 _=>null
             };
             if(layer==null) return null;
-            return new AnimatorController { name=layer,
+            string suffix=layer switch
+            {
+                "Base"=>"LocomotionLayer","Additive"=>"IdleLayer","Gesture"=>"HandsLayer","FX"=>"FaceLayer",
+                "TPose" or "IKPose"=>"Utility"+layer,_=>layer+"Layer"
+            };
+            return new AnimatorController { name="vrc_AvatarV3"+suffix,
                 layers=Enumerable.Range(0,layer=="FX"?3:1).Select(i=>new AnimatorControllerLayer
                 {name=layer+i,stateMachine=new AnimatorStateMachine(),defaultWeight=i==0?1:0}).ToArray() };
         }
