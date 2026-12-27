@@ -60,6 +60,8 @@ internal sealed class ControllerSampler
     readonly AnimatorState[] states;
     readonly float[] times,durations,speeds;
     readonly Dictionary<EditorCurveBinding,float> frame=new(),layerValues=new();
+    readonly Dictionary<Transform,Quaternion> rotations=new();
+    readonly Dictionary<Transform,Vector3> eulerAngles=new();
     readonly Dictionary<EditorCurveBinding,(float Weight,Object Value)> layerObjects=new();
     readonly Dictionary<EditorCurveBinding,Object> objects=new(),objectDefaults=new();
 
@@ -262,7 +264,14 @@ internal sealed class ControllerSampler
                     weight==1 ? value : previous+(value-previous)*weight;
             }
         }
+        // Collect all axes before normalizing a quaternion or converting
+        // Euler angles. Per-axis normalization changes the other curves.
+        rotations.Clear();
+        eulerAngles.Clear();
         foreach(var (binding,value) in frame)Apply(binding,value);
+        foreach(var (transform,q) in rotations)
+            if(Quaternion.Dot(q,q)>1e-12f)transform.localRotation=System.Numerics.Quaternion.Normalize(q);
+        foreach(var (transform,angles) in eulerAngles)transform.localEulerAngles=angles;
         foreach(var (binding,value) in objects)
             if(TrySlot(binding,out var renderer,out int index))renderer.sharedMaterials[index]=(Material)value;
         constraints.Evaluate(delta);
@@ -347,8 +356,23 @@ internal sealed class ControllerSampler
             }
             if(name.StartsWith("m_LocalScale.",StringComparison.Ordinal) || name.StartsWith("localScale.",StringComparison.Ordinal))t.localScale=Axis(t.localScale);
             if(name.StartsWith("m_LocalPosition.",StringComparison.Ordinal) || name.StartsWith("localPosition.",StringComparison.Ordinal))t.localPosition=Axis(t.localPosition);
+            if(name.StartsWith("localEulerAngles",StringComparison.Ordinal))
+                eulerAngles[t]=Axis(eulerAngles.GetValueOrDefault(t,t.localEulerAngles));
+            if(name.StartsWith("m_LocalRotation.",StringComparison.Ordinal) || name.StartsWith("localRotation.",StringComparison.Ordinal))
+            {
+                var q=rotations.GetValueOrDefault(t,t.localRotation);
+                switch(name[^1])
+                {
+                    case 'x':q.x=value;break;
+                    case 'y':q.y=value;break;
+                    case 'z':q.z=value;break;
+                    case 'w':q.w=value;break;
+                }
+                rotations[t]=q;
+            }
             return;
         }
+        if(name=="m_Enabled" && target is Renderer renderer){renderer.enabled=value>=.5f;return;}
         if(target is SkinnedMeshRenderer skin)
         {
             if(name=="m_UpdateWhenOffscreen"){skin.updateWhenOffscreen=value>=.5f;return;}

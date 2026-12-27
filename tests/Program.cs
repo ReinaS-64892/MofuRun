@@ -270,7 +270,7 @@ try
     MenuExtractionTests.Verify(Check);
     ReactiveTests.Verify(Run,Check);
     ReactiveTests.Materials(RunOptions,Check);
-    PlaybackTests.Verify(Run,Check);
+    PlaybackTests.Verify(Run,Check,scene=>RunOptions(scene,true,"--project-components"));
     DefaultLayerTests.Verify(RunOptions,Check,dir.CreateSubdirectory("defaults").FullName);
     SyncParameterTests.Verify(RunOptions,Check,dir.FullName);
     ControllerTests.Verify(Run,Check);

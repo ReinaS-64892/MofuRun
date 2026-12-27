@@ -7,6 +7,7 @@ using Unilacrum;
 using Unilacrum.AssetBundle;
 using static Unilacrum.ComponentValue;
 using F=Unilacrum.SnapshotField;
+using Descriptor=VRC.SDK3.Avatars.Components.VRCAvatarDescriptor;
 using static MofuRun.PlaybackFields;
 
 static class PlaybackTests
@@ -35,8 +36,54 @@ static class PlaybackTests
         root.AddMonoBehaviour(Settings,("m_mmdWorldSupport",Text("0")));
         return root;
     }
-    internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
+    internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check,Func<SceneDocument,SceneDocument> project)
     {
+        foreach(bool trace in new[]{false,true})
+        foreach(bool euler in new[]{false,true})
+        {
+            var root=Fixture();
+            var head=root.CreateChild("Armature").CreateChild("Head");
+            head.AddBoxCollider(Vector3.One);
+            var hat=root.CreateChild("Hat");
+            hat.AddMonoBehaviour("42581d8044b64899834d3d515ab3a144",("subPath",Text("Armature/Head")),("attachmentMode",Text("1")));
+            var tip=hat.CreateChild("Tip");
+            tip.MeshId="mesh";
+            tip.MaterialId="mat";
+            var expected=UnityEngine.Quaternion.Euler(30,75,-15);
+            float[] values=euler?[30,75,-15]:[expected.x,expected.y,expected.z,expected.w];
+            var type=euler?"localEulerAnglesRaw":"m_LocalRotation";
+            F Curve(float value,int axis)
+            {
+                float initial=axis==3?1:0;
+                return Row("Curve",S("path","Hat/Tip"),S("property",type+"."+"xyzw"[axis]),
+                    F.Group("target","Property",[I("class",4),I("attribute",euler?4:2),I("custom",euler?4:0),S("script","")]),
+                    F.Scalar("keys","float4[]",MemoryMarshal.AsBytes(new float[]{0,initial,0,0,1,value,0,0}.AsSpan()).ToArray()));
+            }
+            root.AddSnapshot(new("AvatarClip.0","AnimationClip",[
+                S("name","Rotate"),N("rate",60),N("stop",1),Vec("curves","Curve",values.Select(Curve))]));
+            root.AddSnapshot(Controller());
+            root.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
+            if(trace)root.AddMonoBehaviour(Trace);
+            var output=project(root.Scene);
+            foreach(var document in new[]{output,project(output)})
+            {
+                Bundle(document);
+                var stage=new MofuRun.SceneBinding(document);
+                stage.Enter();
+                try
+                {
+                    var animator=stage.Root.GetComponent<UnityEngine.Animator>();
+                    animator.runtimeAnimatorController=stage.Root.GetComponent<Descriptor>().baseAnimationLayers
+                        .Single(l=>l.type==Descriptor.AnimLayerType.FX).animatorController;
+                    var moved=stage.Objects[tip.Id].transform;
+                    check(moved.IsChildOf(stage.Objects[head.Id].transform),"animated object moved by Bone Proxy");
+                    animator.Update(1);
+                    check(UnityEngine.Quaternion.Angle(moved.localRotation,expected)<.01f,
+                        $"saved {type} curve after MA Bone Proxy and Trace={trace}, got {moved.localRotation}");
+                }
+                finally {stage.Exit();}
+            }
+        }
         foreach(bool trace in new[]{false,true})
         {
             const string external="aaaabbbbccccddddeeeeffff00001111";
