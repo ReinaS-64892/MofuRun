@@ -55,11 +55,11 @@ internal sealed partial class SceneBinding
     {
         if(modelResources.TryGetValue(guid,out var ready))return ready;
         var path=resourceFiles[guid];
-        var names=NamedIds(path);
-        bool declared=names.Keys.Any(k=>k.Item1==21);
+        var ids=ModelIdentities(path);
+        bool declared=ids.HasMaterialIds;
         var materials=LoadModel(guid).Scene.Materials.Values;
         var resources=modelResources[guid]=new();
-        if(!declared && materials.Count()==1)resources.Materials.Add(2100000,materials.Single());
+        if(!declared && materials.Count()==1)resources.Materials.Add(FbxObjectIds.SingleMaterialId,materials.Single());
         if(!declared && !materials.Any(m=>m.Textures.Count!=0))return resources;
         var bytes=File.ReadAllBytes(path);
         var error=new byte[1024];
@@ -72,7 +72,7 @@ internal sealed partial class SceneBinding
                 if(!source.Id.StartsWith("material-",StringComparison.Ordinal) ||
                     !int.TryParse(source.Id.AsSpan(9),out int index) || index<0)continue;
                 var name=Marshal.PtrToStringUTF8(UfbxNative.ul_material_name(handle,index));
-                if(name!=null && names.TryGetValue((21,name),out long id) && !resources.Materials.TryAdd(id,source))
+                if(name!=null && ids.TryGetMaterial(name,out long id) && !resources.Materials.TryAdd(id,source))
                     throw new InvalidDataException($"Ambiguous FBX material {name} in {path}");
                 int slots=UfbxNative.ul_texture_count(handle,index);
                 for(int slot=0;slot<slots;slot++)

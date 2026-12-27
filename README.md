@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `5fa2b492b9fcb74ed9b0e1a13948d4c8580a7870` です。既定の場所に `Unilacrum.Importers` がないときは隣の `../Unilacrum` を探します。環境変数 `Uni` に絶対パスを指定するとその場所を優先します。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `4ab5f6ff1efa58196dcabb439a4823458870d5c1` です。既定の場所に `Unilacrum.Importers` がないときは隣の `../Unilacrum` を探します。環境変数 `Uni` に絶対パスを指定するとその場所を優先します。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
 
 ```sh
 ./fetch.sh
@@ -142,7 +142,7 @@ Renderer が FBX のメッシュだけを参照するときは、Unilacrum の `
 
 FBX のマテリアルは `.meta` にある名前とファイル ID、外部マテリアルへの差し替えを参照します。画像は FBX 内の埋め込みデータ、または FBX からの相対パスと `--assets` 内の登録パスが一致したものを読み取ります。埋め込み画像のデコードには `./build-ufbx.sh` でビルドする追加の読み出しライブラリを使います。未解決の画像がある材質は AAO に対して不明なシェーダーとして扱い、元の画像名を残します。
 
-FBX 内のアニメーションは、`.meta` の `internalIDToNameTable`、`fileIDToRecycleName` またはクリップの `internalID` で解決します。登録にないテイクは名前と同名テイクの出現順から Unilacrum が生成する ID も照合します。登録がなく、クリップが 1 個だけの場合は従来の ID `7400000` にも対応します。Unilacrum のサンプル列からローカル座標、回転、スケール、BlendShape、表示状態などのカーブを生成します。元の FBX の補間ハンドルやヒューマノイドの筋肉カーブを復元する機能はありません。
+FBX の GameObject、Transform、コンポーネント、メッシュ、マテリアル、クリップの保存済み ID は Unilacrum の `FbxObjectIds` を参照します。クリップは `.meta` の `internalIDToNameTable`、`fileIDToRecycleName` またはクリップの `internalID` で解決します。登録にないテイクは名前と同名テイクの出現順から Unilacrum が生成する ID も照合します。登録がなく、クリップが 1 個だけの場合は従来の ID `7400000` にも対応します。Unilacrum のサンプル列からローカル座標、回転、スケール、BlendShape、表示状態などのカーブを生成します。元の FBX の補間ハンドルやヒューマノイドの筋肉カーブを復元する機能はありません。
 
 重み付きの `.anim` カーブは、Unilacrum の再生用にフレーム境界でサンプリングし、MA などの再ビルド用に元のキーフレームと重みを `mofuRunWeightedKeys` に残します。
 

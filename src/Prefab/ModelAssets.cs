@@ -5,7 +5,6 @@ using System.Linq;
 using Unilacrum;
 using Unilacrum.Prefabs;
 using V=Unilacrum.ComponentValue;
-using YamlDotNet.RepresentationModel;
 
 namespace MofuRun;
 
@@ -15,65 +14,19 @@ internal sealed partial class SceneBinding
     readonly Dictionary<string,ModelAsset> models=new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string,ModelAsset> meshSources=new(StringComparer.OrdinalIgnoreCase);
 
-    // Older importers assign names to file IDs in the sidecar. Newer ones
-    // use the path-based identity convention already supported by Unilacrum.
-    readonly Dictionary<string,Dictionary<(int,string),long>> modelIds=new(StringComparer.OrdinalIgnoreCase);
-    Dictionary<(int,string),long> NamedIds(string path)
+    readonly Dictionary<string,FbxObjectIds> modelIds=new(StringComparer.OrdinalIgnoreCase);
+    FbxObjectIds ModelIdentities(string path)
     {
-        if(modelIds.TryGetValue(path,out var cached))return cached;
-        var yaml=new YamlStream();
-        using var reader=File.OpenText(path+".meta");
-        yaml.Load(reader);
-        var entries=new Dictionary<(int,string),long>();
-        var root=(YamlMappingNode)yaml.Documents.Single().RootNode;
-        var importer=(YamlMappingNode)root["ModelImporter"];
-        if(importer.Children.TryGetValue("internalIDToNameTable",out var table))
-            foreach(var row in (YamlSequenceNode)table)
-            {
-                var pair=((YamlMappingNode)row["first"]).Children.Single();
-                int type=int.Parse(pair.Key.ToString(),Invariant);
-                var name=((YamlScalarNode)row["second"]).Value;
-                if(!entries.TryAdd((type,name),long.Parse(pair.Value.ToString(),Invariant)))
-                    throw new InvalidDataException($"Ambiguous model identity {type}/{name} in {path}");
-            }
-        if(importer.Children.TryGetValue("fileIDToRecycleName",out var oldIds))
-            foreach(var pair in ((YamlMappingNode)oldIds).Children)
-            {
-                long id=long.Parse(pair.Key.ToString(),Invariant);
-                entries.TryAdd(((int)(id/100000),((YamlScalarNode)pair.Value).Value),id);
-            }
-        if(importer.Children.TryGetValue("animations",out var animations) &&
-            ((YamlMappingNode)animations).Children.TryGetValue("clipAnimations",out var clips))
-            foreach(var clip in ((YamlSequenceNode)clips).OfType<YamlMappingNode>())
-                if(clip.Children.TryGetValue("internalID",out var value) && long.TryParse(value.ToString(),out long local) &&
-                    local!=0 && clip.Children.TryGetValue("name",out var name))
-                    entries.TryAdd((74,((YamlScalarNode)name).Value),local);
-        return modelIds[path]=entries;
+        if(!modelIds.TryGetValue(path,out var ids))
+            modelIds.Add(path,ids=FbxObjectIds.Read(path));
+        return ids;
     }
 
     (SceneDocument, SceneAnimation)? LoadModelClip(string guid,long local)
     {
-        var path=resourceFiles[guid];
-        var ids=NamedIds(path).Where(p=>p.Key.Item1==74).ToArray();
-        var name=ids.SingleOrDefault(p=>p.Value==local).Key.Item2;
         var model=LoadModel(guid).Scene;
-        if(name==null && (ids.Length!=0 || local!=7400000))
-        {
-            // The ID table can describe an earlier take. New clip names use
-            // the same generated local IDs as other imported subassets.
-            var occurrences=new Dictionary<string,int>(StringComparer.Ordinal);
-            foreach(var clip in model.Animations)
-            {
-                int index=occurrences.GetValueOrDefault(clip.Name);
-                occurrences[clip.Name]=index+1;
-                if(ModelIds.AnimationClip(clip.Name,index)==local)return (model,clip);
-            }
-            return null;
-        }
-        var clips=model.Animations.Where(clip=>name==null || clip.Name==name).ToArray();
-        if(clips.Length!=1)
-            throw new InvalidDataException($"Expected one FBX animation {name??local.ToString(Invariant)} in {path}, found {clips.Length}");
-        return (model,clips[0]);
+        var clip=ModelIdentities(resourceFiles[guid]).FindClip(model.Animations,local);
+        return clip==null?null:(model,clip);
     }
 
     ModelAsset LoadModel(string guid,bool meshSource=false)
@@ -88,17 +41,12 @@ internal sealed partial class SceneBinding
         {
             throw new NotSupportedException("FBX import requires the Unilacrum ufbx bridge. Run ./build-ufbx.sh and rebuild MofuRun.",e);
         }
-        var named=NamedIds(path);
+        var ids=ModelIdentities(path);
         var template=new SceneDocument();
         var meshes=new Dictionary<long,SceneNode>();
-        var objects=new Dictionary<string,(SceneNode Node,string Path,string Name)>();
+        var objects=new Dictionary<string,(SceneNode Node,string Path)>();
         var root=model.Roots.Single();
-        long Id(int type,string name,long fallback)=>named.GetValueOrDefault((type,name),fallback);
-        long MeshId(SceneNode node)
-        {
-            var name=model.Meshes[node.MeshId].Name;
-            return Id(43,name,ModelIds.Mesh(name));
-        }
+        long MeshId(SceneNode node)=>ids.Mesh(model.Meshes[node.MeshId].Name);
         foreach(var source in model.Nodes.Where(n=>n.MeshId!=""))
         {
             long id=MeshId(source);
@@ -113,9 +61,8 @@ internal sealed partial class SceneBinding
         {
             var parent=source.ParentId==null?default:objects[source.ParentId];
             string relative=source==root?"":parent.Path+"/"+source.Name;
-            string name=source==root?"//RootNode":source.Name;
-            long go=Id(1,name,ModelIds.GameObject(relative));
-            long tr=Id(4,name,ModelIds.Component(relative,"Transform"));
+            long go=ids.GameObject(relative);
+            long tr=ids.Component(relative,4,"Transform");
             var n=template.AddNode(NodeId(go,tr),source.Name,parent.Node?.Id);
             n.LocalPosition=source.LocalPosition;
             n.LocalRotation=source.LocalRotation;
@@ -123,13 +70,13 @@ internal sealed partial class SceneBinding
             n.Active=source.Active;
             n.Data.Camera=source.Data.Camera?.Clone();
             n.Data.Light=source.Data.Light?.Clone();
-            objects.Add(source.Id,(n,relative,name));
+            objects.Add(source.Id,(n,relative));
         }
 
         foreach(var source in model.Nodes)
         {
-            var (n,relative,name)=objects[source.Id];
-            long Component(int type,string label)=>Id(type,name,ModelIds.Component(relative,label));
+            var (n,relative)=objects[source.Id];
+            long Component(int type,string label)=>ids.Component(relative,type,label);
             if(source.HumanoidAvatar!=null || source.GenericAvatar!=null)
             {
                 n.AddComponent(95,Component(95,"Animator"),"Animator",
