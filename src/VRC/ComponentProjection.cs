@@ -37,6 +37,10 @@ internal sealed partial class SceneBinding
                 value=Field(data,"m_IsContraintActive")??Field(data,"m_IsConstraintActive");
             if(value==null && type is "ParticleSystem" or "ParticleSystemRenderer")
                 value=ParticleDefault(data,owner,name);
+            if(value==null && owner=="Camera")
+                value=CameraDefault(name);
+            if(value==null && owner=="RenderTexture")
+                value=RenderTargetDefault(data,name);
             if(value==null && owner==nameof(VRCRaycast))
                 value=name switch
                 {
@@ -73,7 +77,7 @@ internal sealed partial class SceneBinding
                     "probeOcclusionLightIndex" or "occlusionMaskChannel"=>V.Text("-1"),
                     "lightmapBakeType"=>Field(data,"m_Lightmapping"),
                     "mixedLightingMode" or "isBaked" or "m_ForceVisible" or "m_LightUnit" or "m_EnableSpotReflector"=>V.Text("0"),
-                    "m_LuxAtDistance"=>V.Text("1"),
+                    "m_LuxAtDistance" or "m_UseViewFrustumForShadowCasterCull"=>V.Text("1"),
                     _=>null
                 };
             if(value==null && !fill)throw new InvalidDataException($"Missing {type}.{name} ({source})");
@@ -168,6 +172,9 @@ internal sealed partial class SceneBinding
             {
                 if(assetAliases.TryGetValue(link.Guid+":"+link.FileId,out var asset) && asset.Origin!=null &&
                     Root.Node.Snapshots.ContainsKey(asset.Origin.Key))return asset.Origin.Key;
+                if(resourceFiles.TryGetValue(link.Guid,out var path) &&
+                    path.EndsWith(".rendertexture",StringComparison.OrdinalIgnoreCase))
+                    return ProjectRenderTarget(path,link);
                 throw new NotSupportedException($"Unresolved player asset {link.Guid}:{link.FileId}");
             }
             if(keys.TryGetValue(link.FileId,out var key))return key;

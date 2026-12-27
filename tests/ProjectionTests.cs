@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Descriptor=VRC.SDK3.Avatars.Components.VRCAvatarDescriptor;
 using Unilacrum;
+using Unilacrum.Yaml;
 using static Unilacrum.ComponentValue;
 using static MofuRun.PlaybackFields;
 
@@ -42,8 +43,71 @@ internal static class ProjectionTests
         PlaybackTests.Bundle(result);
     }
 
+    static void CameraTarget(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        using var input=File.OpenRead(Path.Combine(UpstreamTests.Source,"AvatarOptimizer/.docs/Unity/Anon.unity"));
+        var camera=UnityYamlFile.Read(input).Documents.First(d=>d.ClassId==20);
+        var fields=FromDocument(YamlProtobuf.ToDocument(camera))["Camera"];
+        const string guid="d46be10981a54c0b8b94323dcc883b4d";
+        var scene=new SceneDocument();
+        var root=scene.CreateGameObject("Avatar");
+        foreach(string name in new[]{"Left","Right"})
+        {
+            var target=root.CreateChild(name);
+            target.AddComponent(20,"Camera",fields.Entries.Where(p=>p.Key.Scalar is not
+                ("m_GameObject" or "m_Iso" or "m_ShutterSpeed" or "m_Aperture" or "m_FocusDistance" or "m_BladeCount"
+                or "m_Curvature" or "m_BarrelClipping" or "m_Anamorphism"))
+                .Select(p=>(p.Key.Scalar,p.Key.Scalar=="m_TargetTexture"?Reference(8400000,guid,2):p.Value)).ToArray());
+        }
+        var assets=Directory.CreateTempSubdirectory();
+        try
+        {
+            string file=Path.Combine(assets.FullName,"View.renderTexture");
+            File.WriteAllText(file+".meta","guid: "+guid+"\n");
+            File.WriteAllText(file,"""
+                %YAML 1.1
+                %TAG !u! tag:unity3d.com,2011:
+                --- !u!84 &8400000
+                RenderTexture:
+                  m_Name: View
+                  m_Width: 128
+                  m_Height: 64
+                  m_AntiAliasing: 2
+                  m_MipCount: -1
+                  m_DepthFormat: 2
+                  m_ColorFormat: 8
+                  m_MipMap: 0
+                  m_GenerateMips: 0
+                  m_SRGB: 1
+                  m_UseDynamicScale: 0
+                  m_BindMS: 0
+                  m_EnableCompatibleFormat: 1
+                  m_TextureSettings: {m_FilterMode: 0, m_Aniso: 0, m_MipBias: 0, m_WrapU: 1, m_WrapV: 1, m_WrapW: 1}
+                  m_Dimension: 2
+                  m_VolumeDepth: 1
+                """);
+            string[] args=["--assets",assets.FullName,"--project-components"];
+            var projected=run(scene,true,args);
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass==1)projected=run(projected,true,[]);
+                var rt=projected.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="RenderTexture");
+                var cameras=projected.Nodes.SelectMany(n=>n.Snapshots.Values).Where(s=>s.TypeName=="Camera").ToArray();
+                check(cameras.Length==2 && cameras.All(c=>c.Fields.TextOf("m_TargetTexture")==rt.Key &&
+                    c.Fields.IntOf("m_Iso")==200 && c["m_Curvature"].Children.FloatOf("y")==11) &&
+                    rt.Fields.IntOf("m_DepthStencilFormat")==92 && rt.Fields.IntOf("m_Height")==64,
+                    "legacy camera settings and shared render target");
+                PlaybackTests.Bundle(projected);
+            }
+            File.WriteAllText(file,File.ReadAllText(file).Replace("m_Width: 128","m_Width: 0"));
+            run(scene,false,args);
+        }
+        finally { assets.Delete(true); }
+    }
+
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
+        CameraTarget(run,check);
         MergedViseme(run,check);
         Raycast(run,check);
         Lines(run,check);
@@ -150,11 +214,28 @@ internal static class ProjectionTests
             PlaybackTests.Bundle(run(result,true,[]));
         }
         var particles=UpstreamTests.Read(Path.Combine(UpstreamTests.Source,"ndmf/UnitTests~/MipStreamingChecks/BuiltinResourceTest.prefab"));
+        var system=particles.Nodes.SelectMany(n=>n.Components).Single(c=>c.ClassId==198);
+        var emission=system.Properties["EmissionModule"];
+        ComponentValue BurstCurve()=>Mapping(("m_PreInfinity",Text("2")),("m_PostInfinity",Text("2")),
+            ("m_RotationOrder",Text("4")),("m_Curve",Sequence(Mapping(("value",Text("3")),
+                ("inWeight",Text("0.3")),("outWeight",Text("0.3"))))));
+        var burst=Mapping(("countCurve",Mapping(("scalar",Text("3")),("minScalar",Text("1")),
+            ("maxCurve",BurstCurve()),("minCurve",BurstCurve()))),("cycleCount",Text("1")),
+            ("repeatInterval",Text("0.5")),("probability",Text("1")));
+        emission["m_BurstCount"].Scalar="1";
+        emission.SetEntry("m_Bursts",emission["m_Bursts"],Sequence(burst));
+        particles=new SceneDocument(particles.Manifest,particles.Data);
         var projectedParticles=run(particles,true,["--trace-and-optimize","--project-components"]);
         foreach(int pass in new[]{1,2})
         {
             if(pass==2)projectedParticles=run(projectedParticles,true,["--trace-and-optimize"]);
             var fields=projectedParticles.Nodes.SelectMany(n=>n.Snapshots.Values).Single(s=>s.TypeName=="ParticleSystemRenderer").Fields;
+            var projectedSystem=projectedParticles.Nodes.SelectMany(n=>n.Snapshots.Values).Single(s=>s.TypeName=="ParticleSystem");
+            var entry=projectedSystem.Fields.Rows("EmissionModule").Rows("m_Bursts").Single();
+            var frame=entry["countCurve"]["maxCurve"]["m_Curve"].Children.Single();
+            check(entry.Children.FloatOf("time")==0 && frame.Children.FloatOf("value")==3 &&
+                frame.Children.FloatOf("inSlope")==0 && frame.Children.FloatOf("outWeight")==.3f,
+                "sparse particle burst defaults");
             check(fields.Rows("m_VertexStreams").Select(f=>f.GetValue<ulong>()).SequenceEqual(new ulong[]{0,1,3,4}) &&
                 fields.Rows("m_LightmapTilingOffset").FloatOf("x")==1 &&
                 projectedParticles.Materials[fields.Rows("m_Materials").Single().GetValue<string>()].External.FileId==10308,

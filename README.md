@@ -142,6 +142,8 @@ AudioSource と [VRC Animator Play Audio](https://creators.vrchat.com/avatars/st
 
 子オブジェクトの Animator や旧形式の Animation に割り当てられたコントローラーとクリップも、解決できれば出力に収録します。旧形式の `.anim` は Animation ごとの相対パスを追跡し、対象が移動した場合は必要に応じて共有クリップを分けます。プレイヤー向けの `--project-components` はルートの Animator と、専用リグを持たない子の Animator に対応します。子が独自のリグを持つ場合や旧形式の Animation を残す場合は、既定の出力を使います。
 
+`--project-components` では、旧形式の Camera と Light の省略項目や、Prefab 上書きで作ったパーティクルのバーストとカーブの省略値を補います。カメラの参照するテキスト形式の 2D `.renderTexture` は、割り当てとサンプラーの設定を `AvatarRenderTexture.*` に保存します。複数のカメラが同じサブアセットを参照していれば、出力も同じ描画先を共有します。
+
 `--project-components` はメッシュ未指定の MeshRenderer と SkinnedMeshRenderer も、ボーンや境界、プローブの参照を含めて保存します。ルートの PipelineManager が複数あるときは、全フィールドが同じなら警告を出して 1 件にまとめ、設定が異なるときは変換を中止します。
 
 Unilacrum の `BlendShapeTrack` では同名チャンネルの出現順 `NameOccurrence` も追跡します。ビルド中は重複するチャンネルを区別し、AAO のメッシュ統合や BlendShape 固定で名前や順序が変わった場合は、出力先のメッシュに合わせてトラックを更新します。名前だけで指定する MA・AAO の設定は最初のチャンネルを対象とします。

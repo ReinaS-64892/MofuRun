@@ -32,6 +32,10 @@ internal sealed partial class SceneBinding
                     ("maxCurve",EmptyCurve()),("minCurve",EmptyCurve()))),("m_Range",Pair("0","1"))),
             ("InitialModule","customEmitterVelocity")=>Position(Vector3.zero),
             ("InitialModule","gravitySource") or ("TriggerModule","colliderQueryMode")=>V.Text("0"),
+            // A burst inserted by prefab property overrides can omit zero
+            // fields, even when its count curve has explicit nonzero keys.
+            ("ParticleSystemEmissionBurst","time") or ("MinMaxCurve","minMaxState") or
+                ("Keyframe","time" or "inSlope" or "outSlope" or "weightedMode")=>V.Text("0"),
             ("Gradient","m_ColorSpace")=>V.Text("-1"),
             ("TrailModule","textureScale")=>Pair("1","1"),
             ("CollisionModule","m_Planes")=>ParticleLinks(Field(data,owner),name,"plane"),
