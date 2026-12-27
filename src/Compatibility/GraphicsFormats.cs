@@ -71,6 +71,12 @@ public static partial class GraphicsFormatUtility
         Map(T.ASTC_8x8, G.RGBA_ASTC8X8_UNorm, G.RGBA_ASTC8X8_SRGB);
         Map(T.ASTC_10x10, G.RGBA_ASTC10X10_UNorm, G.RGBA_ASTC10X10_SRGB);
         Map(T.ASTC_12x12, G.RGBA_ASTC12X12_UNorm, G.RGBA_ASTC12X12_SRGB);
+        Map(T.ASTC_HDR_4x4, G.RGBA_ASTC4X4_UFloat);
+        Map(T.ASTC_HDR_5x5, G.RGBA_ASTC5X5_UFloat);
+        Map(T.ASTC_HDR_6x6, G.RGBA_ASTC6X6_UFloat);
+        Map(T.ASTC_HDR_8x8, G.RGBA_ASTC8X8_UFloat);
+        Map(T.ASTC_HDR_10x10, G.RGBA_ASTC10X10_UFloat);
+        Map(T.ASTC_HDR_12x12, G.RGBA_ASTC12X12_UFloat);
         for (T legacy = T.ASTC_RGBA_4x4; legacy <= T.ASTC_RGBA_12x12; legacy++)
             formats.Add(legacy, formats[legacy - 6]);
     }

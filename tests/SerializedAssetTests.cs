@@ -403,7 +403,26 @@ internal static class SerializedAssetTests
         Pixel(TextureFormat.PVRTC_RGB4,new byte[32],0,0,0,255);
         Pixel(TextureFormat.PVRTC_RGBA2,new byte[32],0,0,0,0);
         Pixel(TextureFormat.RGB9e5Float,[0,1,1,0x80],255,128,0,255);
+        Pixel(TextureFormat.ASTC_HDR_4x4,[252,255,255,255,255,255,255,255,0,64,0,56,0,184,0,52],255,128,0,64);
         Pixel(TextureFormat.BC6H,new byte[16],0,0,0,255);
+        var gradient=Enumerable.Range(0,256).Select(i=>new UnityEngine.Color32((byte)i,(byte)(i/2),
+            (byte)(i/3),(byte)(255-i))).ToArray();
+        foreach(var (format,channels) in new[]{
+            (TextureFormat.RHalf,1),(TextureFormat.RGHalf,2),(TextureFormat.RGBAHalf,4),
+            (TextureFormat.RFloat,1),(TextureFormat.RGFloat,2),(TextureFormat.RGBAFloat,4),
+            (TextureFormat.RG32,2),(TextureFormat.RGB48,3),(TextureFormat.RGBA64,4),
+            (TextureFormat.RGB9e5Float,3)})
+        {
+            var encoded=MofuRun.TexturePixels.Encode(16,16,1,format,gradient);
+            var output=MofuRun.TexturePixels.Decode(16,16,1,format,encoded);
+            for(int i=0;i<gradient.Length;i++)
+            {
+                var value=gradient[i];
+                check(output[i*4]==value.r && output[i*4+1]==(channels>=2?value.g:0) &&
+                    output[i*4+2]==(channels>=3?value.b:0) && output[i*4+3]==(channels==4?value.a:255),
+                    "Converted channels "+format);
+            }
+        }
         var source=new UnityEngine.Texture2D(4,4,TextureFormat.ASTC_4x4,false);
         var destination=new UnityEngine.Texture2D(4,4,TextureFormat.ASTC_4x4,false);
         var red=Block(255,0,0,255);
@@ -416,7 +435,9 @@ internal static class SerializedAssetTests
         check(destination.format==TextureFormat.RGBA32 && destination.GetRawTextureData<byte>()[0]==0,
             "pixel edits invalidate encoded blocks");
         foreach(var format in new[]{TextureFormat.DXT1,TextureFormat.DXT5,TextureFormat.BC7,
-            TextureFormat.ASTC_4x4,TextureFormat.ASTC_6x6,TextureFormat.ASTC_12x12})
+            TextureFormat.ASTC_4x4,TextureFormat.ASTC_6x6,TextureFormat.ASTC_12x12,TextureFormat.BC6H,
+            TextureFormat.ASTC_HDR_4x4,TextureFormat.ASTC_HDR_5x5,TextureFormat.ASTC_HDR_6x6,
+            TextureFormat.ASTC_HDR_8x8,TextureFormat.ASTC_HDR_10x10,TextureFormat.ASTC_HDR_12x12})
         {
             var tex=new UnityEngine.Texture2D(11,9,TextureFormat.RGBA32,2,false);
             tex.SetPixels32(Enumerable.Repeat(new UnityEngine.Color32(255,0,0,255),99).ToArray());
