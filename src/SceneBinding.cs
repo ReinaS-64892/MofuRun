@@ -52,6 +52,9 @@ internal sealed partial class SceneBinding
     }
     internal void Exit()
     {
+        // PropCaches can otherwise retain scene keys across successive builds.
+        nadena.dev.ndmf.preview.PropCacheDebug.InvalidateAllCaches();
+        nadena.dev.ndmf.preview.ComputeContext.FlushInvalidates();
         UnityEditor.EditorApplication.delayCall=null;
         ReleaseShaderProviders();
         registry?.Dispose();

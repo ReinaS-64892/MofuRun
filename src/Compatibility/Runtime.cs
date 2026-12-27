@@ -46,7 +46,12 @@ namespace UnityEngine
         public bool CompareTag(string tag)=>Node.Tag==tag;
         public bool activeSelf => Node.Active;
         public bool activeInHierarchy => activeSelf && (!transform.parent || transform.parent.gameObject.activeInHierarchy);
-        public void SetActive(bool value) => Node.Active = value;
+        public void SetActive(bool value)
+        {
+            if(Node.Active==value)return;
+            Node.Active=value;
+            UnityEditor.EditorUtility.SetDirty(this);
+        }
         public T GetComponentInParent<T>() where T : Component => transform.GetComponentInParent<T>();
         public T GetComponent<T>() => Components.OfType<T>().FirstOrDefault();
         public T[] GetComponents<T>() => Components.OfType<T>().ToArray();
@@ -60,6 +65,7 @@ namespace UnityEngine
             // MA initializes the serialized control on its validation hook.
             if(component is nadena.dev.modular_avatar.core.ModularAvatarMenuItem menu)menu.Control??=new();
             Components.Add(component);
+            UnityEditor.EditorUtility.SetDirty(this);
             MofuRun.SceneBinding.Active?.RegisterEntity(component);
             return component;
         }
@@ -94,13 +100,14 @@ namespace UnityEditor
     public static class EditorApplication
     {
         public static bool isPlayingOrWillChangePlaymode=>false;
-        public static Action hierarchyChanged;
+        [ThreadStatic] public static Action hierarchyChanged,update;
         [ThreadStatic] public static Action delayCall;
         internal static void FlushDelayed()
         {
             var pending=delayCall;
             delayCall=null;
             pending?.Invoke();
+            update?.Invoke();
         }
     }
     public static partial class AssetDatabase

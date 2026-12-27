@@ -56,7 +56,7 @@ namespace UnityEditor
     public static partial class EditorUtility
     {
         public static int GetObjectEnabled(UnityEngine.Object obj) => obj is Behaviour b ? (b.enabled ? 1 : 0) : -1;
-        public static void SetDirty(UnityEngine.Object obj) {} // Model changes are persisted directly.
+        public static void SetDirty(UnityEngine.Object obj)=>nadena.dev.ndmf.preview.ComputeContextQueries.NotifyChanged(obj);
     }
 }
 namespace Anatawa12.AvatarOptimizer

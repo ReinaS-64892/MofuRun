@@ -45,16 +45,22 @@ public static class Undo
         changes?.Add(component,()=>Object.DestroyImmediate(component));
         return component;
     }
+    public static void SetTransformParent(Transform child,Transform parent,string name)
+    {
+        RecordObject(child,name);
+        child.SetParent(parent);
+    }
     public static void RegisterCompleteObjectUndo(Object obj,string name)=>RecordObject(obj,name);
     public static void RecordObject(Object obj,string name)
     {
         if(changes==null || changes.ContainsKey(obj))return;
         if(obj is Transform t)
         {
+            var parent=t.parent;
             var position=t.localPosition;
             var rotation=t.localRotation;
             var scale=t.localScale;
-            changes[obj]=()=>{t.localPosition=position;t.localRotation=rotation;t.localScale=scale;};
+            changes[obj]=()=>{t.SetParent(parent,false);t.localPosition=position;t.localRotation=rotation;t.localScale=scale;};
         }
         else if(obj is Component component)
         {

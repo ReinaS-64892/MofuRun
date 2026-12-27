@@ -51,8 +51,15 @@ namespace UnityEditor
             }
             return field;
         }
-        public bool ApplyModifiedPropertiesWithoutUndo() => true;
-        public bool ApplyModifiedProperties() => true;
+        internal bool changed;
+        public bool ApplyModifiedPropertiesWithoutUndo() => ApplyModifiedProperties();
+        public bool ApplyModifiedProperties()
+        {
+            if(!changed)return false;
+            changed=false;
+            foreach(var obj in targetObjects)EditorUtility.SetDirty(obj);
+            return true;
+        }
         public void Update() {}
     }
     public partial class SerializedProperty
@@ -160,6 +167,7 @@ namespace UnityEditor
             get=>properties?.Count ?? ((IList)boxedValue).Count;
             set
             {
+                serializedObject.changed=true;
                 if(properties==null && boxedValue is IList list)
                 {
                     var resized=Resize(list,value);
@@ -205,6 +213,7 @@ namespace UnityEditor
         public bool MoveArrayElement(int from,int to)
         {
             if((uint)from>=arraySize || (uint)to>=arraySize)return false;
+            serializedObject.changed=true;
             IList entries=properties ?? (IList)boxedValue;
             object item=entries[from];
             int step=Math.Sign(to-from);
@@ -216,6 +225,7 @@ namespace UnityEditor
         }
         public void DeleteArrayElementAtIndex(int i)
         {
+            serializedObject.changed=true;
             remove(properties[i]);
             properties.RemoveAt(i);
         }
@@ -233,6 +243,7 @@ namespace UnityEditor
             get=>read!=null ? read() : Get(serializedObject.targetObject);
             set
             {
+                serializedObject.changed=true;
                 if(write!=null)write(value);
                 else foreach(var root in serializedObject.targetObjects)Set(root,value);
                 foreach(var root in serializedObject.targetObjects)PrefabUtility.TrackOverride(root,propertyPath);

@@ -25,8 +25,16 @@ namespace UnityEngine.UIElements
     public class VisualElement
     {
         public readonly Style style=new();
+        public T Q<T>(string name=null,string className=null) where T:VisualElement=>throw new NotSupportedException("Editor UI");
+        public void Focus()=>throw new NotSupportedException("Editor UI");
+        public void SendEvent(NavigationSubmitEvent evt)=>throw new NotSupportedException("Editor UI");
         public VisualElement this[int index]=>throw new NotSupportedException("Editor UI");
         public void Add(VisualElement e)=>throw new NotSupportedException("Editor UI");
+    }
+    public class NavigationSubmitEvent:IDisposable
+    {
+        public static NavigationSubmitEvent GetPooled()=>new();
+        public void Dispose() {}
     }
     public class Label:VisualElement {public Label(string text) {}}
     public class Button:VisualElement
@@ -41,6 +49,7 @@ namespace UnityEditor
 {
     public class EditorWindow:ScriptableObject
     {
+        public static T GetWindow<T>() where T:EditorWindow=>throw new NotSupportedException("Editor UI");
         public Rect position;
         public Vector2 minSize,maxSize;
         public GUIContent titleContent;

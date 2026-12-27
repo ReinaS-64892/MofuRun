@@ -3,62 +3,105 @@ using System.Collections.Immutable;
 using UnityEngine;
 using nadena.dev.ndmf.preview;
 
-// In a single, synchronous build all inspected properties are read directly.
-// Record observed assets to invalidate queries on an explicit reimport.
+// Observations live until an explicit importer, serialization or hierarchy
+// change. NDMF handles dependency propagation and batched invalidation.
 namespace nadena.dev.ndmf.preview
 {
-    public sealed class ComputeContext
+    public static class ComputeContextQueries
     {
-        public ComputeContext(string name=null) {}
-        public static readonly ComputeContext NullContext=new();
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UnityEngine.Object,
-            System.Collections.Generic.HashSet<ComputeContext>> observers=new();
-        public bool IsInvalidated {get;private set;}
-        public void Invalidate()=>IsInvalidated=true;
-        public static void FlushInvalidates(){} // Notifications are synchronous.
+            cs.ListenerSet<object>> observers=new();
+        static bool Watches(ComputeContext ctx)=>ctx!=ComputeContext.NullContext && !ctx.IsInvalidated;
+        static cs.ListenerSet<object> Listeners(UnityEngine.Object obj)=>observers.GetValue(obj,_=>new());
+
         internal static void NotifyChanged(UnityEngine.Object obj)
         {
-            if(!obj || !observers.TryGetValue(obj,out var seen))return;
-            foreach(var context in seen)context.Invalidate();
-            observers.Remove(obj);
+            if(obj is not null && observers.TryGetValue(obj,out var listeners))listeners.Fire(obj);
         }
-        public TResult Observe<T,TResult>(T value,Func<T,TResult> read,Func<TResult,TResult,bool> compare=null)
+        public static TResult Observe<T,TResult>(this ComputeContext ctx,T value,Func<T,TResult> read,Func<TResult,TResult,bool> compare=null)
+            where T:UnityEngine.Object
         {
-            if(value is UnityEngine.Object obj)Observe(obj);
-            return read(value);
+            var result=read(value);
+            if(value && Watches(ctx))
+            {
+                if(compare==null)Listeners(value).Register(ctx);
+                else Listeners(value).Register(_=>!value || !compare(result,read(value)),ctx);
+            }
+            return result;
         }
-        public void Observe(UnityEngine.Object obj)
+        public static void Observe(this ComputeContext ctx,UnityEngine.Object obj)
         {
-            if(obj && this!=NullContext && !IsInvalidated)observers.GetOrCreateValue(obj).Add(this);
+            if(obj && Watches(ctx))Listeners(obj).Register(ctx);
         }
-        public T[] GetComponentsInChildren<T>(GameObject obj,bool includeInactive=false)=>obj.GetComponentsInChildren<T>(includeInactive);
-        public Component[] GetComponents(GameObject obj,Type type)=>obj.GetComponents(type);
-        public void ObservePath(Transform obj){}
-        public T[] GetComponents<T>(GameObject obj)=>obj.GetComponents<T>();
-        public T GetComponent<T>(GameObject obj)=>obj ? obj.GetComponent<T>() : default;
+        public static T Observe<T>(this ComputeContext ctx,PublishedValue<T> value)=>ctx.Observe(value,t=>t);
+        public static TResult Observe<T,TResult>(this ComputeContext ctx,PublishedValue<T> value,Func<T,TResult> read,
+            Func<TResult,TResult,bool> compare=null)=>Watches(ctx)?
+            value.Observe(ctx,read,compare??System.Collections.Generic.EqualityComparer<TResult>.Default.Equals):read(value.Value);
+        public static T[] GetComponentsInChildren<T>(this ComputeContext ctx,GameObject obj,bool includeInactive=false)
+        {
+            if(Watches(ctx))
+                foreach(var t in obj.GetComponentsInChildren<Transform>(true))ctx.Observe(t.gameObject);
+            return obj.GetComponentsInChildren<T>(includeInactive);
+        }
+        public static Component[] GetComponents(this ComputeContext ctx,GameObject obj,Type type)
+        {
+            ctx.Observe(obj);
+            return obj.GetComponents(type);
+        }
+        public static void ObservePath(this ComputeContext ctx,Transform obj)
+        {
+            for(var t=obj;t;t=t.parent)ctx.Observe(t);
+        }
+        public static T[] GetComponents<T>(this ComputeContext ctx,GameObject obj)
+        {
+            ctx.Observe(obj);
+            return obj.GetComponents<T>();
+        }
+        public static T GetComponent<T>(this ComputeContext ctx,GameObject obj)
+        {
+            ctx.Observe(obj);
+            return obj ? obj.GetComponent<T>() : default;
+        }
     }
-    public sealed class PropCache<TKey,TValue>(string name, Func<ComputeContext,TKey,TValue> compute)
+
+    // A build runs synchronously on its calling thread. Work that the
+    // editor would defer is dispatched by the headless update loop.
+    public static class NDMFSyncContext
     {
-        // Parameter introspection also observes dependencies while computing the
-        // parameter table itself. That nested observation needs no second read.
-        readonly System.Collections.Generic.HashSet<TKey> evaluating=new();
-        public TValue Get(ComputeContext context,TKey key)
+        sealed class QueueContext:System.Threading.SynchronizationContext
         {
-            if(!evaluating.Add(key))return default;
-            try{return compute(context,key);}
-            finally{evaluating.Remove(key);}
+            public override void Post(System.Threading.SendOrPostCallback callback,object state)=>
+                UnityEditor.EditorApplication.delayCall+=()=>callback(state);
         }
-        public override string ToString()=>name;
+        public static readonly System.Threading.SynchronizationContext Context=new QueueContext();
+        public static void RunOnMainThread(System.Threading.SendOrPostCallback callback,object state)=>callback(state);
+    }
+}
+
+namespace UnityEditor
+{
+    public static class SceneView
+    {
+        public static void RepaintAll() {}
+    }
+}
+
+namespace Unity.Profiling
+{
+    public readonly struct ProfilerMarker(string name)
+    {
+        public nadena.dev.ndmf.ProfilerScope Auto()=>new(name);
     }
 }
 namespace nadena.dev.modular_avatar.core.editor
 {
     namespace Simulator
     {
-        internal static class ROSimulator
+        internal class ROSimulator:UnityEditor.EditorWindow
         {
-            internal static ImmutableDictionary<string,float> PropertyOverrides=>null;
-            internal static ImmutableDictionary<string,ModularAvatarMenuItem> MenuItemOverrides=>null;
+            public static void OpenDebugger(GameObject obj)=>throw new NotSupportedException("Editor UI");
+            internal static readonly PublishedValue<ImmutableDictionary<string,float>> PropertyOverrides=new(null,"ROSimulator.PropertyOverrides");
+            internal static readonly PublishedValue<ImmutableDictionary<string,ModularAvatarMenuItem>> MenuItemOverrides=new(null,"ROSimulator.MenuItemOverrides");
         }
     }
     namespace rc

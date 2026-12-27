@@ -42,3 +42,37 @@ internal sealed class BlendShapeSyncPreviewChecks
         finally {test.Teardown();}
     }
 }
+
+// The cached analysis checks only yield to let invalidation callbacks run.
+// Run those coroutines on the same thread as the editor compatibility layer.
+internal sealed class ReactiveChangeChecks
+{
+    [NUnit.Framework.TestCase("Parameter")]
+    [NUnit.Framework.TestCase("Automatic")]
+    [NUnit.Framework.TestCase("Parent")]
+    public void Recompute(string change)
+    {
+        var test=new nadena.dev.modular_avatar.test.ReactiveComponent.ReactiveObjectAnalyzerDefaultTests();
+        test.Setup();
+        try
+        {
+            var routine=change switch
+            {
+                "Parameter"=>test.CachedAnalyze_InvalidatesWhenParameterProviderDefaultChanges(),
+                "Automatic"=>test.CachedAnalyze_InvalidatesWhenAutomaticValueChanges(),
+                "Parent"=>test.CachedAnalyze_InvalidatesWhenMenuMovesBetweenRemappedScopes(),
+                _=>throw new System.ArgumentException(change)
+            };
+            try
+            {
+                while(routine.MoveNext())
+                {
+                    NUnit.Framework.Assert.That(routine.Current,NUnit.Framework.Is.Null);
+                    UnityEditor.EditorApplication.FlushDelayed();
+                }
+            }
+            finally {(routine as System.IDisposable)?.Dispose();}
+        }
+        finally {test.Teardown();}
+    }
+}

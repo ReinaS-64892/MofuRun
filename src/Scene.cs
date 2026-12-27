@@ -24,8 +24,16 @@ namespace UnityEngine
             if (obj is GameObject go)
             {
                 foreach (var child in go.Children.ToArray()) DestroyImmediate(child);
-                foreach (var c in go.Components) c.destroyed = true;
-                go.transform.parent?.gameObject.Children.Remove(go);
+                foreach (var c in go.Components)
+                {
+                    c.destroyed = true;
+                    UnityEditor.EditorUtility.SetDirty(c);
+                }
+                if(go.transform.parent is {} parent)
+                {
+                    parent.gameObject.Children.Remove(go);
+                    UnityEditor.EditorUtility.SetDirty(parent.gameObject);
+                }
                 go.Node.Scene.Remove(go.Node);
             }
             else if (obj is Component component)
@@ -47,7 +55,9 @@ namespace UnityEngine
                 }
                 if (component.Source != null) component.gameObject.Node.Remove(component.Source);
                 component.gameObject.Components.Remove(component);
+                UnityEditor.EditorUtility.SetDirty(component.gameObject);
             }
+            UnityEditor.EditorUtility.SetDirty(obj);
         }
     }
     public partial class Component : Object
@@ -222,6 +232,10 @@ namespace UnityEngine
             Node.SetParent(target?.Node);
             previous?.gameObject.Children.Remove(gameObject);
             target?.gameObject.Children.Add(gameObject);
+            UnityEditor.EditorUtility.SetDirty(this);
+            UnityEditor.EditorUtility.SetDirty(gameObject);
+            if(previous)UnityEditor.EditorUtility.SetDirty(previous.gameObject);
+            if(target)UnityEditor.EditorUtility.SetDirty(target.gameObject);
             // Keep references captured in MA's Resolving phase stable until
             // the synchronous build completes. Editor change notifications
             // occur between builds, not on each individual hierarchy edit.
