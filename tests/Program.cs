@@ -31,6 +31,7 @@ try
         Console.WriteLine("PASS TexTransTool");
         return;
     }
+    AssemblyTests.Verify(Check);
     var stdout=Console.Out;
     var stderr=Console.Error;
     try

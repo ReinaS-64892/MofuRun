@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project>
+  <!-- Preserve paths in IDEs even for a single file or a non-recursive glob. -->
+  <ItemGroup>
+    <Compile Update="$(PackageDir)/**/*.cs">
+      <Link>Upstream/$([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)/$(PackageDir)', '%(Compile.FullPath)'))</Link>
+    </Compile>
+  </ItemGroup>
+</Project>

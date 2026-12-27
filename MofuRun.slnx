@@ -7,6 +7,27 @@
   </Configurations>
   <Project Path="MofuRun.csproj" />
   <Project Path="src/Core/MofuRun.Core.csproj" />
+  <Folder Name="/Repository/">
+    <File Path="AGENTS.md" />
+    <File Path="README.md" />
+    <File Path="LICENSE" />
+    <File Path="Directory.Build.props" />
+    <File Path="BuildProfile.props" />
+    <File Path="fetch.sh" />
+    <File Path="build-ufbx.sh" />
+    <File Path="build-ttce.sh" />
+    <File Path="setup-lavapipe.sh" />
+    <File Path="with-lavapipe.sh" />
+    <File Path="write-local-test.sh" />
+  </Folder>
+  <Folder Name="/NDMF Tools/">
+    <File Path="src/Directory.Build.props" />
+    <File Path="src/Upstream.targets" />
+    <Project Path="src/NDMF/MofuRun.NDMF.csproj" />
+    <Project Path="src/MA/MofuRun.ModularAvatar.csproj" />
+    <Project Path="src/AAO/MofuRun.AvatarOptimizer.csproj" />
+    <Project Path="src/TTT/MofuRun.TexTransTool.csproj" />
+  </Folder>
   <Folder Name="/Adapters/">
     <Project Path="src/Compatibility/MofuRun.Compatibility.csproj" />
     <Project Path="ttce/MofuRun.TTCE.csproj" />

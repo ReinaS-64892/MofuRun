@@ -1,137 +1,33 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="../../BuildProfile.props" />
-  <PropertyGroup>
-    <TargetFramework>net11.0</TargetFramework>
-    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
-    <RootNamespace>MofuRun</RootNamespace>
-    <Nullable>annotations</Nullable>
-    <ND>../../upstream/ndmf/Editor/API</ND>
-    <MA>../../upstream/modular-avatar</MA>
-    <TT>../../upstream/TexTransTool</TT>
-    <DefineConstants>$(DefineConstants);UNITY_2019_3_OR_NEWER;CONTAINS_TTCE_WGPU;CONTAINS_NDMF;NDMF_1_8_0_OR_NEWER;CONTAINS_MA;CONTAINS_AAO;VRC_BASE</DefineConstants>
-    <AA>../../upstream/AvatarOptimizer</AA>
-  </PropertyGroup>
   <ItemGroup>
-    <InternalsVisibleTo Include="Tests" />
-    <InternalsVisibleTo Include="UpstreamTests" />
+    <!-- The command line and importer hosts only compile against the public Core API. -->
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../AAO/MofuRun.AvatarOptimizer.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../TTT/MofuRun.TexTransTool.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../../ttce/MofuRun.TTCE.csproj" PrivateAssets="compile" />
+    <!-- Hosts share the importer contract but use their own public Unilacrum types. -->
+    <ProjectReference Include="$(Uni)/src/Unilacrum.Importers/Unilacrum.Importers.csproj" />
+    <ProjectReference Include="../../unilacrum/MofuRun.Unilacrum.csproj" PrivateAssets="compile" />
+  </ItemGroup>
+  <ItemGroup>
     <None Include="$(Uni)/LICENSE" Condition="Exists('$(Uni)/LICENSE')" Link="licenses/Unilacrum.txt" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(Uni)/AdditionRef-Unilacrum-Unity-VRCSDK-exception.txt" Condition="Exists('$(Uni)/AdditionRef-Unilacrum-Unity-VRCSDK-exception.txt')" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(Uni)/packaging/ThirdPartyNotices.md" Condition="Exists('$(Uni)/packaging/ThirdPartyNotices.md')" Link="licenses/Unilacrum-ThirdPartyNotices.md" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(ND)/../../COPYING.md" Link="licenses/NDMF.md" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(MA)/COPYING.md" Link="licenses/MA.md" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(AA)/LICENSE" Link="licenses/AAO.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(Uni)/AdditionRef-Unilacrum-Unity-VRCSDK-exception.txt" Condition="Exists('$(Uni)/AdditionRef-Unilacrum-Unity-VRCSDK-exception.txt')"
+             Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(Uni)/packaging/ThirdPartyNotices.md" Condition="Exists('$(Uni)/packaging/ThirdPartyNotices.md')"
+             Link="licenses/Unilacrum-ThirdPartyNotices.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../licenses/*" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(NuGetPackageRoot)/assimpnetter/6.0.6/License.txt" Link="licenses/AssimpNetter.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(NuGetPackageRoot)/hashlib4csharp/1.5.0/LICENSE.txt" Link="licenses/HashLib4CSharp.txt" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(NuGetPackageRoot)/newtonsoft.json/13.0.4/LICENSE.md" Link="licenses/Newtonsoft.Json.md" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(NuGetPackageRoot)/system.io.hashing/10.0.0/THIRD-PARTY-NOTICES.TXT" Link="licenses/System.IO.Hashing-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(NuGetPackageRoot)/communitytoolkit.highperformance/8.4.0/License.md" Link="licenses/CommunityToolkit.HighPerformance.md" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(NuGetPackageRoot)/communitytoolkit.highperformance/8.4.0/ThirdPartyNotices.txt" Link="licenses/CommunityToolkit-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/system.io.hashing/10.0.0/THIRD-PARTY-NOTICES.TXT"
+             Link="licenses/System.IO.Hashing-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/communitytoolkit.highperformance/8.4.0/License.md"
+             Link="licenses/CommunityToolkit.HighPerformance.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/communitytoolkit.highperformance/8.4.0/ThirdPartyNotices.txt"
+             Link="licenses/CommunityToolkit-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(NuGetPackageRoot)/astcsharp/3.1.0/NOTICE" Link="licenses/AstcSharp-NOTICE" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
-    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
-    <ProjectReference Include="../../ttce/MofuRun.TTCE.csproj" />
-    <!-- Hosts use the public Unilacrum types and share only the importer contract. -->
-    <ProjectReference Include="$(Uni)/src/Unilacrum.Importers/Unilacrum.Importers.csproj" />
-    <ProjectReference Include="../../unilacrum/MofuRun.Unilacrum.csproj" PrivateAssets="compile" />
-    <Compile Include="../*.cs;../Animation/*.cs;../Prefab/*.cs;../VRC/*.cs" />
-    <Compile Include="../NDMF/*.cs;../MA/*.cs;../AAO/*.cs;../TTT/*.cs" />
-    <None Include="../TTT/MofuReadback.ttcomp" Link="TexTransCore/MofuReadback.ttcomp" CopyToOutputDirectory="PreserveNewest" />
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <Compile Include="$(ND)/../UI/Localization/Localizer.cs;$(ND)/../UI/Localization/NDMFLocales.cs" />
-    <Compile Include="$(AA)/Internal/Localization/Editor/AAOL10N.cs;$(AA)/Internal/Localization/Editor/BuildLog.cs;$(AA)/Internal/Localization/Editor/ErrorWithAutoFix.cs" />
-    <Compile Include="$(MA)/Editor/ErrorReporting/ErrorLog.cs;$(MA)/Editor/Localization/Localization.cs" />
-    <EmbeddedResource Include="$(AA)/Localization/*.po" LogicalName="AAO.%(Filename).po" WithCulture="false" />
-    <EmbeddedResource Include="$(ND)/../UI/Localization/*.po" LogicalName="NDMF.%(Filename).po" WithCulture="false" />
-    <None Include="$(MA)/Editor/Localization/*.json" TargetPath="Localization/MA/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <EmbeddedResource Include="$(MA)/Runtime/**/*.cs.meta" Link="upstream/modular-avatar/Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
-    <EmbeddedResource Include="$(AA)/Runtime/**/*.cs.meta" Link="upstream/AvatarOptimizer/Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
-    <EmbeddedResource Include="../../upstream/ndmf/Runtime/Components/*.cs.meta" Link="upstream/ndmf/Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
-    <Compile Include="../../upstream/ndmf/Runtime/RuntimeUtil.cs;../../upstream/ndmf/Runtime/Components/*.cs;../../upstream/ndmf/Editor/Platform/*.cs;../../upstream/ndmf/Editor/VRChat/VRChatPlatform*.cs;../../upstream/ndmf/Editor/VRChat/VRChatPasses.cs;../../upstream/ndmf/Editor/VRChat/CheckMipStreamingPass.cs" />
-    <Compile Include="$(ND)/../InternalPasses/*.cs;$(ND)/../ExcludeFromDocs.cs;$(ND)/../../Runtime/Attributes/NDMFInternal.cs" />
-    <Compile Include="$(ND)/BuildContext.cs;$(ND)/../VRChatBuildContextExtensions.cs;$(ND)/../AvatarProcessor.cs;$(ND)/../../Runtime/AlreadyProcessedTag.cs" />
-    <Compile Include="$(ND)/Serialization/AssetSaver.cs;$(ND)/../../Runtime/GeneratedAssets.cs;$(ND)/../../Runtime/SubAssetContainer.cs" />
-    <Compile Include="$(ND)/Serialization/IAssetSaver.cs;$(ND)/Serialization/NullAssetSaver.cs;$(ND)/Serialization/SerializationScope.cs" />
-    <Compile Include="$(ND)/../Reporting/BuildEvent.cs;$(ND)/../ErrorReporting/*.cs" />
-    <Compile Include="$(ND)/../PreviewSystem/ComputeContext.cs;$(ND)/../PreviewSystem/EmptyDisposable.cs;$(ND)/../PreviewSystem/ComputeContext/*.cs" />
-    <Compile Include="$(ND)/../ChangeStream/*.cs;$(ND)/../UnityObjectIDHelper.cs;$(ND)/../PreviewSystem/Trace/TraceBuffer.cs;$(ND)/../PreviewSystem/Trace/TraceEvent.cs" />
-    <Compile Include="$(ND)/../PreviewSystem/PreviewContext.cs;$(ND)/../PreviewSystem/Rendering/ShadowBoneManager.cs;$(ND)/../PreviewSystem/Rendering/ShadowBoneTestFixture.cs;$(ND)/../../Runtime/SelfDestructComponent.cs;$(ND)/../../Runtime/ProxyTagComponent.cs" />
-    <Compile Include="$(MA)/Editor/Inspector/NativeFacialTracking/*.cs" />
-    <EmbeddedResource Include="$(MA)/Editor/Inspector/NativeFacialTracking/*.uxml;$(MA)/Editor/Inspector/NativeFacialTracking/*.uss" LogicalName="Packages/nadena.dev.modular-avatar/Editor/Inspector/NativeFacialTracking/%(Filename)%(Extension)" />
-    <Compile Include="$(MA)/Editor/Inspector/Parameters/AvatarParametersEditor.cs" />
-    <EmbeddedResource Include="$(MA)/Editor/Inspector/Parameters/ParametersMainUI.uxml;$(MA)/Editor/Inspector/Parameters/Parameters.uss" LogicalName="Packages/nadena.dev.modular-avatar/Editor/Inspector/Parameters/%(Filename)%(Extension)" WithCulture="false" />
-    <Compile Include="$(MA)/Editor/ReactiveObjects/Simulator/*.cs;$(MA)/Editor/Inspector/ReactiveMove/ReactiveMoveEditor.cs;$(ND)/../UI/Localization/UIElementLocalizer.cs" />
-    <EmbeddedResource Include="$(MA)/Editor/ReactiveObjects/Simulator/*.uxml;$(MA)/Editor/ReactiveObjects/Simulator/*.uss" LogicalName="Packages/nadena.dev.modular-avatar/Editor/ReactiveObjects/Simulator/%(Filename)%(Extension)" WithCulture="false" />
-    <EmbeddedResource Include="$(MA)/Editor/Inspector/ReactiveMove/*.uxml;$(MA)/Editor/Inspector/ReactiveMove/*.uss" LogicalName="Packages/nadena.dev.modular-avatar/Editor/Inspector/ReactiveMove/%(Filename)%(Extension)" WithCulture="false" />
-    <Compile Include="$(MA)/Editor/ScaleAdjuster/ScaleAdjusterPreview.cs;$(MA)/Editor/ReactiveObjects/*Preview.cs;$(MA)/Editor/MiscPreview/RemoveVertexColorPreview.cs" />
-    <Compile Include="$(ND)/../AsyncProfiler.cs;$(ND)/../PreviewSystem/UI/PreviewPrefs.cs" />
-    <Compile Include="$(ND)/../PreviewSystem/NDMFPreview*.cs;$(ND)/../PreviewSystem/PreviewSession.cs;$(ND)/../PreviewSystem/ProxyManager.cs;$(ND)/../PreviewSystem/ReferenceEqualityComparer.cs" />
-    <Compile Include="$(ND)/../PreviewSystem/Sequence*.cs;$(ND)/../PreviewSystem/Task*.cs;$(ND)/../PreviewSystem/Task/NDMFSyncContext.cs;$(ND)/../PreviewSystem/TogglablePreviewNode.cs" />
-    <Compile Include="$(ND)/../PreviewSystem/Rendering/NodeController.cs;$(ND)/../PreviewSystem/Rendering/Proxy*.cs;$(ND)/../PreviewSystem/Rendering/TimeLimits.cs" />
-    <Compile Include="$(ND)/../PreviewSystem/Rendering/TargetSet.cs;$(ND)/../PreviewSystem/Rendering/VisibilityMonitor.cs" />
-    <Compile Include="$(ND)/../PreviewSystem/IRenderFilter.cs;$(MA)/Editor/BlendshapeSyncPreview.cs" />
-    <Compile Include="$(ND)/ObjectReference.cs;$(ND)/ObjectRegistry.cs" />
-    <Compile Include="$(ND)/IExtensionContext.cs;$(ND)/Attributes/*.cs;$(ND)/Model/*.cs;$(ND)/Fluent/**/*.cs;$(ND)/Solver/*.cs" />
-    <Compile Include="$(ND)/../../Runtime/API/*.cs;$(ND)/../../Runtime/Attributes/NDMFExperimental.cs" />
-    <Compile Include="$(MA)/Runtime/**/*.cs" Exclude="$(MA)/Runtime/Internal/**/*.cs;$(MA)/Runtime/Util/NativeIntPtr.cs;$(MA)/Runtime/assembly-info.cs;$(MA)/Runtime/TestComponent.cs" />
-    <Compile Include="$(MA)/Editor/Animation/GameObjectDisableDelayPass.cs" />
-    <Compile Include="$(MA)/Editor/Inspector/Menu/MenuItemGUI.cs;$(MA)/Editor/Inspector/EnumDrawer.cs;$(MA)/Editor/Inspector/ShowMixedValueScope.cs;$(MA)/Editor/Inspector/Menu/ParameterField.cs;$(MA)/Editor/Inspector/Menu/MenuPreviewGUI.cs;$(MA)/Editor/Menu/MenuExtractor.cs" />
-    <Compile Include="$(MA)/Editor/SetupOutfit.cs;$(MA)/Editor/HeuristicBoneMapper.cs;$(MA)/Editor/Inspector/MergeArmatureInspectorTools.cs;$(MA)/Editor/Inspector/MergeBlendTreeEditor.cs" />
-    <Compile Include="$(MA)/Editor/AvatarProcessor.cs;$(MA)/Editor/PhysboneBlockerPass.cs;$(MA)/Editor/RenameCollisionTagsPass.cs;$(MA)/Editor/RemoveVertexColorPass.cs;$(MA)/Editor/MoveToProcessor.cs;$(MA)/Editor/PlatformFilterPass.cs" />
-    <Compile Include="$(MA)/Editor/BuildContext.cs;$(MA)/Editor/BoneProxyProcessor.cs;$(MA)/Editor/MeshSettingsPass.cs;$(MA)/Editor/MergeArmatureHook.cs;$(MA)/Editor/ReplaceObjectPass.cs;$(MA)/Editor/ScaleAdjusterPass.cs;$(MA)/Editor/RebindHumanoidAvatar.cs;$(MA)/Editor/HumanoidAvatarDescriptorRebuilder.cs;$(ND)/../ProfilerScope.cs" />
-    <Compile Include="$(ND)/AnimatorServices/**/*.cs;$(MA)/Editor/ActiveAnimationRetargeter.cs;$(MA)/Editor/PluginDefinition/ModularAvatarContext.cs;$(MA)/Editor/MeshRetargeter.cs" />
-    <Compile Include="$(MA)/Editor/Animation/ReadablePropertyExtension.cs" />
-    <Compile Include="$(ND)/Util/GlobalTransformations.cs;$(ND)/Util/VisitAssets.cs;$(MA)/Editor/PluginDefinition/PluginDefinition.cs;$(MA)/Editor/Animation/FixupAbsolutePlayAudioPass.cs;$(MA)/Editor/Animation/MMDRelayPass.cs" />
-    <Compile Include="$(MA)/Editor/ApplyAnimatorDefaultValuesPass.cs;$(MA)/Editor/BlendshapeSyncAnimationProcessor.cs;$(MA)/Editor/CubicSolver.cs;$(MA)/Editor/CycleCheckPass.cs;$(MA)/Editor/FloorAdjusterPass.cs;$(MA)/Editor/FixupPasses/*.cs" />
-    <Compile Include="$(MA)/Editor/Menu/VirtualMenu.cs;$(MA)/Editor/Menu/SiblingCache.cs;$(MA)/Editor/MenuInstallHook.cs;$(MA)/Editor/MergeAnimatorProcessor.cs;$(MA)/Editor/MergeBlendTreePass.cs;$(MA)/Editor/MeshVertexCopyUtil.cs" />
-    <Compile Include="$(MA)/Editor/OptimizationPasses/*.cs;$(MA)/Editor/ParameterPolicy.cs;$(MA)/Editor/RenameParametersHook.cs;$(MA)/Editor/VRChat/*.cs;$(MA)/Editor/VRChatGlobalColliderPass.cs" />
-    <Compile Include="$(MA)/Editor/VisibleHeadAccessory*Processor.cs;$(MA)/Editor/WorldFixedObjectProcessor.cs;$(MA)/Editor/WorldScaleObjectPass.cs;$(MA)/Editor/ErrorReporting/ComponentValidation.cs" />
-    <Compile Include="$(MA)/Editor/SyncParameterSequence/*.cs" />
-    <Compile Include="$(MA)/Editor/ReactiveObjects/Debugging/*.cs" />
-    <Compile Include="$(MA)/Editor/ReactiveObjects/AnimationGeneration/*.cs;$(MA)/Editor/ReactiveObjects/IR/**/*.cs;$(MA)/Editor/ReactiveObjects/MeshFiltering/*.cs;$(MA)/Editor/ReactiveObjects/MenuItemParameterAllocator.cs;$(MA)/Editor/ReactiveObjects/ParameterAssignerPass.cs" />
-    <Compile Include="$(ND)/../VRChat/ParameterIntrospection/**/*.cs;$(ND)/../EnhancerDatabase.cs;$(MA)/Editor/Inspector/Menu/MenuItemDefaultOverrideWarning.cs;$(MA)/Editor/Inspector/Menu/ParameterIntrospectionCache.cs;$(MA)/Editor/ParamsUsage/MAParametersIntrospection.cs" />
-    <Compile Include="$(ND)/../AssemblyCollector.cs;$(MA)/Editor/AssemblyCollector.cs;$(MA)/Editor/MeshLODHelper.cs;$(MA)/Editor/ReactiveObjects/MenuItemPreviewCondition.cs" />
-    <!-- AAO build sources, including the actual plugin and all of its processors. -->
-    <Compile Include="$(AA)/Internal/PrefabSafeSet/Runtime/PrefabSafeSet.cs;$(AA)/Internal/PrefabSafeSet/Runtime/PrefabSafeMap.cs;$(AA)/Internal/PrefabSafeSet/Runtime/PrefabSafeUniqueCollection.cs" />
-    <Compile Include="$(AA)/Internal/PrefabSafeSet/Editor/UniqueCollection/*.cs;$(AA)/Internal/PrefabSafeSet/Editor/Set/PSSEditorUtil.cs;$(AA)/Internal/PrefabSafeSet/Editor/PSUCUtil.cs" />
-    <Compile Include="$(AA)/Runtime/**/*.cs;$(AA)/Editor/Processors/**/*.cs;$(AA)/Internal/AnimatorOptimizer/*.cs;$(AA)/Internal/MeshInfo2/*.cs" />
-    <Compile Include="$(AA)/Internal/Localization/Runtime/Runtime.cs;$(AA)/Internal/TraceAndOptimizeBase/TraceAndOptimizeProcessor.cs" />
-    <Compile Include="$(AA)/API-Editor/MeshRemovalProvider.cs;$(AA)/API-Editor/UVUsageCompabilityAPI.cs" />
-    <Compile Include="$(AA)/Editor/APIInternal/MeshRemovalProviderImpl.cs;$(AA)/Editor/APIInternal/UVUsageCompabilityAPIImpl.cs" />
-    <Compile Include="$(AA)/Editor/EditModePreview/*.cs" />
-    <Compile Include="$(AA)/API-Editor/ComponentInformation.cs;$(AA)/API-Editor/ShaderInformation.cs;$(AA)/API-Editor/Internal/InternalParts.cs" />
-    <Compile Include="$(AA)/Editor/APIInternal/ShaderInformation.Builtin.cs;$(AA)/Editor/APIInternal/ShaderInformation.Liltoon.cs;$(AA)/Editor/APIInternal/ShaderInformation.VRC*.cs;$(AA)/Editor/APIInternal/VRCFallbackShaderInformations.cs" />
-    <EmbeddedResource Include="$(AA)/ExternalDescriptions/*.asset" Link="upstream/AvatarOptimizer/ExternalDescriptions/%(Filename)%(Extension)" WithCulture="false" />
-    <Compile Include="$(AA)/Editor/AvatarOptimizerSettings.cs;$(AA)/Editor/GlobalOptions.cs;$(AA)/Editor/OptimizationMetricsSettings.cs" />
-    <Compile Include="$(AA)/Editor/AssetDescription.cs;$(AA)/Editor/OptimizerPlugin.cs;$(AA)/Editor/ComponentValidation.cs;$(AA)/Editor/BlendShapeGroup.cs;$(AA)/Editor/ShaderKnowledge.cs" />
-    <Compile Include="$(AA)/Editor/ContextExtensions.cs;$(AA)/Editor/InternalComponents.cs;$(AA)/Editor/EditSkinnedMeshComponentUtil.cs;$(AA)/Editor/MergePhysBoneEditorModificationUtils*.cs;$(AA)/Editor/Inspector/MergePhysBoneEditor.cs" />
-    <Compile Include="$(AA)/Editor/APIInternal/ComponentInfos.cs;$(AA)/Editor/APIInternal/ComponentInfos.Externals.cs;$(AA)/Editor/APIInternal/ComponentInfos.VRCSDK.cs;$(AA)/Editor/APIInternal/ComponentInformationWithGUIDAttribute.cs;$(AA)/Editor/APIInternal/ComponentInfoRegistry.cs" />
-    <Compile Include="$(AA)/Editor/GCComponentInfo/ComponentDependencyRetriever.cs;$(AA)/Internal/Utils/AssemblyCollector.cs" />
-    <Compile Include="$(AA)/Editor/GCComponentInfo/GCComponentInfoContext.cs;$(AA)/Editor/GCComponentInfo/RequireComponentCache.cs" />
-    <Compile Include="$(AA)/Editor/ObjectMapping/*.cs" />
-    <Compile Include="$(AA)/Editor/AnimatorParserV2/*.cs" />
-    <Compile Include="$(AA)/Editor/Utils/VRCSDKUtils.cs;$(AA)/Editor/Utils/Utils.VRCSDKWeightChanges.cs;$(AA)/Editor/Utils/AnimatorLayerMap.cs" />
-    <Compile Include="$(AA)/Editor/Utils/Assets.cs;$(AA)/Editor/Utils/ComponentOrGameObject.cs;$(AA)/Editor/Utils/AnimationLocation.cs" />
-    <Compile Include="$(AA)/Internal/Utils/ACUtils*.cs;$(AA)/Internal/Utils/AnimatorWeightChange.cs;$(AA)/Internal/Utils/DeepCloneHelper.cs;$(AA)/Internal/Utils/DestroyTracker.cs" />
-    <Compile Include="$(AA)/Internal/Utils/Tracing.cs;$(AA)/Internal/Utils/CachedGuidLoader.cs;$(AA)/Internal/Utils/RoundError.cs;$(AA)/Internal/Utils/ReferenceCount.cs;$(AA)/Internal/Utils/Matrix*.cs" />
-    <Compile Include="$(AA)/Internal/Utils/UnityObjectIDHelper.cs;$(AA)/Internal/Utils/UnionFind.cs;$(AA)/Internal/Utils/EqualsHashSet.cs" />
-    <Compile Include="$(AA)/Internal/Utils/Utils*.cs" Exclude="$(AA)/Internal/Utils/Utils.Gui.cs" />
-  </ItemGroup>
-  <ItemGroup>
-    <None Include="$(TT)/LICENSE.md" Link="licenses/TexTransTool.md" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(TT)/Third-Party-Notices.md" Link="licenses/TexTransTool-Third-Party-Notices.md" CopyToOutputDirectory="PreserveNewest" />
-    <EmbeddedResource Include="$(TT)/Runtime/**/*.cs.meta" Link="upstream/TexTransTool/Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
-    <EmbeddedResource Include="$(TT)/Editor/Localize/*.po" LogicalName="TTT.%(Filename).po" WithCulture="false" />
-    <Compile Include="$(TT)/Runtime/**/*.cs" Exclude="$(TT)/Runtime/Utils/TextureUtility.cs;$(TT)/Runtime/Utils/DecalGizmoUtility.cs;$(TT)/Runtime/TTCE4Unity/TTCEUnityWithTTT4Unity.cs;$(TT)/Runtime/InternalsVisible.cs" />
-    <Compile Include="$(TT)/TTCE-Unity/TexTransCoreRuntime.cs" />
-    <Compile Include="$(TT)/ParserUtility/*.cs;$(TT)/MultiLayerImageData/**/*.cs" />
-    <Compile Include="$(TT)/TTT-PSDImporter/PSDParser/**/*.cs;$(TT)/TTT-PSDImporter/Runtime/*.cs" />
-    <Compile Include="$(TT)/TTT-PSDImporter/Editor/TexTransToolPSDImporter.cs;$(TT)/Editor/MultiLayerImageImporter/MultiLayerImageImporter.cs" />
-    <Compile Include="$(TT)/Editor/MultiLayerImageImporter/SpecialLayerDataImporter.cs/*.cs" />
-    <None Include="$(TT)/TTT-PSDImporter/Runtime/*.ttcomp" Link="TexTransCore/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Compile Include="$(TT)/Editor/Utils/TexTransBehaivorUtility.cs;$(TT)/Editor/Build/AvatarBuildUtils.cs;$(TT)/Editor/Config/*.cs;$(TT)/Editor/Domain/*.cs" Exclude="$(TT)/Editor/Domain/TTCEWgpuDeviceWithTTT4UnityHolder.cs" />
-    <Compile Include="$(TT)/Editor/EditorProcessor/*.cs;$(TT)/Editor/ErrorReporting/TTTLog.cs;$(TT)/Editor/Localize/Localize.cs;$(TT)/Editor/PublicAPI/*.cs" />
-    <Compile Include="$(TT)/Editor/NDMF/NDMFDomain.cs;$(TT)/Editor/NDMF/NDMFPlugin.cs;$(TT)/Editor/NDMF/TTTPass.cs;$(TT)/Editor/NDMF/NegotiateAAOPass.cs;$(TT)/Editor/NDMF/AdditionalMaterialsProvider/*.cs" />
   </ItemGroup>
 </Project>

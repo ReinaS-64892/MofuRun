@@ -6,6 +6,13 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../MofuRun.csproj" />
+    <ProjectReference Include="../src/Core/MofuRun.Core.csproj" />
+    <ProjectReference Include="../src/Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../src/NDMF/MofuRun.NDMF.csproj" />
+    <ProjectReference Include="../src/MA/MofuRun.ModularAvatar.csproj" />
+    <ProjectReference Include="../src/AAO/MofuRun.AvatarOptimizer.csproj" />
+    <ProjectReference Include="../src/TTT/MofuRun.TexTransTool.csproj" />
+    <ProjectReference Include="../ttce/MofuRun.TTCE.csproj" />
     <ProjectReference Include="../unilacrum/MofuRun.Unilacrum.csproj" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,86 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/ndmf</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(PackageDir)/COPYING.md" Link="licenses/NDMF.md" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Editor/UI/Localization/*.po" LogicalName="NDMF.%(Filename).po" WithCulture="false" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/Components/*.cs.meta" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(PackageDir)/Editor/UI/Localization/Localizer.cs" />
+    <Compile Include="$(PackageDir)/Editor/UI/Localization/NDMFLocales.cs" />
+    <Compile Include="$(PackageDir)/Runtime/RuntimeUtil.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Platform/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/VRChat/VRChatPlatform*.cs" />
+    <Compile Include="$(PackageDir)/Editor/VRChat/VRChatPasses.cs" />
+    <Compile Include="$(PackageDir)/Editor/VRChat/CheckMipStreamingPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/InternalPasses/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/ExcludeFromDocs.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Attributes/NDMFInternal.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/BuildContext.cs" />
+    <Compile Include="$(PackageDir)/Editor/VRChatBuildContextExtensions.cs" />
+    <Compile Include="$(PackageDir)/Editor/AvatarProcessor.cs" />
+    <Compile Include="$(PackageDir)/Runtime/AlreadyProcessedTag.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/Serialization/AssetSaver.cs" />
+    <Compile Include="$(PackageDir)/Runtime/GeneratedAssets.cs" />
+    <Compile Include="$(PackageDir)/Runtime/SubAssetContainer.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/Serialization/IAssetSaver.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/Serialization/NullAssetSaver.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/Serialization/SerializationScope.cs" />
+    <Compile Include="$(PackageDir)/Editor/Reporting/BuildEvent.cs" />
+    <Compile Include="$(PackageDir)/Editor/ErrorReporting/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/ComputeContext.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/EmptyDisposable.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/ComputeContext/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/ChangeStream/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/UnityObjectIDHelper.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/Trace/TraceBuffer.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/Trace/TraceEvent.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/PreviewContext.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/Rendering/ShadowBoneManager.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/Rendering/ShadowBoneTestFixture.cs" />
+    <Compile Include="$(PackageDir)/Runtime/SelfDestructComponent.cs" />
+    <Compile Include="$(PackageDir)/Runtime/ProxyTagComponent.cs" />
+    <Compile Include="$(PackageDir)/Editor/UI/Localization/UIElementLocalizer.cs" />
+    <Compile Include="$(PackageDir)/Editor/AsyncProfiler.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/UI/PreviewPrefs.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/NDMFPreview*.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/PreviewSession.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/ProxyManager.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/ReferenceEqualityComparer.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/Sequence*.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/Task*.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/Task/NDMFSyncContext.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/TogglablePreviewNode.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/Rendering/NodeController.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/Rendering/Proxy*.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/Rendering/TimeLimits.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/Rendering/TargetSet.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/Rendering/VisibilityMonitor.cs" />
+    <Compile Include="$(PackageDir)/Editor/PreviewSystem/IRenderFilter.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/ObjectReference.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/ObjectRegistry.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/IExtensionContext.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/Attributes/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/Model/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/Fluent/**/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/Solver/*.cs" />
+    <Compile Include="$(PackageDir)/Runtime/API/*.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Attributes/NDMFExperimental.cs" />
+    <Compile Include="$(PackageDir)/Editor/ProfilerScope.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/AnimatorServices/**/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/Util/GlobalTransformations.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/Util/VisitAssets.cs" />
+    <Compile Include="$(PackageDir)/Editor/VRChat/ParameterIntrospection/**/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/EnhancerDatabase.cs" />
+    <Compile Include="$(PackageDir)/Editor/AssemblyCollector.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

@@ -6,7 +6,8 @@
   <!-- The AAO tests use a namespace called Test.PrefabSafeSet. Keep the
        runtime component in its own assembly for C# name resolution. -->
   <ItemGroup>
-    <ProjectReference Include="../../src/Core/MofuRun.Core.csproj" />
+    <ProjectReference Include="../../src/Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../../src/AAO/MofuRun.AvatarOptimizer.csproj" />
     <Compile Include="../../upstream/AvatarOptimizer/Test~/Runtime/PrefabSafeSetComponent.cs" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project>
+  <Import Project="../Directory.Build.props" />
+  <Import Project="../BuildProfile.props" />
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+    <Nullable>annotations</Nullable>
+    <DefineConstants>$(DefineConstants);UNITY_2019_3_OR_NEWER;CONTAINS_TTCE_WGPU;CONTAINS_NDMF;NDMF_1_8_0_OR_NEWER;CONTAINS_MA;CONTAINS_AAO;VRC_BASE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tests" />
+    <InternalsVisibleTo Include="UpstreamTests" />
+  </ItemGroup>
+</Project>

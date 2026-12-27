@@ -21,13 +21,14 @@ namespace MofuRun;
 // Only the compiled build tools participate in editor and resource discovery.
 internal sealed class BuildPackages : EditorPackages
 {
-    internal override IReadOnlyList<Assembly> Assemblies { get; } =
-        new[] {
-            typeof(nadena.dev.ndmf.BuildContext).Assembly,
-            typeof(ModularAvatarMenuItem).Assembly,
-            typeof(TraceAndOptimize).Assembly,
-            typeof(net.rs64.TexTransTool.ITexTransToolTag).Assembly
-        }.Distinct().ToArray();
+    internal static readonly IReadOnlyList<Assembly> Tools =
+    [
+        typeof(nadena.dev.ndmf.BuildContext).Assembly,
+        typeof(ModularAvatarMenuItem).Assembly,
+        typeof(TraceAndOptimize).Assembly,
+        typeof(net.rs64.TexTransTool.ITexTransToolTag).Assembly
+    ];
+    internal override IReadOnlyList<Assembly> Assemblies => Tools;
 
     internal override string PackagePath(string guid) => guid == "488c994003974b3ab2796371cf627bca"
         ? Path.Combine(AppContext.BaseDirectory, "Localization", "MA") : null;

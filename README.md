@@ -17,9 +17,25 @@ dotnet run -c Release --no-build -- avatar.ulac built.ulac
 
 FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。このスクリプトは C コンパイラと curl を使い、Unilacrum が指定する ufbx と MikkTSpace のソースをハッシュで検証して `obj/ufbx` にビルドします。
 
-### ソリューションと Core の呼び出し
+### ソリューションとアセンブリ
 
 [MofuRun.slnx](MofuRun.slnx) には CLI、ライブラリ、検証用プロジェクトが含まれます。CLI とその依存先だけをビルドするには `dotnet build MofuRun.csproj -c Release` を使います。既定の実行ファイルは `bin/Release/net11.0/MofuRun` です。
+
+| アセンブリ | 担当範囲 |
+| --- | --- |
+| [MofuRun](MofuRun.csproj) | CLI の引数、ヘルプ、出力、終了コード。Core を呼び出す |
+| [MofuRun.Core](src/Core/MofuRun.Core.csproj) | ScenePackage との変換、ビルドの実行、診断、公開 API、Unilacrum 用の PSD インポーター |
+| [MofuRun.Compatibility](src/Compatibility/MofuRun.Compatibility.csproj) | UnityEngine、UnityEditor、VRCSDK の互換 API とシーンごとの一時状態 |
+| [MofuRun.NDMF](src/NDMF/MofuRun.NDMF.csproj) | NDMF のビルド処理、プラットフォーム、Animator Services |
+| [MofuRun.ModularAvatar](src/MA/MofuRun.ModularAvatar.csproj) | MA のコンポーネントとビルドパス |
+| [MofuRun.AvatarOptimizer](src/AAO/MofuRun.AvatarOptimizer.csproj) | AAO のコンポーネント、Trace and Optimize などのビルドパス |
+| [MofuRun.TexTransTool](src/TTT/MofuRun.TexTransTool.csproj) | TTT、TTT-PSDImporter、MA・AAO 連携、Wgpu への接続 |
+| [MofuRun.TTCE](ttce/MofuRun.TTCE.csproj) | TexTransCore と TTCE-Wgpu |
+| [MofuRun.Unilacrum](unilacrum/MofuRun.Unilacrum.csproj) | Unilacrum のソースを取り込む内部用の入出力アセンブリ |
+
+各ツールのプロジェクトに、取り込む上流ソースとリソースを列挙しています。MA と AAO はそれぞれ NDMF と互換 API を参照し、TTT は両ツールの連携 API も使います。互換 API が上流の処理を必要とする場合は、Core の [BuildPackages](src/Core/BuildPackages.cs) が処理を渡します。Core が実行対象とする NDMF プラグインは同梱したアセンブリのものに限ります。
+
+### Core を使う
 
 .NET からは [MofuRun.Core](src/Core/MofuRun.Core.csproj) を参照し、次のようにビルドできます。CLI と同じく出力には新しいパスを指定します。エディターの状態をプロセス内で共有するため、ビルドは順番に実行してください。
 
@@ -150,7 +166,7 @@ Mesh、Avatar、Texture2D、Material は YAML に加え、型情報を含むリ�
 
 画像は PNG、JPEG、TGA、BMP と、[StbImageSharp](https://github.com/StbSharp/StbImageSharp) が読み取れる PSD の合成画像に対応します。TTT のレイヤーは [PSD インポーター](#ttt-の-psd-インポーター) で扱います。`.meta` にあるミップマップやフィルター、ストリーミングなどの設定を SceneTexture と `AvatarTexture.*` に格納します。画像はビルド中に RGBA32 として読み取ります。 ミップを生成するときは画素の重なり面積で重み付けし、[sRGB の色成分](https://www.w3.org/TR/css-color-4/#predefined-sRGB) を線形に変換してから平均します。
 
-Texture2D の `.asset` は画像の向き、ミップマップ、サンプラー設定を保持します。非圧縮の [TextureFormat](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/TextureFormat.html) のうち対応する形式は [TexturePixels.cs](src/Animation/TexturePixels.cs) を参照してください。DXT1・3・5、BC4〜7、ASTC の LDR、ETC、ETC2、EAC、ATC、PVRTC は [AssetRipper.TextureDecoder](https://github.com/AssetRipper/AssetRipper.TextureDecoder/tree/2.6.3) で展開します。独立したブロックで圧縮されている画像はビルド中に元データも保持し、Trace and Optimize のアトラス化と Max Texture Size のミップ抽出で AAO がブロック単位のコピーを使えます。PVRTC は隣接ブロックにも依存するため展開して処理します。MA や AAO が作成したテクスチャの圧縮データを別の処理が要求すると、[BCnEncoder.Net](https://github.com/Nominom/BCnEncoder.NET) または [AstcSharp](https://github.com/Erik-White/AstcSharp/tree/v3.1.0) で各ミップを個別にエンコードします。出力は RGBA32 で、高精度画像の各成分は 0〜1 に制限し、8 ビットに変換します。ASTC HDR の 6 形式は AstcSharp で展開します。Crunch は未対応です。
+Texture2D の `.asset` は画像の向き、ミップマップ、サンプラー設定を保持します。非圧縮の [TextureFormat](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/TextureFormat.html) のうち対応する形式は [TexturePixels.cs](src/Compatibility/TexturePixels.cs) を参照してください。DXT1・3・5、BC4〜7、ASTC の LDR、ETC、ETC2、EAC、ATC、PVRTC は [AssetRipper.TextureDecoder](https://github.com/AssetRipper/AssetRipper.TextureDecoder/tree/2.6.3) で展開します。独立したブロックで圧縮されている画像はビルド中に元データも保持し、Trace and Optimize のアトラス化と Max Texture Size のミップ抽出で AAO がブロック単位のコピーを使えます。PVRTC は隣接ブロックにも依存するため展開して処理します。MA や AAO が作成したテクスチャの圧縮データを別の処理が要求すると、[BCnEncoder.Net](https://github.com/Nominom/BCnEncoder.NET) または [AstcSharp](https://github.com/Erik-White/AstcSharp/tree/v3.1.0) で各ミップを個別にエンコードします。出力は RGBA32 で、高精度画像の各成分は 0〜1 に制限し、8 ビットに変換します。ASTC HDR の 6 形式は AstcSharp で展開します。Crunch は未対応です。
 
 画像の [TextureImporter 設定](https://docs.unity3d.com/2022.3/Documentation/Manual/texture-type-default.html) から、2 のべき乗への変換、最大サイズ、アルファの生成、法線マップの緑チャンネル反転、[チャンネルの入れ替え](https://docs.unity3d.com/ja/2022.3/ScriptReference/TextureImporterSwizzle.html) を読み取ります。`--build-target` に対応する `Standalone`、`Android`、`iPhone` のサイズ上書きが有効な場合はその値を使います。拡大縮小は面積平均による近似で、端末用の圧縮データは生成しません。
 
@@ -244,7 +260,7 @@ MofuRun --help
 - `--assets` で Animator から参照されたテキスト形式の Avatar（クラス ID 90 の `.asset`）を読み込めます。ヒューマノイドのボーン、基準姿勢、パス表を保存し、シーンの階層が省略されたアバターでも既存の `Animator.avatar` を利用します。
 - `--project-components` では、専用のルートモーションボーンがない Generic リグについて、既存の `Animator.avatar` がなければビルド後の階層から実験的に生成します。MofuRun が生成した骨格表は再ビルドの際に更新し、外部から与えられた Generic リグのスナップショットは維持します。検証範囲は Unilacrum の書き出しまでです。
 - PhysBone の統合で、スナップショットとファイル ID 形式のコライダーが混在する場合は、参照が必要な PhysBone とコライダーを Unilacrum のスナップショットに揃えます。この変換ではプレイヤーのスキーマにあるフィールドを保存します。
-- `--list-components` はビルド用スクリプトの GUID と完全修飾型名をタブ区切りで表示します。登録は [ScriptCatalog.cs](src/ScriptCatalog.cs) で確認できます。
+- `--list-components` はビルド用スクリプトの GUID と完全修飾型名をタブ区切りで表示します。登録は [ScriptCatalog.cs](src/Core/ScriptCatalog.cs) で確認できます。
 - 終了コードは成功時に 0、処理失敗時に 1、引数不正時に 2 です。`MOFURUN_DEBUG=1` を設定するとパス名と例外の詳細を標準エラーに出力します。
 
 ビルド診断は重大度、パス名、メッセージのキーと、参照がある場合は対象のオブジェクトパスを表示します。言語は実行環境の設定に従います。例えば `MOFURUN_LANGUAGE=ja-JP` で日本語、`MOFURUN_LANGUAGE=en-US` で英語を選べます。翻訳がない場合は上流のフォールバック規則に従います。
@@ -304,7 +320,8 @@ dotnet run -c Release --project tests -- --bundle-corpus
 dotnet run -c Release --project verification -- --noheader
 ```
 
-- `tests` は CLI、シーンの再読込、ビルド結果、参照の整合性、複数のシーンの Unilacrum バンドル書き出しを検査します。意図的なエラーのテストも含み、成功時の最終行は `PASS` です。
+- `integration` は Unilacrum の公開アセンブリを参照するホストで、Core からのビルドと PSD インポーターの接続を検査します。
+- `tests` は [アセンブリ間の参照](tests/AssemblyTests.cs)、CLI、シーンの再読込、ビルド結果、参照の整合性、複数のシーンの Unilacrum バンドル書き出しを検査します。意図的なエラーのテストも含み、成功時の最終行は `PASS` です。
 - `--corpus` は上流のテスト・サンプル 122 プレハブを通常設定と Trace and Optimize 追加の両方で処理します。成功した出力は外部アセットディレクトリを指定せずに再ビルドします。エラーを期待するケースは [FixtureMatrix.cs](tests/FixtureMatrix.cs) に理由を列挙しています。
 - `--bundle-corpus` は同じ 122 件に `--project-components` を適用し、再ビルド後に Unilacrum のバンドルライターを実行します。通常設定で 113 件、Trace and Optimize 追加時で 114 件が再ビルドに成功し、そのうち 106 件と 107 件がバンドル作成まで通ります。残る各 7 件はルート名、外部マテリアル、画像の欠落、Play Audio のいずれかで書き出しが失敗することを確認します。
 - MA の重み付きカーブの組み合わせを追加で検査するには `dotnet run -c Release --project verification -p:CurveStress=true -- --test=nadena.dev.modular_avatar.test.Tests.BlendShapeSyncRemapCurveTest` を使います。

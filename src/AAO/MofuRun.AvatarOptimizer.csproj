@@ -1,0 +1,90 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/AvatarOptimizer</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(PackageDir)/LICENSE" Link="licenses/AAO.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Localization/*.po" LogicalName="AAO.%(Filename).po" WithCulture="false" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/**/*.cs.meta" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="$(PackageDir)/ExternalDescriptions/*.asset" Link="ExternalDescriptions/%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(PackageDir)/Internal/Localization/Editor/AAOL10N.cs" />
+    <Compile Include="$(PackageDir)/Internal/Localization/Editor/BuildLog.cs" />
+    <Compile Include="$(PackageDir)/Internal/Localization/Editor/ErrorWithAutoFix.cs" />
+    <Compile Include="$(PackageDir)/Internal/PrefabSafeSet/Runtime/PrefabSafeSet.cs" />
+    <Compile Include="$(PackageDir)/Internal/PrefabSafeSet/Runtime/PrefabSafeMap.cs" />
+    <Compile Include="$(PackageDir)/Internal/PrefabSafeSet/Runtime/PrefabSafeUniqueCollection.cs" />
+    <Compile Include="$(PackageDir)/Internal/PrefabSafeSet/Editor/UniqueCollection/*.cs" />
+    <Compile Include="$(PackageDir)/Internal/PrefabSafeSet/Editor/Set/PSSEditorUtil.cs" />
+    <Compile Include="$(PackageDir)/Internal/PrefabSafeSet/Editor/PSUCUtil.cs" />
+    <Compile Include="$(PackageDir)/Runtime/**/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Processors/**/*.cs" />
+    <Compile Include="$(PackageDir)/Internal/AnimatorOptimizer/*.cs" />
+    <Compile Include="$(PackageDir)/Internal/MeshInfo2/*.cs" />
+    <Compile Include="$(PackageDir)/Internal/Localization/Runtime/Runtime.cs" />
+    <Compile Include="$(PackageDir)/Internal/TraceAndOptimizeBase/TraceAndOptimizeProcessor.cs" />
+    <Compile Include="$(PackageDir)/API-Editor/MeshRemovalProvider.cs" />
+    <Compile Include="$(PackageDir)/API-Editor/UVUsageCompabilityAPI.cs" />
+    <Compile Include="$(PackageDir)/Editor/APIInternal/MeshRemovalProviderImpl.cs" />
+    <Compile Include="$(PackageDir)/Editor/APIInternal/UVUsageCompabilityAPIImpl.cs" />
+    <Compile Include="$(PackageDir)/Editor/EditModePreview/*.cs" />
+    <Compile Include="$(PackageDir)/API-Editor/ComponentInformation.cs" />
+    <Compile Include="$(PackageDir)/API-Editor/ShaderInformation.cs" />
+    <Compile Include="$(PackageDir)/API-Editor/Internal/InternalParts.cs" />
+    <Compile Include="$(PackageDir)/Editor/APIInternal/ShaderInformation.Builtin.cs" />
+    <Compile Include="$(PackageDir)/Editor/APIInternal/ShaderInformation.Liltoon.cs" />
+    <Compile Include="$(PackageDir)/Editor/APIInternal/ShaderInformation.VRC*.cs" />
+    <Compile Include="$(PackageDir)/Editor/APIInternal/VRCFallbackShaderInformations.cs" />
+    <Compile Include="$(PackageDir)/Editor/AvatarOptimizerSettings.cs" />
+    <Compile Include="$(PackageDir)/Editor/GlobalOptions.cs" />
+    <Compile Include="$(PackageDir)/Editor/OptimizationMetricsSettings.cs" />
+    <Compile Include="$(PackageDir)/Editor/AssetDescription.cs" />
+    <Compile Include="$(PackageDir)/Editor/OptimizerPlugin.cs" />
+    <Compile Include="$(PackageDir)/Editor/ComponentValidation.cs" />
+    <Compile Include="$(PackageDir)/Editor/BlendShapeGroup.cs" />
+    <Compile Include="$(PackageDir)/Editor/ShaderKnowledge.cs" />
+    <Compile Include="$(PackageDir)/Editor/ContextExtensions.cs" />
+    <Compile Include="$(PackageDir)/Editor/InternalComponents.cs" />
+    <Compile Include="$(PackageDir)/Editor/EditSkinnedMeshComponentUtil.cs" />
+    <Compile Include="$(PackageDir)/Editor/MergePhysBoneEditorModificationUtils*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Inspector/MergePhysBoneEditor.cs" />
+    <Compile Include="$(PackageDir)/Editor/APIInternal/ComponentInfos.cs" />
+    <Compile Include="$(PackageDir)/Editor/APIInternal/ComponentInfos.Externals.cs" />
+    <Compile Include="$(PackageDir)/Editor/APIInternal/ComponentInfos.VRCSDK.cs" />
+    <Compile Include="$(PackageDir)/Editor/APIInternal/ComponentInformationWithGUIDAttribute.cs" />
+    <Compile Include="$(PackageDir)/Editor/APIInternal/ComponentInfoRegistry.cs" />
+    <Compile Include="$(PackageDir)/Editor/GCComponentInfo/ComponentDependencyRetriever.cs" />
+    <Compile Include="$(PackageDir)/Internal/Utils/AssemblyCollector.cs" />
+    <Compile Include="$(PackageDir)/Editor/GCComponentInfo/GCComponentInfoContext.cs" />
+    <Compile Include="$(PackageDir)/Editor/GCComponentInfo/RequireComponentCache.cs" />
+    <Compile Include="$(PackageDir)/Editor/ObjectMapping/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/AnimatorParserV2/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/VRCSDKUtils.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/Utils.VRCSDKWeightChanges.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/AnimatorLayerMap.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/Assets.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/ComponentOrGameObject.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/AnimationLocation.cs" />
+    <Compile Include="$(PackageDir)/Internal/Utils/ACUtils*.cs" />
+    <Compile Include="$(PackageDir)/Internal/Utils/AnimatorWeightChange.cs" />
+    <Compile Include="$(PackageDir)/Internal/Utils/DeepCloneHelper.cs" />
+    <Compile Include="$(PackageDir)/Internal/Utils/DestroyTracker.cs" />
+    <Compile Include="$(PackageDir)/Internal/Utils/Tracing.cs" />
+    <Compile Include="$(PackageDir)/Internal/Utils/CachedGuidLoader.cs" />
+    <Compile Include="$(PackageDir)/Internal/Utils/RoundError.cs" />
+    <Compile Include="$(PackageDir)/Internal/Utils/ReferenceCount.cs" />
+    <Compile Include="$(PackageDir)/Internal/Utils/Matrix*.cs" />
+    <Compile Include="$(PackageDir)/Internal/Utils/UnityObjectIDHelper.cs" />
+    <Compile Include="$(PackageDir)/Internal/Utils/UnionFind.cs" />
+    <Compile Include="$(PackageDir)/Internal/Utils/EqualsHashSet.cs" />
+    <Compile Include="$(PackageDir)/Internal/Utils/Utils*.cs" Exclude="$(PackageDir)/Internal/Utils/Utils.Gui.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

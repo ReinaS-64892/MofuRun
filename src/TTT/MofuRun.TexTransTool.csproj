@@ -1,0 +1,48 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/TexTransTool</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" />
+    <ProjectReference Include="../AAO/MofuRun.AvatarOptimizer.csproj" />
+    <ProjectReference Include="../../ttce/MofuRun.TTCE.csproj" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="MofuReadback.ttcomp" Link="TexTransCore/MofuReadback.ttcomp" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PackageDir)/LICENSE.md" Link="licenses/TexTransTool.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PackageDir)/Third-Party-Notices.md" Link="licenses/TexTransTool-Third-Party-Notices.md" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/**/*.cs.meta" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="$(PackageDir)/Editor/Localize/*.po" LogicalName="TTT.%(Filename).po" WithCulture="false" />
+    <None Include="$(PackageDir)/TTT-PSDImporter/Runtime/*.ttcomp" Link="TexTransCore/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(PackageDir)/Runtime/**/*.cs"
+             Exclude="$(PackageDir)/Runtime/Utils/TextureUtility.cs;$(PackageDir)/Runtime/Utils/DecalGizmoUtility.cs;$(PackageDir)/Runtime/TTCE4Unity/TTCEUnityWithTTT4Unity.cs;$(PackageDir)/Runtime/InternalsVisible.cs" />
+    <Compile Include="$(PackageDir)/TTCE-Unity/TexTransCoreRuntime.cs" />
+    <Compile Include="$(PackageDir)/ParserUtility/*.cs" />
+    <Compile Include="$(PackageDir)/MultiLayerImageData/**/*.cs" />
+    <Compile Include="$(PackageDir)/TTT-PSDImporter/PSDParser/**/*.cs" />
+    <Compile Include="$(PackageDir)/TTT-PSDImporter/Runtime/*.cs" />
+    <Compile Include="$(PackageDir)/TTT-PSDImporter/Editor/TexTransToolPSDImporter.cs" />
+    <Compile Include="$(PackageDir)/Editor/MultiLayerImageImporter/MultiLayerImageImporter.cs" />
+    <Compile Include="$(PackageDir)/Editor/MultiLayerImageImporter/SpecialLayerDataImporter.cs/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/TexTransBehaivorUtility.cs" />
+    <Compile Include="$(PackageDir)/Editor/Build/AvatarBuildUtils.cs" />
+    <Compile Include="$(PackageDir)/Editor/Config/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Domain/*.cs" Exclude="$(PackageDir)/Editor/Domain/TTCEWgpuDeviceWithTTT4UnityHolder.cs" />
+    <Compile Include="$(PackageDir)/Editor/EditorProcessor/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/ErrorReporting/TTTLog.cs" />
+    <Compile Include="$(PackageDir)/Editor/Localize/Localize.cs" />
+    <Compile Include="$(PackageDir)/Editor/PublicAPI/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/NDMFDomain.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/NDMFPlugin.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/TTTPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/NegotiateAAOPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/AdditionalMaterialsProvider/*.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

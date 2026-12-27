@@ -19,6 +19,13 @@ MofuRun の目的は **NDMF と OSS の NDMF ツールによるアバタービ�
 - ScriptedImporter が生成した階層とサブアセットの ID は Unilacrum の `PrefabImportContext` に任せる。MofuRun で採番規則を複製せず、上流の識別子、名前、型、順序を渡す。インポーターの変更時は `dotnet run -c Release --project integration` で実際の Unilacrum ホストとの接続も検証する。
 - MofuRun のライセンスは **AGPL-3.0-or-later**。第三者のライセンス、著作権表示、入力に付随するライセンス表記を維持する。
 
+## アセンブリの境界
+
+- [MofuRun.slnx](MofuRun.slnx) の CLI は Core の公開 API を使う。ScenePackage との変換やビルド全体の制御は `src/Core/` に置く。
+- `src/Compatibility/` は UnityEngine、UnityEditor、VRCSDK の互換 API を担当する。各ツールや Core へのプロジェクト参照を作らず、シーン固有の状態は `EditorContext`、上流に委ねる処理は `EditorPackages` を介して受け取る。
+- 上流ソースとリソースの選択は `src/NDMF/`、`src/MA/`、`src/AAO/`、`src/TTT/` の各プロジェクトで管理する。ツールを追加するときは Core の `BuildPackages` と `ScriptCatalog`、[依存関係のテスト](tests/AssemblyTests.cs) も確認する。
+- アセンブリや参照を変更したら `dotnet build MofuRun.slnx -c Release` で検証プロジェクトを含めてビルドする。共有するコンパイル条件は [BuildProfile.props](BuildProfile.props) と [src/Directory.Build.props](src/Directory.Build.props) にある。
+
 ## 検証
 
 - [README のビルド手順](README.md#ビルドと実行) に従い、変更に応じて [検証手順](README.md#検証) を選ぶ。文書だけの変更では記述と差分を確認する。

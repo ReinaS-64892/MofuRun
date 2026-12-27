@@ -56,22 +56,17 @@ internal static class ScriptCatalog
 
     private static Dictionary<string,(string,Type)> ReadMetadata()
     {
-        var assembly = typeof(ScriptCatalog).Assembly;
         var scripts = new Dictionary<string,(string,Type)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var assembly in BuildPackages.Tools)
         foreach (string name in assembly.GetManifestResourceNames().Where(n => n.EndsWith(".cs.meta", StringComparison.Ordinal)))
         {
             using var reader = new StreamReader(assembly.GetManifestResourceStream(name));
             string file = name.Split('.')[^3];
-            var type = Supported.SingleOrDefault(t =>
-            {
-                string prefix=t.Namespace.StartsWith("net.rs64.TexTransTool")?"TexTransTool.Runtime.":
-                    t.Namespace.StartsWith("Anatawa12")?"AvatarOptimizer.Runtime.":
-                    t.Namespace.StartsWith("nadena.dev.ndmf")?"ndmf.Runtime.":"modular_avatar.Runtime.";
-                return name.Contains(prefix) && (t.Name==file || t.Name=="ModularAvatar"+file ||
-                    file=="SelectiveColorAdjustmentLayer" && t==typeof(net.rs64.TexTransTool.MultiLayerImage.SelectiveColoringAdjustmentLayer) ||
-                    file=="PortableVisemes" && t==typeof(PortableBlendshapeVisemes) ||
-                    file=="PortableDynamicCollider" && t==typeof(PortableDynamicBoneCollider));
-            });
+            var type = Supported.SingleOrDefault(t => t.Assembly == assembly &&
+                (t.Name==file || t.Name=="ModularAvatar"+file ||
+                 file=="SelectiveColorAdjustmentLayer" && t==typeof(net.rs64.TexTransTool.MultiLayerImage.SelectiveColoringAdjustmentLayer) ||
+                 file=="PortableVisemes" && t==typeof(PortableBlendshapeVisemes) ||
+                 file=="PortableDynamicCollider" && t==typeof(PortableDynamicBoneCollider)));
             while (reader.ReadLine() is string line)
                 if (line.StartsWith("guid: ")) { scripts.Add(line[6..].Trim(), (file,type)); break; }
         }

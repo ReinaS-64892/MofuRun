@@ -1,0 +1,107 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/modular-avatar</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(PackageDir)/COPYING.md" Link="licenses/MA.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/newtonsoft.json/13.0.4/LICENSE.md" Link="licenses/Newtonsoft.Json.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PackageDir)/Editor/Localization/*.json" TargetPath="Localization/MA/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/**/*.cs.meta" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="$(PackageDir)/Editor/Inspector/NativeFacialTracking/*.uxml;$(PackageDir)/Editor/Inspector/NativeFacialTracking/*.uss"
+             LogicalName="Packages/nadena.dev.modular-avatar/Editor/Inspector/NativeFacialTracking/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(PackageDir)/Editor/Inspector/Parameters/ParametersMainUI.uxml;$(PackageDir)/Editor/Inspector/Parameters/Parameters.uss"
+             LogicalName="Packages/nadena.dev.modular-avatar/Editor/Inspector/Parameters/%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="$(PackageDir)/Editor/ReactiveObjects/Simulator/*.uxml;$(PackageDir)/Editor/ReactiveObjects/Simulator/*.uss"
+             LogicalName="Packages/nadena.dev.modular-avatar/Editor/ReactiveObjects/Simulator/%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="$(PackageDir)/Editor/Inspector/ReactiveMove/*.uxml;$(PackageDir)/Editor/Inspector/ReactiveMove/*.uss"
+             LogicalName="Packages/nadena.dev.modular-avatar/Editor/Inspector/ReactiveMove/%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(PackageDir)/Editor/ErrorReporting/ErrorLog.cs" />
+    <Compile Include="$(PackageDir)/Editor/Localization/Localization.cs" />
+    <Compile Include="$(PackageDir)/Editor/Inspector/NativeFacialTracking/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Inspector/Parameters/AvatarParametersEditor.cs" />
+    <Compile Include="$(PackageDir)/Editor/ReactiveObjects/Simulator/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Inspector/ReactiveMove/ReactiveMoveEditor.cs" />
+    <Compile Include="$(PackageDir)/Editor/ScaleAdjuster/ScaleAdjusterPreview.cs" />
+    <Compile Include="$(PackageDir)/Editor/ReactiveObjects/*Preview.cs" />
+    <Compile Include="$(PackageDir)/Editor/MiscPreview/RemoveVertexColorPreview.cs" />
+    <Compile Include="$(PackageDir)/Editor/BlendshapeSyncPreview.cs" />
+    <Compile Include="$(PackageDir)/Runtime/**/*.cs"
+             Exclude="$(PackageDir)/Runtime/Internal/**/*.cs;$(PackageDir)/Runtime/Util/NativeIntPtr.cs;$(PackageDir)/Runtime/assembly-info.cs;$(PackageDir)/Runtime/TestComponent.cs" />
+    <Compile Include="$(PackageDir)/Editor/Animation/GameObjectDisableDelayPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/Inspector/Menu/MenuItemGUI.cs" />
+    <Compile Include="$(PackageDir)/Editor/Inspector/EnumDrawer.cs" />
+    <Compile Include="$(PackageDir)/Editor/Inspector/ShowMixedValueScope.cs" />
+    <Compile Include="$(PackageDir)/Editor/Inspector/Menu/ParameterField.cs" />
+    <Compile Include="$(PackageDir)/Editor/Inspector/Menu/MenuPreviewGUI.cs" />
+    <Compile Include="$(PackageDir)/Editor/Menu/MenuExtractor.cs" />
+    <Compile Include="$(PackageDir)/Editor/SetupOutfit.cs" />
+    <Compile Include="$(PackageDir)/Editor/HeuristicBoneMapper.cs" />
+    <Compile Include="$(PackageDir)/Editor/Inspector/MergeArmatureInspectorTools.cs" />
+    <Compile Include="$(PackageDir)/Editor/Inspector/MergeBlendTreeEditor.cs" />
+    <Compile Include="$(PackageDir)/Editor/AvatarProcessor.cs" />
+    <Compile Include="$(PackageDir)/Editor/PhysboneBlockerPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/RenameCollisionTagsPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/RemoveVertexColorPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/MoveToProcessor.cs" />
+    <Compile Include="$(PackageDir)/Editor/PlatformFilterPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/BuildContext.cs" />
+    <Compile Include="$(PackageDir)/Editor/BoneProxyProcessor.cs" />
+    <Compile Include="$(PackageDir)/Editor/MeshSettingsPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/MergeArmatureHook.cs" />
+    <Compile Include="$(PackageDir)/Editor/ReplaceObjectPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/ScaleAdjusterPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/RebindHumanoidAvatar.cs" />
+    <Compile Include="$(PackageDir)/Editor/HumanoidAvatarDescriptorRebuilder.cs" />
+    <Compile Include="$(PackageDir)/Editor/ActiveAnimationRetargeter.cs" />
+    <Compile Include="$(PackageDir)/Editor/PluginDefinition/ModularAvatarContext.cs" />
+    <Compile Include="$(PackageDir)/Editor/MeshRetargeter.cs" />
+    <Compile Include="$(PackageDir)/Editor/Animation/ReadablePropertyExtension.cs" />
+    <Compile Include="$(PackageDir)/Editor/PluginDefinition/PluginDefinition.cs" />
+    <Compile Include="$(PackageDir)/Editor/Animation/FixupAbsolutePlayAudioPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/Animation/MMDRelayPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/ApplyAnimatorDefaultValuesPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/BlendshapeSyncAnimationProcessor.cs" />
+    <Compile Include="$(PackageDir)/Editor/CubicSolver.cs" />
+    <Compile Include="$(PackageDir)/Editor/CycleCheckPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/FloorAdjusterPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/FixupPasses/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Menu/VirtualMenu.cs" />
+    <Compile Include="$(PackageDir)/Editor/Menu/SiblingCache.cs" />
+    <Compile Include="$(PackageDir)/Editor/MenuInstallHook.cs" />
+    <Compile Include="$(PackageDir)/Editor/MergeAnimatorProcessor.cs" />
+    <Compile Include="$(PackageDir)/Editor/MergeBlendTreePass.cs" />
+    <Compile Include="$(PackageDir)/Editor/MeshVertexCopyUtil.cs" />
+    <Compile Include="$(PackageDir)/Editor/OptimizationPasses/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/ParameterPolicy.cs" />
+    <Compile Include="$(PackageDir)/Editor/RenameParametersHook.cs" />
+    <Compile Include="$(PackageDir)/Editor/VRChat/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/VRChatGlobalColliderPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/VisibleHeadAccessory*Processor.cs" />
+    <Compile Include="$(PackageDir)/Editor/WorldFixedObjectProcessor.cs" />
+    <Compile Include="$(PackageDir)/Editor/WorldScaleObjectPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/ErrorReporting/ComponentValidation.cs" />
+    <Compile Include="$(PackageDir)/Editor/SyncParameterSequence/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/ReactiveObjects/Debugging/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/ReactiveObjects/AnimationGeneration/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/ReactiveObjects/IR/**/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/ReactiveObjects/MeshFiltering/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/ReactiveObjects/MenuItemParameterAllocator.cs" />
+    <Compile Include="$(PackageDir)/Editor/ReactiveObjects/ParameterAssignerPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/Inspector/Menu/MenuItemDefaultOverrideWarning.cs" />
+    <Compile Include="$(PackageDir)/Editor/Inspector/Menu/ParameterIntrospectionCache.cs" />
+    <Compile Include="$(PackageDir)/Editor/ParamsUsage/MAParametersIntrospection.cs" />
+    <Compile Include="$(PackageDir)/Editor/AssemblyCollector.cs" />
+    <Compile Include="$(PackageDir)/Editor/MeshLODHelper.cs" />
+    <Compile Include="$(PackageDir)/Editor/ReactiveObjects/MenuItemPreviewCondition.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

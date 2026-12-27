@@ -99,7 +99,8 @@ internal class Build
         using var diagnostics=new BuildDiagnostics(ctx.ErrorReport);
         // TTT creates a native device even for an empty session. Load its
         // plugin only for avatars that contain its authoring components.
-        var plugins=PluginResolver.FindPluginTypes().Where(t=>ttt || t!=typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin));
+        var plugins=PluginResolver.FindPluginTypes().Where(t=>BuildPackages.Tools.Contains(t.Assembly) &&
+            (ttt || t!=typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin)));
         var resolver = new PluginResolver(plugins,ctx.PlatformProvider);
         foreach (var step in new BuildStepPlan(resolver).Steps)
         {

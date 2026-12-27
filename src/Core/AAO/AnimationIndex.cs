@@ -4,12 +4,13 @@ using System.Linq;
 using nadena.dev.ndmf;
 using UnityEngine;
 using Unilacrum;
-using MofuRun;
+using Anatawa12.AvatarOptimizer;
+using Processors = Anatawa12.AvatarOptimizer.Processors;
 using VRC.Dynamics;
 using VRC.SDK3.Avatars.Components;
 using Anatawa12.AvatarOptimizer.API;
 
-namespace Anatawa12.AvatarOptimizer;
+namespace MofuRun;
 
 internal sealed class AnimationIndex
 {
