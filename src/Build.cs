@@ -106,6 +106,7 @@ internal class Build
         foreach (var c in ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>())
             UnityEngine.Object.DestroyImmediate(c);
         binding.FlushSdkFields();
+        binding.RemapBindings();
     }
 
     public static int Main(string[] args)
@@ -121,7 +122,7 @@ internal class Build
             using (var input = File.OpenRead(args[0])) scene = ScenePackage.Read(input, ScenePackage.AvatarSceneLimit);
             new Build(scene).Run(args.Length == 3 ? args[2] : null);
             using var buffer = new MemoryStream();
-            ScenePackage.Write(buffer, scene, ScenePackage.AvatarSceneLimit);
+            ScenePackage.Write(buffer, new SceneDocument(scene.Manifest,scene.Data), ScenePackage.AvatarSceneLimit);
             using var output = new FileStream(args[1], FileMode.CreateNew);
             buffer.WriteTo(output);
             return 0;

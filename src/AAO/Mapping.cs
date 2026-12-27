@@ -7,7 +7,7 @@ namespace Anatawa12.AvatarOptimizer
     {
         public ObjectMappingBuilder<PropertyInfo> MappingBuilder {get;private set;}
         public void OnActivate(BuildContext context) => MappingBuilder = new(context.AvatarRootObject);
-        public void OnDeactivate(BuildContext context) {}
+        public void OnDeactivate(BuildContext context) => context.Scene.Mapping = MappingBuilder.BuildObjectMapping();
     }
     namespace API { internal enum VrmFirstPersonFlag { Auto, Both, ThirdPersonOnly, FirstPersonOnly } }
     namespace APIInternal { internal static class SkinnedMeshRendererInformation

@@ -82,7 +82,7 @@ namespace UnityEditor
     public class InitializeOnLoadAttribute : Attribute {}
     public static partial class EditorUtility
     {
-        public static Object InstanceIDToObject(int id) => Resources.FindObjectsOfTypeAll<Object>().FirstOrDefault(o=>o.GetInstanceID()==id);
+        public static Object InstanceIDToObject(int id) => MofuRun.SceneBinding.Current.FindEntity(id);
         public static bool IsPersistent(Object obj) => false;
     }
     public partial class SerializedProperty

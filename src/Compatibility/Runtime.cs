@@ -54,6 +54,7 @@ namespace UnityEngine
             var component = (Component)System.Activator.CreateInstance(type, true);
             component.gameObject = this;
             Components.Add(component);
+            MofuRun.SceneBinding.Active?.RegisterEntity(component);
             return component;
         }
         public T GetComponentInChildren<T>(bool includeInactive = false) where T : Component =>

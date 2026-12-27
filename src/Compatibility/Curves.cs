@@ -63,3 +63,20 @@ namespace UnityEditor
         public static void SetKeyRightTangentMode(AnimationCurve curve,int index,TangentMode mode) {}
     }
 }
+namespace UnityEngine
+{
+    public partial class Animator
+    {
+        // CRC-32 of the UTF-8 property name, as stored in Unilacrum clip targets.
+        public static int StringToHash(string name)
+        {
+            uint value=uint.MaxValue;
+            foreach(byte octet in System.Text.Encoding.UTF8.GetBytes(name))
+            {
+                value^=octet;
+                for(int i=0;i<8;i++) value=(value>>1)^((value&1)==0?0:0xedb88320u);
+            }
+            return unchecked((int)~value);
+        }
+    }
+}

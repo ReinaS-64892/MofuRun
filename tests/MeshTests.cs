@@ -54,6 +54,33 @@ static class MeshTests
             var mesh=result.Meshes[output.MeshId];
             check(Math.Abs(mesh.Vertices[0].Z-2)<1e-5 && mesh.Vertices[4].Z==0,"freeze multi-frame shape");
         }
+        {
+            var root=Model();
+            var face=Skin(root,"Face",Frame("Blink",1));
+            root.Scene.AddAnimation(new SceneAnimation("blink",0,1,1,[],[new(face.Id,"Blink",[0,100])]));
+            face.AddMonoBehaviour(Rename,("nameMap",Set(Mapping(("key",Text("Blink")),("value",Text("Close"))))));
+            var result=run(root.Scene,true);
+            check(result.Animations.Single().BlendShapes.Single().ShapeName=="Close" &&
+                result.Roots.Single().Find("Face").Deformation.Frames.Single().Name=="Close","rename curve");
+        }
+        {
+            var root=Model();
+            var face=Skin(root,"Face",Frame("Blink",1));
+            var other=Skin(root,"Hair");
+            root.Scene.AddAnimation(new SceneAnimation("blink",0,1,1,[],[new(face.Id,"Blink",[0,100])]));
+            var source=face.AddComponent(137,"SkinnedMeshRenderer");
+            var reference=other.AddComponent(137,"SkinnedMeshRenderer").Reference;
+            root.AddMonoBehaviour("000000000000000000000000000000ab",("renderer",source.Reference));
+            var merged=root.CreateChild("Merged");
+            merged.AddMonoBehaviour(Merge,("renderersSet",Set(source.Reference,reference)),("blendShapeMode",Text("1")));
+            var result=run(root.Scene,true);
+            var output=result.Roots.Single().Find("Merged");
+            var track=result.Animations.Single().BlendShapes.Single();
+            check(track.NodeId==merged.Id && track.ShapeName==output.Deformation.Frames.Single().Name &&
+                  track.Samples.SequenceEqual(new float[]{0,100}) && track.ShapeName!="Blink","map merged shape animation");
+            check(result.Roots.Single().Components.Single().Properties["renderer"]["fileID"].Scalar==output.Data.MeshRendererFileId.ToString()
+                && output.Data.MeshRendererFileId!=0,"remap renderer pointer");
+        }
         foreach (var op in new[]{ByTile,ByShape,Box,Mask})
         {
             var root=Model();

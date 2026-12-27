@@ -28,7 +28,7 @@ internal sealed class AnimationIndex
         }
         var objects = binding.Objects;
         var scene = binding.Scene;
-        GameObject At(string path) => path.Length == 0 ? root : root.transform.Find(path)?.gameObject;
+        GameObject At(string path) => binding.OriginalPath(path) ?? (path.Length == 0 ? root : root.transform.Find(path)?.gameObject);
         void Add(GameObject go,string property)
         {
             if (!go) return;

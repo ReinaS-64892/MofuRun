@@ -15,14 +15,29 @@ internal sealed partial class SceneBinding
 {
     [ThreadStatic] private static SceneBinding current;
     internal static SceneBinding Current => current ?? throw new InvalidOperationException("No active scene");
-    internal void Enter() => current = this;
+    internal static SceneBinding Active => current;
+    internal void Enter()
+    {
+        current = this;
+        foreach(var obj in Objects.Values)
+        {
+            foreach(var component in obj.Components) RegisterEntity(component);
+            if(obj.GetComponent<Renderer>() is {} renderer) originalRenderers.Add(obj.Node.Id,renderer);
+        }
+        CaptureBindings();
+    }
     internal void Exit() => current = null;
     internal readonly SceneDocument Scene;
+    readonly Dictionary<int,Object> entities=new();
+    internal void RegisterEntity(Object obj)=>entities[obj.GetInstanceID()]=obj;
+    internal Object FindEntity(int id)=>entities.TryGetValue(id,out var obj) && obj ? obj : null;
     internal readonly Dictionary<string,GameObject> Objects = new();
     internal readonly Dictionary<long,Object> Local = new();
     internal readonly GameObject Root;
     internal void Register(GameObject obj)
     {
+        RegisterEntity(obj);
+        RegisterEntity(obj.transform);
         if (obj.Node.UnityIds() is {} ids)
         {
             Local.Add(ids.GameObject,obj);
