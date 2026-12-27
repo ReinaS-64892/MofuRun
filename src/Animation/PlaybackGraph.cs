@@ -20,7 +20,7 @@ internal sealed partial class SceneBinding
     {
         if(playbackAssets.Count==0)return;
         var roots=Root.GetComponentsInChildren<Component>(true)
-            .Where(c=>c is Animator or VRC.SDK3.Avatars.Components.VRCAvatarDescriptor or nadena.dev.modular_avatar.core.AvatarTagComponent)
+            .Where(c=>c is Animator or Animation or VRC.SDK3.Avatars.Components.VRCAvatarDescriptor or nadena.dev.modular_avatar.core.AvatarTagComponent)
             .SelectMany(AssetGraph.References).Select(l=>l.Read()).OfType<Object>().Where(o=>o.Origin!=null)
             .Select(o=>o.Origin.Key);
         Follow(roots,playbackInputs);

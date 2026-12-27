@@ -155,7 +155,7 @@ internal sealed partial class SceneBinding
         }
     }
     static InvalidDataException MissingController(LayerType type,V raw)=>new(
-        $"Cannot combine {type} with unresolved controller {raw["animatorController"]["guid"].Scalar}. Supply its controller and .meta via --assets.");
+        $"Cannot combine {type} with unresolved controller {Field(raw["animatorController"],"guid")?.Scalar ?? Field(raw["animatorController"],"$snapshot")?.Scalar}. Supply its controller and .meta via --assets.");
 
     bool ExportDescriptorPlayback(VRCAvatarDescriptor descriptor)
     {
@@ -232,9 +232,24 @@ internal sealed partial class SceneBinding
         var animator=Root.GetComponent<Animator>();
         string controller=animator && HasContent(animator.runtimeAnimatorController)?AssetKey(animator.runtimeAnimatorController):"";
         var previous=Root.Node.Snapshots.GetValueOrDefault("AvatarPlayback");
-        if(!updated && controller=="" && previous==null && playbackAssets.Count==0)return;
-        if(animator?.Source!=null && controller!="")
-            animator.Source.SetField("m_Controller",V.Mapping(("$snapshot",V.Text(controller))));
+        // Only the avatar's own controller belongs in AvatarPlayback. Keep
+        // other controllers and legacy clips relative to their own node.
+        V LocalAsset(Object asset)=>V.Mapping(("$snapshot",V.Text(AssetKey(asset))));
+        foreach(var owner in Root.GetComponentsInChildren<Animator>(true))
+            if(owner.Source!=null && HasContent(owner.runtimeAnimatorController))
+                owner.Source.SetField("m_Controller",LocalAsset(owner.runtimeAnimatorController));
+        foreach(var legacy in Root.GetComponentsInChildren<Animation>(true))
+        {
+            if(legacy.Source==null)continue;
+            if(legacy.clip)legacy.Source.SetField("m_Animation",LocalAsset(legacy.clip));
+            if(legacy.clips.Length>0)
+            {
+                var originals=Items(legacy.Source.Properties["m_Animations"]);
+                legacy.Source.SetField("m_Animations",V.Sequence(legacy.clips.Zip(originals,
+                    (clip,original)=>clip?LocalAsset(clip):original).ToArray()));
+            }
+        }
+        if(!updated && controller=="" && previous==null && playbackAssets.Count==0 && pendingAssets.Count==0)return;
         var localFields=previous?.Fields.Where(f=>f.Name!="controller")??[];
         Store(new("AvatarPlayback","PlayableLayers",localFields.Append(Link("controller","RuntimeAnimatorController",controller))));
         while(pendingAssets.TryDequeue(out var value))

@@ -109,6 +109,30 @@ internal static class PrefabTests
             check(MathF.Abs(peak-1)<1e-5 && BitConverter.ToSingle(samples[^16..])==1 &&
                 BitConverter.ToSingle(samples[^12..])==0,"FBX controller sample times and values");
         }
+        foreach(bool legacy in new[]{false,true})
+        {
+            var childScene=new SceneDocument();
+            var child=childScene.CreateGameObject("Avatar").CreateChild("Nested");
+            child.CreateChild("Ball").AddBoxCollider(Vector3.One);
+            if(legacy)
+                child.AddComponent(111,"Animation",("m_PlayAutomatically",Text("1")),
+                    ("m_Animation",Reference(id,guid,3)),("m_Animations",Sequence(Reference(id,guid,3),Reference(0))));
+            else
+                child.AddComponent(95,"Animator",("m_Controller",Reference(9100000,"19d8bfd755e0f6b4581b4da4cfd2cc70",2)));
+            var resultChild=run(childScene,true,["--assets",directory,"--trace-and-optimize"]);
+            for(int i=0;i<2;i++)
+            {
+                if(i==1)resultChild=run(resultChild,true,["--trace-and-optimize"]);
+                var fields=resultChild.Nodes.SelectMany(n=>n.Components).Single(c=>c.ClassId==(legacy?111:95)).Properties;
+                var key=fields[legacy?"m_Animation":"m_Controller"]["$snapshot"].Scalar;
+                var snapshots=resultChild.Roots.Single().Snapshots;
+                check(snapshots[key].TypeName==(legacy?"AnimationClip":"AnimatorController") &&
+                    snapshots["AvatarPlayback"].Fields.TextOf("controller")=="","Nested playback owner");
+                if(legacy)check(fields["m_Animations"].Items.First()["$snapshot"].Scalar==key &&
+                    fields["m_Animations"].Items.Last()["fileID"].Scalar=="0","Shared legacy clip pointer");
+                VerifyCurve(resultChild,"Ball");
+            }
+        }
         var composed=new SceneDocument();
         var avatar=composed.CreateGameObject("Avatar");
         avatar.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242);

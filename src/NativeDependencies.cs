@@ -15,13 +15,18 @@ internal sealed partial class SceneBinding
         if (component is Animation legacy)
         {
             legacy.playAutomatically = Flag(fields, "m_PlayAutomatically", legacy.playAutomatically);
-            if (Field(fields, "m_Animation") is {} clip)
+            AnimationClip ResolveClip(V clip)
             {
                 if (Field(clip, "guid") is {} guid && !assetAliases.ContainsKey(guid.Scalar) &&
                     !assetAliases.ContainsKey(guid.Scalar + ":" + clip["fileID"].Scalar))
+                {
                     AnimationIndex.OpaqueController = true;
-                else legacy.clip = (AnimationClip)Read(typeof(AnimationClip), clip);
+                    return null;
+                }
+                return (AnimationClip)Read(typeof(AnimationClip), clip);
             }
+            if (Field(fields, "m_Animation") is {} primary) legacy.clip = ResolveClip(primary);
+            legacy.clips = Items(Field(fields, "m_Animations")).Select(ResolveClip).ToArray();
         }
         if (component is not ParticleSystem particles) return;
 

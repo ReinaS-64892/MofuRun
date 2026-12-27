@@ -78,7 +78,12 @@ namespace UnityEngine
         }
         public static T[] FindObjectsByType<T>(FindObjectsSortMode sort) where T:Object => Resources.FindObjectsOfTypeAll<T>();
     }
-    public class Animation : Behaviour {public bool playAutomatically; public AnimationClip clip;}
+    public class Animation : Behaviour
+    {
+        public bool playAutomatically=true;
+        public AnimationClip clip;
+        [SerializeField] internal AnimationClip[] clips=[];
+    }
     public class BoxCollider : Collider {public Vector3 center; public Vector3 size=Vector3.one;}
     public enum WeightedMode { None, In, Out, Both }
     public record struct Keyframe(float time,float value,float inTangent=0,float outTangent=0,float inWeight=1f/3,float outWeight=1f/3)
