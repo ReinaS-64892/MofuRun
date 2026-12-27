@@ -37,6 +37,14 @@ static class PlaybackTests
     }
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
+        foreach(bool trace in new[]{false,true})
+        {
+            var root=Fixture();
+            if(trace)root.AddMonoBehaviour(Trace);
+            var output=run(root.Scene,true).Roots.Single();
+            check(!output.Snapshots.Values.Any(s=>s.TypeName=="AnimatorController"),
+                "SDK-only fallback layers do not override the player's default controllers");
+        }
         {
             var root=Fixture();
             root.AddSnapshot(new("AvatarPlayback","PlayableLayers",[

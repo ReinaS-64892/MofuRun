@@ -113,8 +113,9 @@ internal sealed partial class SceneBinding
 
     static bool HasContent(RuntimeAnimatorController ac)=>ac is AnimatorController controller &&
         (controller.Origin!=null || controller.layers.Any(l=>
-            l.avatarMask || l.stateMachine && (l.stateMachine.states.Length>0 || l.stateMachine.stateMachines.Length>0 ||
-                l.stateMachine.behaviours.Length>0)));
+            l.avatarMask || l.stateMachine && (l.stateMachine.stateMachines.Length>0 || l.stateMachine.behaviours.Length>0 ||
+                l.stateMachine.states.Any(s=>!s.state.sdkLayerPlaceholder || s.state.motion || s.state.behaviours.Length!=0 ||
+                    s.state.transitions.Length!=0))));
 
     bool ExportDescriptorPlayback(VRCAvatarDescriptor descriptor)
     {

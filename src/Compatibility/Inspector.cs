@@ -68,7 +68,7 @@ namespace UnityEditor
     public static partial class EditorGUILayout
     {
         public static void LabelField(string text,object style)=>throw new NotSupportedException("Inspector UI");
-        public static void Space(float size)=>throw new NotSupportedException("Inspector UI");
+        public static void Space(float size=0)=>throw new NotSupportedException("Inspector UI");
         public static void PropertyField(SerializedProperty value,bool children=false)=>throw new NotSupportedException("Inspector UI");
     }
     public static partial class EditorGUIUtility
@@ -139,5 +139,20 @@ namespace UnityEditor
     {
         public static void BeginHorizontal()=>throw new NotSupportedException("Inspector UI");
         public static void EndHorizontal()=>throw new NotSupportedException("Inspector UI");
+    }
+}
+namespace UnityEditor
+{
+    public class CanEditMultipleObjects:Attribute {}
+    public static partial class EditorGUILayout
+    {
+        public static void ObjectField(SerializedProperty obj,Type type,GUIContent label)=>throw new NotSupportedException("Inspector UI");
+    }
+}
+namespace nadena.dev.modular_avatar.core.editor
+{
+    internal abstract class MAEditorBase:UnityEditor.Editor
+    {
+        protected abstract void OnInnerInspectorGUI();
     }
 }

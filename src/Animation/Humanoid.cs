@@ -36,7 +36,8 @@ namespace UnityEngine
 }
 namespace MofuRun
 {
-    // Empty playable layer graphs stand in for SDK assets that aren't part of the scene.
+    // Keep the ordering of the SDK's playable layers without loading SDK assets.
+    // Empty-motion states keep the FX slots addressable after MA's layer cleanup.
     internal static class DefaultControllers
     {
         internal static AnimatorController Lookup(string guid)
@@ -59,9 +60,18 @@ namespace MofuRun
                 "Base"=>"LocomotionLayer","Additive"=>"IdleLayer","Gesture"=>"HandsLayer","FX"=>"FaceLayer",
                 "TPose" or "IKPose"=>"Utility"+layer,_=>layer+"Layer"
             };
+            AnimatorControllerLayer Slot(string name,bool keep=false)
+            {
+                var machine=new AnimatorStateMachine();
+                if(keep)
+                {
+                    machine.defaultState=machine.AddState("Idle");
+                    machine.defaultState.sdkLayerPlaceholder=true;
+                }
+                return new(){name=name,stateMachine=machine,defaultWeight=1};
+            }
             return new AnimatorController { name="vrc_AvatarV3"+suffix,
-                layers=Enumerable.Range(0,layer=="FX"?3:1).Select(i=>new AnimatorControllerLayer
-                {name=layer+i,stateMachine=new AnimatorStateMachine(),defaultWeight=i==0?1:0}).ToArray() };
+                layers=layer=="FX" ? [Slot("Base Layer"),Slot("Eyes",true),Slot("FaceMood",true)] : [Slot(layer+"0")] };
         }
     }
 }

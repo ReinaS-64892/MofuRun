@@ -17,7 +17,8 @@ namespace VRC.SDK3.Avatars.ScriptableObjects
             public string name = "";
             public Texture2D icon;
             public ControlType type=ControlType.Toggle;
-            public int style;
+            public enum Style { Style1,Style2,Style3,Style4 }
+            public Style style;
             public Parameter parameter = new();
             public float value = 1;
             public VRCExpressionsMenu subMenu;
@@ -41,6 +42,7 @@ namespace VRC.SDK3.Avatars.ScriptableObjects
             public int bitWidth=8;
             public bool flippedRepresentation,useCustomLerpDuration;
             public float customLerpDuration;
+            public float? GetCustomLerpDuration()=>useCustomLerpDuration ? customLerpDuration : null;
             public int GetBitWidthByType()=>valueType==ValueType.Bool?1:bitWidth==0?8:System.Math.Clamp(bitWidth,2,8);
             public ValueRepresentation GetRepresentationByType()=>(valueType==ValueType.Float)^flippedRepresentation ? ValueRepresentation.Signed : ValueRepresentation.Unsigned;
         }

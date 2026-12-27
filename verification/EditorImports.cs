@@ -21,3 +21,5 @@ namespace UnityEditor
         }
     }
 }
+
+namespace UnityEngine.Assertions.Must { }

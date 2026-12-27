@@ -112,6 +112,8 @@ namespace nadena.dev.modular_avatar.core.editor
     internal static class Localization
     {
         public static nadena.dev.ndmf.localization.Localizer L => nadena.dev.ndmf.localization.NDMFLocales.L;
+        public static GUIContent G(string key)=>new(key);
+        public static void ShowLanguageUI()=>throw new NotSupportedException("Inspector UI");
         public static string S(string key)=>key;
         public static string S_f(string key,params object[] args)=>key+" "+string.Join(", ",args);
     }

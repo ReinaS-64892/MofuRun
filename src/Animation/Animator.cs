@@ -226,6 +226,7 @@ namespace UnityEditor
             public StateMachineBehaviour[] behaviours=[];
             public bool writeDefaultValues=true,iKOnFeet,mirror,speedParameterActive,cycleOffsetParameterActive,mirrorParameterActive,timeParameterActive;
             public float speed=1,cycleOffset;
+            internal bool sdkLayerPlaceholder;
             public string tag="",speedParameter="",cycleOffsetParameter="",mirrorParameter="",timeParameter="";
             public AnimatorStateTransition AddTransition(AnimatorStateMachine destination)
             {
@@ -280,6 +281,7 @@ namespace UnityEditor
             public float minThreshold,maxThreshold=1;
             public bool useAutomaticThresholds;
             public ChildMotion[] children=[];
+            public void AddChild(Motion child,float threshold=0)=>ArrayUtility.Add(ref children,new ChildMotion {motion=child,threshold=threshold,timeScale=1,directBlendParameter=""});
         }
     }
 }

@@ -47,6 +47,7 @@ namespace UnityEditor
                 "m_StreamingMipmaps"=>nameof(Texture2D.streamingMipmaps),
                 "m_StreamingMipmapsPriority"=>nameof(Texture2D.streamingMipmapsPriority),
                 "m_Enabled"=>nameof(Behaviour.enabled),
+                "m_Mask" when type==typeof(AvatarMask)=>nameof(AvatarMask.body),
                 _=>key
             };
             while(type!=null)

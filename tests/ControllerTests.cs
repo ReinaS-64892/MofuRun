@@ -96,7 +96,10 @@ internal static class ControllerTests
             var assets=output.Roots.Single().Snapshots;
             var fx=assets["AvatarDescriptor"].Fields.Rows("baseAnimationLayers").Single(l=>l.Children.IntOf("type")==5);
             var controller=assets[fx.Children.TextOf("animatorController")];
-            var states=controller.Fields.Rows("layers").SelectMany(l=>l.Children.Rows("states")).ToArray();
+            // Count states sampling our clips. The SDK's default FX layer
+            // slots have separate motionless states until AAO removes them.
+            var states=controller.Fields.Rows("layers").SelectMany(l=>l.Children.Rows("states"))
+                .Where(s=>s.Children.Rows("motions").Count>0).ToArray();
             check(states.Length==(optimize?1:2),"AAO two-state optimization, enabled="+optimize+", count="+states.Length);
             if(optimize)check(states.Single().Children.Rows("motions").Any(m=>m.Children.TextOf("x")=="Happy" &&
                 m.Children.Rows("children").Count>=2),"AAO converted boolean parameter to a blend tree");

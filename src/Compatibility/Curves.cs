@@ -26,6 +26,7 @@ namespace UnityEngine
             return hash.ToHashCode();
         }
         public AnimationCurve(params Keyframe[] frames) => keys=frames;
+        public static AnimationCurve EaseInOut(float t0,float v0,float t1,float v1)=>new(new Keyframe(t0,v0),new Keyframe(t1,v1));
         public static AnimationCurve Constant(float start,float end,float value)=>Linear(start,value,end,value);
         public WrapMode preWrapMode,postWrapMode;
         public static AnimationCurve Linear(float t0,float v0,float t1,float v1)

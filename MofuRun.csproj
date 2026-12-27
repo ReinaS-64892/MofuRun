@@ -31,7 +31,7 @@
     <Compile Include="$(ND)/IExtensionContext.cs;$(ND)/Attributes/*.cs;$(ND)/Model/*.cs;$(ND)/Fluent/**/*.cs;$(ND)/Solver/*.cs" />
     <Compile Include="$(ND)/../../Runtime/API/*.cs;$(ND)/../../Runtime/Attributes/NDMFExperimental.cs" />
     <Compile Include="$(MA)/Runtime/**/*.cs" Exclude="$(MA)/Runtime/ArmatureAwase/**/*.cs;$(MA)/Runtime/Internal/**/*.cs;$(MA)/Runtime/Util/NativeIntPtr.cs;$(MA)/Runtime/assembly-info.cs;$(MA)/Runtime/TestComponent.cs" />
-    <Compile Include="$(MA)/Editor/SetupOutfit.cs;$(MA)/Editor/HeuristicBoneMapper.cs;$(MA)/Editor/Inspector/MergeArmatureInspectorTools.cs" />
+    <Compile Include="$(MA)/Editor/SetupOutfit.cs;$(MA)/Editor/HeuristicBoneMapper.cs;$(MA)/Editor/Inspector/MergeArmatureInspectorTools.cs;$(MA)/Editor/Inspector/MergeBlendTreeEditor.cs" />
     <Compile Include="$(MA)/Editor/AvatarProcessor.cs;$(MA)/Editor/PhysboneBlockerPass.cs;$(MA)/Editor/RenameCollisionTagsPass.cs;$(MA)/Editor/RemoveVertexColorPass.cs;$(MA)/Editor/MoveToProcessor.cs;$(MA)/Editor/PlatformFilterPass.cs" />
     <Compile Include="$(MA)/Editor/BuildContext.cs;$(MA)/Editor/BoneProxyProcessor.cs;$(MA)/Editor/MeshSettingsPass.cs;$(MA)/Editor/MergeArmatureHook.cs;$(MA)/Editor/ReplaceObjectPass.cs;$(MA)/Editor/ScaleAdjusterPass.cs;$(MA)/Editor/RebindHumanoidAvatar.cs;$(MA)/Editor/HumanoidAvatarDescriptorRebuilder.cs;$(ND)/../ProfilerScope.cs" />
     <Compile Include="$(ND)/AnimatorServices/**/*.cs;$(MA)/Editor/ActiveAnimationRetargeter.cs;$(MA)/Editor/PluginDefinition/ModularAvatarContext.cs;$(MA)/Editor/MeshRetargeter.cs" />
