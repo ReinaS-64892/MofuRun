@@ -127,10 +127,10 @@ internal sealed partial class SceneBinding
             });
             Retain(clip.BlendShapes,t=>
             {
-                var (target,property)=MapRenderer(t.NodeId,ShapeProperty(t.ShapeName));
+                var (target,property)=MapRenderer(t.NodeId,ShapeProperty(ChannelName(t.ShapeName,t.NameOccurrence)));
                 if(!target) return false;
                 t.NodeId=target.Node.Id;
-                t.ShapeName=property["blendShape.".Length..];
+                (t.ShapeName,t.NameOccurrence)=OutputChannel(target,property["blendShape.".Length..]);
                 return true;
             });
             Retain(clip.Visibility,t=>

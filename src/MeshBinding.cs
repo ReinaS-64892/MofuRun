@@ -26,6 +26,57 @@ internal sealed partial class SceneBinding
         return new((min+max)/2,max-min);
     }
 
+    // Unilacrum addresses channels by (name, occurrence). AAO uses a map
+    // keyed by name and would rename collisions after animation analysis.
+    // Give repeated channels stable names before any plugin sees them.
+    string channelSuffix;
+    readonly Dictionary<Mesh,Dictionary<string,(string name,int occurrence)>> outputChannels=new();
+    internal string ChannelName(string name,int occurrence)
+    {
+        if(occurrence==0)return name;
+        if(channelSuffix==null)
+        {
+            var names=Scene.Nodes.SelectMany(n=>n.Deformation?.Frames??[]).Select(f=>f.Name)
+                .Distinct(StringComparer.Ordinal).ToArray();
+            int salt=0;
+            channelSuffix="__MofuRunChannel_";
+            while(names.Any(n=>n.Contains(channelSuffix,StringComparison.Ordinal)))
+                channelSuffix="__MofuRunChannel"+(++salt).ToString(Invariant)+"_";
+        }
+        return name+channelSuffix+occurrence.ToString(Invariant);
+    }
+
+    string DisplayChannel(string name)
+    {
+        if(channelSuffix==null)return name;
+        // Merge Skinned Mesh can prefix every channel with the renderer name.
+        int slot=name.LastIndexOf(channelSuffix,StringComparison.Ordinal);
+        return slot>=0 && int.TryParse(name.AsSpan(slot+channelSuffix.Length),Invariant,out int ordinal) && ordinal>0
+            ? name[..slot] : name;
+    }
+
+    // Recover ordinals from the final order. A preceding channel may have
+    // been removed by Freeze Blend Shape or moved to another renderer.
+    (string name,int occurrence) OutputChannel(GameObject target,string channel)
+    {
+        if(channelSuffix==null)return (channel,0);
+        var mesh=target.GetComponent<Renderer>()?.sharedMesh;
+        if(!mesh)return (channel,0);
+        if(!outputChannels.TryGetValue(mesh,out var channels))
+        {
+            outputChannels[mesh]=channels=new(StringComparer.Ordinal);
+            var occurrences=new Dictionary<string,int>(StringComparer.Ordinal);
+            foreach(var shape in mesh.Shapes)
+            {
+                var name=DisplayChannel(shape.Name);
+                int occurrence=occurrences.GetValueOrDefault(name);
+                occurrences[name]=occurrence+1;
+                channels.Add(shape.Name,(name,occurrence));
+            }
+        }
+        return channels.TryGetValue(channel,out var slot)?slot:(channel,0);
+    }
+
     void BindMeshes()
     {
         BindMaterials();
@@ -68,7 +119,7 @@ internal sealed partial class SceneBinding
         }
     }
 
-    static Mesh ImportMesh(SceneMesh source, SceneDeformation skin)
+    Mesh ImportMesh(SceneMesh source, SceneDeformation skin)
     {
         var mesh=new Mesh {
             Temporary=false, Id=source.Id, name=source.Name,
@@ -117,7 +168,7 @@ internal sealed partial class SceneBinding
         foreach (var group in skin.Frames.GroupBy(f=>(f.Name,f.NameOccurrence)))
         {
             static Vector3[] Convert(IReadOnlyList<N.Vector3> values) => values.Select(v=>(Vector3)v).ToArray();
-            mesh.Shapes.Add(new(group.Key.Name,group.Select(f=>new Mesh.Frame(f.FrameWeight,Convert(f.DeltaVertices),
+            mesh.Shapes.Add(new(ChannelName(group.Key.Name,group.Key.NameOccurrence),group.Select(f=>new Mesh.Frame(f.FrameWeight,Convert(f.DeltaVertices),
                 Convert(f.DeltaNormals),Convert(f.DeltaTangents))).ToList()));
         }
         return mesh;
@@ -195,7 +246,7 @@ internal sealed partial class SceneBinding
         return id;
     }
 
-    static IEnumerable<SceneBlendFrame> Frames(Mesh mesh,SkinnedMeshRenderer renderer)
+    IEnumerable<SceneBlendFrame> Frames(Mesh mesh,SkinnedMeshRenderer renderer)
     {
         var occurrences=new Dictionary<string,int>();
         int i=0;
@@ -203,10 +254,11 @@ internal sealed partial class SceneBinding
         IEnumerable<N.Vector3> Convert(Vector3[] data) => empty ? [] : data.Select(v=>(N.Vector3)v);
         foreach (var shape in mesh.Shapes)
         {
-            int occurrence=occurrences.GetValueOrDefault(shape.Name);
-            occurrences[shape.Name]=occurrence+1;
+            var name=DisplayChannel(shape.Name);
+            int occurrence=occurrences.GetValueOrDefault(name);
+            occurrences[name]=occurrence+1;
             foreach(var frame in shape.Frames)
-                yield return new SceneBlendFrame(shape.Name,occurrence,frame.Weight,Convert(frame.Positions),
+                yield return new SceneBlendFrame(name,occurrence,frame.Weight,Convert(frame.Positions),
                     Convert(frame.Normals),Convert(frame.Tangents),renderer?.GetBlendShapeWeight(i) ?? 0);
             i++;
         }
@@ -228,7 +280,7 @@ internal sealed partial class SceneBinding
         return false;
     }
 
-    static void ExportSkin(SceneNode node,SkinnedMeshRenderer renderer,Mesh mesh)
+    void ExportSkin(SceneNode node,SkinnedMeshRenderer renderer,Mesh mesh)
     {
         var old=node.Deformation;
         var bones=new List<SceneBone>();

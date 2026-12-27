@@ -52,7 +52,8 @@ internal sealed class AnimationIndex
                 if (clip.Motion.Root != null) Motion(clip.Motion.Root.NodeId);
                 if (clip.Motion.Node != null) Motion(clip.Motion.Node.NodeId);
             }
-            foreach (var track in clip.BlendShapes) Add(objects[track.NodeId],"blendShape."+track.ShapeName);
+            foreach (var track in clip.BlendShapes)
+                Add(objects[track.NodeId],SceneBinding.ShapeProperty(binding.ChannelName(track.ShapeName,track.NameOccurrence)));
             foreach (var track in clip.Visibility) Add(objects[track.NodeId],"m_Enabled");
             foreach (var track in clip.Properties) Add(objects[track.NodeId],track.HasMaterialSlot ? $"m_Materials.Array.data[{track.MaterialSlot}]" : "property."+track.Property);
             foreach (var curve in clip.ImportedCurves) Add(At(curve.Path),curve.Curve?.Name ?? curve.HumanCurve);

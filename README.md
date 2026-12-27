@@ -50,6 +50,8 @@ AudioSource と [VRC Animator Play Audio](https://creators.vrchat.com/avatars/st
 
 子オブジェクトの Animator や旧形式の Animation に割り当てられたコントローラーとクリップも、解決できれば出力に収録します。旧形式の `.anim` は Animation ごとの相対パスを追跡し、対象が移動した場合は必要に応じて共有クリップを分けます。これらの子コンポーネントの保持には既定の出力を使います。プレイヤー向けの `--project-components` はルートの Animator に対応します。
 
+Unilacrum の `BlendShapeTrack` では同名チャンネルの出現順 `NameOccurrence` も追跡します。ビルド中は重複するチャンネルを区別し、AAO のメッシュ統合や BlendShape 固定で名前や順序が変わった場合は、出力先のメッシュに合わせてトラックを更新します。名前だけで指定する MA・AAO の設定は最初のチャンネルを対象とします。
+
 外部 Animator Controller を解決できない場合、元の参照を維持してアニメーションの対象になり得るオブジェクトや BlendShape を保護します。未解決レイヤーへ MA Merge Animator で追記するには `--assets` が必要です。明示的な置換は元のコントローラーを読み込まずに行えます。
 
 AAO の `AssetDescription` はパッケージ内の定義に加え、`--assets` に含まれる `.asset` も読み取ります。Generic と VRChat 以外のプラットフォーム ID を指定した場合は、AAO の実験的な `TraceAndOptimizePlatformSettings` を同じディレクトリから検索します。プラットフォーム固有の外部 NDMF プラグインは実行しません。

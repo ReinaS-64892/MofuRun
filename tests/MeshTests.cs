@@ -100,6 +100,7 @@ static class MeshTests
                 copy.Weights.Sum(w=>w.weight) is >2.999f and <3.001f &&
                 uv.Select(v=>v.w).SequenceEqual(new float[]{8,4,8}),"MA duplicates vertices with all UV and skin components");
         }
+        DuplicateChannels(run,check);
         foreach(bool auto in new[]{true,false})
         {
             var root=Model();
@@ -394,6 +395,49 @@ static class MeshTests
             check(result.Meshes[node.MeshId].Triangles.Count==12 && node.Deformation.Influences.Count==12,"merge skinned meshes");
             if(auto)check(node.Snapshots["Renderer.settings"]["m_ProbeAnchor"].GetValue<string>()==root.Id,"Preserve merged probe anchor");
             PlaybackTests.Bundle(result);
+        }
+    }
+
+    static void DuplicateChannels(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
+    {
+        static SceneBlendFrame Channel(int index,int count) =>
+            new("頬",index,100,Enumerable.Range(0,6).Select(i=>i==index?Vector3.UnitZ*count:Vector3.Zero));
+        foreach(var mode in new[]{"plain","trace","trace-one","merge","freeze","collision"})
+        {
+            var root=Model();
+            var face=Skin(root,"Face",Channel(0,1),Channel(1,2));
+            BlendShapeTrack[] tracks=mode is "freeze" or "trace-one"?[new(face.Id,"頬",1,[20,70])]:
+                [new(face.Id,"頬",1,[20,70]),new(face.Id,"頬",0,[0,50])];
+            root.Scene.AddAnimation(new SceneAnimation("cheeks",0,1,1,[],tracks));
+            if(mode is "trace" or "trace-one")root.AddMonoBehaviour(Trace);
+            if(mode=="collision")Skin(root,"Authored",Frame("頬__MofuRunChannel_1",1));
+            if(mode=="freeze")face.AddMonoBehaviour(Freeze,("shapeKeysSet",Set(Text("頬"))));
+            if(mode=="merge")
+            {
+                var other=Skin(root,"Hair");
+                var source=face.AddComponent(137,"SkinnedMeshRenderer");
+                var reference=other.AddComponent(137,"SkinnedMeshRenderer").Reference;
+                root.CreateChild("Merged").AddMonoBehaviour(Merge,("renderersSet",Set(source.Reference,reference)),
+                    ("blendShapeMode",Text("1")));
+            }
+            var output=run(root.Scene,true);
+            foreach(var built in new[]{output,run(output,true)})
+            {
+                var clip=built.Animations.Single();
+                var renderer=built.Roots.Single().Find(mode=="merge"?"Merged":"Face");
+                if(mode=="collision")
+                    check(built.Roots.Single().Find("Authored").Deformation.Frames.Single().Name=="頬__MofuRunChannel_1",
+                        "An authored name takes precedence over a generated channel suffix");
+                var frames=renderer.Deformation.Frames;
+                var shape=frames.First().Name;
+                check(frames.Count==tracks.Length && frames.All(f=>f.Name==shape) &&
+                    frames.Select(f=>f.NameOccurrence).SequenceEqual(Enumerable.Range(0,tracks.Length)) &&
+                    (mode=="merge"?shape.EndsWith("頬") && shape!="頬":shape=="頬"),"Duplicate channel identities "+mode);
+                check(clip.BlendShapes.Count==tracks.Length && clip.BlendShapes.All(t=>t.ShapeName==shape && t.NodeId==renderer.Id) &&
+                    clip.EffectiveBlendShapes.Single().Samples.SequenceEqual(new float[]{20,70}) &&
+                    frames[clip.EffectiveBlendShapes.Single().NameOccurrence].DeltaVertices.Any(v=>v.Z==2),
+                    "Duplicate channel tracks "+mode);
+            }
         }
     }
 }
