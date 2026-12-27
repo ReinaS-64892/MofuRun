@@ -236,6 +236,30 @@ static class MeshTests
             }
             PlaybackTests.Bundle(result);
         }
+        foreach(bool recognized in new[]{true,false})
+        {
+            var root=Model();
+            var scene=root.Scene;
+            scene.AddTexture("mobile","mobile",256,256,Enumerable.Repeat((byte)127,256*256*4).ToArray());
+            scene.AddExternalMaterial("coat","41335209fabe40c68811dacc115de881",2100000);
+            Skin(root,"Body").MaterialId="coat";
+            var guid=recognized?"affc81f3d164d734d8f13053effb1c5c":"f8c1bb3aee7040bfabcaaf4e1bd70bc4";
+            root.AddSnapshot(new("AvatarMaterial.coat","Material",[
+                Link("shader","Shader","ShaderProperties."+guid),
+                Vec("textureSlots","TextureSlot",[Row("TextureSlot",S("property","_MainTex"),Link("texture","Texture2D","mobile"))])]));
+            root.AddSnapshot(new("ShaderProperties."+guid,"Shader",[
+                S("guid",guid),S("name","VRChat/Mobile/Toon Lit"),
+                F.Group("m_PropInfo","SerializedProperties",[
+                    Vec("m_Props","SerializedProperty",[Row("SerializedProperty",S("m_Name","_MainTex"),I("m_Type",4))])])]));
+            root.AddMonoBehaviour(Trace);
+            var result=run(scene,true);
+            var saved=result.Roots.Single().Snapshots["AvatarMaterial.coat"];
+            string texture=saved.Fields.Rows("textureSlots").Single().Children.TextOf("texture");
+            check(result.Textures.Count==1 && result.Textures[texture].Width==(recognized?1:256) &&
+                result.Textures[texture].Rgba32[0]==127 && result.Materials["coat"].External!=null,
+                "AAO shader GUID recognition "+recognized+" "+result.Textures[texture].Width);
+            run(result,true);
+        }
         foreach(var mode in new[]{"declared","opaque","skip"})
         {
             var root=Model();

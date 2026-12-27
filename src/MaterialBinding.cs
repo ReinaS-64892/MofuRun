@@ -55,9 +55,6 @@ internal sealed partial class SceneBinding
 
     void BindMaterials()
     {
-        // The stock AAO shader providers register from editor initialization hooks.
-        System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(
-            typeof(Anatawa12.AvatarOptimizer.APIInternal.StandardShaderInformation).TypeHandle);
         foreach (var input in Scene.Materials.Values.ToArray())
         {
             if(input.External is {} external)

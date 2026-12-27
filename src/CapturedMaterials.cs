@@ -10,9 +10,8 @@ namespace MofuRun;
 
 internal sealed partial class SceneBinding
 {
-    // A captured shader is opaque to the CPU texture optimizer. Its serialized
-    // property list is still enough to identify stale material properties.
-    // Do not inspect, execute or synthesize shader programs.
+    // A property table can identify obsolete material properties. A shader
+    // with a known GUID also enables upstream AAO texture and UV analysis.
     readonly Dictionary<string,Shader> capturedShaders=new(StringComparer.Ordinal);
     Shader CapturedShader(string key)
     {
@@ -28,6 +27,8 @@ internal sealed partial class SceneBinding
                 return capturedShaders[key]=new Shader{name=shader.name,Imported=true};
             shader.Declare(name,(ShaderPropertyType)type);
         }
+        string guid=data.Fields.TextOf("guid");
+        if(Guid.TryParseExact(guid,"N",out _))RegisterAssetPath(guid,AssetPath(guid)??guid,shader);
         return shader;
     }
 
