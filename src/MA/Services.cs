@@ -77,7 +77,7 @@ namespace UnityEditor
 {
     public enum BuildTarget { StandaloneWindows64 }
     public static class EditorUserBuildSettings { public static BuildTarget activeBuildTarget=>BuildTarget.StandaloneWindows64; }
-    public static class Undo { public static void RegisterCompleteObjectUndo(Object obj,string name) {}  public static void RecordObject(Object obj,string name) {} }
+    public static class Undo { public static T AddComponent<T>(GameObject go) where T:Component=>go.AddComponent<T>(); public static void RegisterCompleteObjectUndo(Object obj,string name) {}  public static void RecordObject(Object obj,string name) {} }
     public static partial class AssetDatabase { public static Object LoadMainAssetAtPath(string path)=>LoadAssetAtPath<Object>(path); }
 }
 namespace UnityEngine

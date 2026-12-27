@@ -1,0 +1,160 @@
+using System;
+using System.Runtime.InteropServices;
+using F=Unilacrum.SnapshotField;
+using System.Linq;
+using System.Numerics;
+using Unilacrum;
+using static Unilacrum.ComponentValue;
+using static MofuRun.PlaybackFields;
+using static Unilacrum.ConstraintAxes;
+
+internal static class ConstraintTests
+{
+    const string Trace="8ad67726f6714ccbbb27913837ce7b15";
+    const string Convert="e362b3df8a3d478c82bf5ffe18f622e6";
+    const string WorldScale="e113c01563a14226b5e863befe6fe769";
+    const string WorldFixed="0e2d9f1d69e34b92a96e6cc162770fad";
+    const string ReactiveMove="34bd6a44656b4f2aa58598c1d54e2454";
+
+    static SceneNode Model()
+    {
+        var scene=new SceneDocument();
+        var root=scene.CreateGameObject("Avatar");
+        scene.AddMaterial("mat",Vector3.One);
+        scene.AddMesh("mesh",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]);
+        var item=root.CreateChild("Item");
+        item.MeshId="mesh";
+        item.MaterialId="mat";
+        item.LocalPosition=new(1,2,3);
+        return root;
+    }
+    internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
+    {
+        {
+            var root=Model();
+            var item=root.Find("Item");
+            var source=root.CreateChild("Source");
+            item.SetConstraints([new(ConstraintKind.Position,All,true,1,default,default,[(source.Id,1f)])]);
+            item.AddMonoBehaviour(Convert);
+            var clip=new SceneAnimation("Weight",0,1,2,[],[],"",false,[],[
+                new(item.Id,AnimatedProperty.ConstraintWeight,[0,1,0],[],[],0),
+                new(item.Id,AnimatedProperty.ConstraintSourceWeight,[0,1],[0,2],[0,0],0,0)]);
+            root.Scene.AddAnimation(clip.WithImportedCurves([new("Item","UnityEngine.Animations.PositionConstraint",
+                new AnimatorCurve("m_TranslationOffset.x",[new(0,3,0,0)]))]));
+            var output=run(root.Scene,true);
+            var animation=output.Animations.Single();
+            var curves=animation.ImportedCurves.ToDictionary(c=>c.Curve.Name);
+            check(animation.Properties.Count==0 && curves.Values.All(c=>c.ComponentType.EndsWith(".VRCPositionConstraint")) &&
+                curves["GlobalWeight"].Curve.Evaluate(.25)==.5f && curves["Sources.source0.Weight"].Curve.Evaluate(.25)==.15625f &&
+                curves["PositionOffset.x"].Curve.Evaluate(0)==3,"converted sampled and imported constraint tracks");
+        }
+        {
+            var root=Model();
+            var item=root.Find("Item");
+            var source=root.CreateChild("Space");
+            item.SetConstraints([new(ConstraintKind.Position,All,true,1,default,default,
+                Enumerable.Range(0,17).Select(i=>(source.Id,i==16?1f:0f)))]);
+            item.AddMonoBehaviour(Convert);
+            root.AddSnapshot(new("AvatarClip.0","AnimationClip",[
+                S("name","Position"),N("rate",60),N("stop",1),Vec("curves","Curve",[
+                    Row("Curve",S("path","Item"),S("property","m_Sources.Array.data[16].weight"),
+                        F.Group("target","Property",[I("class",1818360608),I("attribute",0),I("custom",0),S("script","")]),
+                        F.Scalar("keys","float4[]",MemoryMarshal.AsBytes(new float[]{0,0,0,0,1,1,0,0}.AsSpan()).ToArray()))
+                ])
+            ]));
+            root.AddSnapshot(PlaybackTests.Controller());
+            root.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
+            root.AddMonoBehaviour(Trace);
+            var output=run(root.Scene,true);
+            var built=output.Roots.Single();
+            var curve=built.Snapshots.Values.Where(s=>s.TypeName=="AnimationClip").SelectMany(s=>s.Fields.Rows("curves"))
+                .Single(c=>c.Children.TextOf("property")=="Sources.overflowList.Array.data[0].Weight");
+            var sources=built.Find("Item").Snapshots.Values.Single()["Sources"].Children;
+            check(curve["target"].Children.IntOf("class")==114 && curve["target"].Children.TextOf("script").EndsWith(".VRCPositionConstraint")
+                && sources.IntOf("totalLength")==17 && sources.Rows("overflowList")[0].Children.TextOf("SourceTransform")==source.Id,
+                "MA convert animated source binding, including overflow");
+            PlaybackTests.Bundle(output);
+            PlaybackTests.Bundle(run(output,true));
+        }
+        foreach(bool trace in new[]{false,true})
+        {
+            var root=Model();
+            root.AddMonoBehaviour(Convert);
+            if(trace)root.AddMonoBehaviour(Trace);
+            var source=root.CreateChild("Source");
+            var up=root.CreateChild("Up");
+            var item=root.Find("Item");
+            (string,float)[] links=[(source.Id,.125f)];
+            item.SetConstraints([
+                new(ConstraintKind.Position,X|Z,true,.6f,Vector3.UnitX,Vector3.UnitY,links),
+                new(ConstraintKind.Rotation,Y,true,.7f,Vector3.UnitY,Vector3.UnitX,links),
+                new(ConstraintKind.Scale,All,true,.8f,Vector3.One,Vector3.UnitX,links),
+                new(ConstraintKind.Parent,All,true,.9f,Vector3.UnitZ,Vector3.Zero,links,
+                    new(Y|Z,Vector3.UnitY,[(Vector3.UnitX,Vector3.UnitZ)])),
+                new(ConstraintKind.Aim,All,true,1,default,default,links,null,
+                    new(Vector3.UnitZ,Vector3.UnitY,Vector3.UnitY,ConstraintWorldUp.ObjectUp,up.Id))]);
+            item.LookAt=new(source.Id,up.Id,37);
+            var output=run(root.Scene,true);
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass>0)output=run(output,true);
+                var built=output.Roots.Single().Find("Item");
+                check(built.LookAt==null && built.Constraints.Count==0,"remove converted constraints");
+                var all=built.Snapshots.Values.ToDictionary(s=>s.TypeName);
+                check(all.Count==6 && all.Values.All(c=>c["Sources"]["source0"].Children.TextOf("SourceTransform")==source.Id),
+                    "constraint sources");
+                var pos=all["VRCPositionConstraint"].Fields;
+                var parent=all["VRCParentConstraint"]["Sources"]["source0"].Children;
+                check(pos.FloatOf("GlobalWeight")==.6f && pos.Rows("PositionAtRest").FloatOf("x")==1 &&
+                    pos.FlagOf("AffectsPositionX") && !pos.FlagOf("AffectsPositionY") && pos.FlagOf("AffectsPositionZ"),"constraint axes");
+                check(parent.FloatOf("Weight")==.125f && parent.Rows("ParentPositionOffset").FloatOf("x")==1 &&
+                    parent.Rows("ParentRotationOffset").FloatOf("z")==1,"parent offsets");
+                check(all["VRCAimConstraint"].Fields.TextOf("WorldUpTransform")==up.Id &&
+                    all["VRCLookAtConstraint"].Fields.FloatOf("Roll")==37,"aim and look-at");
+                PlaybackTests.Bundle(output);
+            }
+        }
+        {
+            var root=Model();
+            var item=root.Find("Item");
+            item.AddMonoBehaviour(WorldScale);
+            item.AddMonoBehaviour(WorldFixed);
+            root.AddMonoBehaviour(Trace);
+            var output=run(root.Scene,true);
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass>0)output=run(output,true);
+                var anchor=output.Roots.Single().Snapshots.Keys.Single(k=>k.StartsWith("AvatarConstraintSource."));
+                var constraints=output.Nodes.SelectMany(n=>n.Snapshots.Values)
+                    .Where(s=>s.TypeName.EndsWith("Constraint")).ToArray();
+                check(constraints.Length==2 && constraints.All(c=>c.Fields.Rows("m_Sources").Single().Children.TextOf("sourceTransform")==anchor) &&
+                    output.Nodes.All(n=>n.Id!=anchor),"MA fixed reference frame");
+                PlaybackTests.Bundle(output);
+            }
+        }
+        foreach(bool trace in new[]{true,false})
+        {
+            var root=Model();
+            var item=root.Find("Item");
+            var source=root.CreateChild("Source");
+            var rule=root.CreateChild("Move");
+            if(trace)root.AddMonoBehaviour(Trace);
+            rule.AddMonoBehaviour("7ef83cb0c23d4d7c9d41021e544a1978");
+            rule.AddMonoBehaviour("3b29d45007c5493d926d2cd45a489529");
+            rule.AddMonoBehaviour(ReactiveMove,
+                ("m_toMove",Mapping(("targetObject",item.GameObjectReference))),
+                ("m_whereTo",Mapping(("targetObject",source.GameObjectReference))),
+                ("m_setScale",Text("1")));
+            var output=run(root.Scene,true);
+            var result=output.Roots.Single();
+            var constraints=result.Find("Item").Snapshots.Values.Where(s=>s.TypeName.EndsWith("Constraint")).ToArray();
+            check(constraints.Length==3 && constraints.All(c=>c["Sources"]["source0"].Children.TextOf("SourceTransform")==source.Id),
+                "MA Reactive Move position, rotation and scale");
+            var curves=result.Snapshots.Values.Where(s=>s.TypeName=="AnimationClip").SelectMany(s=>s.Fields.Rows("curves")).ToArray();
+            check(constraints.All(c=>curves.Any(f=>f.Children.TextOf("property")=="Sources.source0.Weight" &&
+                f["target"].Children.TextOf("script").EndsWith("."+c.TypeName))),"animated constraint bindings");
+            PlaybackTests.Bundle(output);
+            PlaybackTests.Bundle(run(output,true));
+        }
+    }
+}

@@ -31,6 +31,7 @@ internal sealed partial class SceneBinding
         if(!value)return "";
         if(value is Texture texture)return ExportTexture(texture);
         if(value is Material material)return ExportMaterial(material);
+        if(value is Transform {Origin:{} external})return external.Key;
         if(value is Component component)return snapshots.TryGetValue(component,out var s)?s.Key:component.gameObject.Node.Id;
         if(value is GameObject go)return go.Node.Id;
         if(savedAssets.TryGetValue(value,out var known))return known;
@@ -68,6 +69,7 @@ internal sealed partial class SceneBinding
         if(value is Vector3 p)return Position(p);
         if(value is Quaternion q)return V.Mapping(("x",ScriptValue(q.x)),("y",ScriptValue(q.y)),("z",ScriptValue(q.z)),("w",ScriptValue(q.w)));
         if(value is AnimationCurve curve)return RawValue(CurveField("curve",curve));
+        if(value is List<VRC.Dynamics.VRCConstraintSource> sources)return WriteSources(sources);
         if(value is string[] strings)return V.Sequence(strings.Select(s=>V.Text(s??"")).ToArray());
         if(value is IEnumerable sequence)return V.Sequence(sequence.Cast<object>().Select(ScriptValue).ToArray());
         return V.Mapping(ScriptMembers(value).ToArray());

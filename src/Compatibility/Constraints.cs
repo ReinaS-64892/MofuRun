@@ -1,0 +1,66 @@
+using System.Collections.Generic;
+
+namespace UnityEngine.Animations;
+
+public struct ConstraintSource {public Transform sourceTransform;public float weight;}
+
+public interface IConstraint
+{
+    int sourceCount {get;}
+    ConstraintSource GetSource(int index);
+    bool constraintActive {get;set;}
+    bool locked {get;set;}
+    float weight {get;set;}
+}
+
+// Native field names match Unilacrum's ConstraintSnapshot projection. No
+// live scene evaluation is needed to transfer these components through MA.
+public abstract class Constraint:Behaviour,IConstraint
+{
+    public List<ConstraintSource> m_Sources=new();
+    public bool m_Active=true,m_IsLocked=true;
+    public float m_Weight=1;
+    public int sourceCount=>m_Sources.Count;
+    public ConstraintSource GetSource(int index)=>m_Sources[index];
+    public bool constraintActive {get=>m_Active;set=>m_Active=value;}
+    public bool locked {get=>m_IsLocked;set=>m_IsLocked=value;}
+    public float weight {get=>m_Weight;set=>m_Weight=value;}
+}
+
+public class PositionConstraint:Constraint
+{
+    public Vector3 m_TranslationAtRest,m_TranslationOffset;
+    public bool m_AffectTranslationX=true,m_AffectTranslationY=true,m_AffectTranslationZ=true;
+}
+public class ScaleConstraint:Constraint
+{
+    public Vector3 m_ScaleAtRest=Vector3.one,m_ScaleOffset;
+    public bool m_AffectScalingX=true,m_AffectScalingY=true,m_AffectScalingZ=true;
+}
+public class ParentConstraint:Constraint
+{
+    public Vector3 m_TranslationAtRest,m_RotationAtRest;
+    public Vector3[] m_TranslationOffsets=[],m_RotationOffsets=[];
+    public bool m_AffectTranslationX=true,m_AffectTranslationY=true,m_AffectTranslationZ=true;
+    public bool m_AffectRotationX=true,m_AffectRotationY=true,m_AffectRotationZ=true;
+}
+public abstract class RotationConstraintBase:Constraint
+{
+    public Vector3 m_RotationAtRest,m_RotationOffset;
+    public bool m_AffectRotationX=true,m_AffectRotationY=true,m_AffectRotationZ=true;
+}
+public class RotationConstraint:RotationConstraintBase {}
+public class AimConstraint:RotationConstraintBase
+{
+    public Vector3 m_AimVector=Vector3.forward,m_UpVector=Vector3.up,m_WorldUpVector=Vector3.up;
+    public int m_UpType;
+    public Transform m_WorldUpObject;
+    public Transform worldUpObject=>m_WorldUpObject;
+}
+public class LookAtConstraint:RotationConstraintBase
+{
+    public float m_Roll;
+    public bool m_UseUpObject;
+    public Transform m_WorldUpObject;
+    public Transform worldUpObject=>m_WorldUpObject;
+}

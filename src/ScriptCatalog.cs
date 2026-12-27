@@ -8,6 +8,8 @@ using nadena.dev.modular_avatar.core.vertex_filters;
 using UnityEngine;
 using Unilacrum;
 using VRC.SDK3.Avatars.Components;
+using VRC.SDK3.Dynamics.Constraint.Components;
+using UnityEngine.Animations;
 using VRC.SDK3.Dynamics.PhysBone.Components;
 using VRC.SDK3.Dynamics.Contact.Components;
 
@@ -29,7 +31,8 @@ internal static class ScriptCatalog
         typeof(ModularAvatarMenuItem),typeof(ModularAvatarMenuInstaller),typeof(ModularAvatarMenuGroup),
         typeof(ModularAvatarMenuInstallTarget),typeof(ModularAvatarMergeAnimator),typeof(ModularAvatarMergeBlendTree),
         typeof(ModularAvatarParameters),typeof(ModularAvatarVRChatSettings),typeof(ModularAvatarBlendshapeSync),
-        typeof(ModularAvatarNativeFT),typeof(ModularAvatarGlobalCollider),
+        typeof(ModularAvatarNativeFT),typeof(ModularAvatarGlobalCollider),typeof(ModularAvatarConvertConstraints),
+        typeof(ModularAvatarWorldFixedObject),typeof(ModularAvatarWorldScaleObject),
         typeof(ModularAvatarObjectToggle),typeof(ModularAvatarShapeChanger),typeof(ModularAvatarMeshCutter),
         typeof(ModularAvatarMaterialSetter),typeof(ModularAvatarMaterialSwap),typeof(ModularAvatarReactiveMove),
         typeof(VertexFilterByAxisComponent),typeof(VertexFilterByBoneComponent),typeof(VertexFilterByMaskComponent),
@@ -46,8 +49,10 @@ internal static class ScriptCatalog
     private static readonly Type[] SDK =
     [
         typeof(VRCAvatarDescriptor),typeof(VRCPhysBone),typeof(VRCPhysBoneCollider),
-        typeof(VRCContactReceiver),typeof(VRCContactSender)
-        ,typeof(VRCStation),typeof(VRCHeadChop),typeof(VRCRaycast),typeof(VRCImpostorSettings),typeof(VRCImpostorEnvironment)
+        typeof(VRCContactReceiver),typeof(VRCContactSender),
+        typeof(VRCPositionConstraint),typeof(VRCRotationConstraint),typeof(VRCScaleConstraint),
+        typeof(VRCParentConstraint),typeof(VRCAimConstraint),typeof(VRCLookAtConstraint),
+        typeof(VRCStation),typeof(VRCHeadChop),typeof(VRCRaycast),typeof(VRCImpostorSettings),typeof(VRCImpostorEnvironment)
     ];
     private static readonly Dictionary<string,(string Name, Type Type)> Scripts = ReadMetadata();
 
@@ -69,10 +74,17 @@ internal static class ScriptCatalog
         return scripts;
     }
 
+    internal static readonly Dictionary<int,Type> NativeConstraints=new()
+    {
+        [1818360608]=typeof(PositionConstraint),[1818360609]=typeof(RotationConstraint),[1818360610]=typeof(ScaleConstraint),
+        [1773428102]=typeof(ParentConstraint),[895512359]=typeof(AimConstraint),[1183024399]=typeof(LookAtConstraint)
+    };
+    internal static Type SnapshotType(string name)=>SdkType(name) ?? NativeConstraints.Values.FirstOrDefault(t=>t.Name==name);
     internal static Type SdkType(string name) => SDK.FirstOrDefault(t => t.Name == name || t.FullName == name);
 
     internal static Type Resolve(SceneComponent source,string schema)
     {
+        if (NativeConstraints.TryGetValue(source.ClassId,out var native))return native;
         if (source.ClassId==95) return typeof(Animator);
         if (source.ClassId != 114) return typeof(StoredComponent);
         var script = SceneBinding.Field(source.ScriptReference,"guid")?.Scalar.ToLowerInvariant();

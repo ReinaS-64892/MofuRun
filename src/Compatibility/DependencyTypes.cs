@@ -88,31 +88,16 @@ namespace UnityEngine
         public LightsModule lights;
     }
 }
-namespace UnityEngine.Animations
+namespace UnityEngine
 {
-    [Flags] public enum Axis {None=0,X=1,Y=2,Z=4}
-    public struct ConstraintSource {public Transform sourceTransform;public float weight;}
-    public interface IConstraint
+    public partial class GameObject
     {
-        int sourceCount {get;}
-        ConstraintSource GetSource(int index);
-        bool constraintActive {get;set;}
-        bool locked {get;set;}
-        float weight {get;set;}
+        public T[] GetComponentsInParent<T>(bool includeInactive=false)
+        {
+            var result=new List<T>();
+            for(var t=transform;t;t=t.parent)
+                if(t==transform || includeInactive || t.gameObject.activeInHierarchy) result.AddRange(t.GetComponents<T>());
+            return result.ToArray();
+        }
     }
-    public abstract class Constraint:Behaviour,IConstraint
-    {
-        public List<ConstraintSource> sources=new();
-        public int sourceCount=>sources.Count;
-        public ConstraintSource GetSource(int index)=>sources[index];
-        public bool constraintActive {get;set;}
-        public bool locked {get;set;}
-        public float weight {get;set;}=1;
-    }
-    public class ParentConstraint:Constraint {}
-    public class RotationConstraint:Constraint {}
-    public class ScaleConstraint:Constraint {}
-    public class PositionConstraint:Constraint {}
-    public class AimConstraint:Constraint {public Transform worldUpObject;}
-    public class LookAtConstraint:Constraint {public Transform worldUpObject;}
 }

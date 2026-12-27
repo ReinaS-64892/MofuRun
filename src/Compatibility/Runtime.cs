@@ -98,6 +98,8 @@ namespace UnityEditor
         public static string AssetPathToGUID(string path) => path;
         public static T LoadAssetAtPath<T>(string path) where T : Object
         {
+            if(typeof(T)==typeof(GameObject) && path is "78828bfbcb4cb4ce3b00de044eb2d927" or "Packages/nadena.dev.modular-avatar/Assets/FixedPrefab.prefab")
+                return MofuRun.SceneBinding.Current.FixedPrefab as T;
             if(path=="024fb8ef5b3988c46b446863c92f4522") return new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu() as T;
             if(path=="03a6d797deb62f0429471c4e17ea99a7") return new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionParameters() as T;
             if(typeof(T)==typeof(Shader)) return Shader.FromGuid(path) as T;

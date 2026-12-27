@@ -96,6 +96,7 @@ internal sealed partial class SceneBinding
 
     private object Read(Type type,ComponentValue value,object existing = null)
     {
+        if(type==typeof(List<VRC.Dynamics.VRCConstraintSource>) && value.Kind==Kind.Mapping)return ReadSources(value);
         if (type == typeof(bool)) return ReadBool(value);
         if (type == typeof(string)) return value.Scalar;
         if (type.IsEnum) return Enum.Parse(type,value.Scalar);

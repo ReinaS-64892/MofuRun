@@ -13,7 +13,8 @@ namespace VRC.Dynamics
     {
         public List<VRCConstraintSource> Sources=new();
         public Transform TargetTransform;
-        public bool IsActive,Locked,FreezeToWorld;
+        public bool IsActive,Locked,FreezeToWorld,RebakeOffsetsWhenUnfrozen;
+        public int cachedExecutionGroupIndex=-1,latestValidExecutionGroupIndex=-1;
         public float GlobalWeight=1;
         public float SmoothingFactor;
         public bool SolveInLocalSpace;
@@ -21,9 +22,18 @@ namespace VRC.Dynamics
 }
 namespace VRC.Dynamics.ManagedTypes
 {
-    public abstract class VRCWorldUpConstraintBase:VRCConstraintBase {public Transform WorldUpTransform;}
-    public abstract class VRCAimConstraintBase:VRCWorldUpConstraintBase {}
-    public abstract class VRCLookAtConstraintBase:VRCWorldUpConstraintBase {}
+    public abstract class VRCWorldUpConstraintBase:VRCConstraintBase
+    {
+        public Transform WorldUpTransform;
+        public Vector3 RotationAtRest,RotationOffset;
+    }
+    public abstract class VRCAimConstraintBase:VRCWorldUpConstraintBase
+    {
+        public bool AffectsRotationX=true,AffectsRotationY=true,AffectsRotationZ=true;
+        public Vector3 AimAxis=Vector3.forward,UpAxis=Vector3.up,WorldUpVector=Vector3.up;
+        public int WorldUp;
+    }
+    public abstract class VRCLookAtConstraintBase:VRCWorldUpConstraintBase {public float Roll; public bool UseUpTransform;}
     public abstract class VRCParentConstraintBase:VRCConstraintBase
     {
         public Vector3 PositionAtRest,RotationAtRest;

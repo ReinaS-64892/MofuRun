@@ -117,6 +117,7 @@ internal sealed partial class SceneBinding
     {
         foreach(var clip in Scene.Data.Animations.Concat(Scene.Data.AnimationPreviews))
         {
+            ConvertTracks(clip);
             Retain(clip.Transforms,t=>
             {
                 var target=RemapNode(t.NodeId);

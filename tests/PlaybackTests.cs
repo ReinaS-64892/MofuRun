@@ -128,7 +128,7 @@ static class PlaybackTests
                 F.Scalar("keys","float4[]",MemoryMarshal.AsBytes(new float[]{0,0,0,0,1,100,0,0}.AsSpan()).ToArray()))
         ])
     ]);
-    static ObjectSnapshot Controller()=>new("AvatarController.1","AnimatorController",[
+    internal static ObjectSnapshot Controller()=>new("AvatarController.1","AnimatorController",[
         S("name","Test"),Vec("layers","Layer",[Row("Layer",S("name","Layer"),N("weight",1),
             Vec("machines","Machine",[Row("Machine",I("parent",-1),I("default",0),S("path","Layer"))]),
             Vec("states","State",[Row("State",S("name","A"),I("machine",0),

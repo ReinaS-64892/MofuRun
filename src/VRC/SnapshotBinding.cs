@@ -22,11 +22,12 @@ namespace MofuRun
             foreach (var go in Objects.Values)
             foreach (var snapshot in go.Node.Snapshots.Values)
             {
-                if (ScriptCatalog.SdkType(snapshot.TypeName) is not {} type) continue;
+                if (ScriptCatalog.SnapshotType(snapshot.TypeName) is not {} type) continue;
                 var component=go.AddComponent(type);
                 snapshots.Add(component,snapshot);
                 snapshotTargets.Add(snapshot.Key,component);
             }
+            ReadAnchors();
             ReadPlayback();
             foreach (var (component,snapshot) in snapshots)
                 Bind(component,V.Mapping(snapshot.Fields.Select(f => (f.Name,SnapshotValue(f))).ToArray()));
@@ -43,6 +44,7 @@ namespace MofuRun
         Object SnapshotTarget(string key,Type type)
         {
             if (key.Length==0) return null;
+            if(type==typeof(Transform) && anchors.TryGetValue(key,out var anchor))return anchor;
             if(playbackAssets.TryGetValue(key,out var assetRef) && type.IsInstanceOfType(assetRef)) return assetRef;
             if(typeof(Texture).IsAssignableFrom(type) && Scene.Textures.ContainsKey(key)) return TextureAsset(key);
             if(type==typeof(Material) && Materials.TryGetValue(key,out var material))return material;
@@ -118,6 +120,7 @@ namespace MofuRun
 
         internal void FlushSdkFields()
         {
+            WriteConstraints();
             WriteGeneratedColliders();
             WriteGeneratedPhysBones();
             foreach (var save in saveSdkChanges) save();

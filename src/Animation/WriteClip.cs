@@ -19,11 +19,13 @@ internal sealed partial class SceneBinding
     static F BindingTarget(EditorCurveBinding binding,F source=null)
     {
         var property=binding.propertyName;
-        if(source!=null && source.Children.TextOf("property")==property)return source["target"];
+        if(source!=null && source.Children.TextOf("property")==property &&
+           AnimationType(source["target"].Children)==binding.type)return source["target"];
         int type=binding.type==typeof(GameObject)?1:binding.type==typeof(Transform)?4:
             binding.type==typeof(MeshRenderer)?23:binding.type==typeof(Renderer)?25:
             binding.type==typeof(Animator)?95:binding.type==typeof(SkinnedMeshRenderer)?137:
-            binding.type==typeof(AudioSource)?82:typeof(MonoBehaviour).IsAssignableFrom(binding.type)?114:
+            binding.type==typeof(AudioSource)?82:ScriptCatalog.NativeConstraints.ContainsValue(binding.type) ?
+            ScriptCatalog.NativeConstraints.Single(p=>p.Value==binding.type).Key:typeof(MonoBehaviour).IsAssignableFrom(binding.type)?114:
             throw new NotSupportedException($"Cannot save animation on {binding.type.Name}");
         int attribute=Animator.StringToHash(property);
         int custom=0;

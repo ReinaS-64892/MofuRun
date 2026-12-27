@@ -21,7 +21,7 @@ internal class Build
     static Build()
     {
         // Register the upstream relative-path callbacks used during animator virtualization.
-        foreach(var type in new[]{typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry)})
+        foreach(var type in new[]{typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(ConstraintConverterPass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry)})
             foreach(var method in type.GetMethods(System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic))
                 if(method.IsDefined(typeof(UnityEditor.InitializeOnLoadMethodAttribute),false)) method.Invoke(null,null);
     }
@@ -33,7 +33,8 @@ internal class Build
                 || c is ModularAvatarRenameVRChatCollisionTags or ModularAvatarMergeAnimator or ModularAvatarMergeBlendTree
                 or ModularAvatarMenuItem or ModularAvatarMenuInstaller or ModularAvatarMenuGroup or ModularAvatarParameters
                 or ModularAvatarVRChatSettings or ModularAvatarBlendshapeSync or ModularAvatarReactiveMove
-                or ModularAvatarNativeFT or ModularAvatarGlobalCollider)
+                or ModularAvatarNativeFT or ModularAvatarGlobalCollider or ModularAvatarConvertConstraints
+                or ModularAvatarWorldFixedObject or ModularAvatarWorldScaleObject)
                 ? WellKnownPlatforms.VRChatAvatar30 : WellKnownPlatforms.Generic;
         if(platform==WellKnownPlatforms.VRChatAvatar30)
         {
