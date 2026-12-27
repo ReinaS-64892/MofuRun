@@ -34,10 +34,68 @@ internal sealed partial class SceneBinding
         return obj.transform;
     }
 
+    // Anchors are imported before a build scene is active. They belong to
+    // their own hierarchy and must not trigger avatar reparent events.
+    static void ParentAnchor(Transform child,Transform parent)
+    {
+        child.gameObject.Node.SetParent(parent.gameObject.Node);
+        parent.gameObject.Children.Add(child.gameObject);
+    }
+
     // MA's FixedPrefab asset is an unparented identity transform. Its
     // reference must stay outside of the avatar when the prefab is cloned.
     internal GameObject FixedPrefab => (anchors.GetValueOrDefault(WorldAnchorKey) ??
         NewAnchor(WorldAnchorKey,"FixedPrefab")).gameObject;
+
+    // A constraint can point at a prefab asset itself. Keep that hierarchy
+    // separate from the avatar and any instances of the same prefab.
+    Transform ExternalConstraintSource(ResourceReference link)
+    {
+        string Address(long id)=>link.Guid+":"+id.ToString(Invariant);
+        string Key(long id)=>"AvatarConstraintSource."+Address(id);
+        if(anchors.TryGetValue(Key(link.FileId),out var cached))
+        {
+            assetAliases.TryAdd(Address(link.FileId),cached);
+            return cached;
+        }
+        if(!resourceFiles.TryGetValue(link.Guid,out var file) ||
+            Path.GetExtension(file).ToLowerInvariant() is not (".prefab" or ".fbx"))
+            throw new InvalidDataException("Missing external constraint source.");
+        var template=ResolvePrefab(link.Guid);
+        var target=template.Nodes.SingleOrDefault(n=>n.UnityIds()?.Transform==link.FileId)
+            ?? throw new InvalidDataException("The constraint source is not a transform in the referenced asset.");
+        var chain=new Stack<SceneNode>();
+        Transform parent=null;
+        for(var node=target;node!=null;node=node.Parent)
+        {
+            if(anchors.TryGetValue(Key(node.UnityIds().Value.Transform),out parent))break;
+            if(chain.Count>=template.Nodes.Count)throw new InvalidDataException("Circular constraint source hierarchy.");
+            chain.Push(node);
+        }
+        while(chain.TryPop(out var node))
+        {
+            long id=node.UnityIds().Value.Transform;
+            var anchor=NewAnchor(Key(id),node.Name);
+            if(parent)ParentAnchor(anchor,parent);
+            anchor.localPosition=node.LocalPosition;
+            anchor.localRotation=node.LocalRotation;
+            anchor.localScale=node.LocalScale;
+            anchor.gameObject.Node.Active=node.Active;
+            anchor.gameObject.Node.Layer=node.Layer;
+            var q=node.LocalRotation;
+            static F Vector(string name,System.Numerics.Vector3 v)=>
+                F.Group(name,"Vector3",[N("x",v.X),N("y",v.Y),N("z",v.Z)]);
+            anchor.Origin=new ObjectSnapshot(Key(id),"Transform",[
+                Link("m_Father","Transform",parent?.Origin.Key??""),S("m_Name",node.Name),
+                I("m_Layer",node.Layer),B("m_IsActive",node.Active),
+                F.Group("m_LocalRotation","Quaternion",[N("x",q.X),N("y",q.Y),N("z",q.Z),N("w",q.W)]),
+                Vector("m_LocalPosition",node.LocalPosition),Vector("m_LocalScale",node.LocalScale)]);
+            Store(anchor.Origin);
+            assetAliases.Add(Address(id),anchor);
+            parent=anchor;
+        }
+        return parent;
+    }
 
     void ReadAnchors()
     {
@@ -46,13 +104,15 @@ internal sealed partial class SceneBinding
         {
             var t=NewAnchor(item.Key,item.Fields.TextOf("m_Name"));
             t.Origin=item;
+            t.gameObject.Node.Active=item.Fields.FlagOf("m_IsActive",true);
+            t.gameObject.Node.Layer=item.Fields.IntOf("m_Layer",0);
             t.localPosition=(Vector3)Read(typeof(Vector3),SnapshotValue(item["m_LocalPosition"]));
             t.localScale=(Vector3)Read(typeof(Vector3),SnapshotValue(item["m_LocalScale"]));
             t.localRotation=(Quaternion)Read(typeof(Quaternion),SnapshotValue(item["m_LocalRotation"]));
         }
         foreach(var item in entries)
             if(item.Fields.TextOf("m_Father") is {Length:>0} parent)
-                anchors[item.Key].SetParent(anchors[parent],false);
+                ParentAnchor(anchors[item.Key],anchors[parent]);
     }
 
     void BindConstraints()

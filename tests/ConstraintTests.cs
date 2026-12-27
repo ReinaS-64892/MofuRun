@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Descriptor=VRC.SDK3.Avatars.Components.VRCAvatarDescriptor;
 using Animator=UnityEngine.Animator;
 using System.Runtime.InteropServices;
@@ -30,6 +31,49 @@ internal static class ConstraintTests
         item.LocalPosition=new(1,2,3);
         return root;
     }
+    internal static void External(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        var folder=Directory.CreateTempSubdirectory();
+        try
+        {
+            var template=new SceneDocument();
+            var parent=template.CreateGameObject("Anchor");
+            parent.LocalPosition=Vector3.UnitZ;
+            var target=parent.CreateChild("Focus");
+            target.LocalPosition=Vector3.UnitX;
+            var asset=Unilacrum.Yaml.SceneYaml.Export(template,"anchor.prefab").Single();
+            string file=Path.Combine(folder.FullName,asset.Path);
+            File.WriteAllText(file,asset.Content.Source);
+            File.WriteAllText(file+".meta",asset.Metadata.Source);
+
+            var root=Model();
+            static ComponentValue Zero()=>Mapping(("x",Text("0")),("y",Text("0")),("z",Text("0")));
+            long id=target.UnityIds().Value.Transform;
+            ComponentValue Source()=>Mapping(("sourceTransform",Reference(id,asset.Guid)),("weight",Text("0.5")));
+            root.Find("Item").AddComponent(1818360608,"PositionConstraint",
+                ("m_Enabled",Text("1")),("m_Weight",Text("1")),("m_Active",Text("1")),
+                ("m_TranslationAtRest",Zero()),("m_TranslationOffset",Zero()),
+                ("m_AffectTranslationX",Text("1")),("m_AffectTranslationY",Text("1")),("m_AffectTranslationZ",Text("1")),
+                ("m_Sources",Sequence(Source(),Source())));
+            run(root.Scene,false,[]);
+            var output=run(root.Scene,true,["--assets",folder.FullName,"--project-components"]);
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass!=0)output=run(output,true,["--trace-and-optimize"]);
+                var keys=output.Roots.Single().Snapshots;
+                var anchor=keys[$"AvatarConstraintSource.{asset.Guid}:{id}"];
+                var source=keys[anchor.Fields.TextOf("m_Father")];
+                var rows=output.Nodes.SelectMany(n=>n.Snapshots.Values).Single(s=>s.TypeName=="PositionConstraint")
+                    .Fields.Rows("m_Sources").ToArray();
+                check(rows.Length==2 && rows.All(r=>r.Children.TextOf("sourceTransform")==anchor.Key) &&
+                    anchor["m_LocalPosition"].Children.FloatOf("x")==1 && source["m_LocalPosition"].Children.FloatOf("z")==1 &&
+                    output.Nodes.All(n=>n.Name!="Focus" && n.Name!="Anchor"),"reuse external constraint transform and hierarchy");
+                PlaybackTests.Bundle(output);
+            }
+        }
+        finally { folder.Delete(true); }
+    }
+
     static void Aiming(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
         foreach(bool trace in new[]{false,true})

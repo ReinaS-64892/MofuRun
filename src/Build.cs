@@ -303,7 +303,7 @@ internal class Build
                 throw new InvalidDataException("--sync-from requires a Legacy build (dotnet run -c Legacy).");
 #else
                 using var source=File.OpenRead(syncFile);
-                var primary=ScenePackage.Read(source,ScenePackage.AvatarSceneLimit).Roots.Single();
+                var primary=ScenePackage.Read(source,ScenePackage.ExtendedAvatarSceneLimit).Roots.Single();
                 if(!primary.Snapshots.TryGetValue(SceneBinding.ParameterSyncKey,out syncFrom))
                     throw new InvalidDataException("--sync-from needs a primary build with MA Sync Parameter Sequence and a blueprint ID.");
 #endif
@@ -312,7 +312,7 @@ internal class Build
             using (var input = File.OpenRead(paths[0]))
                 scene = project && paths[0].EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)
                     ? Unilacrum.Yaml.SceneYaml.Import(Unilacrum.Yaml.UnityYamlFile.Read(input)).Document
-                    : ScenePackage.Read(input, ScenePackage.AvatarSceneLimit);
+                    : ScenePackage.Read(input, ScenePackage.ExtendedAvatarSceneLimit);
             using var logging=new BuildLogging(areas??TracingArea.None,dump,target??BuildTarget.StandaloneWindows64,dumpAao);
             var build=new Build(scene,assets,project);
             if(optimizerSettings!=null)build.binding.ReadOptimizerSettings(optimizerSettings);
@@ -321,7 +321,7 @@ internal class Build
             string licenses=localTest ? build.binding.CompileLocalTest() : null;
             scene=build.Output;
             using var buffer = new MemoryStream();
-            ScenePackage.Write(buffer, new SceneDocument(scene.Manifest,scene.Data), ScenePackage.AvatarSceneLimit);
+            ScenePackage.Write(buffer, new SceneDocument(scene.Manifest,scene.Data), ScenePackage.ExtendedAvatarSceneLimit);
             var json=logging.ReadDump();
             WriteOutput(paths[0],paths[1],buffer,licenses);
             if(json!=null)Console.WriteLine(json);

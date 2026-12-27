@@ -55,8 +55,20 @@ internal sealed partial class SceneBinding
         var path=resourceFiles[guid];
         var ids=NamedIds(path).Where(p=>p.Key.Item1==74).ToArray();
         var name=ids.SingleOrDefault(p=>p.Value==local).Key.Item2;
-        if(name==null && (ids.Length!=0 || local!=7400000))return null;
         var model=LoadModel(guid).Scene;
+        if(name==null && (ids.Length!=0 || local!=7400000))
+        {
+            // The ID table can describe an earlier take. New clip names use
+            // the same generated local IDs as other imported subassets.
+            var occurrences=new Dictionary<string,int>(StringComparer.Ordinal);
+            foreach(var clip in model.Animations)
+            {
+                int index=occurrences.GetValueOrDefault(clip.Name);
+                occurrences[clip.Name]=index+1;
+                if(ModelIds.AnimationClip(clip.Name,index)==local)return (model,clip);
+            }
+            return null;
+        }
         var clips=model.Animations.Where(clip=>name==null || clip.Name==name).ToArray();
         if(clips.Length!=1)
             throw new InvalidDataException($"Expected one FBX animation {name??local.ToString(Invariant)} in {path}, found {clips.Length}");

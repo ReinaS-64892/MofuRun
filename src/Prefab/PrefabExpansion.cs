@@ -125,16 +125,36 @@ internal sealed partial class SceneBinding
                 components.Add(item.FileId,(node,item));
             }
         }
+        // Re-exporting a model can leave edits on deleted nodes, including
+        // in the containing prefab variants. Require a matching source root
+        // and retain strict checks for added and stripped object references.
+        var rootIds=root.UnityIds().Value;
+        bool SameSource(ResourceReference link)=>!link.IsNull &&
+            string.Equals(link.Guid,instance.SourceGuid,StringComparison.OrdinalIgnoreCase);
+        var edits=instance.Overrides.Select(mod=>(mod,target:new ResourceReference(mod["target"]))).ToArray();
+        string file=resourceFiles[instance.SourceGuid];
+        bool identified=!Importers.Supports(file) && edits.Any(e=>
+            SameSource(e.target) && (e.target.FileId==rootIds.GameObject || e.target.FileId==rootIds.Transform));
+        bool Missing(ResourceReference link)=>identified && SameSource(link) && !ids.ContainsKey(link.FileId);
         long Target(V ptr)
         {
             var link=new ResourceReference(ptr);
-            if(!string.Equals(link.Guid,instance.SourceGuid,StringComparison.OrdinalIgnoreCase) || !ids.ContainsKey(link.FileId))
+            if(!SameSource(link) || !ids.ContainsKey(link.FileId))
                 throw new InvalidDataException($"Unresolved source object {link.Guid}:{link.FileId}");
             return link.FileId;
         }
         var removed=new HashSet<string>();
         var children=copy.Nodes.ToLookup(n=>n.ParentId);
-        var pending=new Stack<SceneNode>(instance.RemovedGameObjects.Select(ptr=>objects[Target(ptr)]));
+        var pending=new Stack<SceneNode>();
+        foreach(var ptr in instance.RemovedGameObjects)
+        {
+            if(file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase) && Missing(new ResourceReference(ptr)))
+            {
+                Console.Error.WriteLine("Skipped removal of a GameObject already absent from the source prefab.");
+                continue;
+            }
+            pending.Push(objects[Target(ptr)]);
+        }
         while(pending.TryPop(out var node))
         {
             if(node==root)throw new InvalidDataException("Cannot remove the root of a prefab instance");
@@ -162,8 +182,25 @@ internal sealed partial class SceneBinding
         // Remap the template's pointers first. Overrides and additions already
         // use the containing file's object IDs and must not be remapped twice.
         foreach(var (owner,component) in components.Values)RemapPointers(component.Properties,ids);
-        foreach(var mod in instance.Overrides)
+        HashSet<(string,long,int?)> liveAssets=null;
+        static (string,long,int?) Asset(ResourceReference link)=>(link.Guid?.ToLowerInvariant(),link.FileId,link.Type);
+        bool StaleProperty(V mod)
         {
+            var link=new ResourceReference(mod["objectReference"]);
+            if(link.IsNull)return true;
+            if(link.IsLocal)return false;
+            liveAssets??=edits.Where(e=>SameSource(e.target) && ids.GetValueOrDefault(e.target.FileId)!=0)
+                .Select(e=>Asset(new ResourceReference(e.mod["objectReference"]))).ToHashSet();
+            return liveAssets.Contains(Asset(link));
+        }
+        int stale=0;
+        foreach(var (mod,link) in edits)
+        {
+            if(Missing(link) && StaleProperty(mod))
+            {
+                stale++;
+                continue;
+            }
             long target=Target(mod["target"]);
             if(ids[target]==0)continue;
             string path=mod["propertyPath"].Scalar;
@@ -179,7 +216,8 @@ internal sealed partial class SceneBinding
             }
             catch(Exception e){throw new InvalidDataException($"Override {target}.{path}: {e.Message}",e);}
         }
-        long rootTransform=ids[root.UnityIds().Value.Transform];
+        if(stale!=0)Console.Error.WriteLine($"Skipped {stale} prefab property overrides whose source objects no longer exist.");
+        long rootTransform=ids[rootIds.Transform];
         root.Data.PrefabParentFileId=instance.ParentFileId;
         if(instance.SiblingIndex is {} sibling)order[rootTransform]=checked((int)sibling);
         foreach(var entry in instance.AddedGameObjects)

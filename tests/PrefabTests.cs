@@ -39,15 +39,17 @@ internal static class PrefabTests
             var owner=parent.UnityIds().Value;
             var outer=new SceneDocument();
             var avatar=outer.CreateGameObject("Avatar");
-            ComponentValue Change(long id,string name,string value)=>Mapping(
-                ("target",Reference(id,guid)),("propertyPath",Text(name)),("value",Text(value)),("objectReference",Reference(0)));
+            ComponentValue Change(long id,string name,string value,ComponentValue pointer=null)=>Mapping(
+                ("target",Reference(id,guid)),("propertyPath",Text(name)),("value",Text(value)),("objectReference",pointer??Reference(0)));
             var nested=outer.AddNestedPrefab(1234,guid,owner.Transform,3456,avatar.UnityIds().Value.Transform,0,
                 Change(owner.GameObject,"m_Name","Instance"),Change(owner.Transform,"m_LocalPosition.y","3.5"),
+                Change(-87654321,"m_LocalPosition.x","7"),
                 Change(parent.Components.Last().FileId,"values.Array.data[1]","edited"),
                 Change(parent.Components.Last().FileId,"items.Array.size","1"),
                 Change(parent.Components.Last().FileId,"items.Array.data[0].nested.value","5"));
             var removed=nested.Modification;
-            removed.SetEntry("m_RemovedGameObjects",removed["m_RemovedGameObjects"],Sequence(Reference(child.UnityIds().Value.GameObject,guid)));
+            removed.SetEntry("m_RemovedGameObjects",removed["m_RemovedGameObjects"],Sequence(
+                Reference(child.UnityIds().Value.GameObject,guid),Reference(-87654322,guid)));
             // Access the field again after modifying the serialized tree.
             removed=new ScenePrefabInstance(nested.Data).Modification;
             removed.SetEntry("m_RemovedComponents",removed["m_RemovedComponents"],Sequence(Reference(collider.FileId,guid)));
@@ -68,6 +70,18 @@ internal static class PrefabTests
                 unmodified.Components.Last().Properties["target"]["fileID"].Scalar &&
                 unmodified.Components.Count==2 && unmodified.Components.Last().Properties["values"].Items.Last().Scalar=="second",
                 "nested prefab instance isolation");
+
+            // A stale scalar edit is only safe after identifying the source.
+            // A unique object assignment cannot be discarded even then.
+            foreach(bool identify in new[]{false,true})
+            {
+                var invalid=new SceneDocument();
+                var host=invalid.CreateGameObject("Host");
+                var edit=Change(-87654321,"target","",identify?Reference(2100000,"c7615525a21744fb936303dd8f4c6e27"):null);
+                invalid.AddNestedPrefab(1234,guid,owner.Transform,3456,host.UnityIds().Value.Transform,0,
+                    identify?Change(owner.GameObject,"m_Name","Instance"):Change(collider.FileId,"m_Enabled","1"),edit);
+                run(invalid,false,["--assets",folder.FullName]);
+            }
 
             // A project has two dependency trees. A cached copy of the same
             // package in Library must not be indexed as a duplicate GUID.
@@ -196,8 +210,36 @@ internal static class PrefabTests
         var y=clip.Fields.Rows("curves").Single(c=>c.Children.TextOf("property")=="m_LocalPosition.y");
         check(clip.Fields.FlagOf("loop") && MathF.Abs(y.Children.FloatOf("reference")-1)<1e-5,"FBX additive reference pose");
         PlaybackTests.Bundle(additive);
-        File.WriteAllText(controller,File.ReadAllText(controller).Replace(id.ToString(),"-1123456789012345678"));
+        string meta=Path.Combine(directory,"Bounce.fbx.meta"),original=File.ReadAllText(controller);
+        File.WriteAllText(meta,File.ReadAllText(meta).Replace("second: Bounce","second: OldTake")
+            .Replace(id.ToString(),"7400001"));
+        var generated=Unilacrum.Prefabs.ModelIds.AnimationClip("Bounce");
+        File.WriteAllText(controller,original.Replace(id.ToString(),generated.ToString()));
+        var newTake=run(scene,true,["--assets",directory]);
+        check(newTake.Roots.Single().Snapshots.ContainsKey($"AvatarClip.{guid}:{generated}"),
+            "FBX clip generated ID when a different take is registered");
+        File.WriteAllText(controller,original.Replace(id.ToString(),"-1123456789012345678"));
         run(scene,false,["--assets",directory]);
+
+        var project=Directory.CreateTempSubdirectory();
+        try
+        {
+            var assets=project.CreateSubdirectory("Assets");
+            foreach(var suffix in new[]{"",".meta"})
+                File.Copy(template+suffix,Path.Combine(assets.FullName,"missing.controller"+suffix));
+            run(scene,false,["--assets",assets.FullName]);
+            var missing=run(scene,true,["--project",project.FullName]);
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass!=0)missing=run(missing,true,["--trace-and-optimize"]);
+                var bindings=missing.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="MissingMotion");
+                check(bindings.Fields.TextOf("asset")=="72c58dde7ac8c6741b333a51e1aff2c4" &&
+                    bindings.Fields.TextOf("fileID")=="7400000" && bindings.Fields.Rows("sources").Any() &&
+                    !missing.Roots.Single().Snapshots.Values.Any(s=>s.TypeName=="AnimationClip"),
+                    "preserve missing motion source without creating a clip");
+            }
+        }
+        finally { project.Delete(true); }
 
         var weightedFile=Path.Combine(UpstreamTests.Source,"AvatarOptimizer/Test~/AnimatorOptimizer/EntryExitToBlendTree/Animation7.curve.anim");
         foreach(var path in new[]{weightedFile,weightedFile+".meta"})File.Copy(path,Path.Combine(directory,Path.GetFileName(path)));

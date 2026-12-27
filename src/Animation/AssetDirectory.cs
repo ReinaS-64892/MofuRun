@@ -88,6 +88,16 @@ internal sealed partial class SceneBinding
     void LoadPlaybackDirectory(string directory)
     {
         var files=resourceFiles;
+        const string missingPrefix="MofuRun.MissingMotion.";
+        if(Root.Node.Snapshots.Keys.Any(key=>key.StartsWith(missingPrefix,StringComparison.Ordinal)))
+            AnimationIndex.OpaqueController=true;
+        var missing=new Dictionary<(string asset,long clip),HashSet<(string owner,long state)>>();
+        void MissingMotion(string owner,long state,string asset,long clip)
+        {
+            AnimationIndex.OpaqueController=true;
+            if(!missing.TryGetValue((asset,clip),out var owners))missing.Add((asset,clip),owners=new());
+            owners.Add((owner,state));
+        }
         static IEnumerable<V> References(V value)
         {
             if(value.Kind==Kind.Mapping)
@@ -108,8 +118,21 @@ internal sealed partial class SceneBinding
         string Image(V pointer) => MenuIcon(pointer)?.Id??"";
         string MaterialId(V pointer) => ((UnityEngine.Material)ResolveRenderingAsset(
             typeof(UnityEngine.Material),new ResourceReference(pointer))).Id;
+        IEnumerable<V> PlaybackReferences(UnityEngine.Component component)
+        {
+            // A generated FBX fileID has no class prefix. Only probe model
+            // clips from components that can bind standalone motions. A
+            // controller's own motion links are visited by AvatarPlayback.
+            bool motions=component is UnityEngine.Animation or nadena.dev.modular_avatar.core.ModularAvatarMergeBlendTree;
+            foreach(var pointer in References(component.Source.Properties))
+            {
+                if(!motions && files.TryGetValue(pointer["guid"].Scalar,out var file) &&
+                    file.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))continue;
+                yield return pointer;
+            }
+        }
         var roots=Objects.Values.SelectMany(o=>o.Components).Where(c=>c.Source!=null && c is not StoredComponent)
-            .SelectMany(c=>References(c.Source.Properties));
+            .SelectMany(PlaybackReferences);
         // Raw descriptors can refer to an SDK gesture mask or proxy even without
         // an asset directory. This path does not scan the working directory.
         if(directory==null)roots=roots.Where(p=>Field(p,"fileID")?.Scalar is "31900000" or "7400000");
@@ -120,7 +143,7 @@ internal sealed partial class SceneBinding
         var loader=new AvatarPlayback(directory==null?"":Path.GetFullPath(directory),files,Resolve,Image,MaterialId)
             {
                 ExtraBehaviours=extraBehaviours,FallbackMask=GestureMask,FallbackClip=ProxySnapshot,ModelClip=LoadModelClip,
-                ResolveScript=ScriptCatalog.SdkScript
+                ResolveScript=ScriptCatalog.SdkScript,MissingMotion=projectLayout?MissingMotion:null
             };
         foreach(var asset in loader.ImportBuildAssets(roots))
             if(!Root.Node.Snapshots.ContainsKey(asset.Key))
@@ -128,5 +151,15 @@ internal sealed partial class SceneBinding
                 Root.Node.AddSnapshot(asset);
                 playbackInputs.Add(asset.Key);
             }
+        foreach(var ((asset,clip),owners) in missing)
+        {
+            string key=FormattableString.Invariant($"{missingPrefix}{asset}:{clip}");
+            if(Root.Node.Snapshots.ContainsKey(key))continue;
+            Console.Error.WriteLine($"[MofuRun] Missing AnimationClip {asset}:{clip}. Keeping {owners.Count} empty motion binding(s).");
+            Root.Node.AddSnapshot(new ObjectSnapshot(key,"MissingMotion",[
+                PlaybackFields.S("asset",asset),PlaybackFields.S("fileID",clip.ToString(Invariant)),
+                PlaybackFields.Vec("sources","Source",owners.Select(o=>PlaybackFields.Row("Source",
+                    PlaybackFields.S("owner",o.owner),PlaybackFields.S("state",o.state.ToString(Invariant))))) ]));
+        }
     }
 }

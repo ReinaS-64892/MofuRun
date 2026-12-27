@@ -335,6 +335,7 @@ try
     ProjectionTests.Verify(RunOptions,Check);
     LocalTestTests.Verify(RunOptions,Check);
     ConstraintTests.Verify(Run,Check);
+    ConstraintTests.External(RunOptions,Check);
     HumanoidTests.Verify(Run,Check);
     var bad = new SceneDocument();
     bad.CreateGameObject("Unsupported").AddMonoBehaviour("88db121b9ca3f4245a63b3de7c28fa18");

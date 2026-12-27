@@ -94,6 +94,14 @@ internal sealed partial class SceneBinding
                 if (value == null) continue;
                 try
                 {
+                    if(field.FieldType==typeof(Transform) &&
+                        instance is UnityEngine.Animations.ConstraintSource or UnityEngine.Animations.Constraint
+                            or VRC.Dynamics.VRCConstraintSource or VRC.Dynamics.VRCConstraintBase &&
+                        Field(value,"guid")!=null && new ResourceReference(value) is { IsLocal:false, IsNull:false } source)
+                    {
+                        field.SetValue(instance,ExternalConstraintSource(source));
+                        continue;
+                    }
                     // Preserve an inactive selector as a material identity. TTT
                     // skips it unless the hierarchy or an inheritance breaker
                     // activates it. Active modifiers still require a real asset.

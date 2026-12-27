@@ -8,6 +8,7 @@ namespace Unilacrum.Prefabs;
 internal sealed partial class AvatarPlayback
 {
     internal IReadOnlyDictionary<string,Type> ExtraBehaviours {get;init;}=new Dictionary<string,Type>();
+    internal Action<string,long,string,long>? MissingMotion {get;init;}
     readonly HashSet<Id> visited=new();
     readonly HashSet<Id> buildingOverrides=new();
 
@@ -18,11 +19,21 @@ internal sealed partial class AvatarPlayback
         if(!visited.Add(entry.Id))return;
         if(level>256)throw new InvalidDataException("Editor asset graph is too deep");
         var fields=entry.Fields;
-        void Visit(V? pointer)
+        void Visit(V? pointer,bool motion=false)
         {
             if(pointer==null)return;
             var id=Pointer(pointer,entry.Id.Guid);
-            if(id.Local!=0 && !visited.Contains(id) && !PrepareExternalClip(id))Prepare(Read(id),level+1);
+            if(id.Local==0 || visited.Contains(id) || PrepareExternalClip(id))return;
+            // A missing standalone .anim behaves like an empty motion. Never
+            // treat a failed import, an unknown subasset or a local link this way.
+            if(motion && MissingMotion!=null && id.Local==7400000 && !files.ContainsKey(id.Guid) &&
+                Guid.TryParseExact(id.Guid,"N",out var guid) && guid!=Guid.Empty)
+            {
+                MissingMotion(entry.Id.Guid,entry.Id.Local,id.Guid,id.Local);
+                pointer["fileID"].Scalar="0";
+                return;
+            }
+            Prepare(Read(id),level+1);
         }
         switch(entry.Type)
         {
@@ -39,11 +50,11 @@ internal sealed partial class AvatarPlayback
                 foreach(var behaviour in List(fields,"m_StateMachineBehaviours"))Visit(behaviour);
                 break;
             case "AnimatorState":
-                Visit(Field(fields,"m_Motion"));
+                Visit(Field(fields,"m_Motion"),motion:true);
                 foreach(var behaviour in List(fields,"m_StateMachineBehaviours"))Visit(behaviour);
                 break;
             case "BlendTree":
-                foreach(var child in List(fields,"m_Childs"))Visit(child["m_Motion"]);
+                foreach(var child in List(fields,"m_Childs"))Visit(child["m_Motion"],motion:true);
                 break;
             case "AnimationClip":
                 PrepareClip(entry,level);

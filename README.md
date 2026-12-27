@@ -110,6 +110,12 @@ jq '.configuration' report.json
 ./bin/Release/net11.0/MofuRun ./Project/Assets/Avatar.prefab built.ulac --project ./Project
 ```
 
+依存元が更新され、Prefab の上書き対象が原本から消えている場合があります。原本 GUID とルートへの上書きを確認できた場合に限り、消失した対象への数値等の変更、残存対象と重複する外部参照、既に消えた GameObject の削除指定を警告付きでスキップします。ScriptedImporter の階層、追加先、stripped の参照、固有のオブジェクト参照は厳密に照合します。
+
+制約の参照先が Prefab や FBX の Transform の場合は、親まで含めて `AvatarConstraintSource.*` に保存します。アバター直下には複製されず、再ビルドでも同じ参照先を共有します。
+
+`--project` で AnimatorState や BlendTree の参照先が欠落した単体クリップ（fileID `7400000`）なら、モーションを空にして警告し、元のポインターと参照元を `MofuRun.MissingMotion.*` に記録します。AAO の参照解析は保守的になります。元の動作を戻すには依存ファイルを用意して原本から再ビルドしてください。`--assets`、存在するファイルの読み込み失敗、未解決のサブアセットはエラーになります。
+
 メッシュの `.asset` では、通常の頂点ウェイト、ボーン番号だけを記録した重み 1 の頂点、`m_VariableBoneCountWeights.m_Data` を読み取ります。可変長の表がある場合は、1 頂点あたり最大 255 本のウェイトを MA と AAO に渡します。`m_StreamData` で参照する頂点バッファーは `--assets` 内の `.resS` または `.resource` ファイルから読み込みます。相対パスをメッシュのディレクトリ、次にアセットルートから解決します。`archive:/` で始まる場合は接頭辞を除いた相対パスに展開済みのファイルが必要です。
 
 Mesh、Avatar、Texture2D、Material は YAML に加え、型情報を含むリトルエンディアンの [SerializedFile v22](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/SerializedFile.cs) を読み取ります。複数のオブジェクトがある場合は参照のファイル ID とクラス ID を照合します。[テスト](tests/SerializedAssetTests.cs) では Unilacrum が書き出したデータを使っています。マテリアルと画像を同じファイルに保存した場合のローカル参照にも対応します。外部参照では [UnityGuid の表記](https://github.com/AssetRipper/AssetRipper.Primitives/blob/master/AssetRipper.Primitives/UnityGuid.cs) に変換した GUID を照合します。型情報の省略されたファイルや AssetBundle 自体の入力には対応していません。
@@ -126,7 +132,7 @@ Texture2D の `.asset` は画像の向き、ミップマップ、サンプラー
 
 FBX のマテリアルは `.meta` にある名前とファイル ID、外部マテリアルへの差し替えを参照します。画像は FBX 内の埋め込みデータ、または FBX からの相対パスと `--assets` 内の登録パスが一致したものを読み取ります。埋め込み画像のデコードには `./build-ufbx.sh` でビルドする追加の読み出しライブラリを使います。未解決の画像がある材質は AAO に対して不明なシェーダーとして扱い、元の画像名を残します。
 
-FBX 内のアニメーションは、`.meta` の `internalIDToNameTable`、`fileIDToRecycleName` またはクリップの `internalID` で解決します。これらがなく、クリップが 1 個だけの場合は従来の ID `7400000` にも対応します。Unilacrum のサンプル列からローカル座標、回転、スケール、BlendShape、表示状態などのカーブを生成します。元の FBX の補間ハンドルやヒューマノイドの筋肉カーブを復元する機能はありません。
+FBX 内のアニメーションは、`.meta` の `internalIDToNameTable`、`fileIDToRecycleName` またはクリップの `internalID` で解決します。登録にないテイクは名前と同名テイクの出現順から Unilacrum が生成する ID も照合します。登録がなく、クリップが 1 個だけの場合は従来の ID `7400000` にも対応します。Unilacrum のサンプル列からローカル座標、回転、スケール、BlendShape、表示状態などのカーブを生成します。元の FBX の補間ハンドルやヒューマノイドの筋肉カーブを復元する機能はありません。
 
 重み付きの `.anim` カーブは、Unilacrum の再生用にフレーム境界でサンプリングし、MA などの再ビルド用に元のキーフレームと重みを `mofuRunWeightedKeys` に残します。
 
@@ -188,6 +194,8 @@ jq '.stages[] | select(.stage == "AfterAutoMergeSkinnedMesh" or .stage == "After
 ```
 
 ### 入出力とオプション
+
+ミップを含む非圧縮の画像が多いビルドでは、ScenePackage のシーン本体が大きくなります。CLI は読み書きに `ScenePackage.ExtendedAvatarSceneLimit`（1 GiB）を使用します。別のプログラムで大きな出力を読むときもこの上限を明示してください。
 
 ```text
 MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY | --project DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--local-test] [--aao-trace AREAS] [--dump-reactive | --dump-aao] [--build-target TARGET] [--sync-from PRIMARY]
