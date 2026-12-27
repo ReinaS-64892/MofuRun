@@ -17,12 +17,15 @@ namespace MofuRun;
 
 // Serialized pixel order and format IDs follow the public TextureFormat API
 // and https://github.com/Perfare/AssetStudio/blob/master/AssetStudioUtility/Texture2DConverter.cs
-internal static class TexturePixels
+internal static partial class TexturePixels
 {
-    delegate int Decoder(ReadOnlySpan<byte> source, int width, int height, Span<byte> rgba);
+    internal delegate int Decoder(ReadOnlySpan<byte> source, int width, int height, Span<byte> rgba);
 
-    readonly record struct Layout(int Bytes, Decoder Decode = null, int Width = 4, int Height = 4, int MinBlocks = 1)
+    internal readonly record struct Layout(int Bytes, Decoder Decode = null, int Width = 4, int Height = 4, int MinBlocks = 1)
     {
+        internal bool IndependentBlocks => Decode != null && MinBlocks == 1 && Height > 1;
+        internal int BlockWidth => Decode == null ? 1 : Width;
+        internal int BlockHeight => Decode == null ? 1 : Height;
         internal int Size(int w, int h) => Decode == null ? checked(Bytes * w * h) :
             checked(Bytes * Math.Max(MinBlocks, (w + Width - 1) / Width) * Math.Max(MinBlocks, (h + Height - 1) / Height));
     }
@@ -41,7 +44,7 @@ internal static class TexturePixels
         return data.Length;
     }, twoBit ? 8 : 4, 4, 2);
 
-    static Layout PixelLayout(TextureFormat format) => format switch
+    internal static Layout PixelLayout(TextureFormat format) => format switch
     {
         TextureFormat.DXT1 => new(8, Bc1.Decompress<Rgba, byte>),
         TextureFormat.DXT3 => new(16, Bc2.Decompress<Rgba, byte>),

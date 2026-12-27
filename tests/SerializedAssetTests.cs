@@ -269,6 +269,53 @@ internal static class SerializedAssetTests
         VerifyBuild(true);
         File.WriteAllBytes(path+".resS",rgba);
         run(Model(),false,["--assets",directory]);
+
+        // Feed a non-readable ASTC texture to the real AAO passes. A second
+        // run has only the RGBA snapshot produced by the first build.
+        foreach(var resize in new[]{false,true})
+        {
+            byte[] grid=Enumerable.Range(0,64*64).SelectMany(i=>Block((byte)(4*(i%64)),(byte)(4*(i/64)),51,255)).ToArray();
+            byte[] levels=resize?[..grid,..Enumerable.Range(0,32*32).SelectMany(i=>Block(0,42,0,255)),
+                ..Enumerable.Range(0,16*16).SelectMany(i=>Block(0,73,0,255))]:grid;
+            File.WriteAllBytes(path+".resS",levels);
+            string yaml=File.ReadAllText(path);
+            int start=yaml.IndexOf("  m_Name: Tartan",StringComparison.Ordinal);
+            var header=yaml[..start];
+            File.WriteAllText(path,header+$$"""
+                  m_Name: Tartan
+                  m_Width: 256
+                  m_Height: 256
+                  m_TextureFormat: 48
+                  m_MipCount: {{(resize?3:1)}}
+                  m_IsReadable: 0
+                  image data: 0
+                  _typelessdata:
+                  m_StreamData: {offset: 0, size: {{levels.Length}}, path: texture.asset.resS}
+                """);
+            var scene=Model();
+            if(resize)scene.Roots.Single().AddMonoBehaviour("acf2b2f991ee840d2a8ef37261ff8291",("maxTextureSize",Text("64")));
+            var result=run(scene,true,resize?["--assets",directory]:["--assets",directory,"--trace-and-optimize"]);
+            foreach(var built in new[]{result,run(result,true,[])})
+            {
+                var dress=built.Roots.Single().Find("Dress");
+                var map=built.Textures[built.Materials[dress.MaterialId].Textures.Single().Id];
+                if(resize)
+                {
+                    check(map.Width==64 && map.Height==64 && map.MipCount==1 && map.Rgba32[1]==73,
+                        "AAO skips complete compressed mip levels");
+                    continue;
+                }
+                check(map.Width*map.Height<256*256 && map.MipCount==1,"AAO copies ASTC blocks into an atlas");
+                var uv=built.Meshes[dress.MeshId].GetUVs(0);
+                for(int i=0;i<3;i++)
+                {
+                    var original=scene.Meshes["mesh"].GetUVs(0)[i+3];
+                    int offset=4*((int)(uv[i].X*map.Width)+(int)(uv[i].Y*map.Height)*map.Width);
+                    check(map.Rgba32[offset]==4*(int)(original.X*64) && map.Rgba32[offset+1]==4*(int)(original.Y*64)
+                        && map.Rgba32[offset+2]==51 && map.Rgba32[offset+3]==255,"AAO copied exact ASTC pixels");
+                }
+            }
+        }
     }
     static byte[] Block(byte r,byte g,byte b,byte a) =>
         [0xfc,0xfd,255,255,255,255,255,255,r,r,g,g,b,b,a,a];
@@ -300,6 +347,30 @@ internal static class SerializedAssetTests
         Pixel(TextureFormat.PVRTC_RGBA2,new byte[32],0,0,0,0);
         Pixel(TextureFormat.RGB9e5Float,[0,1,1,0x80],255,128,0,255);
         Pixel(TextureFormat.BC6H,new byte[16],0,0,0,255);
+        var source=new UnityEngine.Texture2D(4,4,TextureFormat.ASTC_4x4,false);
+        var destination=new UnityEngine.Texture2D(4,4,TextureFormat.ASTC_4x4,false);
+        var red=Block(255,0,0,255);
+        source.LoadRawTextureData(red);
+        UnityEngine.Graphics.CopyTexture(source,destination);
+        source.SetPixelData(Block(0,0,255,255),0);
+        check(destination.GetRawTextureData<byte>().SequenceEqual(red) &&
+            destination.GetPixels32()[0].r==255 && source.GetPixels32()[0].b==255,"compressed copy isolation");
+        destination.SetPixel(0,0,new(0,0,0,1));
+        check(destination.format==TextureFormat.RGBA32 && destination.GetRawTextureData<byte>()[0]==0,
+            "pixel edits invalidate encoded blocks");
+        foreach(var format in new[]{TextureFormat.DXT1,TextureFormat.DXT5,TextureFormat.BC7,
+            TextureFormat.ASTC_4x4,TextureFormat.ASTC_6x6,TextureFormat.ASTC_12x12})
+        {
+            var tex=new UnityEngine.Texture2D(11,9,TextureFormat.RGBA32,2,false);
+            tex.SetPixels32(Enumerable.Repeat(new UnityEngine.Color32(255,0,0,255),99).ToArray());
+            tex.SetPixels32(Enumerable.Repeat(new UnityEngine.Color32(0,0,255,255),20).ToArray(),1);
+            tex.Apply(false);
+            UnityEditor.EditorUtility.CompressTexture(tex,format,UnityEditor.TextureCompressionQuality.Normal);
+            var packed=tex.GetRawTextureData<byte>();
+            var decoded=MofuRun.TexturePixels.Decode(11,9,2,format,packed);
+            check(tex.format==format && decoded[0]>=248 && decoded[1]<=7 && decoded[2]<=7 &&
+                decoded[^2]>=248 && decoded[^4]<=7 && decoded[^1]>=248,"Encode authored mips "+format);
+        }
         var yuv=MofuRun.TexturePixels.Decode(2,1,1,TextureFormat.YUY2,[16,128,235,128]);
         check(yuv.SequenceEqual(new byte[]{0,0,0,255,255,255,255,255}),"YUY2 pairs");
         foreach(var i in Enumerable.Range(48,12))

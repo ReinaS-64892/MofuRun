@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using UnityEngine;
+using MofuRun;
 using UnityEngine.Experimental.Rendering;
 
 namespace UnityEngine.Rendering
@@ -9,15 +10,21 @@ namespace UnityEngine.Rendering
 }
 namespace UnityEngine.Experimental.Rendering
 {
-    // SceneTexture holds decoded RGBA8, including when the requested target is a compressed format.
+    // AAO uses these strides when copying whole texture blocks and extracting mips.
     public static partial class GraphicsFormatUtility
     {
         public static bool IsCrunchFormat(TextureFormat format)=>format is TextureFormat.DXT1Crunched or TextureFormat.DXT5Crunched;
-        public static bool IsCompressedFormat(TextureFormat format)=>false;
-        public static int GetBlockWidth(TextureFormat format)=>1;
-        public static int GetBlockHeight(TextureFormat format)=>1;
-        public static int GetBlockSize(TextureFormat format)=>4;
-        public static int ComputeMipmapSize(int w,int h,TextureFormat format)=>checked(w*h*4);
+        static TexturePixels.Layout Layout(TextureFormat format)=>TexturePixels.PixelLayout(format switch
+        {
+            TextureFormat.DXT1Crunched=>TextureFormat.DXT1,
+            TextureFormat.DXT5Crunched=>TextureFormat.DXT5,
+            _=>format
+        });
+        public static bool IsCompressedFormat(TextureFormat format)=>Layout(format).BlockHeight>1;
+        public static int GetBlockWidth(TextureFormat format)=>Layout(format).BlockWidth;
+        public static int GetBlockHeight(TextureFormat format)=>Layout(format).BlockHeight;
+        public static int GetBlockSize(TextureFormat format)=>Layout(format).Bytes;
+        public static int ComputeMipmapSize(int w,int h,TextureFormat format)=>Layout(format).Size(w,h);
     }
 }
 namespace UnityEngine
@@ -65,7 +72,30 @@ namespace UnityEngine
     public partial class Texture2D
     {
 
-        public void SetPixel(int x,int y,Color c)=>pixels[y*width+x]=c;
+        // The renderer and Unilacrum use RGBA8. Keep a second, immutable view
+        // for AAO while the source byte layout is still valid. Pixel edits
+        // invalidate it because the CPU renderer does not re-encode blocks.
+        byte[] encoded;
+        internal void AttachEncoding(TextureFormat encoding,byte[] bytes)
+        {
+            format=encoding;
+            encoded=bytes;
+        }
+        internal void InvalidateEncoding()
+        {
+            if(encoded!=null)AttachEncoding(TextureFormat.RGBA32,null);
+        }
+        internal void CopyEncoding(Texture2D original)
+        {
+            if(original==null || original.format!=format)InvalidateEncoding();
+            else encoded=original.encoded;
+        }
+
+        public void SetPixel(int x,int y,Color c)
+        {
+            pixels[y*width+x]=c;
+            InvalidateEncoding();
+        }
         public Color[] GetPixels(int level=0)=>Array.ConvertAll(GetPixels32(level),p=>(Color)p);
         Span<Color32> Level(int level)
         {
@@ -79,16 +109,58 @@ namespace UnityEngine
             }
             return pixels.AsSpan(offset,w*h);
         }
-        public T[] GetRawTextureData<T>() where T:struct => MemoryMarshal.Cast<Color32,T>(pixels.AsSpan()).ToArray();
+        int ByteOffset(int level)
+        {
+            var layout=TexturePixels.PixelLayout(format);
+            int offset=0;
+            for(int i=0;i<level;i++)
+                offset=checked(offset+layout.Size(Math.Max(1,width>>i),Math.Max(1,height>>i)));
+            return offset;
+        }
+
+        public T[] GetRawTextureData<T>() where T:struct
+        {
+            if(format==TextureFormat.RGBA32)return MemoryMarshal.Cast<Color32,T>(pixels.AsSpan()).ToArray();
+            if(GraphicsFormatUtility.IsCrunchFormat(format))return [];
+            encoded??=TexturePixels.Encode(width,height,mipmapCount,format,pixels);
+            return MemoryMarshal.Cast<byte,T>(encoded.AsSpan()).ToArray();
+        }
+
         public void LoadRawTextureData(ReadOnlySpan<byte> data)
         {
-            if(data.Length!=pixels.Length*4) throw new ArgumentException("Texture data has incorrect length");
-            data.CopyTo(MemoryMarshal.AsBytes(pixels.AsSpan()));
+            if(format==TextureFormat.RGBA32)
+            {
+                if(data.Length!=pixels.Length*4)throw new ArgumentException("Texture data has incorrect length");
+                data.CopyTo(MemoryMarshal.AsBytes(pixels.AsSpan()));
+                return;
+            }
+            var raw=data.ToArray();
+            var rgba=TexturePixels.Decode(width,height,mipmapCount,format,raw);
+            rgba.CopyTo(MemoryMarshal.AsBytes(pixels.AsSpan()));
+            encoded=raw;
         }
+
         public void SetPixelData(byte[] data,int level)
         {
             var destination=MemoryMarshal.AsBytes(Level(level));
-            data.AsSpan(0,destination.Length).CopyTo(destination);
+            if(format==TextureFormat.RGBA32)
+            {
+                data.AsSpan(0,destination.Length).CopyTo(destination);
+                return;
+            }
+            var w=Math.Max(1,width>>level);
+            var h=Math.Max(1,height>>level);
+            var count=TexturePixels.PixelLayout(format).Size(w,h);
+            var raw=data.AsSpan(0,count).ToArray();
+            var rgba=TexturePixels.Decode(w,h,1,format,raw);
+            if(mipmapCount==1)encoded=raw;
+            else
+            {
+                var copy=encoded==null?new byte[ByteOffset(mipmapCount)]:(byte[])encoded.Clone();
+                raw.CopyTo(copy,ByteOffset(level));
+                encoded=copy;
+            }
+            rgba.CopyTo(destination);
         }
         internal void ImportImage(ReadOnlySpan<Color32> source,int w,int h)
         {
@@ -136,6 +208,7 @@ namespace UnityEngine
         {
             discarded |= makeNoLongerReadable;
             if(!updateMipmaps || mipmapCount==1) return;
+            encoded=null;
             int offset=0,w=width,h=height;
             for(int i=1;i<mipmapCount;i++)
             {
@@ -149,6 +222,12 @@ namespace UnityEngine
     }
     public static partial class Graphics
     {
-        public static void CopyTexture(Texture source,Texture target)=>source.pixels.CopyTo(target.pixels,0);
+        public static void CopyTexture(Texture source,Texture target)
+        {
+            if(source.width!=target.width || source.height!=target.height || source.mipmapCount!=target.mipmapCount)
+                throw new ArgumentException("Texture dimensions must match");
+            source.pixels.CopyTo(target.pixels,0);
+            if(target is Texture2D texture)texture.CopyEncoding(source as Texture2D);
+        }
     }
 }

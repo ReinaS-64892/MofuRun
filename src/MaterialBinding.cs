@@ -25,6 +25,7 @@ internal sealed partial class SceneBinding
         };
         if(Root.Node.Snapshots.TryGetValue("AvatarTexture."+id,out var settings) && settings.TypeName=="Texture2D")
         {
+            if(!settings.Fields.FlagOf("m_IsReadable",true))tex.Apply(false,true);
             tex.streamingMipmaps=settings.Fields.FlagOf("m_StreamingMipmaps");
             tex.streamingMipmapsPriority=settings.Fields.IntOf("m_StreamingMipmapsPriority");
         }

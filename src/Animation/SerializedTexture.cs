@@ -62,6 +62,9 @@ internal sealed partial class SceneBinding
             I("m_StreamingMipmapsPriority",Int(data,"m_StreamingMipmapsPriority"))]));
         inputTextures.Add(id);
         var texture=TextureAsset(id);
+        // AAO can pack an atlas by copying independent blocks without
+        // resampling. PVRTC blocks rely on their neighbors, so keep RGBA there.
+        if(TexturePixels.PixelLayout(format).IndependentBlocks)texture.AttachEncoding(format,pixels);
         string logical="Assets/"+Path.GetRelativePath(assetRoot,path);
         if(MainAsset(logical)==null)RegisterAssetPath(guid,logical,texture);
         else objectPaths[texture]=logical;

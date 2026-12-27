@@ -20,6 +20,7 @@ namespace UnityEngine
             var target=Level(level);
             if(!isReadable || values.Length!=target.Length)throw new ArgumentException("Invalid texture data");
             values.AsSpan().CopyTo(target);
+            InvalidateEncoding();
         }
         public Color32[] GetPixels32(int level=0)=>Level(level).ToArray();
     }

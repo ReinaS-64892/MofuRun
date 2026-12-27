@@ -19,11 +19,18 @@
     <None Include="$(ND)/../../COPYING.md" Link="licenses/NDMF.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(MA)/COPYING.md" Link="licenses/MA.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(AA)/LICENSE" Link="licenses/AAO.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="licenses/BCnEncoder.Net.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/communitytoolkit.highperformance/8.4.0/License.md" Link="licenses/CommunityToolkit.HighPerformance.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/communitytoolkit.highperformance/8.4.0/ThirdPartyNotices.txt" Link="licenses/CommunityToolkit-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="licenses/AstcSharp.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/astcsharp/3.1.0/NOTICE" Link="licenses/AstcSharp-NOTICE" CopyToOutputDirectory="PreserveNewest" />
     <None Update="licenses/AssetRipper.TextureDecoder.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="unilacrum/MofuRun.Unilacrum.csproj" />
     <Compile Include="src/**/*.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="BCnEncoder.Net" Version="2.3.0" />
+    <PackageReference Include="AstcSharp" Version="3.1.0" />
     <PackageReference Include="AssetRipper.TextureDecoder" Version="2.6.3" />
     <Compile Include="$(ND)/../UI/Localization/Localizer.cs;$(ND)/../UI/Localization/NDMFLocales.cs" />
     <Compile Include="$(AA)/Internal/Localization/Editor/AAOL10N.cs;$(AA)/Internal/Localization/Editor/BuildLog.cs;$(AA)/Internal/Localization/Editor/ErrorWithAutoFix.cs" />

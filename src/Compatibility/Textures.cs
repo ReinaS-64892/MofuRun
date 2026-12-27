@@ -151,6 +151,7 @@ namespace UnityEngine
         }
         public void ReadPixels(Rect rect,int x,int y)
         {
+            InvalidateEncoding();
             var source=RenderTexture.active;
             for(int row=0;row<(int)rect.height;row++)
                 Array.Copy(source.pixels,((int)rect.y+row)*source.width+(int)rect.x,pixels,(y+row)*width+x,(int)rect.width);
@@ -198,7 +199,11 @@ namespace UnityEditor
     public static partial class EditorUtility
     {
         // Unilacrum stores uncompressed RGBA. Keep the requested target format as metadata.
-        public static void CompressTexture(Texture2D texture,TextureFormat format,TextureCompressionQuality quality) => texture.format=format;
+        // Keep decoded pixels for export. Raw consumers encode on first access.
+        public static void CompressTexture(Texture2D texture,TextureFormat format,TextureCompressionQuality quality)
+        {
+            if(texture.format!=format)texture.AttachEncoding(format,null);
+        }
     }
 }
 namespace UnityEngine
