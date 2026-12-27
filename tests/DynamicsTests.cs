@@ -145,6 +145,34 @@ static class DynamicsTests
                 "T&O preserves the end of a chain when removing a disabled child PhysBone");
             run(result,true);
         }
+        foreach(var mode in new[]{"same","differentRadius","inactive","skipMerge","disabled"})
+        {
+            var scene=new SceneDocument();
+            var root=scene.CreateGameObject("Avatar");
+            root.AddMonoBehaviour(Trace,("removeUnusedObjects",Text("0")),("optimizePhysBone",Text(mode=="disabled"?"0":"1")),
+                ("debugOptions",Mapping(("skipMergePhysBones",Text("1")),
+                    ("skipMergePhysBoneCollider",Text(mode=="skipMerge"?"1":"0")))));
+            for(int i=0;i<2;i++)
+            {
+                var c=root.CreateChild("Bounds"+i).AddMonoBehaviour(Physics,-1631200402,
+                    ("radius",Text(mode=="differentRadius" && i==1?"0.5":"0.2")));
+                if(mode=="inactive" && i==1)c.SetField("m_Enabled",Text("0"));
+                var hair=root.CreateChild("Hair"+i);
+                hair.CreateChild("End").LocalPosition=System.Numerics.Vector3.UnitY;
+                hair.AddMonoBehaviour(Physics,1661641543,("colliders",Sequence(c.Reference)),("allowCollision",Text("1")));
+            }
+            var built=run(scene,true);
+            for(int i=0;i<2;i++)
+            {
+                if(i==1)built=run(built,true);
+                var colliders=built.Nodes.Where(n=>n.Name.StartsWith("Bounds")).SelectMany(n=>n.Components)
+                    .Select(c=>c.Reference["fileID"].Scalar).ToHashSet();
+                var links=built.Nodes.Where(n=>n.Name.StartsWith("Hair")).SelectMany(n=>n.Components)
+                    .Select(c=>c.Properties["colliders"].Items.Single()["fileID"].Scalar).ToArray();
+                check(links.Length==2 && colliders.Count==(mode=="same"?1:2) && colliders.SetEquals(links),
+                    "Trace PhysBone collider sharing and reference rewrite "+mode);
+            }
+        }
         foreach(var test in new[]{"same","different-pull","different-list","different-parent","single"})
         {
             var scene=new SceneDocument();
@@ -239,8 +267,9 @@ static class DynamicsTests
             result.Roots.Single().Remove(result.Roots.Single().Components.Single());
             PlaybackTests.Bundle(result);
         }
-        foreach(bool auto in new[]{true,false})
+        foreach(string mode in new[]{"auto","manual","disabled","skipMerge"})
         {
+            bool auto=mode!="manual";
             var scene=new SceneDocument();
             var avatar=scene.CreateGameObject("Avatar");
             var hair=avatar.CreateChild("Hair");
@@ -251,12 +280,22 @@ static class DynamicsTests
                 return strand.AddMonoBehaviour(Physics,1661641543,("allowGrabbing",Text("0")),("pull",Text("0.45")),
                     ("spring",Text("0.3")),("radius",Text("0.01"))).Reference;
             }).ToArray();
-            if(auto) avatar.AddMonoBehaviour(Trace,("removeUnusedObjects",Text("0")));
+            if(auto) avatar.AddMonoBehaviour(Trace,("removeUnusedObjects",Text("0")),
+                ("optimizePhysBone",Text(mode=="disabled"?"0":"1")),
+                ("debugOptions",Mapping(("skipMergePhysBones",Text(mode=="skipMerge"?"1":"0")))));
             else avatar.CreateChild("Combined").AddMonoBehaviour(Merge,("componentsSet",Mapping(("mainSet",Sequence(refs)))),
                 ("pullConfig",Mapping(("override",Text("1")),("value",Text("0.85")))),
                 ("allowCollisionConfig",Mapping(("override",Text("1")),("value",Text("2")),
                     ("filter",Mapping(("allowSelf",Text("1")),("allowOthers",Text("0")),("contentTypes",Text("-1")))))));
             var result=run(scene,true);
+            if(mode is "disabled" or "skipMerge")
+            {
+                check(result.Nodes.SelectMany(n=>n.Components).Count()==2 &&
+                    result.Roots.Single().Find("Hair/Left").Components.Single().Properties["pull"].Scalar=="0.45" &&
+                    result.Roots.Single().Find("Hair/Right").Components.Single().Properties["spring"].Scalar=="0.3",
+                    "Trace keeps compatible PhysBones independent with "+mode);
+                continue;
+            }
             var merged=result.Nodes.SelectMany(n=>n.Components).Single().Properties;
             check(merged["rootTransform"]["fileID"].Scalar==hair.TransformReference["fileID"].Scalar &&
                 merged["spring"].Scalar=="0.3" && merged["pull"].Scalar==(auto?"0.45":"0.85"),"merged PhysBone properties");
