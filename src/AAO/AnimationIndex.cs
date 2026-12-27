@@ -69,8 +69,7 @@ internal sealed class AnimationIndex
         foreach (var go in objects.Values.Where(g=>g))
         {
             foreach (var snapshot in go.Node.Snapshots.Values)
-                if(!binding.IsPlaybackInput(snapshot.Key))
-                foreach (var field in snapshot.Fields) Scan(field);
+                foreach (var field in binding.OpaqueFields(snapshot)) Scan(field);
             if (go.Node.Constraints.Count != 0 || go.Node.LookAt != null) Motion(go.Node.Id);
         }
         // AAO uses the SDK playable layers in place of the root Animator on

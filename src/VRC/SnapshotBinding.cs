@@ -115,7 +115,7 @@ namespace MofuRun
         }
         static V Position(Vector3 p) => V.Mapping(("x",V.Text(p.x.ToString("R",Invariant))),
             ("y",V.Text(p.y.ToString("R",Invariant))),("z",V.Text(p.z.ToString("R",Invariant))));
-        static F PositionField(string name,Vector3 p) => F.Group(name,"Vector3f",
+        static F PositionField(string name,Vector3 p) => F.Group(name,"Vector3",
             [F.Scalar("x","float",p.x),F.Scalar("y","float",p.y),F.Scalar("z","float",p.z)]);
 
         internal void FlushSdkFields()
@@ -127,6 +127,7 @@ namespace MofuRun
             WriteGeneratedColliders();
             WriteGeneratedPhysBones();
             foreach (var save in saveSdkChanges) save();
+            UpdateNetworkIds();
             foreach (var (c,snapshot) in snapshots)
                 if (!c && c.gameObject) c.gameObject.Node.RemoveSnapshot(snapshot);
         }

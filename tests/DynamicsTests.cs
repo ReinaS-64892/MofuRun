@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Unilacrum;
+using Unilacrum.AssetBundle;
 using static Unilacrum.ComponentValue;
 using F=Unilacrum.SnapshotField;
 
@@ -35,6 +36,43 @@ static class DynamicsTests
             check(built.Find("Hair")?.Components.Count==1 && built.Find("UnusedBone")==null &&
                 (built.Find("Hair/Tip")!=null || built.Find("Hair").Components.Single().Properties["endpointPosition"]["y"].Scalar=="1"),
                 "T&O PhysBone parameter reachability");
+        }
+        foreach(bool raw in new[]{false,true})
+        {
+            var scene=new SceneDocument();
+            var root=scene.CreateGameObject("Avatar");
+            root.AddMonoBehaviour(Trace);
+            root.AddMonoBehaviour("71a96d4ea0c344f39e277d82035bf9bd",("parameters",Sequence(
+                Mapping(("nameOrPrefix",Text("Hair_Angle")),("syncType",Text("2"))))));
+            var hair=root.CreateChild("Hair");
+            var unused=root.CreateChild("Unused");
+            var owners=new[]{hair,unused};
+            foreach(var node in owners)
+            {
+                node.CreateChild("Tip").LocalPosition=System.Numerics.Vector3.UnitY;
+                if(raw)node.AddMonoBehaviour(Physics,1661641543,("parameter",Text(node.Name)));
+                else node.AddSnapshot(AvatarScriptBuilder.Build("AvatarComponent."+node.Name,"VRCPhysBone",
+                    Mapping(("parameter",Text(node.Name)),("rootTransform",Reference(1))),(_,_)=>node.Id));
+            }
+            if(raw)
+                root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,("networkIDs",Sequence(
+                    owners.Select((n,i)=>Mapping(("gameObject",n.GameObjectReference),("ID",Text((25+i).ToString())))).ToArray())));
+            else
+                root.AddSnapshot(new("AvatarDescriptor","VRCAvatarDescriptor",[
+                    F.Group("networkIDs","NetworkIDPair",owners.Select((n,i)=>F.Group("data","NetworkIDPair",[
+                        F.Reference("gameObject","PPtr<$GameObject>",n.Id),F.Scalar("ID","int",25+i),
+                        F.Group("SerializedTypeNames","vector",[],"string")])),"NetworkIDPair")]));
+            var result=run(scene,true);
+            var built=result.Roots.Single();
+            check(built.Find("Unused")==null && built.Find("Hair")!=null,"Network IDs must not keep an unused PhysBone alive");
+            if(raw)check(built.Components.Single().Properties["networkIDs"].Items.Single()["ID"].Scalar=="25","Retain raw network ID");
+            else
+            {
+                var pair=built.Snapshots["AvatarDescriptor"]["networkIDs"].Children.Single();
+                check(pair["gameObject"].GetValue<string>()==hair.Id && pair["ID"].GetValue<long>()==25,"Retain typed network ID");
+                PlaybackTests.Bundle(result);
+            }
+            run(result,true);
         }
         foreach(bool auto in new[]{true,false})
         {

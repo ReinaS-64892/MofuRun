@@ -150,33 +150,5 @@ internal sealed partial class SceneBinding
                 Local[output.Source.FileId]=output;
             }
         }
-        if(mergedBones.Count>0) UpdateNetworkIds();
-    }
-
-    void UpdateNetworkIds()
-    {
-        foreach(var (component,snapshot) in snapshots)
-        {
-            if(!component || component is not VRCAvatarDescriptor) continue;
-            var existing=snapshot.Fields.SingleOrDefault(f=>f.Name=="networkIDs");
-            var pairs=existing?.Children.ToList() ?? new();
-            var retired=mergedBones.Values.SelectMany(v=>v).Select(v=>v.gameObject.Node.Id).ToHashSet();
-            var owners=Root.GetComponentsInChildren<VRCPhysBone>(true).Select(c=>c.gameObject.Node).Distinct().ToArray();
-            var live=owners.Select(n=>n.Id).ToHashSet();
-            pairs.RemoveAll(p=>p["gameObject"].Value is string id && retired.Contains(id) && !live.Contains(id));
-            var used=pairs.Select(p=>Convert.ToInt32(p["ID"].Value,Invariant)).ToHashSet();
-            var assigned=pairs.Select(p=>p["gameObject"].Value).ToHashSet();
-            int next=10;
-            foreach(var owner in owners.Where(n=>!assigned.Contains(n.Id)))
-            {
-                while(!used.Add(next)) next++;
-                pairs.Add(F.Group("data","NetworkIDPair",[
-                    F.Reference("gameObject","PPtr<$GameObject>",owner.Id),F.Scalar("ID","int",next++),
-                    F.Group("SerializedTypeNames","vector",[],"string")]));
-            }
-            var fields=snapshot.Data.Fields;
-            if(existing!=null) fields.Remove(existing.Data);
-            fields.Add(F.Group("networkIDs","NetworkIDPair",pairs,"NetworkIDPair").Data);
-        }
     }
 }

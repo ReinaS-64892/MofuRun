@@ -94,13 +94,19 @@ internal static class ConstraintTests
                 new(ConstraintKind.Aim,All,true,1,default,default,links,null,
                     new(Vector3.UnitZ,Vector3.UnitY,Vector3.UnitY,ConstraintWorldUp.ObjectUp,up.Id))]);
             item.LookAt=new(source.Id,up.Id,37);
+            item.AddSnapshot(new("GameObject.components","GameObject",[
+                F.Group("m_Component","vector",new[]{"Transform","MeshRenderer","MeshFilter"}
+                    .Concat(Enumerable.Range(0,6).Select(i=>"Constraint."+i))
+                    .Select(k=>F.Reference("data","PPtr<Component>",k)),"PPtr<Component>")]));
             var output=run(root.Scene,true);
             for(int pass=0;pass<2;pass++)
             {
                 if(pass>0)output=run(output,true);
                 var built=output.Roots.Single().Find("Item");
                 check(built.LookAt==null && built.Constraints.Count==0,"remove converted constraints");
-                var all=built.Snapshots.Values.ToDictionary(s=>s.TypeName);
+                var all=built.Snapshots.Values.Where(s=>s.TypeName!="GameObject").ToDictionary(s=>s.TypeName);
+                var order=built.Snapshots["GameObject.components"]["m_Component"].Children.Select(f=>f.GetValue<string>()).ToArray();
+                check(order.Length==9 && order[1]=="MeshRenderer" && order.Skip(3).All(built.Snapshots.ContainsKey),"Preserve captured component order");
                 check(all.Count==6 && all.Values.All(c=>c["Sources"]["source0"].Children.TextOf("SourceTransform")==source.Id),
                     "constraint sources");
                 var pos=all["VRCPositionConstraint"].Fields;

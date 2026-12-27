@@ -48,6 +48,23 @@ internal sealed partial class SceneBinding
         }
     }
 
+    // Let the SDK's AAO providers decide which modeled links are live.
+    // Bookkeeping such as component order and network IDs is regenerated
+    // after the build and must not pin otherwise disposable components.
+    internal IEnumerable<SnapshotField> OpaqueFields(ObjectSnapshot snapshot)
+    {
+        if(IsPlaybackInput(snapshot.Key) || snapshot.Key=="GameObject.components")yield break;
+        if(!snapshotTargets.TryGetValue(snapshot.Key,out var target))
+        {
+            foreach(var field in snapshot.Fields)yield return field;
+            yield break;
+        }
+        var fields=UnityEditor.AssetGraph.Fields(target.GetType());
+        foreach(var field in snapshot.Fields)
+            if(field.Name is not ("m_GameObject" or "networkIDs") && !fields.Any(f=>f.Name==field.Name))
+                yield return field;
+    }
+
     void BindSceneReferences()
     {
         var referenced=new HashSet<Object>();
@@ -61,7 +78,12 @@ internal sealed partial class SceneBinding
         }
         void Snapshot(SnapshotField f)
         {
-            if(f.IsReference) Use((string)f.Value);
+            if(f.IsReference)
+            {
+                string id=(string)f.Value;
+                if(snapshotTargets.TryGetValue(id,out var target))referenced.Add(target);
+                else Use(id);
+            }
             if(f.Name=="path" && f.Value is string path) UsePath(path);
             foreach(var child in f.Children) Snapshot(child);
         }
@@ -92,7 +114,7 @@ internal sealed partial class SceneBinding
         {
             var n=go.Node;
             if(skeleton.Contains(n.Name) || n.Camera!=null || n.Light!=null || n.MeshCollider || n.Lods.Count!=0 ||
-                n.Snapshots.Count!=0 || n.LookAt!=null || n.Constraints.Count!=0 || n.LegacyPlayer!=null ||
+                n.Snapshots.Values.Any(s=>s.Key!="GameObject.components" && !snapshotTargets.ContainsKey(s.Key)) || n.LookAt!=null || n.Constraints.Count!=0 || n.LegacyPlayer!=null ||
                 n.HumanoidAvatarSource!=null || n.GenericAvatarSource!=null) referenced.Add(go);
             if(n.MeshCollider && go.GetComponent<Renderer>() is {} r)referenced.Add(r);
             foreach(var lod in n.Lods) foreach(var id in lod.RendererIds)
@@ -104,7 +126,7 @@ internal sealed partial class SceneBinding
                 Use(constraint.Aim?.WorldUpId);
             }
             foreach(var snapshot in n.Snapshots.Values)
-                if(!IsPlaybackInput(snapshot.Key))foreach(var f in snapshot.Fields) Snapshot(f);
+                foreach(var f in OpaqueFields(snapshot)) Snapshot(f);
             foreach(var c in go.GetComponents<StoredComponent>())
                 c.references=LocalReferences(c.Source.Properties).Select(id=>Local.GetValueOrDefault(id)).Where(o=>o).ToArray();
         }

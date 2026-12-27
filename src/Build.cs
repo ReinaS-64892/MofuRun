@@ -71,6 +71,7 @@ internal class Build
         binding.FlushSdkFields();
         binding.RemapBindings();
         binding.WritePlayback();
+        binding.RefreshComponentOrder();
         binding.PruneReplacedResources();
     }
 
