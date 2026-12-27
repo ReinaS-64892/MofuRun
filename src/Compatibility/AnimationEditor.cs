@@ -21,10 +21,18 @@ namespace UnityEngine
         public int samples { get; internal set; }
         public float length=>frequency==0?0:samples/(float)frequency;
     }
-    public class AudioSource:Behaviour
+    public partial class AudioSource:Behaviour
     {
         public AudioClip m_audioClip,m_Resource;
-        public AudioClip clip { get=>m_Resource??m_audioClip; set=>m_Resource=m_audioClip=value; }
+        public AudioClip clip
+        {
+            get=>m_Resource??m_audioClip;
+            set
+            {
+                if(clip!=value)Stop();
+                m_Resource=m_audioClip=value;
+            }
+        }
         public float m_Volume=1,m_Pitch=1;
         public bool m_PlayOnAwake=true,Loop,Mute;
     }
@@ -138,8 +146,8 @@ namespace VRC.SDKBase
         public string SourcePath="",ParameterName="";
         public AudioClip[] Clips=[];
         public Vector2 Volume=Vector2.one,Pitch=Vector2.one;
-        public int PlaybackOrder,VolumeApplySettings,PitchApplySettings,ClipsApplySettings,LoopApplySettings;
-        public bool Loop,PlayOnEnter,StopOnEnter,PlayOnExit,StopOnExit;
+        public int PlaybackOrder,VolumeApplySettings=1,PitchApplySettings=1,ClipsApplySettings=1,LoopApplySettings=1;
+        public bool Loop,PlayOnEnter=true,StopOnEnter=true,PlayOnExit,StopOnExit;
         public float DelayInSeconds;
     }
 }

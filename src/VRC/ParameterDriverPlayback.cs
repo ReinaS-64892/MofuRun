@@ -19,21 +19,29 @@ internal sealed partial class ControllerSampler
     readonly Dictionary<string,Kind> parameterTypes=new(StringComparer.Ordinal);
     System.Random random;
 
-    void EnterStates()
+    StateMachineBehaviour[] StateBehaviours(int index,UnityEditor.Animations.AnimatorState state)
+    {
+        if(!state)return [];
+        if(clock[index]==index)return state.behaviours;
+        // Only explicitly overridden behaviours belong to a synced layer.
+        var layer=controller.layers[index];
+        return layer.HasOverrideBehaviours(state)?layer.GetOverrideBehaviours(state):[];
+    }
+
+    void EnterStates(float delta)
     {
         for(int i=0;i<states.Length;i++)
         {
-            var state=states[i];
-            if(!entered[i] || !state)continue;
-            var layer=controller.layers[i];
-            // Synchronized layers share the state entry, but can supply a
-            // distinct list of behaviours for it. Avoid running Add twice.
-            if(clock[i]!=i && !layer.HasOverrideBehaviours(state))continue;
-            var behaviours=clock[i]==i ? state.behaviours : layer.GetOverrideBehaviours(state);
-            foreach(var behaviour in behaviours)
+            if(!entered[i])continue;
+            float start=delta-elapsed[clock[i]];
+            foreach(var behaviour in StateBehaviours(i,previousStates[i]))
+                if(behaviour is VRC_AnimatorPlayAudio audio)AudioCue(audio,false,start);
+            foreach(var behaviour in StateBehaviours(i,states[i]))
                 if(behaviour is VRC_AvatarParameterDriver driver)Drive(driver);
                 else if(behaviour is VRC_AnimatorLayerControl control)ControlLayer(control);
+                else if(behaviour is VRC_AnimatorPlayAudio audio)AudioCue(audio,true,start);
         }
+        AdvanceAudio(delta);
     }
 
     void Drive(VRC_AvatarParameterDriver driver)

@@ -75,6 +75,7 @@ internal static class AudioTests
             group.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
             root.AddSnapshot(new("AvatarBehaviour.Audio","VRCAnimatorPlayAudio",[
                 S("SourcePath","Voice"),S("ParameterName","Index"),
+                B("PlayOnEnter",true),B("Loop",true),N("DelayInSeconds",.25f),
                 Vec("Clips","Record",[Row("Record",S("fileID","8300000"),S("guid",Guid))])]));
             root.AddSnapshot(new("AvatarController.1","AnimatorController",[
                 S("name","Audio"),Vec("layers","Layer",[Row("Layer",S("name","Voice"),N("weight",1),
@@ -89,6 +90,21 @@ internal static class AudioTests
             var player=built.Find(behaviour.TextOf("SourcePath")).Components.Single(c=>c.ClassId==82);
             check(behaviour.Rows("Clips").Single().GetValue<string>()==key && behaviour.TextOf("ParameterName")=="Index" &&
                 player.Properties["m_audioClip"]["$snapshot"].Scalar==key,"PlayAudio and AudioSource share the remapped WAV");
+            var scene=new MofuRun.SceneBinding(result);
+            scene.Enter();
+            try
+            {
+                var animator=scene.Root.GetComponent<UnityEngine.Animator>();
+                animator.runtimeAnimatorController=scene.Root.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>()
+                    .baseAnimationLayers.Single(l=>l.type==VRC.SDK3.Avatars.Components.VRCAvatarDescriptor.AnimLayerType.FX).animatorController;
+                var audio=scene.Root.GetComponentInChildren<UnityEngine.AudioSource>(true);
+                audio.clip=null;
+                animator.Update(.125f);
+                check(audio.clip && audio.clip.samples==2 && !audio.isPlaying && audio.loop,"PlayAudio assigns the remapped WAV with a delay");
+                animator.Update(.25f);
+                check(audio.isPlaying && audio.time>=0 && audio.time<audio.clip.length,"Looped PlayAudio after MA and AAO");
+            }
+            finally {scene.Exit();}
             Write(path,1,16,[0,0]);
             run(source,false,["--assets",dir.FullName]);
             var unresolved=run(source,true,[]);

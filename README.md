@@ -46,7 +46,7 @@ FBX 内のアニメーションは、`.meta` の `internalIDToNameTable`、`file
 
 重み付きの `.anim` カーブは、Unilacrum の再生用にフレーム境界でサンプリングし、MA などの再ビルド用に元のキーフレームと重みを `mofuRunWeightedKeys` に残します。
 
-AudioSource と [VRC Animator Play Audio](https://creators.vrchat.com/avatars/state-behaviors/) から参照する WAV は、`--assets` で解決した場合に PCM16 の `AvatarAudio.*` として収録します。対応形式はモノラルまたはステレオの 4–192 kHz、整数 PCM（8、16、24、32 ビット）と 32 ビット浮動小数点です。AudioSource と VRCSpatialAudioSource はプレイヤー向けの投影にも対応します。現在の Unilacrum のバンドルライターは `VRCAnimatorPlayAudio` の書き出しに未対応です。
+AudioSource と [VRC Animator Play Audio](https://creators.vrchat.com/avatars/state-behaviors/) から参照する WAV は、`--assets` で解決した場合に PCM16 の `AvatarAudio.*` として収録します。対応形式はモノラルまたはステレオの 4–192 kHz、整数 PCM（8、16、24、32 ビット）と 32 ビット浮動小数点です。AudioSource と VRCSpatialAudioSource はプレイヤー向けの投影にも対応します。明示的な `Animator.Update` ではクリップの選択順、ステート入退場時の再生と停止、遅延、音量、ピッチ、ループを無音で評価します。現在の Unilacrum のバンドルライターは `VRCAnimatorPlayAudio` の書き出しに未対応です。
 
 子オブジェクトの Animator や旧形式の Animation に割り当てられたコントローラーとクリップも、解決できれば出力に収録します。旧形式の `.anim` は Animation ごとの相対パスを追跡し、対象が移動した場合は必要に応じて共有クリップを分けます。プレイヤー向けの `--project-components` はルートの Animator と、専用リグを持たない子の Animator に対応します。子が独自のリグを持つ場合や旧形式の Animation を残す場合は、既定の出力を使います。
 

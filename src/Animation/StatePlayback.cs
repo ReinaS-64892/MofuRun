@@ -13,6 +13,7 @@ internal sealed partial class ControllerSampler
     readonly HashSet<string> consumed=new(StringComparer.Ordinal);
     readonly StateGraph[] graphs;
     readonly bool[] entered;
+    readonly AnimatorState[] previousStates;
 
     sealed class StateGraph
     {
@@ -132,6 +133,7 @@ internal sealed partial class ControllerSampler
 
     void AdvanceStates()
     {
+        states.CopyTo(previousStates,0);
         for(int i=0;i<graphs.Length;i++)
             if(graphs[i]!=null)states[i]=graphs[i].Step(this,i);
         // All layers see the same pending triggers. Failed conditions

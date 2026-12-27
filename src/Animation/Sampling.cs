@@ -85,6 +85,7 @@ internal sealed partial class ControllerSampler
         fades=new Fade[count];
         masks=new HashSet<string>[count];
         states=new AnimatorState[count];
+        previousStates=new AnimatorState[count];
         graphs=new StateGraph[count];
         entered=new bool[count];
         transitions=new TransitionClock[count];
@@ -174,7 +175,7 @@ internal sealed partial class ControllerSampler
         // synchronized layer may precede its source in the layer list.
         Array.Fill(elapsed,delta);
         AdvanceStates();
-        EnterStates();
+        EnterStates(delta);
         AdvanceLayers(delta);
         for(int i=0;i<states.Length;i++)
         {
