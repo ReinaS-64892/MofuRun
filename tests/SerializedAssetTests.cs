@@ -259,9 +259,20 @@ internal static class SerializedAssetTests
             """);
         VerifyBuild(binaryMaterial:true);
         VerifyBuild(true);
+        // Two ASTC void-extent blocks. The first four rows are white, the
+        // remaining four black, with the same clipping result as RGB24.
+        File.WriteAllText(path,File.ReadAllText(path).ReplaceLineEndings("\n")
+            .Replace("m_Width: 1","m_Width: 4").Replace("m_Height: 2\n  m_TextureFormat: 3",
+                "m_Height: 8\n  m_TextureFormat: 48")
+            .Replace("image data: 6","image data: 32")
+            .Replace("ffffff000000",Convert.ToHexString([..Block(255,255,255,255),..Block(0,0,0,255)])));
+        VerifyBuild(true);
         File.WriteAllBytes(path+".resS",rgba);
         run(Model(),false,["--assets",directory]);
     }
+    static byte[] Block(byte r,byte g,byte b,byte a) =>
+        [0xfc,0xfd,255,255,255,255,255,255,r,r,g,g,b,b,a,a];
+
     static void PixelFormats(Action<bool,string> check)
     {
         void Pixel(TextureFormat format,byte[] bytes,params byte[] rgba)=>
@@ -278,6 +289,35 @@ internal static class SerializedAssetTests
         Pixel(TextureFormat.DXT5,[21,0,0,0,0,0,0,0,0,248,0,0,0,0,0,0],255,0,0,21);
         Pixel(TextureFormat.BC4,[223,0,0,0,0,0,0,0],223,0,0,255);
         Pixel(TextureFormat.BC5,[223,0,0,0,0,0,0,0,125,0,0,0,0,0,0,0],223,125,0,255);
+        Pixel(TextureFormat.DXT1,[0,0,0,0,255,255,255,255],0,0,0,0);
+        Pixel(TextureFormat.DXT3,[2,0,0,0,0,0,0,0,0,248,0,0,0,0,0,0],255,0,0,34);
+        Pixel(TextureFormat.ETC_RGB4,new byte[8],2,2,2,255);
+        Pixel(TextureFormat.ETC2_RGB,new byte[8],2,2,2,255);
+        Pixel(TextureFormat.ETC2_RGBA8,[23,..new byte[15]],2,2,2,23);
+        Pixel(TextureFormat.EAC_R,[192,..new byte[7]],192,0,0,255);
+        Pixel(TextureFormat.EAC_RG,[192,..new byte[7],75,..new byte[7]],192,75,0,255);
+        Pixel(TextureFormat.PVRTC_RGB4,new byte[32],0,0,0,255);
+        Pixel(TextureFormat.PVRTC_RGBA2,new byte[32],0,0,0,0);
+        Pixel(TextureFormat.RGB9e5Float,[0,1,1,0x80],255,128,0,255);
+        Pixel(TextureFormat.BC6H,new byte[16],0,0,0,255);
+        var yuv=MofuRun.TexturePixels.Decode(2,1,1,TextureFormat.YUY2,[16,128,235,128]);
+        check(yuv.SequenceEqual(new byte[]{0,0,0,255,255,255,255,255}),"YUY2 pairs");
+        foreach(var i in Enumerable.Range(48,12))
+        {
+            int blockSize=new[]{4,5,6,8,10,12}[i%6];
+            byte[] data=[..Block(55,33,0,255),..Block(0,10,0,0),..Block(40,10,221,13)];
+            int width=blockSize+1;
+            var pixels=MofuRun.TexturePixels.Decode(width,3,2,(TextureFormat)i,data);
+            check(pixels.Length==(width*3+width/2)*4 && pixels[0]==55 && pixels[1]==33 &&
+                pixels[4*width-1]==0 && pixels[4*width]==55 && pixels[^2]==221 && pixels[^1]==13,
+                "ASTC partial blocks and mips "+i);
+            try
+            {
+                MofuRun.TexturePixels.Decode(width,3,2,(TextureFormat)i,data[..^1]);
+                check(false,"accepted truncated ASTC mip");
+            }
+            catch(InvalidDataException){}
+        }
         var mips=MofuRun.TexturePixels.Decode(2,2,2,TextureFormat.DXT1,[0,248,0,0,0,0,0,0,31,0,0,0,0,0,0,0]);
         check(mips.Length==20 && mips[0]==255&&mips[18]==255,"independent compressed mip blocks");
     }
