@@ -14,12 +14,12 @@ internal sealed partial class AvatarPlayback
         keys.Add(entry.Id,(key,"AnimatorController"));
         string owner=entry.Id.Guid;
         var source=layers.Select(l=>Int(l,"m_SyncedLayerIndex",-1)).ToArray();
-        V Detached(V layer)=>V.Mapping(layer.Entries.Where(pair=>pair.Key.Scalar!="m_SyncedLayerIndex")
-            .Select(pair=>(pair.Key.Scalar,pair.Value)).ToArray());
+        layers=layers.Select(layer=>StageLayer(layer,owner)).ToArray();
         var fields=V.Mapping(entry.Fields.Entries.Select(pair=>(pair.Key.Scalar,
-            pair.Key.Scalar=="m_AnimatorLayers"?V.Sequence(layers.Select(Detached).ToArray()):pair.Value)).ToArray());
+            pair.Key.Scalar=="m_AnimatorLayers"?V.Sequence(layers):pair.Value)).ToArray());
         var projected=Controller(entry with {Fields=fields},key);
-        var rows=projected["layers"].Children.ToArray();
+        var rows=projected["layers"].Children.Select((layer,i)=>
+            EditorLayer(Pointer(layers[i]["m_StateMachine"],owner),layer)).ToArray();
         var clips=projected["clips"].Children.ToList();
         for(int i=0;i<layers.Length;i++)
         {
@@ -40,7 +40,10 @@ internal sealed partial class AvatarPlayback
             Index(Pointer(layers[sync]["m_StateMachine"],owner));
             int State(V row)=>states[Pointer(row["m_State"],owner)];
             var motions=List(layers[i],"m_Motions").ToDictionary(State,field=>
-                Motions(Pointer(field["m_Motion"],owner),clips,out _));
+            {
+                var motion=Pointer(field["m_Motion"],owner);
+                return EditorMotions(motion,Motions(motion,clips,out _));
+            });
             var behaviours=List(layers[i],"m_Behaviours").ToDictionary(State,field=>
                 Items("behaviours","PPtr<StateMachineBehaviour>",List(field,"m_StateMachineBehaviours").Select(v=>
                     Ref("data","StateMachineBehaviour",Asset(Pointer(v,owner),"StateMachineBehaviour")))));

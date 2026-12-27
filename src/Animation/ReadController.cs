@@ -141,9 +141,10 @@ internal sealed partial class SceneBinding
             var tree=new BlendTree
             {
                 name=row.TextOf("name","Blend Tree"),blendType=(BlendTreeType)type,
+                useAutomaticThresholds=row.FlagOf("automaticThresholds"),
                 blendParameter=row.TextOf("x"),blendParameterY=row.TextOf("y"),m_NormalizedBlendValues=row.FlagOf("normalized")
             };
-            tree.children=row.Rows("children").Select(child=>
+            var children=row.Rows("children").Select(child=>
             {
                 var c=child.Children;
                 int n=c.IntOf("index",-1);
@@ -155,11 +156,9 @@ internal sealed partial class SceneBinding
                     directBlendParameter=c.TextOf("parameter"),position=new(c.FloatOf("x"),c.FloatOf("y"))
                 };
             }).ToArray();
-            if(tree.children.Length>0)
-            {
-                tree.minThreshold=tree.children.Min(c=>c.threshold);
-                tree.maxThreshold=tree.children.Max(c=>c.threshold);
-            }
+            tree.minThreshold=row.FloatOf("minThreshold",children.Length==0?0:children.Min(c=>c.threshold));
+            tree.maxThreshold=row.FloatOf("maxThreshold",children.Length==0?1:children.Max(c=>c.threshold));
+            tree.children=children;
             return tree;
         }
         return Visit(0,0);

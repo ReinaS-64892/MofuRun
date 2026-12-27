@@ -193,6 +193,12 @@ namespace UnityEditor
                 ArrayUtility.Add(ref states,new ChildAnimatorState(state,position));
                 defaultState??=state;
             }
+            public AnimatorStateTransition AddAnyStateTransition(AnimatorState destination)
+            {
+                var t=new AnimatorStateTransition{destinationState=destination};
+                ArrayUtility.Add(ref anyStateTransitions,t);
+                return t;
+            }
             public AnimatorTransition AddEntryTransition(AnimatorState destination)
             {
                 var t=new AnimatorTransition{destinationState=destination};
@@ -242,10 +248,11 @@ namespace UnityEditor
                 ArrayUtility.Add(ref transitions,t);
                 return t;
             }
-            public AnimatorStateTransition AddExitTransition()
+            public AnimatorStateTransition AddExitTransition(bool defaultExitTime=false)
             {
                 var t=AddTransition((AnimatorState)null);
                 t.isExit=true;
+                t.hasExitTime=defaultExitTime;
                 return t;
             }
         }
@@ -265,7 +272,7 @@ namespace UnityEditor
         public class AnimatorStateTransition:AnimatorTransitionBase
         {
             public float duration,offset,exitTime;
-            public bool hasExitTime,hasFixedDuration,orderedInterruption,canTransitionToSelf=true;
+            public bool hasExitTime,hasFixedDuration=true,orderedInterruption=true,canTransitionToSelf=true;
             public TransitionInterruptionSource interruptionSource;
         }
         public struct ChildMotion
@@ -279,11 +286,42 @@ namespace UnityEditor
         public partial class BlendTree:Motion
         {
             public BlendTreeType blendType;
-            public string blendParameter="",blendParameterY="";
-            public float minThreshold,maxThreshold=1;
-            public bool useAutomaticThresholds;
-            public ChildMotion[] children=[];
-            public void AddChild(Motion child,float threshold=0)=>ArrayUtility.Add(ref children,new ChildMotion {motion=child,threshold=threshold,timeScale=1,directBlendParameter=""});
+            public string blendParameter="Blend",blendParameterY="Blend";
+            float m_MinThreshold,m_MaxThreshold=1;
+            bool m_UseAutomaticThresholds=true;
+            ChildMotion[] m_Childs=[];
+            public float minThreshold
+            {
+                get=>m_MinThreshold;
+                set { m_MinThreshold=value; UpdateThresholds(); }
+            }
+            public float maxThreshold
+            {
+                get=>m_MaxThreshold;
+                set { m_MaxThreshold=value; UpdateThresholds(); }
+            }
+            public bool useAutomaticThresholds
+            {
+                get=>m_UseAutomaticThresholds;
+                set { m_UseAutomaticThresholds=value; UpdateThresholds(); }
+            }
+            public ChildMotion[] children
+            {
+                get=>(ChildMotion[])m_Childs.Clone();
+                set { m_Childs=value?.ToArray()??[]; UpdateThresholds(); }
+            }
+            internal int ChildCount=>m_Childs.Length;
+            void UpdateThresholds()
+            {
+                if(!useAutomaticThresholds)return;
+                for(int i=0;i<m_Childs.Length;i++)
+                    m_Childs[i].threshold=i==0?minThreshold:Mathf.Lerp(minThreshold,maxThreshold,(float)i/(m_Childs.Length-1));
+            }
+            public void AddChild(Motion child,float threshold=0)
+            {
+                ArrayUtility.Add(ref m_Childs,new ChildMotion {motion=child,threshold=threshold,timeScale=1,directBlendParameter="Blend"});
+                UpdateThresholds();
+            }
         }
     }
 }

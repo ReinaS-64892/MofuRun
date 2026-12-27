@@ -34,7 +34,9 @@ internal static class ControllerTests
                     Row("State",S("name","Smile"),I("machine",1),S("tag","Grin"),
                         Vec("behaviours","PPtr<StateMachineBehaviour>",[Link("data","StateMachineBehaviour","AvatarBehaviour.Copy")]),
                         Vec("motions","Motion",[
-                            Row("Motion",I("type",0),S("x","Ratio"),Vec("children","Child",[
+                            Row("Motion",I("type",0),S("x","Ratio"),S("name","Expression weight"),
+                                B("automaticThresholds",true),N("minThreshold",-.25f),N("maxThreshold",1.25f),
+                                Vec("children","Child",[
                                 Row("Child",I("index",1),N("threshold",0)),
                                 Row("Child",I("index",2),N("threshold",1))])),
                             Row("Motion",I("type",-1),N("speed",1),Link("clip","AnimationClip","AvatarClip.0")),
@@ -150,6 +152,12 @@ internal static class ControllerTests
                 var motions=smile.Rows("motions");
                 check(motions.Count==3 && motions[0].Children.TextOf("x")=="NewRatio" &&
                     motions[2].Children.FloatOf("speed")==1.5f,"MA blend tree child and remap");
+                var tree=motions[0].Children;
+                var children=tree.Rows("children");
+                check(tree.TextOf("name")=="Expression weight" && tree.FlagOf("automaticThresholds") &&
+                    tree.FloatOf("minThreshold")==-.25f && tree.FloatOf("maxThreshold")==1.25f &&
+                    children[0].Children.FloatOf("threshold")==-.25f && children[1].Children.FloatOf("threshold")==1.25f,
+                    "Preserve authored automatic threshold range through two builds");
                 var behaviour=assets[smile.Rows("behaviours").Single().GetValue<string>()];
                 var driver=behaviour.Fields.Rows("parameters").Single().Children;
                 check(behaviour.Fields.FlagOf("localOnly") && driver.TextOf("source")=="NewRatio" &&

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
+using UnityEditor.Animations;
 using Object=UnityEngine.Object;
 
 namespace UnityEditor
@@ -78,14 +79,27 @@ namespace UnityEditor
             foreach(var field in Fields(from.GetType())) field.SetValue(to,Clone(field.GetValue(from)));
         }
 
-        internal record Link(string Path,Func<object> Read,Action<object> Write);
-        internal static IEnumerable<Link> References(Object target)
+        internal record Link(string Path,Func<object> Read,Action<object> Write,
+            SerializedPropertyType Type=SerializedPropertyType.ObjectReference,int Depth=0);
+        internal static IEnumerable<Link> References(Object target)=>Properties(target,false);
+
+        // Animator processors also inspect scalar properties and array lengths.
+        // Keep geometry buffers and caches out of the object reference walk.
+        internal static IEnumerable<Link> Properties(Object target,bool detailed)
         {
             var seen=new HashSet<object>(ReferenceEqualityComparer.Instance);
-            IEnumerable<Link> Walk(Link link,bool root=false)
+            IEnumerable<Link> Walk(Link link,Type type,int depth=0)
             {
                 var value=link.Read();
-                if(value==null || value is string or Type or Delegate or AnimationCurve || value.GetType().IsPrimitive || value.GetType().IsEnum) yield break;
+                bool root=depth==0;
+                if(value is Type or Delegate)yield break;
+                if(!root && detailed)
+                {
+                    var kind=SerializedProperty.PropertyType(value?.GetType()??type);
+                    yield return link with {Type=kind,Depth=depth};
+                    if(kind!=SerializedPropertyType.Generic)yield break;
+                }
+                if(value==null || value is string or AnimationCurve || type.IsPrimitive || type.IsEnum)yield break;
                 if(!root && value is Object)
                 {
                     yield return link;
@@ -95,35 +109,40 @@ namespace UnityEditor
                 if(value is IList list)
                 {
                     var itemType=value.GetType().GetElementType() ?? value.GetType().GenericTypeArguments.FirstOrDefault();
-                    if(itemType?.IsPrimitive==true || itemType==typeof(string)) yield break;
+                    if(detailed)
+                        yield return new(link.Path+".Array.size",()=>list.Count,null,SerializedPropertyType.ArraySize,depth+1);
+                    else if(itemType?.IsPrimitive==true || itemType==typeof(string))yield break;
                     for(int i=0;i<list.Count;i++)
                     {
                         int j=i;
-                        foreach(var child in Walk(new(link.Path+".Array.data["+j+"]",()=>list[j],v=>list[j]=v))) yield return child;
+                        foreach(var child in Walk(new(link.Path+".Array.data["+j+"]",()=>list[j],v=>list[j]=v),itemType??typeof(object),depth+1)) yield return child;
                     }
                 }
                 else if(value is IDictionary dictionary)
                 {
                     foreach(var key in dictionary.Keys.Cast<object>().ToArray())
-                        foreach(var child in Walk(new(link.Path,()=>dictionary[key],v=>dictionary[key]=v))) yield return child;
+                        foreach(var child in Walk(new(link.Path,()=>dictionary[key],v=>dictionary[key]=v),typeof(object),depth+1)) yield return child;
                 }
                 else
                 {
+                    if(root && detailed)
+                        yield return new("m_Name",()=>target.name,v=>target.name=(string)v,SerializedPropertyType.String,1);
                     foreach(var f in Fields(value.GetType()))
                     {
-                        if(f.FieldType.IsPrimitive || f.FieldType.IsEnum || f.FieldType==typeof(string)) continue;
+                        if(!detailed && (f.FieldType.IsPrimitive || f.FieldType.IsEnum || f.FieldType==typeof(string)))continue;
                         void Write(object obj)
                         {
                             var parent=link.Read();
                             f.SetValue(parent,obj);
                             if(parent.GetType().IsValueType) link.Write(parent);
                         }
-                        var field=new Link(root ? f.Name : link.Path+"."+f.Name,()=>f.GetValue(link.Read()),Write);
-                        foreach(var child in Walk(field)) yield return child;
+                        string key=f.Name.StartsWith('<') ? f.Name[1..f.Name.IndexOf('>')] : f.Name;
+                        var field=new Link(root ? key : link.Path+"."+key,()=>f.GetValue(link.Read()),Write);
+                        foreach(var child in Walk(field,f.FieldType,depth+1))yield return child;
                     }
                 }
             }
-            return Walk(new("",()=>target,null),true);
+            return Walk(new("",()=>target,null),target.GetType());
         }
     }
 
@@ -142,13 +161,20 @@ namespace UnityEditor
         public SerializedPropertyType propertyType {get;private set;}=SerializedPropertyType.Generic;
         internal static SerializedProperty Iterator(SerializedObject obj)=>new()
         {
-            serializedObject=obj,name="",iterator=AssetGraph.References(obj.targetObject).GetEnumerator()
+            serializedObject=obj,name="",iterator=AssetGraph.Properties(obj.targetObject,
+                obj.targetObject is AnimatorController or AnimatorState or AnimatorStateMachine or
+                    AnimatorTransitionBase or BlendTree or AvatarMask or StateMachineBehaviour).GetEnumerator()
         };
+        int depth=-1;
         public bool Next(bool enterChildren)
         {
-            if(!iterator.MoveNext()) return false;
+            do
+            {
+                if(!iterator.MoveNext())return false;
+            }while(!enterChildren && depth>=0 && iterator.Current.Depth>depth);
             var link=iterator.Current;
-            propertyType=SerializedPropertyType.ObjectReference;
+            depth=link.Depth;
+            propertyType=link.Type;
             name=link.Path;
             read=link.Read;
             write=link.Write;

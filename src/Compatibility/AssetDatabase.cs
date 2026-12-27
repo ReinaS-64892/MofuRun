@@ -63,9 +63,10 @@ namespace MofuRun
         internal readonly Dictionary<string,Func<Object>> assetFactories=new(StringComparer.Ordinal);
         internal Object MainAsset(string path)
         {
-            if(!mainAssets.ContainsKey(path) && assetFactories.Remove(path,out var load))
+            if(!mainAssets.ContainsKey(path) && assetFactories.TryGetValue(path,out var load))
             {
                 var asset=load();
+                assetFactories.Remove(path);
                 mainAssets[path]=asset;
                 objectPaths[asset]=path;
             }
@@ -78,6 +79,34 @@ namespace UnityEditor
 {
     public static partial class AssetDatabase
     {
+        public static bool CopyAsset(string path,string destination)
+        {
+            var asset=LoadMainAssetAtPath(path);
+            if(!asset || MofuRun.SceneBinding.Current.AssetGuid(destination)!=null)return false;
+            if(asset is not Animations.AnimatorController)
+                throw new NotSupportedException("Copying "+asset.GetType().Name);
+            // Recreate subassets while preserving cross-layer and cyclic state
+            // references. Clips and masks are independent project assets.
+            var copies=new Dictionary<Object,Object>();
+            var queue=new Queue<Object>();
+            queue.Enqueue(asset);
+            while(queue.TryDequeue(out var source))
+            {
+                if(copies.ContainsKey(source))continue;
+                copies.Add(source,(Object)Activator.CreateInstance(source.GetType(),true));
+                foreach(var reference in AssetGraph.References(source))
+                    if(reference.Read() is Object obj && obj is Animations.AnimatorStateMachine or Animations.AnimatorState
+                        or Animations.AnimatorTransitionBase or Animations.BlendTree or StateMachineBehaviour)queue.Enqueue(obj);
+            }
+            foreach(var (source,copy) in copies)AssetGraph.Copy(source,copy,copies);
+            CreateAsset(copies[asset],destination);
+            return true;
+        }
+        public static void RemoveObjectFromAsset(Object value)
+        {
+            value.Imported=false;
+            if(value is Mesh mesh)mesh.Temporary=true;
+        }
         public static void CreateAsset(Object value,string path)=>MofuRun.SceneBinding.Current.SaveTemporaryAsset(path,value);
         public static string CreateFolder(string parent,string name)=>MofuRun.SceneBinding.Current.SaveTemporaryAsset(parent+"/"+name,null);
         public static bool IsValidFolder(string path)=>path=="Assets" || MofuRun.SceneBinding.Current.AssetGuid(path)!=null && !MofuRun.SceneBinding.Current.MainAsset(path);

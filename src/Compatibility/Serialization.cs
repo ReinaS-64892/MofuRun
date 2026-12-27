@@ -95,7 +95,7 @@ namespace UnityEditor
             }
             return null;
         }
-        static SerializedPropertyType PropertyType(Type type)
+        internal static SerializedPropertyType PropertyType(Type type)
         {
             if(typeof(Object).IsAssignableFrom(type))return SerializedPropertyType.ObjectReference;
             if(type.IsEnum)return SerializedPropertyType.Enum;
@@ -109,6 +109,11 @@ namespace UnityEditor
             if(type==typeof(Quaternion))return SerializedPropertyType.Quaternion;
             if(type==typeof(Color))return SerializedPropertyType.Color;
             if(type==typeof(AnimationCurve))return SerializedPropertyType.AnimationCurve;
+            if(type==typeof(Rect))return SerializedPropertyType.Rect;
+            if(type==typeof(BoundsInt))return SerializedPropertyType.BoundsInt;
+            if(type==typeof(RectInt))return SerializedPropertyType.RectInt;
+            if(type==typeof(Vector2Int))return SerializedPropertyType.Vector2Int;
+            if(type==typeof(Vector3Int))return SerializedPropertyType.Vector3Int;
             if(type==typeof(Bounds))return SerializedPropertyType.Bounds;
             return SerializedPropertyType.Generic;
         }
@@ -170,6 +175,7 @@ namespace UnityEditor
         {
             if(properties==null && boxedValue is IList list)
                 return new(){serializedObject=serializedObject,name=propertyPath+".Array.data["+i+"]",
+                    propertyType=PropertyType(list.GetType().GetElementType()??list.GetType().GenericTypeArguments.FirstOrDefault()??typeof(object)),
                     read=()=>list[i],write=v=>list[i]=v};
             var copy=(SerializedProperty)MemberwiseClone();
             copy.index=i;
@@ -229,6 +235,17 @@ namespace UnityEditor
         public string[] enumDisplayNames=>Enum.GetNames(this.field.FieldType);
         public bool isExpanded;
         public float floatValue {get=>(float)boxedValue;set=>boxedValue=value;}
+        public Color colorValue {get=>(Color)boxedValue;set=>boxedValue=value;}
+        public Vector2 vector2Value {get=>(Vector2)boxedValue;set=>boxedValue=value;}
+        public Vector4 vector4Value {get=>(Vector4)boxedValue;set=>boxedValue=value;}
+        public Bounds boundsValue {get=>(Bounds)boxedValue;set=>boxedValue=value;}
+        public Quaternion quaternionValue {get=>(Quaternion)boxedValue;set=>boxedValue=value;}
+        public Rect rectValue {get=>(Rect)boxedValue;set=>boxedValue=value;}
+        public Vector2Int vector2IntValue {get=>(Vector2Int)boxedValue;set=>boxedValue=value;}
+        public Vector3Int vector3IntValue {get=>(Vector3Int)boxedValue;set=>boxedValue=value;}
+        public BoundsInt boundsIntValue {get=>(BoundsInt)boxedValue;set=>boxedValue=value;}
+        public RectInt rectIntValue {get=>(RectInt)boxedValue;set=>boxedValue=value;}
+        public int fixedBufferSize=>throw new NotSupportedException("Serialized fixed buffer");
         public Vector3 vector3Value {get=>(Vector3)boxedValue;set=>boxedValue=value;}
         public string stringValue {get=>(string)boxedValue ?? "";set=>boxedValue=value;}
         public AnimationCurve animationCurveValue
@@ -255,4 +272,11 @@ namespace Anatawa12.AvatarOptimizer.PrefabSafeSet
             Func<UnityEditor.SerializedProperty,T> getter,Action<UnityEditor.SerializedProperty,T> setter)=>
             new() {set=(PrefabSafeSet<T>)property.boxedValue};
     }
+}
+
+namespace UnityEngine
+{
+    public record struct Vector3Int(int x,int y,int z);
+    public record struct BoundsInt(Vector3Int position,Vector3Int size);
+    public record struct RectInt(int x,int y,int width,int height);
 }

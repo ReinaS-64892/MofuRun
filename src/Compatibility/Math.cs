@@ -70,6 +70,7 @@ public static partial class Mathf
     public static float Clamp(float v,float min,float max) => Math.Clamp(v,min,max);
     public static int Clamp(int v,int min,int max)=>Math.Clamp(v,min,max);
     public static float Clamp01(float v)=>Clamp(v,0,1);
+    public static float Lerp(float a,float b,float t)=>a+(b-a)*Clamp01(t);
 }
 
 

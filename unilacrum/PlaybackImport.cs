@@ -31,7 +31,7 @@ internal sealed partial class AvatarPlayback
                 {
                     string key="BlendTree."+standalone.Count;
                     standalone.Add(id,(key,type));
-                    root.AddSnapshot(new(key,type,[Motions(id,[],out _)]));
+                    root.AddSnapshot(new(key,type,[EditorMotions(id,Motions(id,[],out _))]));
                 }
                 else if(type is "AnimationClip" or "AnimatorController" or "AvatarMask" or "VRCExpressionsMenu" or "VRCExpressionParameters")
                     Asset(id,type,entry);

@@ -98,8 +98,7 @@ internal sealed partial class AvatarPlayback
             var controller=Read(id,"AnimatorController");
             Prepare(controller);
             var layers=List(controller.Fields,"m_AnimatorLayers").ToArray();
-            if(layers.Any(l=>Int(l,"m_SyncedLayerIndex",-1)>=0))return ControllerWithOverrides(controller,layers);
-            return Asset(id,"AnimatorController",controller);
+            return ControllerWithOverrides(controller,layers);
         }
         if(buildingOverrides.Count>=128 || !buildingOverrides.Add(id))throw new InvalidDataException("Invalid override controller chain");
         using var input=File.OpenRead(path);

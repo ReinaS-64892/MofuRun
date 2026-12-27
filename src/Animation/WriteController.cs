@@ -114,7 +114,7 @@ internal sealed partial class SceneBinding
             // An empty root tree has no motion. Under another blend tree
             // preserve the child's weight, position and threshold with an
             // empty clip. A negative index is not a valid player child.
-            if(!m || m is BlendTree {children.Length:0})
+            if(!m || m is BlendTree {ChildCount:0})
             {
                 if(active.Count==0)return -1;
                 m=emptyMotion??=new AnimationClip{name="Empty"};
@@ -142,9 +142,15 @@ internal sealed partial class SceneBinding
                 }
             }
             else throw new NotSupportedException(m.GetType().FullName);
-            rows[i]=Row("Motion",Link("clip","AnimationClip",key),I("type",tree?(int)tree.blendType:-1),
+            var fields=new List<F>
+            {
+                Link("clip","AnimationClip",key),I("type",tree?(int)tree.blendType:-1),
                 S("x",tree?.blendParameter),S("y",tree?.blendParameterY),B("normalized",tree?.m_NormalizedBlendValues??false),
-                N("speed",speed),N("cycle",cycle),B("mirror",mirror),Vec("children","Child",children));
+                N("speed",speed),N("cycle",cycle),B("mirror",mirror),Vec("children","Child",children)
+            };
+            if(tree)fields.AddRange([S("name",tree.name),B("automaticThresholds",tree.useAutomaticThresholds),
+                N("minThreshold",tree.minThreshold),N("maxThreshold",tree.maxThreshold)]);
+            rows[i]=F.Group("data","Motion",fields);
             active.Remove(m);
             return i;
         }
