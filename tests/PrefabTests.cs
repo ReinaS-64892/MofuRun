@@ -24,6 +24,7 @@ internal static class PrefabTests
                 return asset.Guid;
             }
 
+            VerifyModelMaterials(run,check);
             var template=new SceneDocument();
             var parent=template.CreateGameObject("Prefab");
             var child=parent.CreateChild("Child");
@@ -72,6 +73,21 @@ internal static class PrefabTests
             run(input,false,["--assets",folder.FullName]);
         }
         finally { folder.Delete(true); }
+    }
+
+    static void VerifyModelMaterials(Func<SceneDocument,bool,string[],SceneDocument> run, Action<bool,string> check)
+    {
+        const string model="f82f1fb9ae1cd4a4f8e26246871a90d4";
+        var source=Path.Combine(UpstreamTests.Source,"modular-avatar/UnitTests~");
+        var avatar=new SceneDocument();
+        avatar.AddPrefabInstance(4891,model);
+        var built=run(avatar,true,["--assets",source]);
+        var mesh=built.Nodes.Single(n=>n.MeshId!="");
+        check(mesh.MaterialIds.Count>=5 && mesh.MaterialIds.Distinct().Count()==1 &&
+            built.Materials[mesh.MaterialIds[0]].External==null,"Share FBX material remaps across all slots");
+        var again=run(built,true,["--trace-and-optimize"]);
+        check(again.Materials.Count==1 && again.Nodes.Single(n=>n.MeshId!="").MaterialIds.Distinct().Count()==1,
+            "Keep material identity after optimizing without the FBX");
     }
 
     // Validate values in the serialized result, independently of the

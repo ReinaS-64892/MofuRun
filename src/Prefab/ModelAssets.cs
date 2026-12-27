@@ -87,10 +87,16 @@ internal sealed partial class SceneBinding
                 throw new InvalidDataException($"Ambiguous model mesh {geometry.Name} in {path}");
             meshes.TryAdd(meshId,source);
             var mesh=V.Reference(meshId,guid);
+            // UfbxBackend applied ModelImporter.externalObjects while loading.
+            // Keep remapped slots as GUID/fileID links until the normal asset
+            // resolver can unify them with MA references and other instances.
+            V MaterialPointer(string id) => model.Materials[id].External is {} link
+                ? V.Reference(link.FileId,link.Guid,link.Type??2)
+                : V.Mapping(("$snapshot",V.Text(guid+"-"+id)));
             var fields=new List<(string,V)>
             {
                 ("m_Enabled",V.Text(source.RendererEnabled?"1":"0")),
-                ("m_Materials",V.Sequence(source.MaterialIds.Select(id=>V.Mapping(("$snapshot",V.Text(guid+"-"+id)))).ToArray()))
+                ("m_Materials",V.Sequence(source.MaterialIds.Select(MaterialPointer).ToArray()))
             };
             if(source.Deformation is {StaticMeshBounds:null} skin)
             {
@@ -149,6 +155,7 @@ internal sealed partial class SceneBinding
             }
             foreach(var source in model.Scene.Data.Materials)
             {
+                if(source.External!=null)continue;
                 var copy=source.Clone();
                 copy.Id=guid+"-"+source.Id;
                 foreach(var slot in copy.Textures)
