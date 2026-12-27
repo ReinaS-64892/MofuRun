@@ -90,6 +90,48 @@ namespace UnityEngine
             var destination=MemoryMarshal.AsBytes(Level(level));
             data.AsSpan(0,destination.Length).CopyTo(destination);
         }
+        internal void ImportImage(ReadOnlySpan<Color32> source,int w,int h)
+        {
+            if(w!=width || h!=height)
+            {
+                Resample(source,w,h,Level(0),width,height,true);
+                return;
+            }
+            for(int y=0;y<h;y++)source.Slice(y*w,w).CopyTo(pixels.AsSpan((h-1-y)*w,w));
+        }
+
+        void Resample(ReadOnlySpan<Color32> source,int w,int h,Span<Color32> target,int dw,int dh,bool flipY)
+        {
+            // Compute overlap in integer units (dw horizontally and
+            // dh vertically per input texel). An odd edge contributes
+            // to the last pixel instead of being truncated.
+            double area=(double)w*h;
+            for(int y=0;y<dh;y++)
+            {
+                long top=(long)y*h, bottom=top+h;
+                for(int x=0;x<dw;x++)
+                {
+                    long left=(long)x*w, right=left+w;
+                    double r=0,g=0,b=0,a=0;
+                    for(int sy=(int)(top/dh);(long)sy*dh<bottom;sy++)
+                    {
+                        long wy=Math.Min(bottom,(long)(sy+1)*dh)-Math.Max(top,(long)sy*dh);
+                        for(int sx=(int)(left/dw);(long)sx*dw<right;sx++)
+                        {
+                            long wx=Math.Min(right,(long)(sx+1)*dw)-Math.Max(left,(long)sx*dw);
+                            double weight=wx*wy;
+                            var color=source[(flipY ? h-1-sy : sy)*w+sx];
+                            r+=weight*Decode(color.r);
+                            g+=weight*Decode(color.g);
+                            b+=weight*Decode(color.b);
+                            a+=weight*color.a;
+                        }
+                    }
+                    target[y*dw+x]=new(Encode(r/area),Encode(g/area),Encode(b/area),(byte)(a/area+0.5));
+                }
+            }
+        }
+
         public void Apply(bool updateMipmaps=true,bool makeNoLongerReadable=false)
         {
             discarded |= makeNoLongerReadable;
@@ -98,34 +140,7 @@ namespace UnityEngine
             for(int i=1;i<mipmapCount;i++)
             {
                 int dest=offset+w*h, dw=Math.Max(1,w/2),dh=Math.Max(1,h/2);
-                // Compute overlap in integer units (dw horizontally and
-                // dh vertically per input texel). An odd edge contributes
-                // to the last pixel instead of being truncated.
-                double area=(double)w*h;
-                for(int y=0;y<dh;y++)
-                {
-                    long top=(long)y*h, bottom=top+h;
-                    for(int x=0;x<dw;x++)
-                    {
-                        long left=(long)x*w, right=left+w;
-                        double r=0,g=0,b=0,a=0;
-                        for(int sy=(int)(top/dh);(long)sy*dh<bottom;sy++)
-                        {
-                            long wy=Math.Min(bottom,(long)(sy+1)*dh)-Math.Max(top,(long)sy*dh);
-                            for(int sx=(int)(left/dw);(long)sx*dw<right;sx++)
-                            {
-                                long wx=Math.Min(right,(long)(sx+1)*dw)-Math.Max(left,(long)sx*dw);
-                                double weight=wx*wy;
-                                var color=pixels[offset+sy*w+sx];
-                                r+=weight*Decode(color.r);
-                                g+=weight*Decode(color.g);
-                                b+=weight*Decode(color.b);
-                                a+=weight*color.a;
-                            }
-                        }
-                        pixels[dest+y*dw+x]=new(Encode(r/area),Encode(g/area),Encode(b/area),(byte)(a/area+0.5));
-                    }
-                }
+                Resample(pixels.AsSpan(offset,w*h),w,h,pixels.AsSpan(dest,dw*dh),dw,dh,false);
                 offset=dest;
                 w=dw;
                 h=dh;

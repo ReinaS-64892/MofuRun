@@ -262,6 +262,7 @@ try
     PrefabTests.Verify(RunOptions,Check);
     MeshTests.Verify(Run,Check);
     TextureSamplingTests.Verify(Check);
+    TextureSamplingTests.VerifyImport(RunOptions,Check,dir.CreateSubdirectory("textures").FullName);
     ExtendedUvTests.Verify(RunOptions,Check,dir.CreateSubdirectory("extended-uv").FullName);
     WeightTests.Verify(RunOptions,Check,dir.CreateSubdirectory("weights").FullName);
     PackedMeshTests.Verify(RunOptions,Check,dir.CreateSubdirectory("packed").FullName);

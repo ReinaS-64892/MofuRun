@@ -32,6 +32,8 @@ dotnet run -c Release --no-build -- avatar.ulac optimized.ulac \
 
 画像は PNG、JPEG、TGA、BMP と、[StbImageSharp](https://github.com/StbSharp/StbImageSharp) が読み取れる PSD の合成画像に対応します。PSD のレイヤーは展開しません。`.meta` にあるミップマップやフィルター、ストリーミングなどの設定を SceneTexture と `AvatarTexture.*` に格納します。画像はビルド中に RGBA32 として読み取ります。 ミップを生成するときは画素の重なり面積で重み付けし、[sRGB の色成分](https://www.w3.org/TR/css-color-4/#predefined-sRGB) を線形に変換してから平均します。
 
+画像の [TextureImporter 設定](https://docs.unity3d.com/2022.3/Documentation/Manual/texture-type-default.html) から、2 のべき乗への変換、最大サイズ、アルファの生成、法線マップの緑チャンネル反転、[チャンネルの入れ替え](https://docs.unity3d.com/ja/2022.3/ScriptReference/TextureImporterSwizzle.html) を読み取ります。`--build-target` に対応する `Standalone`、`Android`、`iPhone` のサイズ上書きが有効な場合はその値を使います。拡大縮小は面積平均による近似で、端末用の圧縮データは生成しません。
+
 [マテリアルバリアント](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Material-parent.html) は `.mat` の親子関係をたどり、保存されたシェーダープロパティーの上書きを反映します。親が見つからない場合や `m_ModifiedSerializedProperties` が 0 以外の場合は外部参照として残します。循環参照はエラーにします。
 
 FBX のマテリアルは `.meta` にある名前とファイル ID、外部マテリアルへの差し替えを参照します。画像は FBX 内の埋め込みデータ、または FBX からの相対パスと `--assets` 内の登録パスが一致したものを読み取ります。埋め込み画像のデコードには `./build-ufbx.sh` でビルドする追加の読み出しライブラリを使います。未解決の画像がある材質は AAO に対して不明なシェーダーとして扱い、元の画像名を残します。

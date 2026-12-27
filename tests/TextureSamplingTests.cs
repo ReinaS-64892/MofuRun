@@ -1,5 +1,8 @@
 using System;
 using System.Linq;
+using System.IO;
+using Unilacrum;
+using N=System.Numerics;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 
@@ -38,5 +41,68 @@ internal static class TextureSamplingTests
             if(width*height==5)
                 check(odd.GetPixels32(1).Select(p=>p.r).SequenceEqual(new byte[]{0,102}),"fractional mip footprint");
         }
+    }
+
+    internal static void VerifyImport(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check,string directory)
+    {
+        const string texture="78147814781478147814781478147814";
+        const string material="43524352435243524352435243524352";
+        var image=Path.Combine(directory,"jacket.tga");
+        var mat=Path.Combine(directory,"jacket.mat");
+        byte[] header=[0,0,2,0,0,0,0,0,0,0,0,0, 130,0,70,0,32,8];
+        byte[] pixel=[30,20,10,40];
+        File.WriteAllBytes(image,[..header,..Enumerable.Repeat(pixel,130*70).SelectMany(p=>p)]);
+        File.WriteAllText(mat+".meta","guid: "+material+"\n");
+        File.WriteAllText(mat,$$"""
+            %YAML 1.1
+            %TAG !u! tag:unity3d.com,2011:
+            --- !u!21 &2100000
+            Material:
+              m_Shader: {fileID: 46, guid: 0000000000000000f000000000000000, type: 0}
+              m_SavedProperties:
+                m_TexEnvs:
+                - _MainTex:
+                    m_Texture: {fileID: 2800000, guid: {{texture}}, type: 3}
+                    m_Scale: {x: 1, y: 1}
+                    m_Offset: {x: 0, y: 0}
+            """);
+        var input=new SceneDocument();
+        var body=input.CreateGameObject("Root").CreateChild("Body");
+        input.AddMesh("mesh",[N.Vector3.Zero,N.Vector3.UnitX,N.Vector3.UnitY],[0,1,2]);
+        input.AddExternalMaterial("coat",material,2100000);
+        body.MeshId="mesh";
+        body.MaterialId="coat";
+
+        void Meta(int npot,int alpha,int swizzle)=>File.WriteAllText(image+".meta",$$"""
+            guid: {{texture}}
+            TextureImporter:
+              maxTextureSize: 2048
+              mipmaps: {sRGBTexture: 1, enableMipMap: 1}
+              textureType: 1
+              bumpmap: {flipGreenChannel: 1}
+              nPOTScale: {{npot}}
+              alphaUsage: {{alpha}}
+              swizzle: {{swizzle}}
+              platformSettings:
+              - {buildTarget: iPhone, maxTextureSize: 32, overridden: 1}
+              - {buildTarget: DefaultTexturePlatform, maxTextureSize: 128, overridden: 0}
+              - {buildTarget: Android, maxTextureSize: 64, overridden: 1}
+              - {buildTarget: Standalone, maxTextureSize: 32, overridden: 0}
+            """);
+        Meta(1,2,0x03000502);
+        foreach(var (target,expected) in new[]{("pc",128),("android",64),("ios",32)})
+        {
+            var result=run(input,true,["--assets",directory,"--build-target",target]);
+            var decoded=run(result,true,[]).Textures[texture];
+            check(decoded.Width==expected && decoded.Height==expected/2 && decoded.Linear &&
+                decoded.Rgba32[..4].SequenceEqual(new byte[]{30,20,10,20}),"target texture override, normal flip and swizzle "+target);
+        }
+        Meta(0,0,0x03020100);
+        var unchanged=run(input,true,["--assets",directory]).Textures[texture];
+        check(unchanged.Width==128 && unchanged.Height==69 && unchanged.Rgba32[..4].SequenceEqual(new byte[]{10,235,30,255}),
+            "preserve aspect ratio when limiting an NPOT texture");
+        Meta(2,1,0x09080808);
+        var larger=run(input,true,["--assets",directory]).Textures[texture];
+        check(larger.Rgba32[..4].SequenceEqual(new byte[]{0,0,0,255}),"constant swizzle channels");
     }
 }

@@ -22,20 +22,7 @@ internal sealed partial class SceneBinding
         if(Scene.Textures.ContainsKey(guid))return guid;
         if(!resourceFiles.TryGetValue(guid,out var path) || !ImagePath(path))
             throw new InvalidDataException("Missing image "+guid);
-        var options=new Dictionary<string,int>();
-        float mipBias=0;
-        string group="";
-        foreach(string line in File.ReadLines(path+".meta"))
-        {
-            int split=line.IndexOf(':');
-            if(split<=0)continue;
-            string key=line[..split].Trim();
-            var value=line.AsSpan(split+1).Trim();
-            if(key=="mipBias" && float.TryParse(value,System.Globalization.NumberStyles.Float,Invariant,out float bias)
-                && float.IsFinite(bias))mipBias=bias;
-            if(key=="mipmapLimitGroupName")group=value.Trim('"').ToString();
-            if(int.TryParse(value,out int n))options.TryAdd(key,n);
-        }
+        var options=TextureOptions(path+".meta",out var mipBias,out var group);
         using var stream=File.OpenRead(path);
         DecodeTexture(guid,path,stream,options,mipBias);
         // Build passes always have access to decoded RGBA. Readability here
@@ -61,7 +48,8 @@ internal sealed partial class SceneBinding
         var data=ImageResult.FromStream(stream,ColorComponents.RedGreenBlueAlpha);
         int Get(string key,int fallback,int limit)=>options.TryGetValue(key,out var n) && n>=0 && n<=limit?n:fallback;
         bool linear=Get("sRGBTexture",1,1)==0 || Get("textureType",0,100)==1;
-        var texture=new Texture2D(data.Width,data.Height,TextureFormat.RGBA32,Get("enableMipMap",0,1)!=0,linear)
+        var (width,height)=TextureSize(data.Width,data.Height,Get("nPOTScale",0,3),Get("maxTextureSize",0,16384));
+        var texture=new Texture2D(width,height,TextureFormat.RGBA32,Get("enableMipMap",0,1)!=0,linear)
         {
             name=Path.GetFileNameWithoutExtension(path),Id=id,
             streamingMipmaps=Get("streamingMipmaps",0,1)!=0,
@@ -71,12 +59,12 @@ internal sealed partial class SceneBinding
         };
         // The first decoded row is the top of the image. SceneTexture and
         // texture coordinates used by mesh filters start at the bottom.
-        var rgba=MemoryMarshal.AsBytes(texture.pixels.AsSpan());
-        int stride=data.Width*4;
-        for(int y=0;y<data.Height;y++)
-            data.Data.AsSpan(y*stride,stride).CopyTo(rgba[((data.Height-1-y)*stride)..]);
+        var colors=MemoryMarshal.Cast<byte,Color32>(data.Data.AsSpan());
+        ConvertChannels(colors,options);
+        texture.ImportImage(colors,data.Width,data.Height);
         texture.Apply();
-        Scene.AddTexture(id,texture.name,data.Width,data.Height,rgba,texture.mipmapCount,linear,
+        var rgba=MemoryMarshal.AsBytes(texture.pixels.AsSpan());
+        Scene.AddTexture(id,texture.name,width,height,rgba,texture.mipmapCount,linear,
             (TextureWrap)texture.wrapModeU,(TextureWrap)texture.wrapModeV,(TextureFilter)texture.filterMode,texture.anisoLevel,texture.mipMapBias);
         inputTextures.Add(id);
         textures.Add(id,texture);
