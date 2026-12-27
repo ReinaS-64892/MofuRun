@@ -26,7 +26,7 @@ internal class Build
                 if(method.IsDefined(typeof(UnityEditor.InitializeOnLoadMethodAttribute),false)) method.Invoke(null,null);
     }
     internal Build(SceneDocument scene,string assets=null) => binding = new SceneBinding(scene,assets);
-    internal void Run(string platform)
+    internal void Run(string platform,bool projectComponents=false)
     {
         if (platform==null)
             platform = binding.Root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
@@ -45,10 +45,10 @@ internal class Build
             descriptor.InitializeLayers();
             if(!root.GetComponent<Animator>()) root.AddComponent<Animator>();
         }
-        try { binding.Enter(); Execute(platform); }
+        try { binding.Enter(); Execute(platform,projectComponents); }
         finally { binding.Exit(); }
     }
-    private void Execute(string platform)
+    private void Execute(string platform,bool projectComponents)
     {
         var ctx = new BuildContext { AvatarRootObject = binding.Root, Scene = binding, PlatformProvider = new Platform(platform) };
         var resolver = new PluginResolver(ctx.PlatformProvider);
@@ -71,12 +71,15 @@ internal class Build
         binding.FlushSdkFields();
         binding.RemapBindings();
         binding.WritePlayback();
+        if(projectComponents)binding.ProjectComponents();
         binding.RefreshComponentOrder();
         binding.PruneReplacedResources();
     }
 
     public static int Main(string[] args)
     {
+        int projection=Array.IndexOf(args,"--project-components");
+        if(projection>=0)args=[..args[..projection],..args[(projection+1)..]];
         string assets=null;
         int assetOption=Array.IndexOf(args,"--assets");
         if(assetOption>=0 && assetOption+1<args.Length)
@@ -86,14 +89,14 @@ internal class Build
         }
         if (args.Length is < 2 or > 3 || args.Any(s=>s.StartsWith("--",StringComparison.Ordinal)))
         {
-            Console.Error.WriteLine("MofuRun INPUT OUTPUT [PLATFORM] [--assets DIRECTORY]");
+            Console.Error.WriteLine("MofuRun INPUT OUTPUT [PLATFORM] [--assets DIRECTORY] [--project-components]");
             return 2;
         }
         try
         {
             SceneDocument scene;
             using (var input = File.OpenRead(args[0])) scene = ScenePackage.Read(input, ScenePackage.AvatarSceneLimit);
-            new Build(scene,assets).Run(args.Length == 3 ? args[2] : null);
+            new Build(scene,assets).Run(args.Length == 3 ? args[2] : null,projection>=0);
             using var buffer = new MemoryStream();
             ScenePackage.Write(buffer, new SceneDocument(scene.Manifest,scene.Data), ScenePackage.AvatarSceneLimit);
             using var output = new FileStream(args[1], FileMode.CreateNew);

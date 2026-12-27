@@ -185,6 +185,7 @@ try
     ControllerTests.Verify(Run,Check);
     DynamicsTests.Verify(Run,Check);
     DescriptorTests.Verify(Run,Check);
+    ProjectionTests.Verify(RunOptions,Check);
     ConstraintTests.Verify(Run,Check);
     HumanoidTests.Verify(Run,Check);
     var bad = new SceneDocument();

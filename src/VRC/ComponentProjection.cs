@@ -1,13 +1,17 @@
 using System;
 using System.Linq;
 using System.IO;
+using System.Collections.Generic;
 using UnityEngine;
 using Unilacrum;
 using Unilacrum.AssetBundle;
 using F=Unilacrum.SnapshotField;
 using V=Unilacrum.ComponentValue;
 using PlayerField=Unilacrum.AssetBundle.TypeTree.PlayerField;
+using Kind=Unilacrum.Yaml.Wire.Node.KindOneofCase;
 using static MofuRun.PlaybackFields;
+using VRC.SDK3.Avatars.Components;
+using VRC.SDK3.Dynamics.PhysBone.Components;
 
 namespace MofuRun;
 
@@ -17,30 +21,48 @@ internal sealed partial class SceneBinding
     // element types expected by the Unilacrum writer, including empty lists.
     ObjectSnapshot ProjectComponent(Behaviour component,string key)
     {
-        var type=component.GetType().Name;
-        var layout=ComponentLayout.ManagedLayout(type);
+        var layout=ComponentLayout.ManagedLayout(component.GetType().Name);
         var data=V.Mapping(ScriptMembers(component).ToArray());
+        return ProjectLayout(key,layout,data,component.enabled,ptr=>Field(ptr,"$snapshot")?.Scalar??"");
+    }
 
-        F Project(PlayerField spec,V value)
+    static ObjectSnapshot ProjectLayout(string key,ComponentLayout layout,V data,bool enabled,Func<V,string> resolve,bool fill=false)
+    {
+        var type=layout.Identity.Name;
+        F Project(PlayerField spec,V value,string owner)
         {
             var name=spec.Name;
             var source=spec.Source;
             if(spec.Element is {} element)
-                return F.Group(name,source,Items(value).Select(item=>Project(element,item)),element.Source);
+                return F.Group(name,source,Items(value).Select(item=>Project(element,item,source)),element.Source);
             if(source.StartsWith("PPtr<",StringComparison.Ordinal))
-                return F.Reference(name,source,Field(value,"$snapshot")?.Scalar??"");
+                return F.Reference(name,source,value==null?"":resolve(value));
+            if(source=="LayerMask")
+            {
+                string bits=(Field(value,"m_Bits")??value)?.Scalar??"0";
+                return F.Scalar(name,source,unchecked((int)long.Parse(bits,Invariant)));
+            }
             if(spec.Members.Length>0)
-                return F.Group(name,source,spec.Members.Select(child=>Project(child,Field(value,child.Name))));
-            if(value==null)throw new InvalidDataException($"Missing {type}.{name} ({source})");
+                return F.Group(name,source,spec.Members.Select(child=>Project(child,Field(value,child.Name),spec.Type)));
+            if(value==null && !fill)throw new InvalidDataException($"Missing {type}.{name} ({source})");
+            string text=value?.Scalar ?? (owner,name) switch
+            {
+                ("Quaternionf","w") or ("Rigidbody","m_Mass" or "m_UseGravity" or "m_ImplicitCom" or "m_ImplicitTensor")=>"1",
+                ("Rigidbody","m_AngularDrag")=>"0.05",
+                (_,"m_Enabled")=>enabled?"1":"0",
+                _=>source=="string"?"":"0"
+            };
             return source switch
             {
-                "bool"=>B(name,ReadBool(value)), "string"=>S(name,value.Scalar),
-                "float"=>N(name,float.Parse(value.Scalar,Invariant)),
-                "int" or "Enum"=>F.Scalar(name,source,int.Parse(value.Scalar,Invariant)),
+                "bool"=>B(name,ReadBool(V.Text(text))), "string"=>S(name,text),
+                "float"=>N(name,text switch { ".inf" or "+.inf"=>float.PositiveInfinity, "-.inf"=>float.NegativeInfinity, _=>float.Parse(text,Invariant) }),
+                "int" or "Enum"=>F.Scalar(name,source,int.Parse(text,Invariant)),
+                "uint" or "ushort" or "unsigned int" or "byte" or "UInt8" or "UInt16"=>F.Scalar(name,source,uint.Parse(text,Invariant)),
                 _=>throw new NotSupportedException($"Unsupported {type}.{name} ({source})")
             };
         }
-        var fields=layout.Fields.Select(f=>Project(f,Field(data,f.Name))).Prepend(B("m_Enabled",component.enabled));
+        var fields=layout.Fields.Select(f=>Project(f,Field(data,f.Name),type));
+        if(layout.Managed)fields=fields.Prepend(B("m_Enabled",enabled));
         return new(key,type,fields,layout.Identity.Namespace,layout.Identity.Assembly);
     }
 
@@ -49,5 +71,115 @@ internal sealed partial class SceneBinding
         component.gameObject.Node.AddSnapshot(data);
         snapshotTargets.Add(data.Key,component);
         snapshots.Add(component,data);
+    }
+
+    // This optional projection runs last. Raw input can carry SDK fields
+    // outside the current player's schema, so the default output retains it.
+    internal void ProjectComponents()
+    {
+        var raw=Scene.Nodes.SelectMany(node=>node.Components.Select(source=>(node,source))).ToList();
+        var keys=new Dictionary<long,string>();
+        foreach(var (node,source) in raw)
+        {
+            var component=Local[source.FileId];
+            string key=component switch
+            {
+                Animator=>"Animator.settings", VRCAvatarDescriptor=>"AvatarDescriptor",
+                VRC.Core.PipelineManager=>"PipelineManager", _=>NextComponentKey()
+            };
+            if(node!=Root.Node && !key.StartsWith("AvatarComponent.",StringComparison.Ordinal))
+                throw new NotSupportedException($"{key} requires the avatar root ({node.Name})");
+            if(node.Snapshots.ContainsKey(key))throw new InvalidDataException($"Duplicate {key} on {node.Name}");
+            keys.Add(source.FileId,key);
+        }
+
+        string Resolve(V value)
+        {
+            if(Field(value,"$snapshot") is {} snapshot)return snapshot.Scalar;
+            var link=new ResourceReference(value);
+            if(link.IsNull)return "";
+            if(!link.IsLocal)
+            {
+                if(assetAliases.TryGetValue(link.Guid+":"+link.FileId,out var asset) && asset.Origin!=null &&
+                    Root.Node.Snapshots.ContainsKey(asset.Origin.Key))return asset.Origin.Key;
+                throw new NotSupportedException($"Unresolved player asset {link.Guid}:{link.FileId}");
+            }
+            if(keys.TryGetValue(link.FileId,out var key))return key;
+            return Local.GetValueOrDefault(link.FileId) switch
+            {
+                GameObject go=>go.Node.Id,
+                Component c when snapshots.TryGetValue(c,out var data)=>data.Key,
+                Transform or Renderer or MeshFilter=>((Component)Local[link.FileId]).gameObject.Node.Id,
+                _=>throw new InvalidDataException("Unresolved player reference "+link.FileId)
+            };
+        }
+
+        // AvatarScriptBuilder uses fileID for the null test. Snapshot references
+        // carry a key instead. Supply the presence bit only in the temporary copy.
+        V Pointers(V value)
+        {
+            if(Field(value,"$snapshot") is {} key)
+                return V.Mapping(("fileID",V.Text(key.Scalar.Length==0?"0":"1")),("$snapshot",key));
+            if(value.Kind==Kind.Mapping)return V.Mapping(value.Entries.Select(p=>(p.Key.Scalar,Pointers(p.Value))).ToArray());
+            if(value.Kind==Kind.Sequence)return V.Sequence(value.Items.Select(Pointers).ToArray());
+            return value;
+        }
+        foreach(var (node,source) in raw)
+        {
+            var component=(Component)Local[source.FileId];
+            var fields=source.Properties;
+            string key=keys[source.FileId];
+            try
+            {
+                ObjectSnapshot data;
+                if(component is Animator)
+                {
+                    if(Field(fields,"m_Avatar") is {} rig && !new ResourceReference(rig).IsNull &&
+                        node.HumanoidAvatar==null && node.GenericAvatar==null)
+                        throw new InvalidDataException("Animator requires an embedded avatar rig");
+                    if(Field(fields,"m_Controller") is {} controller && Field(controller,"$snapshot")==null &&
+                        !new ResourceReference(controller).IsNull)
+                        throw new InvalidDataException("Animator requires an embedded controller");
+                    data=AnimatorSettings(fields);
+                }
+                else if(component is VRC.Core.PipelineManager)
+                {
+                    var values=ComponentLayout.PipelineFields().Where(f=>Field(fields,f.Name)!=null).Select(f=>
+                    {
+                        var v=fields[f.Name];
+                        return f.Source switch
+                        {
+                            "string"=>S(f.Name,v.Scalar), "bool"=>B(f.Name,ReadBool(v)),
+                            _=>F.Scalar(f.Name,f.Source,int.Parse(v.Scalar,Invariant))
+                        };
+                    });
+                    data=new(key,"PipelineManager",values,"VRC.Core","VRCCore-Editor.dll");
+                }
+                else if(component is VRCAvatarDescriptor or VRCPhysBone or VRCPhysBoneCollider or VRCStation)
+                    data=AvatarScriptBuilder.Build(key,component.GetType().Name,Pointers(fields),(_,ptr)=>Resolve(ptr));
+                else
+                {
+                    var layout=source.ClassId==114 ? ComponentLayout.ManagedLayout(component.GetType().Name) :
+                        ComponentLayout.Native(source.ClassId) ?? throw new NotSupportedException("Unknown player class "+source.ClassId);
+                    data=ProjectLayout(key,layout,fields,Flag(fields,"m_Enabled",true),Resolve,
+                        layout.Managed || source.ClassId is 54 or 65);
+                }
+                node.AddSnapshot(data);
+                node.Remove(source);
+            }
+            catch(Exception ex)
+            {
+                throw new InvalidDataException($"Projecting {node.Name} / {component.GetType().Name} ({source.FileId}): {ex.Message}",ex);
+            }
+        }
+    }
+
+    static ObjectSnapshot AnimatorSettings(V fields)
+    {
+        var values=new List<F>{I("m_CullingMode",(int)Number(fields,"m_CullingMode")),I("m_UpdateMode",(int)Number(fields,"m_UpdateMode"))};
+        foreach(var name in new[]{"m_Enabled","m_ApplyRootMotion","m_LinearVelocityBlending","m_StabilizeFeet","m_AnimatePhysics",
+            "m_HasTransformHierarchy","m_AllowConstantClipSamplingOptimization","m_KeepAnimatorStateOnDisable","m_WriteDefaultValuesOnDisable"})
+            values.Add(B(name,Flag(fields,name,name is "m_Enabled" or "m_HasTransformHierarchy" or "m_AllowConstantClipSamplingOptimization")));
+        return new("Animator.settings","Animator",values);
     }
 }

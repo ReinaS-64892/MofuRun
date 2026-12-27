@@ -23,7 +23,7 @@ static class PlaybackTests
         using var output=new MemoryStream();
         PrefabBundleWriter.Write(output,scene,"playback.prefab.unity3d",BundleTarget.StandaloneWindows64,
             BundleCompression.None,new AvatarProfile(new("VRCSDK3A.dll","VRC.SDK3.Avatars.Components","VRCAvatarDescriptor"),
-                new("Test.dll","Test","Pipeline"),Vector3.Zero));
+                new("VRCCore-Editor.dll","VRC.Core","PipelineManager"),Vector3.Zero));
         if(output.Length==0) throw new Exception("Expected Unilacrum prefab bundle");
     }
     internal static SceneNode Fixture()
