@@ -90,6 +90,54 @@ static class ReactiveTests
                     "AAO lilToon version, saved override and shader default "+(version,shadow,glow));
                 run(result,true,[]);
             }
+            const string variant="40485464e29340be84797b89acee7172";
+            string child=Path.Combine(dir.FullName,"child.mat");
+            File.WriteAllText(child+".meta","guid: "+variant+"\n");
+            var (outfit,coat,_)=Model();
+            outfit.Scene.AddTexture(MaskId,"mask",1,1,[210,40,90,255]);
+            outfit.Scene.AddTexture(emission,"emission",1,1,[60,200,90,255]);
+            outfit.Scene.AddExternalMaterial("variant",variant,2100000);
+            coat.MaterialId="variant";
+            string[] args=["--assets",dir.FullName,"--trace-and-optimize"];
+            string sourceVariant=$$"""
+                %YAML 1.1
+                %TAG !u! tag:unity3d.com,2011:
+                --- !u!21 &2100000
+                Material:
+                  m_Name: Leaf
+                  m_Shader: {fileID: 0}
+                  m_Parent: {fileID: -2100001}
+                  m_ModifiedSerializedProperties: 0
+                  m_SavedProperties:
+                    m_Floats:
+                    - _UseEmission: 1
+                --- !u!21 &-2100001
+                Material:
+                  m_Name: Child
+                  m_Parent: {fileID: 2100000, guid: {{material}}, type: 2}
+                  m_SavedProperties:
+                    m_Floats:
+                    - _UseShadow: 0
+                """;
+            File.WriteAllText(child,sourceVariant);
+            var inherited=run(outfit.Scene,true,args);
+            check(inherited.Materials["variant"].External.Guid==variant &&
+                inherited.Roots.Single().Snapshots["AvatarMaterial.variant"].Fields.TextOf("name")=="Leaf" &&
+                !inherited.Textures.ContainsKey(MaskId) && inherited.Textures.ContainsKey(emission),
+                "Material variant inherits grandparent textures and overrides two controls");
+            run(inherited,true,[]);
+            foreach(var unsupported in new[]{
+                sourceVariant.Replace(material,"33333333333333333333333333333333"),
+                sourceVariant.Replace("Properties: 0","Properties: 1")})
+            {
+                File.WriteAllText(child,unsupported);
+                var unknown=run(outfit.Scene,true,args);
+                check(!unknown.Roots.Single().Snapshots.ContainsKey("AvatarMaterial.variant") &&
+                    unknown.Textures.ContainsKey(MaskId) && unknown.Materials["variant"].External.Guid==variant,
+                    "Unsupported or missing variant parent retains external material");
+            }
+            File.WriteAllText(child,sourceVariant.Replace(material,variant));
+            run(outfit.Scene,false,args);
         }
         finally {dir.Delete(true);}
     }

@@ -17,17 +17,61 @@ internal sealed partial class SceneBinding
     bool HasMaterialFile(ResourceReference link)=>link.Guid!=null && resourceFiles.TryGetValue(link.Guid,out var path)
         && path.EndsWith(".mat",StringComparison.OrdinalIgnoreCase);
 
+    V MaterialFields(ResourceReference link)
+    {
+        var visited=new HashSet<(string,long)>();
+        var layers=new Stack<V>();
+        while(true)
+        {
+            if(!HasMaterialFile(link))return null;
+            string path=resourceFiles[link.Guid];
+            if(visited.Count>=128 || !visited.Add((path,link.FileId)))
+                throw new InvalidDataException($"Circular or excessively deep material variant {path}:{link.FileId}");
+            using var stream=File.OpenRead(path);
+            var document=UnityYamlFile.Read(stream).Documents.SingleOrDefault(d=>d.FileId==link.FileId);
+            if(document==null && layers.Count!=0)return null;
+            if(document==null)throw new InvalidDataException($"No material {link.FileId} in {path}");
+            var fields=V.FromDocument(YamlProtobuf.ToDocument(document))["Material"];
+            layers.Push(fields);
+            if(Field(fields,"m_Parent") is not {} pointer)break;
+            var parent=new ResourceReference(pointer);
+            if(parent.IsNull)break;
+            // Non-shader overrides (render queue, instancing, GI, etc.) have
+            // their own serialized mask. Leave these variants external.
+            if(Number(fields,"m_ModifiedSerializedProperties")!=0)return null;
+            link=parent.IsLocal?new ResourceReference(V.Reference(parent.FileId,link.Guid,2)):parent;
+        }
+        var basis=layers.Pop();
+        if(layers.Count==0)return basis;
+        if(Field(basis,"m_Shader")==null || Field(basis,"m_SavedProperties")==null)return null;
+        // Overrides are per shader property. A texture environment includes
+        // its scale and offset, and an explicit null texture is an override.
+        var merged=basis.Entries.ToDictionary(e=>e.Key.Scalar,e=>e.Value);
+        var values=new Dictionary<string,(string Group,V Value)>(StringComparer.Ordinal);
+        string[] groups=["m_TexEnvs","m_Floats","m_Ints","m_Colors"];
+        foreach(var layer in layers.Prepend(basis))
+        {
+            var saved=Field(layer,"m_SavedProperties");
+            foreach(var group in groups)
+                foreach(var item in Items(Field(saved,group)).SelectMany(v=>v.Entries))
+                    values[item.Key.Scalar]=(group,item.Value);
+            foreach(var key in new[]{"m_Name","m_ValidKeywords","disabledShaderPasses","stringTagMap"})
+                if(Field(layer,key) is {} value)merged[key]=value;
+        }
+        merged["m_SavedProperties"]=V.Mapping(groups.Select(group=>(group,
+            V.Sequence(values.Where(v=>v.Value.Group==group).Select(v=>V.Mapping((v.Key,v.Value.Value))).ToArray()))).ToArray());
+        return V.Mapping(merged.Select(e=>(e.Key,e.Value)).ToArray());
+    }
+
     // Import only the material model supported by SceneMaterial. Other shaders
     // stay as external links and must not be optimized as if they were Standard.
     Material ReadMaterialAsset(ResourceReference link,string existing=null)
     {
-        string path=resourceFiles[link.Guid];
-        using var stream=File.OpenRead(path);
-        var document=UnityYamlFile.Read(stream).Documents.SingleOrDefault(d=>d.FileId==link.FileId)
-            ?? throw new InvalidDataException($"No material {link.FileId} in {path}");
-        V fields=V.FromDocument(YamlProtobuf.ToDocument(document))["Material"];
         string id=existing??link.Guid+"-"+link.FileId;
         if(existing==null)inputMaterials.Add(id);
+        SceneMaterial External()=>existing==null ? Scene.AddExternalMaterial(id,link.Guid,link.FileId,link.Type??2) : Scene.Materials[id];
+        var fields=MaterialFields(link);
+        if(fields==null)return BindMaterial(External());
         var shader=new ResourceReference(fields["m_Shader"]);
         bool standard=shader is {Guid:"0000000000000000f000000000000000", FileId:46};
         var saved=Field(fields,"m_SavedProperties");
@@ -35,12 +79,10 @@ internal sealed partial class SceneBinding
             .SelectMany(e=>e.Entries).Select(e=>(e.Key.Scalar,e.Value));
         var textures=Entries("m_TexEnvs").Where(pair=>Field(pair.Value,"m_Texture") is {} pointer &&
             !new ResourceReference(pointer).IsNull).ToList();
-        bool inherited=Field(fields,"m_Parent") is {} parent && !new ResourceReference(parent).IsNull;
-        if(!standard || saved==null || textures.Any(tex=>tex.Name is not ("_MainTex" or "_BumpMap" or "_EmissionMap"))
-            || inherited)
+        if(!standard || saved==null || textures.Any(tex=>tex.Name is not ("_MainTex" or "_BumpMap" or "_EmissionMap")))
         {
-            var external=existing==null ? Scene.AddExternalMaterial(id,link.Guid,link.FileId,link.Type??2) : Scene.Materials[id];
-            if(saved!=null && !inherited)CaptureSourceMaterial(id,fields,saved,shader);
+            var external=External();
+            if(saved!=null)CaptureSourceMaterial(id,fields,saved,shader);
             return BindMaterial(external);
         }
         var colors=Entries("m_Colors").ToDictionary(e=>e.Name,e=>e.Value);
