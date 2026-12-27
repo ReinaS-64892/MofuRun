@@ -53,3 +53,6 @@ namespace VRC.SDKBase.Validation
         public const int MAX_AVD_GLOBAL_COLLIDERS_PER_AVATAR=4;
     }
 }
+
+// The headless platform never offers the SDK control panel.
+internal class VRCSdkControlPanel {}

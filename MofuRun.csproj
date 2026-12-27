@@ -20,8 +20,9 @@
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="unilacrum/MofuRun.Unilacrum.csproj" />
     <Compile Include="src/**/*.cs" />
-    <EmbeddedResource Include="$(MA)/Runtime/**/*.cs.meta;$(AA)/Runtime/**/*.cs.meta" WithCulture="false" />
-    <Compile Include="$(ND)/../InternalPasses/RemoveEditorOnlyPass.cs;$(ND)/../ExcludeFromDocs.cs;$(ND)/../../Runtime/Attributes/NDMFInternal.cs" />
+    <EmbeddedResource Include="$(MA)/Runtime/**/*.cs.meta;$(AA)/Runtime/**/*.cs.meta;upstream/ndmf/Runtime/Components/*.cs.meta" WithCulture="false" />
+    <Compile Include="upstream/ndmf/Runtime/Components/*.cs;upstream/ndmf/Editor/Platform/*.cs;upstream/ndmf/Editor/VRChat/VRChatPlatform*.cs" />
+    <Compile Include="$(ND)/../InternalPasses/*.cs;$(ND)/../ExcludeFromDocs.cs;$(ND)/../../Runtime/Attributes/NDMFInternal.cs" />
     <Compile Include="$(ND)/IExtensionContext.cs;$(ND)/Attributes/*.cs;$(ND)/Model/*.cs;$(ND)/Fluent/**/*.cs;$(ND)/Solver/*.cs" />
     <Compile Include="$(ND)/../../Runtime/API/*.cs;$(ND)/../../Runtime/Attributes/NDMFExperimental.cs" />
     <Compile Include="$(MA)/Runtime/**/*.cs" Exclude="$(MA)/Runtime/ArmatureAwase/**/*.cs;$(MA)/Runtime/Internal/**/*.cs;$(MA)/Runtime/Util/NativeIntPtr.cs;$(MA)/Runtime/assembly-info.cs;$(MA)/Runtime/TestComponent.cs" />

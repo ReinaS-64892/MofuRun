@@ -12,6 +12,7 @@ namespace nadena.dev.ndmf.runtime
 {
     public static class RuntimeUtil
     {
+        internal static readonly HashSet<Type> AllRootTypes = new();
         public static bool IsPlaying => false;
         public static bool IsAvatarRoot(Transform t) => t && !t.parent;
         public static Transform FindAvatarInParents(Transform t)

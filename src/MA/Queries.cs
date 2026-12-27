@@ -63,14 +63,6 @@ namespace nadena.dev.modular_avatar.core.editor
     internal sealed class RemoveVertexColorPreview : IRenderFilter {}
     internal static class LogoDisplay {public static Texture2D LOGO_ASSET=>null;}
 }
-namespace nadena.dev.ndmf.vrchat
-{
-    public static class VRChatContextExtensions
-    {
-        public static VRC.SDK3.Avatars.Components.VRCAvatarDescriptor VRChatAvatarDescriptor(this BuildContext context)
-            => context.AvatarRootObject.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>();
-    }
-}
 namespace nadena.dev.ndmf.preview
 {
     public static class NDMFPreview {public static GameObject GetOriginalObjectForProxy(GameObject obj)=>obj;}

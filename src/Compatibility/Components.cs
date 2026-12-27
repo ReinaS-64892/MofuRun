@@ -19,11 +19,14 @@ namespace UnityEngine
     {
         public Transform GetChild(int index) => gameObject.Children[index].transform;
         public Vector3 lossyScale => localToWorldMatrix.lossyScale;
+        public Vector3 TransformVector(Vector3 vector)=>N.Vector3.TransformNormal(vector,localToWorldMatrix.Value);
+        public Vector3 InverseTransformVector(Vector3 vector)=>N.Vector3.TransformNormal(vector,worldToLocalMatrix.Value);
         public Vector3 TransformPoint(Vector3 point) => N.Vector3.Transform(point,localToWorldMatrix.Value);
         public Vector3 InverseTransformPoint(Vector3 point) => N.Vector3.Transform(point,worldToLocalMatrix.Value);
     }
     public partial class GameObject
     {
+        public Component GetComponent(Type type)=>Components.Find(c=>type.IsInstanceOfType(c));
         public bool TryGetComponent<T>(out T component) where T : Component => transform.TryGetComponent(out component);
     }
     public partial class RuntimeAnimatorController : Object {}

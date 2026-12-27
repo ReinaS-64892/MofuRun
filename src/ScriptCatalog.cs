@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Anatawa12.AvatarOptimizer;
+using nadena.dev.ndmf.runtime.components;
+using nadena.dev.ndmf.multiplatform.components;
 using nadena.dev.modular_avatar.core;
 using nadena.dev.modular_avatar.core.vertex_filters;
 using UnityEngine;
@@ -23,6 +25,8 @@ internal static class ScriptCatalog
     internal const string Trace = "8ad67726f6714ccbbb27913837ce7b15";
     private static readonly Type[] Supported =
     [
+        typeof(NDMFAvatarRoot),typeof(NDMFViewpoint),typeof(PortableBlendshapeVisemes),
+        typeof(PortableDynamicBone),typeof(PortableDynamicBoneCollider),
         typeof(ModularAvatarPlatformFilter), typeof(ModularAvatarMoveTo), typeof(ModularAvatarRemoveVertexColor),
         typeof(ModularAvatarPBBlocker), typeof(ModularAvatarRenameVRChatCollisionTags),
         typeof(ModularAvatarMergeArmature),typeof(ModularAvatarBoneProxy),typeof(ModularAvatarScaleAdjuster),
@@ -64,8 +68,14 @@ internal static class ScriptCatalog
         {
             using var reader = new StreamReader(assembly.GetManifestResourceStream(name));
             string file = name.Split('.')[^3];
-            var type = Supported.SingleOrDefault(t => (t.Name == file || t.Name == "ModularAvatar" + file) &&
-                name.Contains(t.Namespace.StartsWith("Anatawa12") ? "AvatarOptimizer.Runtime." : "modular_avatar.Runtime."));
+            var type = Supported.SingleOrDefault(t =>
+            {
+                string prefix=t.Namespace.StartsWith("Anatawa12")?"AvatarOptimizer.Runtime.":
+                    t.Namespace.StartsWith("nadena.dev.ndmf")?"ndmf.Runtime.":"modular_avatar.Runtime.";
+                return name.Contains(prefix) && (t.Name==file || t.Name=="ModularAvatar"+file ||
+                    file=="PortableVisemes" && t==typeof(PortableBlendshapeVisemes) ||
+                    file=="PortableDynamicCollider" && t==typeof(PortableDynamicBoneCollider));
+            });
             while (reader.ReadLine() is string line)
                 if (line.StartsWith("guid: ")) { scripts.Add(line[6..].Trim(), (file,type)); break; }
         }

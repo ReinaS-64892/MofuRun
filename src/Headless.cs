@@ -68,20 +68,13 @@ namespace nadena.dev.ndmf.preview
 }
 namespace nadena.dev.ndmf.platform
 {
-    public interface INDMFPlatformProvider { string QualifiedName { get; } string DisplayName => QualifiedName; }
-    internal record Platform(string QualifiedName) : INDMFPlatformProvider;
-    internal static class AmbientPlatform
+    internal record Platform(string QualifiedName) : INDMFPlatformProvider
     {
-        internal static readonly INDMFPlatformProvider CurrentPlatform = new Platform(WellKnownPlatforms.Generic);
+        public string DisplayName => QualifiedName;
     }
 }
 namespace nadena.dev.ndmf
 {
-    [RunsOnAllPlatforms]
-    internal class InternalPasses : Plugin<InternalPasses>
-    {
-        protected override void Configure() => InPhase(BuildPhase.Resolving).Run(builtin.RemoveEditorOnlyPass.Instance);
-    }
     public partial class BuildContext
     {
         internal MofuRun.SceneBinding Scene { get; init; }
@@ -167,5 +160,24 @@ namespace Anatawa12.AvatarOptimizer
             throw new InvalidOperationException(message + " " + string.Join(", ",args));
         internal static void LogInfo(string message, params object[] args) => Debug.Log(message + " " + string.Join(", ",args));
         internal static void LogWarning(string message, params object[] args) => Debug.LogWarning(message + " " + string.Join(", ",args));
+    }
+}
+
+namespace UnityEditor
+{
+    public static class GameObjectUtility
+    {
+        public static int RemoveMonoBehavioursWithMissingScript(GameObject go)
+        {
+            int count=0;
+            foreach(var placeholder in go.GetComponents<MofuRun.StoredComponent>())
+                if(placeholder.Source is {ClassId:114} source &&
+                    MofuRun.SceneBinding.Field(source.ScriptReference,"fileID")?.Scalar is null or "0")
+                {
+                    UnityEngine.Object.DestroyImmediate(placeholder);
+                    count++;
+                }
+            return count;
+        }
     }
 }

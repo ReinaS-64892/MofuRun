@@ -7,6 +7,8 @@ using Unilacrum;
 using nadena.dev.ndmf;
 using BuildContext = nadena.dev.ndmf.BuildContext;
 using nadena.dev.ndmf.platform;
+using nadena.dev.ndmf.runtime.components;
+using nadena.dev.ndmf.vrchat;
 using nadena.dev.modular_avatar.core;
 using nadena.dev.modular_avatar.core.editor;
 using Anatawa12.AvatarOptimizer;
@@ -21,7 +23,8 @@ internal class Build
     static Build()
     {
         // Register the upstream relative-path callbacks used during animator virtualization.
-        foreach(var type in new[]{typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(ConstraintConverterPass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry)})
+        foreach(var type in new[]{typeof(PlatformRegistry),typeof(VRChatPlatform),typeof(nadena.dev.ndmf.multiplatform.editor.VRChatPlatformExtensions),
+            typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(ConstraintConverterPass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry)})
             foreach(var method in type.GetMethods(System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic))
                 if(method.IsDefined(typeof(UnityEditor.InitializeOnLoadMethodAttribute),false)) method.Invoke(null,null);
     }
@@ -30,7 +33,7 @@ internal class Build
     {
         if (platform==null)
             platform = binding.Root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
-                || c is ModularAvatarRenameVRChatCollisionTags or ModularAvatarMergeAnimator or ModularAvatarMergeBlendTree
+                || c is NDMFViewpoint or PortableBlendshapeVisemes or ModularAvatarRenameVRChatCollisionTags or ModularAvatarMergeAnimator or ModularAvatarMergeBlendTree
                 or ModularAvatarMenuItem or ModularAvatarMenuInstaller or ModularAvatarMenuGroup or ModularAvatarParameters
                 or ModularAvatarVRChatSettings or ModularAvatarBlendshapeSync or ModularAvatarReactiveMove
                 or ModularAvatarVisibleHeadAccessory or ModularAvatarFloorAdjuster or ModularAvatarSyncParameterSequence
@@ -45,12 +48,15 @@ internal class Build
             descriptor.InitializeLayers();
             if(!root.GetComponent<Animator>()) root.AddComponent<Animator>();
         }
-        try { binding.Enter(); Execute(platform,projectComponents); }
+        if(PlatformRegistry.GetPrimaryPlatformForAvatar(binding.Root)==null)binding.Root.AddComponent<NDMFAvatarRoot>();
+        var provider=PlatformRegistry.PlatformProviders.GetValueOrDefault(platform)??new Platform(platform);
+        using var scope=new AmbientPlatform.Scope(provider);
+        try { binding.Enter(); Execute(provider,projectComponents); }
         finally { binding.Exit(); }
     }
-    private void Execute(string platform,bool projectComponents)
+    private void Execute(INDMFPlatformProvider platform,bool projectComponents)
     {
-        var ctx = new BuildContext { AvatarRootObject = binding.Root, Scene = binding, PlatformProvider = new Platform(platform) };
+        var ctx = new BuildContext { AvatarRootObject = binding.Root, Scene = binding, PlatformProvider = platform };
         var resolver = new PluginResolver(ctx.PlatformProvider);
         foreach (var step in new BuildStepPlan(resolver).Steps)
         {
@@ -62,12 +68,24 @@ internal class Build
             if (pass.Skipped) continue;
             if(pass.InstantiatedPass is EditSkinnedMeshComponentProcessor)binding.TrackShapeRenames(ctx);
             pass.Execute(ctx);
+            if(pass.InstantiatedPass is nadena.dev.ndmf.builtin.SyncPlatformConfigPass &&
+                binding.Root.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>() is {} descriptor)
+            {
+                // Platform sync pads short viseme lists with null entries.
+                // These slots have no blend shape and must not turn into AAO
+                // dependencies on the unassigned property "blendShape.".
+                var names=descriptor.VisemeBlendShapes;
+                int used=Array.FindLastIndex(names,n=>n!=null)+1;
+                if(used<names.Length)descriptor.VisemeBlendShapes=names[..used];
+            }
             if (!binding.Root) throw new InvalidDataException("Avatar root was removed");
         }
         binding.CommitMeshes();
         foreach(var animator in ctx.GetComponents<Animator>()) animator.WriteSkeleton();
         foreach (var c in ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>())
             UnityEngine.Object.DestroyImmediate(c);
+        foreach(var c in ctx.GetComponents<Component>().OfType<INDMFEditorOnly>().ToArray())
+            UnityEngine.Object.DestroyImmediate((Component)c);
         binding.FlushSdkFields();
         binding.RemapBindings();
         binding.WritePlayback();

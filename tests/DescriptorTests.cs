@@ -30,6 +30,29 @@ internal static class DescriptorTests
 
     public static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
+        {
+            var root=Model();
+            root.LocalScale=new(2);
+            root.LocalPosition=new(1,2,3);
+            root.AddMonoBehaviour("52fa21b17bc14dc294959f976e3e184f");
+            var view=root.CreateChild("View");
+            view.LocalPosition=new(0,.75f,.1f);
+            view.AddMonoBehaviour("0ab1015720c14a6f8fc82e619577ae94");
+            var face=root.Find("Face");
+            face.AddMonoBehaviour("af3bdc53cbb9418e970a35a186cc6a8b",
+                ("m_targetRenderer",Mapping(("$snapshot",Text(face.Id)))),
+                ("m_shapes",Sequence(Mapping(("VisemeName",Text("silence")),("Blendshape",Text("Lips"))),
+                    Mapping(("VisemeName",Text("PP")),("Blendshape",Text("Blink"))))));
+            var result=run(root.Scene,true);
+            var fields=result.Roots.Single().Snapshots["AvatarDescriptor"].Fields;
+            check(fields.Rows("ViewPosition").FloatOf("y")==1.5f && Math.Abs(fields.Rows("ViewPosition").FloatOf("z")-.2f)<1e-5,
+                $"NDMF portable viewpoint {fields.Rows("ViewPosition").FloatOf("y")}, {fields.Rows("ViewPosition").FloatOf("z")}");
+            check(fields.TextOf("VisemeSkinnedMesh")==face.Id && fields.IntOf("lipSync")==3 &&
+                fields.Rows("VisemeBlendShapes").Select(f=>f.GetValue<string>()).SequenceEqual(["Lips","Blink"]),
+                "NDMF portable viseme indices after T&O");
+            check(!result.Nodes.SelectMany(n=>n.Components).Any(),"NDMF editor-only components removed");
+            PlaybackTests.Bundle(run(result,true));
+        }
         foreach(bool manual in new[]{true,false})
         {
             var scene=new SceneDocument();
