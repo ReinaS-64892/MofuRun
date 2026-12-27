@@ -19,7 +19,7 @@ namespace UnityEditor
 }
 namespace UnityEngine
 {
-    public struct Color { }
+
     public partial class Texture2D : Object { }
     public class SerializeField : Attribute { }
     public class ExecuteInEditMode : Attribute { }

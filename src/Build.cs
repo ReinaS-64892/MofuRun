@@ -29,10 +29,12 @@ internal class HierarchyPlugin : Plugin<HierarchyPlugin>
                 if (ctx.GetState<AAOEnabled>().Enabled) ctx.GetState<AnimationIndex>().Index(ctx);
             })
             .Then.Run(LoadTraceAndOptimizeConfiguration.Instance)
-            .Then.WithRequiredExtension(typeof(GCComponentInfoContext), seq =>
+            .Then.WithRequiredExtensions(new[] {typeof(MeshInfo2Context),typeof(GCComponentInfoContext)}, seq =>
                 seq.Run("Make Children", ctx => new MakeChildrenProcessor(false).Process(ctx))
                     .Then.Run(SweepComponentsOrGameObjects.Instance)
+                    .Then.Run(ConfigureMergeBone.Instance)
                     .Then.Run(ConfigureRemoveZeroSizedPolygon.Instance)
+                    .Then.Run(MergeBoneProcessor.Instance)
                     .Then.Run(RemoveZeroSizedPolygonProcessor.Instance));
     }
 }
@@ -62,6 +64,7 @@ internal class Build
             pass.Execute(ctx);
             if (!binding.Root) throw new InvalidDataException("Avatar root was removed");
         }
+        binding.CommitMeshes();
         foreach (var remover in ctx.GetComponents<ModularAvatarRemoveVertexColor>())
             UnityEngine.Object.DestroyImmediate(remover);
         foreach (var filter in ctx.GetComponents<ModularAvatarPlatformFilter>())

@@ -43,7 +43,7 @@ internal sealed partial class SceneBinding
         Root = Objects[scene.Roots.Single().Id];
         foreach (var obj in Objects.Values)
             obj.transform.parent?.gameObject.Children.Add(obj);
-        Mesh.Bind(scene, Objects.Values);
+        BindMeshes();
         var schemas = scene.MonoBehaviours.Where(b => b.Resolved).ToDictionary(b => b.Component,b => b.TypeName);
         // Allocate the complete hierarchy and all components before following references.
         foreach (var obj in Objects.Values)
@@ -81,6 +81,8 @@ internal sealed partial class SceneBinding
         if (component is Behaviour behaviour) behaviour.enabled = Flag(fields,"m_Enabled",true);
         if (component is TraceAndOptimize && (component.gameObject != Root || Root.GetComponents<TraceAndOptimize>().Length != 1))
             throw new InvalidDataException("Trace and Optimize must appear once on the avatar root");
+        if (component is MergeBone && component.gameObject == Root)
+            throw new InvalidDataException("Cannot merge avatar root");
         if (component is RemoveZeroSizedPolygon && !component.GetComponent<SkinnedMeshRenderer>())
             throw new InvalidDataException("Expected skinned mesh");
         if (component is MakeChildren && Field(fields,"children") == null)

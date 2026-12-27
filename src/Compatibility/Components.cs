@@ -7,6 +7,7 @@ namespace UnityEngine
     public record struct Bounds(Vector3 center, Vector3 size)
     {
         public Vector3 extents { get => size * .5f; set => size = value * 2; }
+        public void SetMinMax(Vector3 min,Vector3 max) => (center,size) = ((max+min)*.5f,max-min);
         public Vector3 min => center - extents;
         public Vector3 max => center + extents;
     }
@@ -27,7 +28,7 @@ namespace UnityEngine
     }
     public partial class RuntimeAnimatorController : Object {}
     public partial class AnimationClip : Object {}
-    public partial class Animator : Behaviour {}
+    public partial class Animator : Behaviour { public RuntimeAnimatorController runtimeAnimatorController; }
     public class Cloth : Component { public bool enabled = true; }
     public class Collider : Component { public bool enabled = true; }
     public class LODGroup : Component { public bool enabled = true; }
@@ -59,9 +60,9 @@ namespace Anatawa12.AvatarOptimizer
     }
     internal static partial class Utils
     {
-        public static void Assert(bool condition)
+        public static void Assert(bool condition,string explanation = null)
         {
-            if (!condition) throw new InvalidOperationException("AAO assertion failed");
+            if (!condition) throw new InvalidOperationException(explanation ?? "AAO assertion failed");
         }
         public static bool ScaledEvenly(Vector3 v) => Math.Abs(v.x-v.y)<1e-6f && Math.Abs(v.x-v.z)<1e-6f;
     }

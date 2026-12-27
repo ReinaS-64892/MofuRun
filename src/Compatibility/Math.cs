@@ -42,3 +42,67 @@ public static partial class Mathf
     public static float Abs(float v) => MathF.Abs(v);
     public static float Clamp(float v,float min,float max) => Math.Clamp(v,min,max);
 }
+
+
+public partial record struct Matrix4x4
+{
+    public Matrix4x4(Vector4 a,Vector4 b,Vector4 c,Vector4 d)
+        :this(new N.Matrix4x4(a.x,a.y,a.z,a.w,b.x,b.y,b.z,b.w,c.x,c.y,c.z,c.w,d.x,d.y,d.z,d.w)) {}
+    public static Matrix4x4 zero => default;
+    public Matrix4x4 inverse => N.Matrix4x4.Invert(Value,out var value) ? new(value) : zero;
+    public Matrix4x4 transpose => new(N.Matrix4x4.Transpose(Value));
+    public Vector3 MultiplyPoint3x4(Vector3 v) => N.Vector3.Transform(v,Value);
+    public Vector3 MultiplyVector(Vector3 v) => N.Vector3.TransformNormal(v,Value);
+    public Vector3 MultiplyPoint(Vector3 v)
+    {
+        var h = this * new Vector4(v.x,v.y,v.z,1);
+        return new Vector3(h.x,h.y,h.z)/h.w;
+    }
+    public static Vector4 operator *(Matrix4x4 a, Vector4 v) => N.Vector4.Transform(v,a.Value);
+    public float m00 { get => Value.M11; set => Value.M11 = value; }
+    public float m01 { get => Value.M21; set => Value.M21 = value; }
+    public float m02 { get => Value.M31; set => Value.M31 = value; }
+    public float m03 { get => Value.M41; set => Value.M41 = value; }
+    public float m10 { get => Value.M12; set => Value.M12 = value; }
+    public float m11 { get => Value.M22; set => Value.M22 = value; }
+    public float m12 { get => Value.M32; set => Value.M32 = value; }
+    public float m13 { get => Value.M42; set => Value.M42 = value; }
+    public float m20 { get => Value.M13; set => Value.M13 = value; }
+    public float m21 { get => Value.M23; set => Value.M23 = value; }
+    public float m22 { get => Value.M33; set => Value.M33 = value; }
+    public float m23 { get => Value.M43; set => Value.M43 = value; }
+    public float m30 { get => Value.M14; set => Value.M14 = value; }
+    public float m31 { get => Value.M24; set => Value.M24 = value; }
+    public float m32 { get => Value.M34; set => Value.M34 = value; }
+    public float m33 { get => Value.M44; set => Value.M44 = value; }
+}
+
+public partial record struct Vector2(float x,float y)
+{
+    public static implicit operator Vector3(Vector2 v) => new(v.x,v.y,0);
+    public static implicit operator Vector4(Vector2 v) => new(v.x,v.y,0,0);
+    public static implicit operator N.Vector2(Vector2 v) => new(v.x,v.y);
+    public static implicit operator Vector2(N.Vector2 v) => new(v.X,v.Y);
+}
+public partial record struct Vector4(float x,float y,float z = 0,float w = 0)
+{
+    public static implicit operator N.Vector4(Vector4 v) => new(v.x,v.y,v.z,v.w);
+    public static implicit operator Vector4(N.Vector4 v) => new(v.X,v.Y,v.Z,v.W);
+    public static implicit operator Vector2(Vector4 v) => new(v.x,v.y);
+    public static implicit operator Vector3(Vector4 v) => new(v.x,v.y,v.z);
+    public static implicit operator Vector4(Vector3 v) => new(v.x,v.y,v.z,0);
+    public static Vector4 operator +(Vector4 a,Vector4 b) => N.Vector4.Add(a,b);
+    public static Vector4 operator *(Vector4 a,float b) => N.Vector4.Multiply(a,b);
+}
+public partial record struct Vector3
+{
+    public static Vector3 positiveInfinity => new(float.PositiveInfinity,float.PositiveInfinity,float.PositiveInfinity);
+    public static implicit operator Vector2(Vector3 v) => new(v.x,v.y);
+}
+public static partial class Mathf
+{
+    public static float Sign(float v) => v < 0 ? -1 : 1;
+    public static float Max(params float[] values) => System.Linq.Enumerable.Max(values);
+    public static float HalfToFloat(ushort v) => (float)BitConverter.UInt16BitsToHalf(v);
+    public static bool Approximately(float a,float b) => Abs(a-b) < Max(1e-6f*Max(Abs(a),Abs(b)),float.Epsilon*8);
+}

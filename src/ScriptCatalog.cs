@@ -21,7 +21,7 @@ internal static class ScriptCatalog
     private static readonly Type[] Supported =
     [
         typeof(ModularAvatarPlatformFilter), typeof(ModularAvatarMoveTo), typeof(ModularAvatarRemoveVertexColor),
-        typeof(MakeChildren), typeof(RemoveZeroSizedPolygon), typeof(TraceAndOptimize)
+        typeof(MergeBone), typeof(MakeChildren), typeof(RemoveZeroSizedPolygon), typeof(TraceAndOptimize)
     ];
     private static readonly Type[] SDK =
     [

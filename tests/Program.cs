@@ -102,6 +102,29 @@ try
     var kept = Run(traced,true).Roots.Single();
     Check(kept.Find("Unused") == null && kept.Find("Anchor") != null && kept.Find("KeepExplicitly") != null &&
           kept.Find("Loose_end") != null && kept.Components.Count == 1, "trace dependencies and sweep");
+    foreach (bool auto in new[]{true,false})
+    {
+        var skinned = new SceneDocument();
+        skinned.AddMaterial("mat",Vector3.One);
+        skinned.AddMesh("weighted",new[]{Vector3.Zero,Vector3.UnitX,Vector3.UnitY},new[]{0,1,2});
+        var top = skinned.CreateGameObject("Rig");
+        var segment = top.CreateChild("Redundant");
+        segment.LocalPosition = new(0,2,0);
+        var face = top.CreateChild("Face");
+        face.MeshId = "weighted";
+        face.MaterialId = "mat";
+        face.SetDeformation(new[]{new SceneBone(segment.Id,Matrix4x4.CreateTranslation(0,-2,0))},
+            new SceneInfluence[]{ new(0,0,1),new(1,0,1),new(2,0,1) },Array.Empty<SceneBlendFrame>());
+        if (auto) top.AddMonoBehaviour(trace);
+        else segment.AddMonoBehaviour("1d42113ec3c34311b1548e7f0cbf46f2");
+        var baked = Run(skinned,true);
+        var bakedFace = baked.Roots.Single().Find("Face");
+        var skinResult = bakedFace.Deformation;
+        Check(baked.Nodes.Count==2 && skinResult.Bones.Single().NodeId == top.Id && skinResult.Influences.Count==3,
+            "merge bone mapping");
+        Check(Vector3.Distance(Vector3.Transform(baked.Meshes[bakedFace.MeshId].Vertices[1],skinResult.Bones[0].BindPose),Vector3.UnitX)<1e-5,
+            "bind pose compensation");
+    }
     var bad = new SceneDocument();
     bad.CreateGameObject("Unsupported").AddMonoBehaviour("2df373bf91cf30b4bbd495e11cb1a2ec");
     Run(bad,false);

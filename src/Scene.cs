@@ -33,9 +33,9 @@ namespace UnityEngine
         public static Mesh Instantiate(Mesh mesh) => mesh.Copy();
         internal bool destroyed;
         public static implicit operator bool(Object obj) => obj is not null && !obj.destroyed;
-        public static bool operator ==(Object a,Object b) =>
+        public static bool operator ==(Object? a,Object? b) =>
             ReferenceEquals(a,b) || (a is null && b.destroyed) || (b is null && a.destroyed);
-        public static bool operator !=(Object a,Object b) => !(a == b);
+        public static bool operator !=(Object? a,Object? b) => !(a == b);
         public override bool Equals(object other) => ReferenceEquals(this,other);
         public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
         public static void DestroyImmediate(Object obj)
@@ -58,7 +58,7 @@ namespace UnityEngine
     }
     public partial class Component : Object
     {
-        public T[] GetComponentsInChildren<T>(bool includeInactive) where T : Component =>
+        public T[] GetComponentsInChildren<T>(bool includeInactive = false) where T : Component =>
             gameObject.GetComponentsInChildren<T>(includeInactive);
         public T GetComponentInParent<T>() where T : Component
         {
@@ -94,7 +94,7 @@ namespace UnityEngine
             transform = new Transform { gameObject = this };
             Components.Add(transform);
         }
-        public T[] GetComponentsInChildren<T>(bool includeInactive) where T : Component
+        public T[] GetComponentsInChildren<T>(bool includeInactive = false) where T : Component
         {
             var result = new List<T>();
             var pending = new Stack<GameObject>();
@@ -111,16 +111,20 @@ namespace UnityEngine
             return result.ToArray();
         }
     }
-    public partial record struct Vector3(float x, float y, float z)
+    public partial record struct Vector3
     {
+        public float x,y,z;
+        public Vector3(float x,float y,float z) => (this.x,this.y,this.z) = (x,y,z);
         public static Vector3 zero => default;
         public static Vector3 one => new(1, 1, 1);
         public static implicit operator N.Vector3(Vector3 v) => new(v.x, v.y, v.z);
         public static implicit operator Vector3(N.Vector3 v) => new(v.X, v.Y, v.Z);
     }
     // Numerics uses row vectors, so composition reverses Unity's multiplication order.
-    public readonly record struct Matrix4x4(N.Matrix4x4 Value)
+    public partial record struct Matrix4x4
     {
+        public N.Matrix4x4 Value;
+        public Matrix4x4(N.Matrix4x4 value) => Value = value;
         public static Matrix4x4 identity => new(N.Matrix4x4.Identity);
         public static Matrix4x4 TRS(Vector3 t, Quaternion r, Vector3 s) =>
             new(N.Matrix4x4.CreateScale(s) * N.Matrix4x4.CreateFromQuaternion(r) * N.Matrix4x4.CreateTranslation(t));
