@@ -80,24 +80,7 @@ namespace UnityEngine
             var siblings=parent.gameObject.Children;
             siblings.Remove(gameObject);
             siblings.Insert(Math.Clamp(index,0,siblings.Count),gameObject);
-            Node.Scene.OrderSiblings(siblings);
-        }
-    }
-}
-namespace Unilacrum
-{
-    public sealed partial class SceneDocument
-    {
-        internal void OrderSiblings(System.Collections.Generic.List<GameObject> siblings)
-        {
-            var parent=siblings[0].Node.ParentId;
-            int j=0;
-            for(int i=0;i<nodes.Count;i++)
-            {
-                if(nodes[i].ParentId!=parent) continue;
-                nodes[i]=siblings[j++].Node;
-                Data.Nodes[i]=nodes[i].Data;
-            }
+            Node.Scene.OrderSiblings(siblings.ConvertAll(obj=>obj.Node));
         }
     }
 }

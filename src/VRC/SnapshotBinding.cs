@@ -9,18 +9,6 @@ using Object = UnityEngine.Object;
 using F = Unilacrum.SnapshotField;
 using V = Unilacrum.ComponentValue;
 
-namespace Unilacrum
-{
-    public sealed partial class SceneNode
-    {
-        internal void RemoveSnapshot(ObjectSnapshot snapshot)
-        {
-            snapshots.Remove(snapshot.Key);
-            Data.Snapshots.Remove(snapshot.Data);
-        }
-    }
-}
-
 namespace MofuRun
 {
     internal sealed partial class SceneBinding

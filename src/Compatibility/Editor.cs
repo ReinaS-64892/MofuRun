@@ -105,10 +105,6 @@ namespace UnityEditor
         public enum BlendTreeType {Simple1D,SimpleDirectional2D,FreeformDirectional2D,FreeformCartesian2D,Direct}
     }
 }
-namespace Unilacrum
-{
-    public sealed partial class SceneDocument { public bool IsValid() => true; }
-}
 namespace nadena.dev.ndmf
 {
     public record ObjectReference(Object Object);

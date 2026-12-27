@@ -18,11 +18,7 @@
     <None Include="$(MA)/COPYING.md" Link="licenses/MA.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(AA)/LICENSE" Link="licenses/AAO.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />
-    <PackageReference Include="Google.Protobuf" Version="3.33.5" />
-    <PackageReference Include="Grpc.Tools" Version="2.78.0" PrivateAssets="all" />
-    <Compile Include="$(Uni)/src/Unilacrum/*.cs" />
-    <Protobuf Include="$(Uni)/schemas/yaml.proto;$(Uni)/schemas/behaviour.proto" ProtoRoot="$(Uni)/schemas" GrpcServices="None" />
-    <Protobuf Include="$(Uni)/schemas/scene.proto" ProtoRoot="$(Uni)/schemas" GrpcServices="None" Access="Internal" />
+    <ProjectReference Include="unilacrum/MofuRun.Unilacrum.csproj" />
     <Compile Include="src/**/*.cs" />
     <EmbeddedResource Include="$(MA)/Runtime/**/*.cs.meta;$(AA)/Runtime/**/*.cs.meta" WithCulture="false" />
     <Compile Include="$(ND)/../InternalPasses/RemoveEditorOnlyPass.cs;$(ND)/../ExcludeFromDocs.cs;$(ND)/../../Runtime/Attributes/NDMFInternal.cs" />

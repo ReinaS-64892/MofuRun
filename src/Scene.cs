@@ -5,27 +5,6 @@ using Unilacrum;
 using N = System.Numerics;
 
 
-namespace Unilacrum
-{
-    public sealed partial class SceneDocument
-    {
-        internal void Remove(SceneNode node)
-        {
-            Data.Nodes.Remove(node.Data);
-            nodes.Remove(node);
-        }
-    }
-    public sealed partial class SceneNode
-    {
-        internal void Remove(SceneComponent component)
-        {
-            int index = components.IndexOf(component);
-            Data.Components.RemoveAt(index);
-            Data.ComponentOrder.Remove(component.FileId);
-            components.RemoveAt(index);
-        }
-    }
-}
 namespace UnityEngine
 {
     public partial class Object
