@@ -63,7 +63,7 @@ namespace MofuRun
             if (type==typeof(RuntimeAnimatorController))
             {
                 var asset = (type,key,"snapshot");
-                if (!Assets.ContainsKey(asset)) Assets[asset]=new RuntimeAnimatorController { name=key };
+                if (!Assets.ContainsKey(asset)) Assets[asset]=new UnityEditor.Animations.AnimatorController { name=key };
                 return Assets[asset];
             }
             throw new InvalidDataException($"Missing snapshot {type.Name} '{key}'");

@@ -7,7 +7,7 @@ using Unilacrum;
 using MofuRun;
 using VRC.Dynamics;
 using VRC.SDK3.Avatars.Components;
-using Anatawa12.AvatarOptimizer.AnimatorParsersV2;
+using Anatawa12.AvatarOptimizer.API;
 
 namespace Anatawa12.AvatarOptimizer;
 
@@ -15,16 +15,15 @@ internal sealed class AnimationIndex
 {
     internal readonly HashSet<GameObject> Referenced = new();
     internal bool OpaqueController;
-    internal void Index(BuildContext context)
+    internal void Index(SceneBinding binding,ComponentMutationsCollector collector)
     {
-        var root = context.AvatarRootObject;
-        var binding = context.Scene;
-        var source = new VariableComponentPropModNode(root.transform,true);
-        void Preserve(ComponentOrGameObject target, string property)
+        var root=binding.Root;
+        var seen=new HashSet<(ComponentOrGameObject,string)>();
+        void Preserve(ComponentOrGameObject target,string property)
         {
-            var entry = context.GetAnimationComponent(target);
-            if (!entry.ContainsAnimationForFloat(property))
-                entry.AddModification(property,source,ApplyState.Partially);
+            if(!seen.Add((target,property))) return;
+            if(target.Value is GameObject go) collector.ModifyProperties(go,[property]);
+            else collector.PreserveProperties((Component)target.Value,[property]);
         }
         var objects = binding.Objects;
         var scene = binding.Scene;
@@ -78,7 +77,7 @@ internal sealed class AnimationIndex
                     SceneBinding.Field(controller,"fileID")?.Scalar != "0") OpaqueController = true;
             }
         }
-        foreach (var descriptor in context.GetComponents<VRCAvatarDescriptor>())
+        foreach (var descriptor in root.GetComponentsInChildren<VRCAvatarDescriptor>(true))
         {
             if (descriptor.VisemeSkinnedMesh)
             {

@@ -79,7 +79,7 @@ internal sealed partial class SceneBinding
             if (typeof(RuntimeAnimatorController).IsAssignableFrom(type) && Field(value,"guid") is {} guid)
             {
                 var key = (type,guid.Scalar,value["fileID"].Scalar);
-                if (!Assets.ContainsKey(key)) Assets[key] = new RuntimeAnimatorController { name = guid.Scalar };
+                if (!Assets.ContainsKey(key)) Assets[key] = new UnityEditor.Animations.AnimatorController { name = guid.Scalar };
                 return Assets[key];
             }
             long id = LocalId(value);

@@ -164,6 +164,7 @@ namespace nadena.dev.ndmf
     {
         public static void RegisterReplacedObject(UnityEngine.Object before,UnityEngine.Object after)
         {
+            if(before is Material source && after is Material clone) clone.Id=source.Id;
             if (before is Mesh original && after is Mesh updated) updated.Id = original.Id;
         }
     }

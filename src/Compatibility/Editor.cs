@@ -64,7 +64,7 @@ namespace UnityEngine
         public int GetInstanceID() => id;
         public static T[] FindObjectsByType<T>(FindObjectsSortMode sort) where T:Object => Resources.FindObjectsOfTypeAll<T>();
     }
-    public class Animation : Behaviour {}
+    public class Animation : Behaviour {public bool playAutomatically; public AnimationClip clip;}
     public class BoxCollider : Collider {}
     public enum WeightedMode { None, In, Out, Both }
     public record struct Keyframe(float time,float value,float inTangent=0,float outTangent=0,float inWeight=1f/3,float outWeight=1f/3)
@@ -90,7 +90,12 @@ namespace UnityEditor
     {
         public int objectReferenceInstanceIDValue => objectReferenceValue?.GetInstanceID() ?? 0;
     }
-    public record struct EditorCurveBinding(string path,Type type,string propertyName);
+    public partial record struct EditorCurveBinding(string path,Type type,string propertyName)
+    {
+        public bool isPPtrCurve {get;internal set;}
+        public static EditorCurveBinding FloatCurve(string path,Type type,string property)=>new(path,type,property);
+        public static EditorCurveBinding PPtrCurve(string path,Type type,string property)=>new(path,type,property){isPPtrCurve=true};
+    }
     public struct ObjectReferenceKeyframe {public float time; public Object value;}
     namespace Animations
     {
@@ -144,8 +149,8 @@ namespace UnityEngine
 }
 namespace UnityEditor
 {
-    public static class EditorGUIUtility {public static float fieldWidth => 0;}
-    public static class EditorGUI { public static void DrawRect(Rect bounds,Color color) => throw new NotSupportedException("Inspector UI"); }
+    public static partial class EditorGUIUtility {public static float fieldWidth => 0;}
+    public static partial class EditorGUI { public static void DrawRect(Rect bounds,Color color) => throw new NotSupportedException("Inspector UI"); }
     public static class ArrayUtility
     {
         public static void Add<T>(ref T[] items, T item)

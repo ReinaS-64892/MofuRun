@@ -28,6 +28,7 @@ internal sealed partial class SceneBinding
     }
     internal void Exit() => current = null;
     internal readonly SceneDocument Scene;
+    internal readonly AnimationIndex AnimationIndex=new();
     readonly Dictionary<int,Object> entities=new();
     internal void RegisterEntity(Object obj)
     {
@@ -93,6 +94,15 @@ internal sealed partial class SceneBinding
             }
         }
         BindSnapshots();
+        foreach(var obj in Objects.Values)
+        {
+            var description=obj.Node.HumanoidAvatar ?? obj.Node.CopiedHumanDescription;
+            if(description!=null || obj.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>() || obj.Node.GenericAvatar!=null)
+            {
+                var animator=obj.GetOrAddComponent<Animator>();
+                if(description!=null) animator.BindSkeleton(description);
+            }
+        }
         foreach (var obj in Objects.Values)
             foreach (var component in obj.Components)
             {

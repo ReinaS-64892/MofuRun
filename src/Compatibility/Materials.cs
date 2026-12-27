@@ -129,3 +129,27 @@ namespace UnityEditor
             id.id.EndsWith("-10701-0") ? Shader.Find("Mobile/VertexLit") : null;
     }
 }
+namespace UnityEngine.Rendering { public enum ShaderPropertyType { Color,Vector,Float,Range,Texture,Int } }
+namespace UnityEngine
+{
+    public partial class Renderer
+    {
+        public void GetSharedMaterials(List<Material> target) {target.Clear(); target.AddRange(sharedMaterials);}
+    }
+    public partial class Material
+    {
+        public Material parent;
+        public void GetTexturePropertyNames(List<string> target) {target.Clear();target.AddRange(GetTexturePropertyNames());}
+    }
+    public partial class Shader
+    {
+        public int GetPropertyNameId(int index)=>PropertyToID(GetPropertyName(index));
+        public Rendering.ShaderPropertyType GetPropertyType(int index) => GetPropertyName(index) switch
+        {
+            "_Color" or "_EmissionColor"=>Rendering.ShaderPropertyType.Color,
+            "_Glossiness" or "_BumpScale"=>Rendering.ShaderPropertyType.Float,
+            var p when p.EndsWith("_ST")=>Rendering.ShaderPropertyType.Vector,
+            _=>Rendering.ShaderPropertyType.Texture
+        };
+    }
+}

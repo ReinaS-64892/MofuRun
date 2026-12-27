@@ -1,0 +1,171 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using Object=UnityEngine.Object;
+
+namespace UnityEditor
+{
+    public enum SerializedPropertyType
+    {
+        Generic=-1,Integer,Boolean,Float,String,Color,ObjectReference,LayerMask,Enum,Vector2,Vector3,Vector4,Rect,ArraySize,Character,
+        AnimationCurve,Bounds,Gradient,Quaternion,ExposedReference,FixedBufferSize,Vector2Int,Vector3Int,RectInt,BoundsInt,ManagedReference
+    }
+
+    // Only fields belonging to the in-process compatibility model are traversed.
+    internal static class AssetGraph
+    {
+        static readonly Dictionary<Type,FieldInfo[]> fields=new();
+        internal static FieldInfo[] Fields(Type type)
+        {
+            if(fields.TryGetValue(type,out var result)) return result;
+            var all=new List<FieldInfo>();
+            for(var t=type;t!=null && t!=typeof(Object) && t!=typeof(Component);t=t.BaseType)
+                foreach(var f in t.GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly))
+                    if(!f.IsDefined(typeof(NonSerializedAttribute)) &&
+                        (f.IsPublic || f.IsDefined(typeof(SerializeField)) ||
+                         t.Namespace=="UnityEditor.Animations" || t==typeof(AnimationClip) || t==typeof(AnimatorOverrideController)))
+                        all.Add(f);
+            return fields[type]=all.ToArray();
+        }
+
+        public static void Copy(Object from,Object to)
+        {
+            var seen=new Dictionary<object,object>(ReferenceEqualityComparer.Instance);
+            object Clone(object value)
+            {
+                if(value==null || value is Object or string or Type or Delegate) return value;
+                var type=value.GetType();
+                if(type.IsEnum || type.IsPrimitive || value is EditorCurveBinding || value is decimal) return value;
+                if(value is AnimationCurve curve) return new AnimationCurve((Keyframe[])curve.keys.Clone()) { Data=curve.Data };
+                if(seen.TryGetValue(value,out var old)) return old;
+                if(value is Array array)
+                {
+                    var output=(Array)array.Clone();
+                    seen.Add(array,output);
+                    for(int i=0;i<array.Length;i++) output.SetValue(Clone(array.GetValue(i)),i);
+                    return output;
+                }
+                if(value is IList list)
+                {
+                    var output=(IList)Activator.CreateInstance(type);
+                    seen.Add(value,output);
+                    foreach(var item in list) output.Add(Clone(item));
+                    return output;
+                }
+                if(value is IDictionary map)
+                {
+                    var output=(IDictionary)Activator.CreateInstance(type);
+                    seen.Add(value,output);
+                    foreach(DictionaryEntry item in map) output.Add(item.Key,Clone(item.Value));
+                    return output;
+                }
+                if(type.IsValueType && type.Namespace!="UnityEditor.Animations" && type!=typeof(ObjectReferenceKeyframe)
+                    && !Fields(type).Any(f=>typeof(Object).IsAssignableFrom(f.FieldType))) return value;
+                var obj=System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(type);
+                seen.Add(value,obj);
+                foreach(var f in Fields(type)) f.SetValue(obj,Clone(f.GetValue(value)));
+                return obj;
+            }
+            if(from.GetType()!=to.GetType()) throw new ArgumentException("Mismatched serialized asset types");
+            to.name=from.name;
+            to.hideFlags=from.hideFlags;
+            foreach(var field in Fields(from.GetType())) field.SetValue(to,Clone(field.GetValue(from)));
+        }
+
+        internal record Link(string Path,Func<object> Read,Action<object> Write);
+        internal static IEnumerable<Link> References(Object target)
+        {
+            var seen=new HashSet<object>(ReferenceEqualityComparer.Instance);
+            IEnumerable<Link> Walk(Link link,bool root=false)
+            {
+                var value=link.Read();
+                if(value==null || value is string or Type or Delegate or AnimationCurve || value.GetType().IsPrimitive || value.GetType().IsEnum) yield break;
+                if(!root && value is Object)
+                {
+                    yield return link;
+                    yield break;
+                }
+                if(!value.GetType().IsValueType && !seen.Add(value)) yield break;
+                if(value is IList list)
+                {
+                    var itemType=value.GetType().GetElementType() ?? value.GetType().GenericTypeArguments.FirstOrDefault();
+                    if(itemType?.IsPrimitive==true || itemType==typeof(string)) yield break;
+                    for(int i=0;i<list.Count;i++)
+                    {
+                        int j=i;
+                        foreach(var child in Walk(new(link.Path+".Array.data["+j+"]",()=>list[j],v=>list[j]=v))) yield return child;
+                    }
+                }
+                else if(value is IDictionary dictionary)
+                {
+                    foreach(var key in dictionary.Keys.Cast<object>().ToArray())
+                        foreach(var child in Walk(new(link.Path,()=>dictionary[key],v=>dictionary[key]=v))) yield return child;
+                }
+                else
+                {
+                    foreach(var f in Fields(value.GetType()))
+                    {
+                        if(f.FieldType.IsPrimitive || f.FieldType.IsEnum || f.FieldType==typeof(string)) continue;
+                        void Write(object obj)
+                        {
+                            var parent=link.Read();
+                            f.SetValue(parent,obj);
+                            if(parent.GetType().IsValueType) link.Write(parent);
+                        }
+                        var field=new Link(root ? f.Name : link.Path+"."+f.Name,()=>f.GetValue(link.Read()),Write);
+                        foreach(var child in Walk(field)) yield return child;
+                    }
+                }
+            }
+            return Walk(new("",()=>target,null),true);
+        }
+    }
+
+    public static partial class EditorUtility
+    {
+        public static void CopySerialized(Object from,Object to)=>AssetGraph.Copy(from,to);
+    }
+    public sealed partial class SerializedObject
+    {
+        public SerializedProperty GetIterator()=>SerializedProperty.Iterator(this);
+    }
+    public partial class SerializedProperty
+    {
+        Action<object> write;
+        IEnumerator<AssetGraph.Link> iterator;
+        public SerializedPropertyType propertyType {get;private set;}=SerializedPropertyType.Generic;
+        internal static SerializedProperty Iterator(SerializedObject obj)=>new()
+        {
+            serializedObject=obj,name="",iterator=AssetGraph.References(obj.targetObject).GetEnumerator()
+        };
+        public bool Next(bool enterChildren)
+        {
+            if(!iterator.MoveNext()) return false;
+            var link=iterator.Current;
+            propertyType=SerializedPropertyType.ObjectReference;
+            name=link.Path;
+            read=link.Read;
+            write=link.Write;
+            return true;
+        }
+    }
+}
+
+namespace UnityEngine
+{
+    public partial class Object
+    {
+        public static T Instantiate<T>(T source) where T:Object
+        {
+            if(source is Mesh m) return (T)(Object)m.Copy();
+            if(source is Material mat) return (T)(Object)new Material(mat);
+            if(source is GameObject or Component) throw new NotSupportedException("Scene cloning requires a hierarchy copy");
+            T result=(T)Activator.CreateInstance(source.GetType(),true);
+            UnityEditor.EditorUtility.CopySerialized(source,result);
+            return result;
+        }
+    }
+}

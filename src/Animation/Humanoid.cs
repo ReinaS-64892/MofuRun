@@ -1,0 +1,103 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEditor.Animations;
+using Unilacrum;
+
+namespace UnityEngine
+{
+    public enum HumanBodyBones
+    {
+        Hips,LeftUpperLeg,RightUpperLeg,LeftLowerLeg,RightLowerLeg,LeftFoot,RightFoot,Spine,Chest,Neck,Head,
+        LeftShoulder,RightShoulder,LeftUpperArm,RightUpperArm,LeftLowerArm,RightLowerArm,LeftHand,RightHand,
+        LeftToes,RightToes,LeftEye,RightEye,Jaw,
+        LeftThumbProximal,LeftThumbIntermediate,LeftThumbDistal,LeftIndexProximal,LeftIndexIntermediate,LeftIndexDistal,
+        LeftMiddleProximal,LeftMiddleIntermediate,LeftMiddleDistal,LeftRingProximal,LeftRingIntermediate,LeftRingDistal,
+        LeftLittleProximal,LeftLittleIntermediate,LeftLittleDistal,RightThumbProximal,RightThumbIntermediate,RightThumbDistal,
+        RightIndexProximal,RightIndexIntermediate,RightIndexDistal,RightMiddleProximal,RightMiddleIntermediate,RightMiddleDistal,
+        RightRingProximal,RightRingIntermediate,RightRingDistal,RightLittleProximal,RightLittleIntermediate,RightLittleDistal,
+        UpperChest,LastBone
+    }
+    public partial class Animator
+    {
+        readonly Dictionary<HumanBodyBones,Transform> boneMap=new();
+        public bool isHuman=>boneMap.Count>0;
+        public Transform GetBoneTransform(HumanBodyBones bone)=>boneMap.GetValueOrDefault(bone);
+        internal void BindSkeleton(SceneHumanDescription description)
+        {
+            var nodes=GetComponentsInChildren<Transform>(true).ToLookup(t=>t.name);
+            foreach(var human in description.Human)
+                if(Enum.TryParse<HumanBodyBones>(human.HumanName.Replace(" ",""),true,out var id) &&
+                    nodes[human.BoneName].FirstOrDefault() is {} node) boneMap[id]=node;
+        }
+    }
+    public static partial class Mathf { public static int RoundToInt(float value)=>(int)MathF.Round(value); }
+}
+namespace MofuRun
+{
+    // Empty playable layer graphs stand in for SDK assets that aren't part of the scene.
+    internal static class DefaultControllers
+    {
+        internal static AnimatorController Lookup(string guid)
+        {
+            string layer=guid switch
+            {
+                "4e4e1a372a526074884b7311d6fc686b"=>"Base",
+                "573a1373059632b4d820876efe2d277f"=>"Additive",
+                "404d228aeae421f4590305bc4cdaba16"=>"Gesture",
+                "3e479eeb9db24704a828bffb15406520"=>"Action",
+                "d40be620cf6c698439a2f0a5144919fe"=>"FX",
+                "1268460c14f873240981bf15aa88b21a"=>"Sitting",
+                "00121b5812372b74f9012473856d8acf"=>"TPose",
+                "a9b90a833b3486e4b82834c9d1f7c4ee"=>"IKPose",
+                _=>null
+            };
+            if(layer==null) return null;
+            return new AnimatorController { name=layer,
+                layers=Enumerable.Range(0,layer=="FX"?3:1).Select(i=>new AnimatorControllerLayer
+                {name=layer+i,stateMachine=new AnimatorStateMachine(),defaultWeight=i==0?1:0}).ToArray() };
+        }
+    }
+}
+namespace UnityEditor
+{
+    public class AnimationWindow {}
+    public partial class AnimationClipSettings
+    {
+        public bool hasAdditiveReferencePose;
+        public AnimationClip additiveReferencePoseClip;
+        public float additiveReferencePoseTime;
+    }
+    public static partial class AnimationUtility
+    {
+        public static AnimationClipSettings GetAnimationClipSettings(AnimationClip clip)=>clip.settings;
+    }
+}
+namespace UnityEngine
+{
+    public partial class AnimationClip
+    {
+        internal UnityEditor.AnimationClipSettings settings=new();
+    }
+}
+namespace UnityEditorInternal
+{
+    public static class CurveBindingUtility
+    {
+        public static object GetCurrentValue(GameObject root,UnityEditor.EditorCurveBinding binding)
+        {
+            var t=string.IsNullOrEmpty(binding.path)?root.transform:root.transform.Find(binding.path);
+            if(!t) return null;
+            if(binding.propertyName=="m_IsActive") return t.gameObject.activeSelf ? 1f:0f;
+            var component=t.GetComponent(binding.type);
+            if(component is SkinnedMeshRenderer skin && skin.sharedMesh && binding.propertyName.StartsWith("blendShape."))
+            {
+                int index=skin.sharedMesh.GetBlendShapeIndex(binding.propertyName["blendShape.".Length..]);
+                return index>=0?skin.GetBlendShapeWeight(index):null;
+            }
+            if(component is Renderer renderer && binding.propertyName=="m_Enabled") return renderer.enabled ? 1f:0f;
+            return component ? new UnityEditor.SerializedObject(component).FindProperty(binding.propertyName)?.boxedValue : null;
+        }
+    }
+}

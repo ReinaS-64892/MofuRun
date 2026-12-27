@@ -31,13 +31,15 @@ namespace VRC.SDK3.Avatars.Components
 }
 namespace VRC.SDKBase
 {
-    public class VRC_PlayableLayerControl : ScriptableObject
+    public class VRC_PlayableLayerControl : StateMachineBehaviour
     {
         public enum BlendableLayer { Action, FX, Gesture, Additive }
+        public BlendableLayer layer; public float goalWeight,blendDuration;
     }
-    public class VRC_AnimatorLayerControl : ScriptableObject
+    public class VRC_AnimatorLayerControl : StateMachineBehaviour
     {
         public enum BlendableLayer { Action, FX, Gesture, Additive }
+        public BlendableLayer playable; public int layer; public float goalWeight,blendDuration;
     }
 }
 namespace VRC.SDK3.Avatars.Components
@@ -54,4 +56,26 @@ namespace VRC.SDK3.Avatars.Components
         public bool customizeAnimationLayers;
         public CustomAnimLayer[] specialAnimationLayers = [], baseAnimationLayers = [];
     }
+}
+namespace VRC.SDKBase
+{
+    public class VRC_AvatarParameterDriver : StateMachineBehaviour
+    {
+        public enum ChangeType { Set,Add,Random,Copy }
+        public class Parameter
+        {
+            public string name,source;
+            public float value,valueMin,valueMax,chance,sourceMin,sourceMax,destMin,destMax;
+            public ChangeType type;
+            public bool convertRange;
+        }
+        public System.Collections.Generic.List<Parameter> parameters=new();
+        public bool localOnly;
+    }
+}
+namespace VRC.SDK3.Avatars.Components
+{
+    public class VRCAvatarParameterDriver:VRC.SDKBase.VRC_AvatarParameterDriver {}
+    public class VRCAnimatorLayerControl:VRC.SDKBase.VRC_AnimatorLayerControl {}
+    public class VRCPlayableLayerControl:VRC.SDKBase.VRC_PlayableLayerControl {}
 }

@@ -18,7 +18,7 @@ internal class ComponentDependencyRetriever(BuildContext context,bool preserveEn
     {
         var scene = context.Scene;
         var root = info.GetInfo(context.AvatarRootTransform);
-        var index = context.GetState<AnimationIndex>();
+        var index = scene.AnimationIndex;
         root.MarkEntrypoint();
         var skeleton = new HashSet<string>();
         foreach (var go in scene.Objects.Values.Where(g => g))

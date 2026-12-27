@@ -6,12 +6,13 @@ using UnityEngine;
 using Unilacrum;
 using nadena.dev.ndmf;
 using nadena.dev.ndmf.platform;
-using Anatawa12.AvatarOptimizer.Processors.TraceAndOptimizes;
 using nadena.dev.modular_avatar.core;
 using nadena.dev.modular_avatar.core.editor;
 using Anatawa12.AvatarOptimizer;
 using Anatawa12.AvatarOptimizer.Processors;
 using Anatawa12.AvatarOptimizer.ndmf;
+
+[assembly:ExportsPlugin(typeof(MofuRun.HierarchyPlugin))]
 
 namespace MofuRun;
 
@@ -20,12 +21,7 @@ internal class HierarchyPlugin : Plugin<HierarchyPlugin>
 {
     protected override void Configure()
     {
-        InPhase(BuildPhase.Resolving)
-            .Run(UnusedBonesByReferencesToolEarlyProcessor.Instance)
-            .Then.Run("Early Make Children", ctx => new MakeChildrenProcessor(true).Process(ctx))
-            .BeforePass(nadena.dev.ndmf.builtin.RemoveEditorOnlyPass.Instance);
-        InPhase(BuildPhase.Resolving).Run(PlatformFilterPass.Instance)
-            .Then.Run(FetchOriginalStatePass.Instance);
+        InPhase(BuildPhase.Resolving).Run(PlatformFilterPass.Instance);
         InPhase(BuildPhase.Transforming)
             .Run(MoveToPluginPass.Instance)
             .Then.Run(RenameCollisionTagsPass.Instance)
@@ -36,50 +32,6 @@ internal class HierarchyPlugin : Plugin<HierarchyPlugin>
                 foreach (var c in ctx.GetComponents<nadena.dev.modular_avatar.core.AvatarTagComponent>())
                     UnityEngine.Object.DestroyImmediate(c);
             });
-        InPhase(BuildPhase.Optimizing)
-            .Run("Detect AAO components", ctx =>
-                ctx.GetState<AAOEnabled>().Enabled = ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>().Length != 0)
-            .Then.WithRequiredExtensions(new[] {typeof(DestroyTracker.ExtensionContext),typeof(ObjectMappingContext),typeof(MeshInfo2Context)}, plan =>
-                plan.Run(LoadTraceAndOptimizeConfiguration.Instance)
-                    .Then.Run(FetchAnimatorAvatarRootPass.Instance)
-                    .Then.Run("Index animation bindings", ctx =>
-                    {
-                        if (ctx.GetState<AAOEnabled>().Enabled) ctx.GetState<AnimationIndex>().Index(ctx);
-                    })
-                    .Then.Run(OptimizationWarnings.Instance)
-                    .Then.Run("Prepare PhysBones", ctx =>
-                    {
-                        if (ctx.GetState<AAOEnabled>().Enabled)
-                            ((IPass)MirrorIgnoreOtherPhysBonesToIgnoreTransform.Instance).Execute(ctx);
-                    })
-                    .Then.Run(GatherShaderMaterialInformation.Instance)
-                    .Then.WithRequiredExtensions(new[]{typeof(GCComponentInfoContext)},seq =>
-                seq.Run(RemoveSubMeshesWithoutMaterial.Instance)
-                    .Then.Run(AddRemoveEmptySubMesh.Instance)
-                    .Then.Run(AutoFreezeNonAnimatedBlendShape.Instance)
-                    .Then.Run(AutoFreezeConstantlyAnimatedBlendShape.Instance)
-                    .Then.Run(AutoMergeCompatiblePhysBone.Instance)
-                    .Then.Run(ClearEndpointPositionProcessor.Instance)
-                    .Then.Run(MergePhysBoneProcessor.Instance)
-                    .Then.Run(MaxTextureSizeProcessor.Instance)
-                    .Then.Run(EditSkinnedMeshComponentProcessor.Instance)
-                    .Then.Run("Make Children", ctx => new MakeChildrenProcessor(false).Process(ctx))
-                    .Then.Run(OptimizePhysBoneIsAnimated.Instance)
-                    .Then.Run(MergePhysBoneCollider.Instance)
-                    .Then.Run(ReplaceEndBoneWithEndpointPositionPass.Instance)
-                    .Then.Run(ReplaceEndBoneWithEndpointPositionProcessor.Instance)
-                    .Then.Run(AutoMergeSkinnedMesh.Instance)
-                    .Then.Run(MergeMaterialSlots.Instance)
-                    .Then.Run(SweepComponentsOrGameObjects.Instance)
-                    .Then.Run(ConfigureMergeBone.Instance)
-                    .Then.Run(ConfigureRemoveZeroSizedPolygon.Instance)
-                    .Then.Run(RemoveUnusedMaterialProperties.Instance)
-                    .Then.Run(RemoveUnusedMaterialTextures.Instance)
-                    .Then.Run(AutoMergeBlendShape.Instance)
-                    .Then.Run(MergeBoneProcessor.Instance)
-                    .Then.Run(RemoveZeroSizedPolygonProcessor.Instance)
-                    .Then.Run(OptimizeTexture.Instance)
-                    .Then.Run(ValidateAnimatorAvatarRootPass.Instance)));
     }
 }
 
@@ -100,7 +52,7 @@ internal class Build
     private void Execute(string platform)
     {
         var ctx = new BuildContext { AvatarRootObject = binding.Root, Scene = binding, PlatformProvider = new Platform(platform) };
-        var resolver = new PluginResolver(new IPluginInternal[] { InternalPasses.Instance, HierarchyPlugin.Instance }, ctx.PlatformProvider);
+        var resolver = new PluginResolver(ctx.PlatformProvider);
         foreach (var step in new BuildStepPlan(resolver).Steps)
         {
             if (step.Kind == BuildStepKind.Complete) break;

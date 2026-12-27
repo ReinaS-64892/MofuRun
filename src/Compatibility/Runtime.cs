@@ -94,6 +94,11 @@ namespace UnityEditor
         public static string GUIDToAssetPath(string guid) => guid;
         public static string GetAssetPath(Object obj) => obj is Shader shader ? shader.Guid : "";
         public static string AssetPathToGUID(string path) => path;
-        public static T LoadAssetAtPath<T>(string path) where T : Object => typeof(T)==typeof(Shader) ? Shader.FromGuid(path) as T : null;
+        public static T LoadAssetAtPath<T>(string path) where T : Object
+        {
+            if(typeof(T)==typeof(Shader)) return Shader.FromGuid(path) as T;
+            if(typeof(T)==typeof(Animations.AnimatorController)) return MofuRun.DefaultControllers.Lookup(path) as T;
+            return null;
+        }
     }
 }

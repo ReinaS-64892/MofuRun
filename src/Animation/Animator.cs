@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEditor.Animations;
+using Object=UnityEngine.Object;
+
+namespace UnityEngine
+{
+    public abstract class Motion : Object {}
+    public partial class AnimationClip
+    {
+        public float frameRate=60;
+        public bool legacy;
+        public bool empty=>curves.Count==0 && objectCurves.Count==0;
+        public float length=>curves.Values.Select(c=>c.length==0 ? 0 : c.keys[^1].time)
+            .Concat(objectCurves.Values.Select(c=>c.Length==0 ? 0 : c[^1].time)).DefaultIfEmpty().Max();
+        public void SetCurve(string path,Type type,string property,AnimationCurve curve)
+            => UnityEditor.AnimationUtility.SetEditorCurve(this,new(path,type,property),curve);
+    }
+    public partial class RuntimeAnimatorController
+    {
+        public virtual AnimationClip[] animationClips=>[];
+    }
+    public class AnimatorOverrideController : RuntimeAnimatorController
+    {
+        internal readonly Dictionary<AnimationClip,AnimationClip> overrides=new();
+        public RuntimeAnimatorController runtimeAnimatorController;
+        public void GetOverrides(List<KeyValuePair<AnimationClip,AnimationClip>> target)
+        {
+            target.Clear();
+            target.AddRange(overrides);
+        }
+        public void ApplyOverrides(IList<KeyValuePair<AnimationClip,AnimationClip>> items)
+        {
+            foreach(var item in items) overrides[item.Key]=item.Value;
+        }
+        public override AnimationClip[] animationClips=>runtimeAnimatorController.animationClips
+            .Select(c=>overrides.GetValueOrDefault(c) ?? c).ToArray();
+    }
+    public class StateMachineBehaviour : ScriptableObject {}
+    public partial class AvatarMask : Object {}
+    public enum AnimatorControllerParameterType { Float=1,Int=3,Bool=4,Trigger=9 }
+    [Serializable]
+    public class AnimatorControllerParameter
+    {
+        public string name="";
+        public int nameHash=>Animator.StringToHash(name);
+        public AnimatorControllerParameterType type;
+        public float defaultFloat;
+        public int defaultInt;
+        public bool defaultBool;
+    }
+}
+namespace UnityEditor
+{
+    public static partial class AnimationUtility
+    {
+        public static EditorCurveBinding[] GetCurveBindings(AnimationClip clip)=>clip.curves.Keys.ToArray();
+        public static EditorCurveBinding[] GetObjectReferenceCurveBindings(AnimationClip clip)=>clip.objectCurves.Keys.ToArray();
+        public static void SetEditorCurve(AnimationClip clip,EditorCurveBinding binding,AnimationCurve curve)
+        {
+            if(curve==null) clip.curves.Remove(binding);
+            else clip.curves[binding]=curve;
+        }
+        public static void SetObjectReferenceCurve(AnimationClip clip,EditorCurveBinding binding,ObjectReferenceKeyframe[] curve)
+        {
+            if(curve==null) clip.objectCurves.Remove(binding);
+            else clip.objectCurves[binding]=curve;
+        }
+    }
+    namespace Animations
+    {
+        public partial class AnimatorController
+        {
+            public AnimatorControllerLayer[] layers=[];
+            public AnimatorControllerParameter[] parameters=[];
+            public void AddLayer(AnimatorControllerLayer layer)=>ArrayUtility.Add(ref layers,layer);
+            public void AddParameter(AnimatorControllerParameter param)=>ArrayUtility.Add(ref parameters,param);
+            public void AddParameter(string name,AnimatorControllerParameterType type)=>AddParameter(new(){name=name,type=type});
+            public override AnimationClip[] animationClips
+            {
+                get
+                {
+                    var seen=new HashSet<Object>();
+                    void Walk(Motion motion)
+                    {
+                        if(!motion || !seen.Add(motion)) return;
+                        if(motion is BlendTree tree) foreach(var child in tree.children) Walk(child.motion);
+                    }
+                    void Collect(AnimatorStateMachine machine,AnimatorControllerLayer layer)
+                    {
+                        if(!machine || !seen.Add(machine)) return;
+                        foreach(var item in machine.states) Walk(layer.GetOverrideMotion(item.state) ?? item.state?.motion);
+                        foreach(var group in machine.stateMachines) Collect(group.stateMachine,layer);
+                    }
+                    foreach(var layer in layers) Collect(layer.stateMachine,layer);
+                    return seen.OfType<AnimationClip>().ToArray();
+                }
+            }
+        }
+        [Serializable]
+        public class AnimatorControllerLayer
+        {
+            public string name="";
+            public AnimatorStateMachine stateMachine;
+            public AvatarMask avatarMask;
+            public AnimatorLayerBlendingMode blendingMode;
+            public int syncedLayerIndex=-1;
+            public bool syncedLayerAffectsTiming,iKPass;
+            public float defaultWeight;
+            readonly Dictionary<AnimatorState,Motion> motions=new();
+            readonly Dictionary<AnimatorState,StateMachineBehaviour[]> behaviours=new();
+            public Motion GetOverrideMotion(AnimatorState state)=>motions.GetValueOrDefault(state);
+            public void SetOverrideMotion(AnimatorState state,Motion motion)=>motions[state]=motion;
+            public StateMachineBehaviour[] GetOverrideBehaviours(AnimatorState state)=>behaviours.GetValueOrDefault(state);
+            public void SetOverrideBehaviours(AnimatorState state,StateMachineBehaviour[] values)=>behaviours[state]=values;
+        }
+        public record struct ChildAnimatorState(AnimatorState state,Vector3 position);
+        public record struct ChildAnimatorStateMachine(AnimatorStateMachine stateMachine,Vector3 position);
+        public partial class AnimatorStateMachine : Object
+        {
+            public ChildAnimatorState[] states=[];
+            public ChildAnimatorStateMachine[] stateMachines=[];
+            public AnimatorState defaultState;
+            public AnimatorTransition[] entryTransitions=[];
+            public AnimatorStateTransition[] anyStateTransitions=[];
+            public StateMachineBehaviour[] behaviours=[];
+            public Vector3 anyStatePosition,entryPosition,exitPosition,parentStateMachinePosition;
+            readonly Dictionary<AnimatorStateMachine,AnimatorTransition[]> transitions=new();
+            public AnimatorTransition[] GetStateMachineTransitions(AnimatorStateMachine sm)=>transitions.GetValueOrDefault(sm) ?? [];
+            public void SetStateMachineTransitions(AnimatorStateMachine sm,AnimatorTransition[] entries)=>transitions[sm]=entries;
+            public AnimatorState AddState(string name)=>AddState(name,default);
+            public AnimatorState AddState(string name,Vector3 position)
+            {
+                var state=new AnimatorState{name=name};
+                AddState(state,position);
+                return state;
+            }
+            public void AddState(AnimatorState state,Vector3 position)
+            {
+                ArrayUtility.Add(ref states,new ChildAnimatorState(state,position));
+                defaultState??=state;
+            }
+            public AnimatorTransition AddEntryTransition(AnimatorState destination)
+            {
+                var t=new AnimatorTransition{destinationState=destination};
+                ArrayUtility.Add(ref entryTransitions,t);
+                return t;
+            }
+            public void RemoveState(AnimatorState state)
+            {
+                states=states.Where(c=>c.state!=state).ToArray();
+                if(defaultState==state) defaultState=states.FirstOrDefault().state;
+            }
+        }
+        public partial class AnimatorState
+        {
+            public Motion motion;
+            public AnimatorStateTransition[] transitions=[];
+            public StateMachineBehaviour[] behaviours=[];
+            public bool writeDefaultValues=true,iKOnFeet,mirror,speedParameterActive,cycleOffsetParameterActive,mirrorParameterActive,timeParameterActive;
+            public float speed=1,cycleOffset;
+            public string tag="",speedParameter="",cycleOffsetParameter="",mirrorParameter="",timeParameter="";
+            public AnimatorStateTransition AddTransition(AnimatorState destination)
+            {
+                var t=new AnimatorStateTransition{destinationState=destination};
+                ArrayUtility.Add(ref transitions,t);
+                return t;
+            }
+            public AnimatorStateTransition AddExitTransition()
+            {
+                var t=AddTransition(null);
+                t.isExit=true;
+                return t;
+            }
+        }
+        public enum AnimatorConditionMode { If=1,IfNot=2,Greater=3,Less=4,Equals=6,NotEqual=7 }
+        public record struct AnimatorCondition(AnimatorConditionMode mode,string parameter,float threshold);
+        public abstract partial class AnimatorTransitionBase:Object
+        {
+            public AnimatorCondition[] conditions=[];
+            public bool isExit,mute,solo;
+            public AnimatorState destinationState;
+            public AnimatorStateMachine destinationStateMachine;
+            public void AddCondition(AnimatorConditionMode mode,float threshold,string parameter)
+                =>ArrayUtility.Add(ref conditions,new AnimatorCondition(mode,parameter,threshold));
+        }
+        public class AnimatorTransition:AnimatorTransitionBase {}
+        public enum TransitionInterruptionSource { None,Source,Destination,SourceThenDestination,DestinationThenSource }
+        public class AnimatorStateTransition:AnimatorTransitionBase
+        {
+            public float duration,offset,exitTime;
+            public bool hasExitTime,hasFixedDuration,orderedInterruption,canTransitionToSelf=true;
+            public TransitionInterruptionSource interruptionSource;
+        }
+        public struct ChildMotion
+        {
+            public Motion motion;
+            public float threshold,timeScale,cycleOffset;
+            public Vector2 position;
+            public string directBlendParameter;
+            public bool mirror;
+        }
+        public partial class BlendTree:Motion
+        {
+            public BlendTreeType blendType;
+            public string blendParameter="",blendParameterY="";
+            public float minThreshold,maxThreshold=1;
+            public bool useAutomaticThresholds;
+            public ChildMotion[] children=[];
+        }
+    }
+}

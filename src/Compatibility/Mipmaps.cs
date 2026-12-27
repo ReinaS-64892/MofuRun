@@ -5,7 +5,7 @@ using UnityEngine.Experimental.Rendering;
 
 namespace UnityEngine.Rendering
 {
-    public enum TextureDimension { Tex2D }
+    public enum TextureDimension { Tex2D,Tex2DArray,Cube,CubeArray,Tex3D }
 }
 namespace UnityEngine.Experimental.Rendering
 {
@@ -24,8 +24,12 @@ namespace UnityEngine
 {
     public enum RenderTextureMemoryless { None }
     public enum VRTextureUsage { None }
+    public class CubemapArray:Texture {public int cubemapCount;}
+    public class Texture2DArray:Texture {public int depth;}
+    public class Texture3D:Texture {public int depth;}
     public partial class Texture
     {
+        public int mipmapCount {get;protected set;}=1;
         public bool isDataSRGB {get;protected set;}
         public int anisoLevel=1;
         public float mipMapBias;
@@ -34,13 +38,14 @@ namespace UnityEngine
     }
     public partial class RenderTexture
     {
+        public int volumeDepth=1;
         public static RenderTexture GetTemporary(int width,int height,int depth,GraphicsFormat format,int aa,
             RenderTextureMemoryless mode,VRTextureUsage usage,bool dynamicScale)=>new(width,height,depth,format);
         public static void ReleaseTemporary(RenderTexture target)=>DestroyImmediate(target);
     }
     public partial class Texture2D
     {
-        public int mipmapCount {get;}
+
         public void SetPixel(int x,int y,Color c)=>pixels[y*width+x]=c;
         public Color[] GetPixels()=>Array.ConvertAll(GetPixels32(),p=>(Color)p);
         public T[] GetRawTextureData<T>() where T:struct => MemoryMarshal.Cast<Color32,T>(pixels.AsSpan()).ToArray();

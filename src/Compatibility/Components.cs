@@ -27,7 +27,7 @@ namespace UnityEngine
         public bool TryGetComponent<T>(out T component) where T : Component => transform.TryGetComponent(out component);
     }
     public partial class RuntimeAnimatorController : Object {}
-    public partial class AnimationClip : Object {}
+    public partial class AnimationClip : Motion {}
     public partial class Animator : Behaviour { public Transform avatarRoot => transform; public void Rebind(bool writeDefaultValues) {} public RuntimeAnimatorController runtimeAnimatorController; }
     public class Cloth : Component { public bool enabled = true; }
     public class Collider : Component { public bool enabled = true; }
@@ -58,7 +58,7 @@ namespace Anatawa12.AvatarOptimizer
     {
         public static T EnumAllOne<T>() where T : struct,Enum => (T)Enum.ToObject(typeof(T),-1);
     }
-    internal enum TracingArea { OptimizeTexture, Assertions, BuildObjectMapping, TraceAndOptimizeDecision }
+    internal enum TracingArea { AnimatorParser,OptimizationMetrics,OptimizeTexture, Assertions, BuildObjectMapping, TraceAndOptimizeDecision }
     internal static class Tracing
     {
         public static bool IsEnabled(TracingArea area)=>false;
@@ -66,5 +66,4 @@ namespace Anatawa12.AvatarOptimizer
         [System.Diagnostics.Conditional("MOFURUN_TRACE")]
         public static void Trace(TracingArea area,string message) => Console.Error.WriteLine(message);
     }
-    namespace ndmf { internal class AAOEnabled { public bool Enabled { get; set; } } }
 }

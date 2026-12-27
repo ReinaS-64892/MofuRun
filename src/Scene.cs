@@ -79,10 +79,10 @@ namespace UnityEngine
                 if (t.gameObject.Components.OfType<T>().FirstOrDefault() is T result) return result;
             return null;
         }
-        public bool TryGetComponent<T>(out T result) where T : Component
+        public bool TryGetComponent<T>(out T result)
         {
             result = gameObject.Components.OfType<T>().FirstOrDefault();
-            return result;
+            return result!=null;
         }
         internal SceneComponent Source;
         public GameObject gameObject { get; internal set; }
@@ -95,6 +95,7 @@ namespace UnityEngine
         internal readonly Dictionary<string, GameObject> Objects;
         internal readonly List<GameObject> Children = new();
         public Transform transform { get; }
+        public GameObject() : this("New Game Object") {}
         public GameObject(string name) : this(MofuRun.SceneBinding.Current.Scene.CreateGameObject(name),MofuRun.SceneBinding.Current.Objects)
         {
             Objects.Add(Node.Id,this);

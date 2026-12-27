@@ -81,6 +81,15 @@ static class MeshTests
             check(result.Roots.Single().Components.Single().Properties["renderer"]["fileID"].Scalar==output.Data.MeshRendererFileId.ToString()
                 && output.Data.MeshRendererFileId!=0,"remap renderer pointer");
         }
+        foreach(bool compatible in new[]{true,false})
+        {
+            var root=Model();
+            var face=Skin(root,"Body",Frame("あ",1),Frame("Unused",1));
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242);
+            root.AddMonoBehaviour(Trace,("mmdWorldCompatibility",Text(compatible?"1":"0")));
+            var frames=run(root.Scene,true).Roots.Single().Find("Body").Deformation.Frames;
+            check(compatible ? frames.Single().Name=="あ" : frames.Count==0,"MMD world compatibility");
+        }
         foreach (var op in new[]{ByTile,ByShape,Box,Mask})
         {
             var root=Model();

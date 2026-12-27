@@ -9,7 +9,7 @@ namespace UnityEditor
 {
     // Headless SerializedObject edits live fields. Nested value types are written
     // back through each parent, matching the behavior of editing a serialized struct.
-    public sealed class SerializedObject : IDisposable
+    public sealed partial class SerializedObject : IDisposable
     {
         public Object[] targetObjects { get; }
         public Object targetObject => targetObjects[0];
@@ -114,7 +114,7 @@ namespace UnityEditor
         public object boxedValue
         {
             get=>read!=null ? read() : Get(serializedObject.targetObject);
-            set { foreach(var root in serializedObject.targetObjects) Set(root,value); }
+            set { if(write!=null) write(value); else foreach(var root in serializedObject.targetObjects) Set(root,value); }
         }
         public bool hasMultipleDifferentValues => serializedObject.targetObjects.Skip(1).Any(o=>!Equals(Get(o),boxedValue));
         public Object objectReferenceValue {get=>(Object)boxedValue;set=>boxedValue=value;}

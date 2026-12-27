@@ -6,6 +6,8 @@ using nadena.dev.ndmf.platform;
 namespace JetBrains.Annotations
 {
     public class PublicAPIAttribute : Attribute { }
+    public class MeansImplicitUseAttribute:Attribute {}
+    public class BaseTypeRequiredAttribute:Attribute {public BaseTypeRequiredAttribute(Type type){}}
     public class CanBeNullAttribute : Attribute { }
 }
 namespace UnityEditor
@@ -41,6 +43,7 @@ namespace UnityEngine
     {
         public static void Log(object value, Object context = null) => Console.Error.WriteLine(value);
         public static void LogWarning(object value, Object context = null) => Log(value);
+        public static void LogError(object value,Object context=null)=>Console.Error.WriteLine(value);
         public static void LogException(Exception e) => Log(e);
     }
 }
@@ -110,6 +113,7 @@ namespace nadena.dev.ndmf
     {
         public static void WithContextObject(Component component,Action action)=>action();
         public static IDisposable WithContextObject(UnityEngine.Object component) => null;
+        public static void ReportException(Exception e)=>Debug.LogException(e);
         public static void ReportError(object localizer, ErrorSeverity severity, string message) =>
             throw new InvalidOperationException(message);
     }
