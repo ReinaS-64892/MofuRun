@@ -29,6 +29,7 @@ try
         Check(MofuRun.Build.Main(["in","out","--assets","--project-components"])==2 &&
             MofuRun.Build.Main(["in","out","--build-target","quest"])==2 &&
             MofuRun.Build.Main(["in","out","--sync-from"])==2 &&
+            MofuRun.Build.Main(["in","out","--trace-settings","--dump-aao"])==2 &&
             MofuRun.Build.Main(["in","out","--aao-trace","TraceAndOptimizeDecision,noSuchArea"])==2 &&
             MofuRun.Build.Main(["in","out","--aao-trace","1"])==2 &&
             MofuRun.Build.Main(["in","out","--dump-aao","--dump-reactive"])==2 &&
@@ -305,6 +306,7 @@ try
     PlaybackTests.Verify(Run,Check,scene=>RunOptions(scene,true,"--project-components"));
     DefaultLayerTests.Verify(RunOptions,Check,dir.CreateSubdirectory("defaults").FullName);
     SyncParameterTests.Verify(RunOptions,Check,dir.FullName);
+    TraceSettingsTests.Verify(RunOptions,Check,dir.FullName);
     ControllerTests.Verify(Run,Check);
     SerializedPropertyTests.Verify(Check);
     HeadlessEditingTests.Verify(Check);

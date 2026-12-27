@@ -174,6 +174,7 @@ internal class Build
     const string Usage="""
         MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [OPTIONS]
         MofuRun --list-components
+        MofuRun --print-trace-settings
 
         Both files are Unilacrum ScenePackages. OUTPUT must be a new file.
         The avatar selects the platform by default. Common platform IDs are
@@ -183,6 +184,8 @@ internal class Build
         --build-target TARGET   Set the SDK build target to pc (default), android or ios
         --sync-from PRIMARY     Read MA Sync Parameter Sequence from a primary .ulac (Legacy build)
         --trace-and-optimize    Add AAO Trace and Optimize if absent on the root
+        --trace-settings FILE   Add or override Trace and Optimize settings using JSON
+        --print-trace-settings  Print AAO component defaults as editable JSON
         --project-components    Convert supported raw components to player snapshots
         --aao-settings FILE     Use ignored script references from AvatarOptimizerSettings.asset
         --aao-trace AREAS       Log AAO decisions on stderr (All or comma-separated names)
@@ -201,6 +204,11 @@ internal class Build
             Console.WriteLine(Usage);
             return 0;
         }
+        if(args is ["--print-trace-settings"])
+        {
+            Console.WriteLine(SceneBinding.DefaultTraceSettings());
+            return 0;
+        }
         if(args is ["--list-components"])
         {
             foreach(var (guid,name) in ScriptCatalog.BuildScripts)Console.WriteLine($"{guid}\t{name}");
@@ -209,7 +217,7 @@ internal class Build
         bool trace=false,projection=false,dump=false,dumpAao=false;
         TracingArea? areas=null;
         BuildTarget? target=null;
-        string assets=null,syncFile=null,optimizerSettings=null;
+        string assets=null,syncFile=null,optimizerSettings=null,traceSettings=null;
         var paths=new List<string>();
         for(int i=0;i<args.Length;i++)
         {
@@ -231,6 +239,9 @@ internal class Build
                     break;
                 case "--sync-from" when syncFile==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
                     syncFile=args[++i];
+                    break;
+                case "--trace-settings" when traceSettings==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
+                    traceSettings=args[++i];
                     break;
                 case "--aao-settings" when optimizerSettings==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
                     optimizerSettings=args[++i];
@@ -275,6 +286,7 @@ internal class Build
             using var logging=new BuildLogging(areas??TracingArea.None,dump,target??BuildTarget.StandaloneWindows64,dumpAao);
             var build=new Build(scene,assets);
             if(optimizerSettings!=null)build.binding.ReadOptimizerSettings(optimizerSettings);
+            if(traceSettings!=null)build.binding.ReadTraceSettings(traceSettings);
             build.Run(paths.Count==3 ? paths[2] : null,projection,trace,syncFrom);
             scene=build.Output;
             using var buffer = new MemoryStream();

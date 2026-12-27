@@ -24,6 +24,27 @@ dotnet run -c Release --no-build -- avatar.ulac optimized.ulac \
   --assets ./Assets --trace-and-optimize
 ```
 
+`--trace-settings FILE` はルートに Trace and Optimize がなければ追加し、JSON に書いた項目だけを上書きします。既存のコンポーネントの設定は省略した項目に残ります。編集用の全項目を取得するには `./bin/Release/net11.0/MofuRun --print-trace-settings > trace.json` を実行します。全項目を読み込むと、元の設定もすべて置き換わります。
+
+たとえば次の `trace.json` で PhysBone の最適化を止め、`Outfit/Hair` を除外します。
+
+```json
+{
+  "optimizePhysBone": false,
+  "debugOptions": {
+    "exclusions": ["Outfit/Hair"]
+  }
+}
+```
+
+```sh
+./bin/Release/net11.0/MofuRun avatar.ulac optimized.ulac --assets ./Assets \
+  --trace-settings trace.json --dump-aao > report.json
+jq '.configuration' report.json
+```
+
+`exclusions` を指定するとリスト全体を置き換えます。パスはプレハブ展開直後のアバタールートからの相対パスです。同名の候補がある場合は文字列の代わりに `{"nodeId":"シーン内の ID"}` を指定できます。除外の効き方は AAO の各パスに従います。たとえば `noSweepComponents` は AAO の削除を止めますが、先に実行される MA の未参照オブジェクト削除は有効です。`--aao-settings` は別のオプションで、プロジェクト側の無視するスクリプトを指定します。
+
 `--assets` は外部参照がある場合に、アセット本体と対応する `.meta` があるディレクトリを指定します。サブディレクトリも検索します。ファイル名だけで依存先を推定せず、GUID とファイル ID で解決します。プレハブの入れ子や FBX、メッシュ、マテリアル、画像、アニメーション、コントローラー、アバターマスク、表情メニューなどが対象です。DLL は参照しません。
 
 メッシュの `.asset` では、通常の頂点ウェイト、ボーン番号だけを記録した重み 1 の頂点、`m_VariableBoneCountWeights.m_Data` を読み取ります。可変長の表がある場合は、1 頂点あたり最大 255 本のウェイトを MA と AAO に渡します。`m_StreamData` で参照する頂点バッファーは `--assets` 内の `.resS` または `.resource` ファイルから読み込みます。相対パスをメッシュのディレクトリ、次にアセットルートから解決します。`archive:/` で始まる場合は接頭辞を除いた相対パスに展開済みのファイルが必要です。
@@ -106,7 +127,7 @@ jq '.stages[] | select(.stage == "AfterAutoMergeSkinnedMesh" or .stage == "After
 ### 入出力とオプション
 
 ```text
-MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY] [--trace-and-optimize] [--aao-settings FILE] [--project-components] [--aao-trace AREAS] [--dump-reactive | --dump-aao] [--build-target TARGET] [--sync-from PRIMARY]
+MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--aao-trace AREAS] [--dump-reactive | --dump-aao] [--build-target TARGET] [--sync-from PRIMARY]
 MofuRun --list-components
 MofuRun --help
 ```
