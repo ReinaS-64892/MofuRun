@@ -119,6 +119,7 @@ internal sealed partial class SceneBinding
                 try { Bind(component,component.Source.Properties); }
                 catch (Exception e) { throw new InvalidDataException($"{obj.name} / {component.GetType().Name}: {e.Message}",e); }
             }
+        if(assets!=null)BindLinkedGeometry();
     }
 
     internal readonly Dictionary<(Type,string,string),Object> Assets = new();

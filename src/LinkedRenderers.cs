@@ -59,7 +59,7 @@ internal sealed partial class SceneBinding
         var ids=renderer.sharedMaterials.Select(m=>m?.Id).ToArray();
         saveSdkChanges.Add(()=>
         {
-            if(!renderer)return;
+            if(!renderer || renderer.Source!=source)return;
             if(enabled!=renderer.enabled)source.SetField("m_Enabled",V.Text(renderer.enabled?"1":"0"));
             if(!ReferenceEquals(anchor,renderer.probeAnchor))
                 source.SetField("m_ProbeAnchor",V.Reference(LocalFileId(renderer.probeAnchor)));

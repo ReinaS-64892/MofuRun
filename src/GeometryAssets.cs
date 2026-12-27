@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Unilacrum;
+using Unilacrum.Yaml;
+using UnityEngine;
+using UnityEngine.Rendering;
+using N=System.Numerics;
+using V=Unilacrum.ComponentValue;
+using static System.Buffers.Binary.BinaryPrimitives;
+
+namespace MofuRun;
+
+internal sealed partial class SceneBinding
+{
+    // Resolve the authored geometry before AAO creates its per-renderer
+    // MeshInfo2. Keep the renderer fileID usable by all other raw components.
+    void BindLinkedGeometry()
+    {
+        var cache=new Dictionary<(string,long),Mesh>();
+        foreach(var go in Objects.Values)
+        {
+            var node=go.Node;
+            if(node.MeshId!="" || go.GetComponent<Renderer>() is not (MeshRenderer or SkinnedMeshRenderer))continue;
+            var renderer=go.GetComponent<Renderer>();
+            var filter=renderer is MeshRenderer ? go.GetComponent<MeshFilter>() : null;
+            var data=renderer.Source?.Properties;
+            var pointer=Field(filter?.Source?.Properties??data,"m_Mesh");
+            if(pointer==null || data==null)continue;
+            var link=new ResourceReference(pointer);
+            if(link.IsNull || link.IsLocal || !resourceFiles.TryGetValue(link.Guid,out var path))continue;
+            if(!cache.TryGetValue((link.Guid,link.FileId),out var mesh))
+            {
+                try
+                {
+                    if(!path.EndsWith(".asset",StringComparison.OrdinalIgnoreCase))continue;
+                    mesh=ReadMeshAsset(path,link.FileId);
+                }
+                catch(Exception e)
+                {
+                    throw new InvalidDataException($"Mesh {path}:{link.FileId} on {node.Name}: {e.Message}",e);
+                }
+                mesh.Id=ExportMesh(node,mesh);
+                mesh.Temporary=false;
+                inputMeshes.Add(mesh.Id);
+                cache.Add((link.Guid,link.FileId),mesh);
+            }
+            renderer.sharedMesh=mesh;
+            if(filter)filter.sharedMesh=mesh;
+            node.MeshId=mesh.Id;
+            node.RendererEnabled=renderer.OutputEnabled;
+            if(renderer is SkinnedMeshRenderer skin)
+            {
+                int i=0;
+                foreach(var weight in Items(Field(data,"m_BlendShapeWeights")))
+                    skin.SetBlendShapeWeight(i++,float.Parse(weight.Scalar,Invariant));
+                if(Field(data,"m_AABB")==null)skin.localBounds=mesh.bounds;
+                skin.updateWhenOffscreen=Flag(data,"m_UpdateWhenOffscreen");
+                skin.quality=(SkinQuality)Number(data,"m_Quality");
+                skin.skinnedMotionVectors=Flag(data,"m_SkinnedMotionVectors",true);
+                ExportSkin(node,skin,mesh);
+            }
+            WriteMaterialSlots(node,renderer,mesh.subMeshCount);
+            WriteRendererSettings(node,renderer);
+            node.Data.MeshRendererFileId=renderer.Source.FileId;
+            node.Data.MeshFilterFileId=filter?.Source?.FileId??Scene.AllocateId();
+            node.Remove(renderer.Source);
+            renderer.Source=null;
+            if(filter?.Source!=null)
+            {
+                node.Remove(filter.Source);
+                filter.Source=null;
+            }
+        }
+    }
+
+    // Uncompressed text .asset files only. The channel and shape fields
+    // correspond to the layout written by Unilacrum's RenderingWriter.
+    Mesh ReadMeshAsset(string file,long id)
+    {
+        using var input=File.OpenRead(file);
+        Span<byte> header=stackalloc byte[5];
+        if(input.Read(header)!=header.Length || !header.SequenceEqual("%YAML"u8))
+            throw new NotSupportedException("Expected a text YAML mesh");
+        input.Position=0;
+        var document=UnityYamlFile.Read(input).Documents.SingleOrDefault(d=>d.FileId==id && d.ClassId==43)
+            ?? throw new InvalidDataException("Missing Mesh subasset");
+        var fields=V.FromDocument(YamlProtobuf.ToDocument(document))["Mesh"];
+        if(Number(fields,"m_MeshCompression")!=0 || Number(Field(fields,"m_StreamData"),"size")!=0 ||
+            Field(Field(fields,"m_VariableBoneCountWeights"),"m_Data")?.Scalar.Length>0)
+            throw new NotSupportedException("Compressed, streamed or variable-weight mesh");
+        var mesh=new Mesh {name=fields["m_Name"].Scalar,indexFormat=(IndexFormat)Number(fields,"m_IndexFormat")};
+        ReadVertexData(mesh,fields["m_VertexData"]);
+        mesh.bounds=Field(fields,"m_LocalAABB") is {} aabb ? (Bounds)Read(typeof(Bounds),aabb) : BoundsOf(mesh.vertices);
+        var indices=Convert.FromHexString(fields["m_IndexBuffer"].Scalar);
+        int width=mesh.indexFormat switch {IndexFormat.UInt16=>2,IndexFormat.UInt32=>4,_=>throw new InvalidDataException("Invalid index format")};
+        mesh.parts=Items(fields["m_SubMeshes"]).Select(part=>
+        {
+            int start=int.Parse(part["firstByte"].Scalar,Invariant);
+            int count=int.Parse(part["indexCount"].Scalar,Invariant);
+            int offset=(int)Number(part,"baseVertex");
+            var topology=(MeshTopology)Number(part,"topology");
+            if(topology is not (MeshTopology.Triangles or MeshTopology.Quads))throw new NotSupportedException("Unsupported mesh topology");
+            if(start<0 || count<0 || count%(topology==MeshTopology.Triangles?3:4)!=0 || start+(long)count*width>indices.Length)
+                throw new InvalidDataException("Invalid submesh index range");
+            var values=new int[count];
+            for(int i=0;i<count;i++)
+            {
+                var span=indices.AsSpan(start+i*width,width);
+                int index=checked(offset+(width==2?ReadUInt16LittleEndian(span):ReadInt32LittleEndian(span)));
+                if((uint)index>=mesh.vertexCount)throw new InvalidDataException("Vertex index out of range");
+                values[i]=index;
+            }
+            return (topology,values);
+        }).ToArray();
+        mesh.bindposes=Items(Field(fields,"m_BindPose")).Select(m=>
+        {
+            float At(string key)=>float.Parse(m[key].Scalar,Invariant);
+            return new Matrix4x4(new N.Matrix4x4(At("e00"),At("e10"),At("e20"),At("e30"),
+                At("e01"),At("e11"),At("e21"),At("e31"),At("e02"),At("e12"),At("e22"),At("e32"),
+                At("e03"),At("e13"),At("e23"),At("e33")));
+        }).ToArray();
+        if(Field(fields,"m_Shapes") is {} shapes)ReadMeshShapes(mesh,shapes);
+        return mesh;
+    }
+
+    static int Width(VertexAttributeFormat format)=>format switch
+    {
+        VertexAttributeFormat.Float32 or VertexAttributeFormat.UInt32 or VertexAttributeFormat.SInt32=>4,
+        VertexAttributeFormat.Float16 or VertexAttributeFormat.UNorm16 or VertexAttributeFormat.SNorm16 or
+            VertexAttributeFormat.UInt16 or VertexAttributeFormat.SInt16=>2,
+        VertexAttributeFormat.UNorm8 or VertexAttributeFormat.SNorm8 or VertexAttributeFormat.UInt8 or VertexAttributeFormat.SInt8=>1,
+        _=>throw new InvalidDataException("Unsupported vertex format")
+    };
+
+    static float VertexValue(ReadOnlySpan<byte> input,VertexAttributeFormat format)=>format switch
+    {
+        VertexAttributeFormat.Float32=>ReadSingleLittleEndian(input),
+        VertexAttributeFormat.Float16=>(float)ReadHalfLittleEndian(input),
+        VertexAttributeFormat.UNorm8=>input[0]/255f,
+        VertexAttributeFormat.SNorm8=>Math.Max(-1,(sbyte)input[0]/127f),
+        VertexAttributeFormat.UNorm16=>ReadUInt16LittleEndian(input)/65535f,
+        VertexAttributeFormat.SNorm16=>Math.Max(-1,ReadInt16LittleEndian(input)/32767f),
+        VertexAttributeFormat.UInt8=>input[0],
+        VertexAttributeFormat.SInt8=>(sbyte)input[0],
+        VertexAttributeFormat.UInt16=>ReadUInt16LittleEndian(input),
+        VertexAttributeFormat.SInt16=>ReadInt16LittleEndian(input),
+        VertexAttributeFormat.UInt32=>ReadUInt32LittleEndian(input),
+        VertexAttributeFormat.SInt32=>ReadInt32LittleEndian(input),
+        _=>throw new InvalidDataException("Unsupported vertex format")
+    };
+
+    static void ReadVertexData(Mesh mesh,V data)
+    {
+        int count=int.Parse(data["m_VertexCount"].Scalar,Invariant);
+        var bytes=Convert.FromHexString(data["_typelessdata"].Scalar);
+        var channels=Items(data["m_Channels"]).Select((c,index)=>new
+        {
+            index,stream=(int)Number(c,"stream"),offset=(int)Number(c,"offset"),
+            format=(VertexAttributeFormat)Number(c,"format"),size=(int)Number(c,"dimension")
+        }).Where(c=>c.size!=0).ToArray();
+        if(channels.Any(c=>c.size is <1 or >4 || c.stream<0 || c.offset<0 || c.index>13 ||
+            c.index is >=4 and <12 && c.size!=2) || count<0 || count>bytes.Length/3)
+            throw new NotSupportedException("Invalid or unsupported vertex channels");
+        var strides=channels.GroupBy(c=>c.stream).ToDictionary(g=>g.Key,g=>g.Max(c=>checked(c.offset+Width(c.format)*c.size)));
+        var starts=new Dictionary<int,int>();
+        int end=0;
+        foreach(var (stream,stride) in strides.OrderBy(kv=>kv.Key))
+        {
+            int start=checked((end+15)&~15);
+            starts[stream]=start;
+            end=checked(start+stride*count);
+        }
+        if(end>bytes.Length)throw new InvalidDataException("Truncated vertex data");
+        var lookup=Enumerable.Range(0,14).Select(index=>channels.SingleOrDefault(c=>c.index==index)).ToArray();
+        int Size(int index)=>lookup[index]?.size??0;
+        float Value(int index,int vertex,int axis)
+        {
+            var channel=lookup[index];
+            int offset=starts[channel.stream]+vertex*strides[channel.stream]+channel.offset+axis*Width(channel.format);
+            return VertexValue(bytes.AsSpan(offset),channel.format);
+        }
+        var range=Enumerable.Range(0,count);
+        Vector3[] Vectors(int index)=>range.Select(i=>new Vector3(Value(index,i,0),Value(index,i,1),Value(index,i,2))).ToArray();
+        if(Size(0)!=3 || Size(1) is not (0 or 3) || Size(2) is not (0 or 4) || Size(3) is not (0 or 3 or 4) ||
+            Size(12)!=Size(13))throw new NotSupportedException("Unsupported vertex dimensions");
+        mesh.vertices=Vectors(0);
+        if(Size(1)!=0)mesh.normals=Vectors(1);
+        if(Size(2)!=0)mesh.tangents=range.Select(i=>new Vector4(Value(2,i,0),Value(2,i,1),Value(2,i,2),Value(2,i,3))).ToArray();
+        if(Size(3)!=0)mesh.colors=range.Select(i=>new Color(Value(3,i,0),Value(3,i,1),Value(3,i,2),Size(3)==4?Value(3,i,3):1)).ToArray();
+        for(int slot=0;slot<8;slot++)
+            if(Size(slot+4)!=0)mesh.channels[slot]=range.Select(i=>new Vector2(Value(slot+4,i,0),Value(slot+4,i,1))).ToArray();
+        mesh.Counts=new byte[count];
+        var weights=new List<BoneWeight1>();
+        int influences=Size(12);
+        for(int i=0;i<count;i++)
+            for(int axis=0;axis<influences;axis++)
+            {
+                float weight=Value(12,i,axis);
+                if(weight==0)continue;
+                mesh.Counts[i]++;
+                weights.Add(new BoneWeight1 {weight=weight,boneIndex=checked((int)Value(13,i,axis))});
+            }
+        mesh.Weights=weights.ToArray();
+    }
+
+    void ReadMeshShapes(Mesh mesh,V data)
+    {
+        var vertices=Items(Field(data,"vertices")).ToArray();
+        var shapes=Items(Field(data,"shapes")).ToArray();
+        var weights=Items(Field(data,"fullWeights")).Select(w=>float.Parse(w.Scalar,Invariant)).ToArray();
+        if(weights.Length!=shapes.Length)throw new InvalidDataException("Mismatched shape frames");
+        foreach(var channel in Items(Field(data,"channels")))
+        {
+            int first=int.Parse(channel["frameIndex"].Scalar,Invariant);
+            int count=int.Parse(channel["frameCount"].Scalar,Invariant);
+            var frames=new List<Mesh.Frame>();
+            for(int i=first;i<checked(first+count);i++)
+            {
+                var shape=shapes[i];
+                int start=int.Parse(shape["firstVertex"].Scalar,Invariant);
+                int size=int.Parse(shape["vertexCount"].Scalar,Invariant);
+                var positions=new Vector3[mesh.vertexCount];
+                var normals=new Vector3[mesh.vertexCount];
+                var tangents=new Vector3[mesh.vertexCount];
+                foreach(var v in vertices.AsSpan(start,size))
+                {
+                    int index=int.Parse(v["index"].Scalar,Invariant);
+                    positions[index]=(Vector3)Read(typeof(Vector3),v["vertex"]);
+                    if(Flag(shape,"hasNormals"))normals[index]=(Vector3)Read(typeof(Vector3),v["normal"]);
+                    if(Flag(shape,"hasTangents"))tangents[index]=(Vector3)Read(typeof(Vector3),v["tangent"]);
+                }
+                frames.Add(new(weights[i],positions,normals,tangents));
+            }
+            mesh.Shapes.Add(new(channel["name"].Scalar,frames));
+        }
+    }
+}

@@ -17,6 +17,30 @@ internal static class UpstreamTests
     }
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
+        foreach(var mode in new[]{"none","enabled","keep shapes"})
+        {
+            var folder=Path.Combine(Source,"AvatarOptimizer/Test~/AnimatorParser");
+            var input=Read(Path.Combine(folder,"AnimatorParserAnimated.prefab"));
+            var root=input.Roots.Single();
+            var animator=root.Components.Single(c=>c.ClassId==95);
+            animator.SetField("m_Controller",ComponentValue.Reference(9100000,"635a5897bbd744e71a76ca8c005ebeab",2));
+            if(mode!="none")root.AddMonoBehaviour("8ad67726f6714ccbbb27913837ce7b15",
+                ("optimizeBlendShape",ComponentValue.Text(mode=="enabled"?"1":"0")));
+            var result=run(input,true,["--assets",folder,"--project-components"]);
+            var avatar=result.Roots.Single();
+            var mesh=result.Meshes[avatar.MeshId];
+            var names=avatar.Deformation.Frames.Select(f=>f.Name);
+            // Upstream AnimatorTest.TestParseWhole identifies seven always-100
+            // channels and two always-10 channels. The rest are variable,
+            // partially applied, absent or have zero layer weight.
+            if(mode=="enabled")check(names.SequenceEqual(new[]{2,3,5,6,11,15}.Select(i=>"shape"+i)) &&
+                mesh.Vertices.All(v=>Math.Abs(v.Z-7.2f)<1e-5), "AAO controller-dependent shape freezing");
+            else check(names.SequenceEqual(Enumerable.Range(0,20).Select(i=>"shape"+i)) &&
+                mesh.Vertices.Count==3 && mesh.Triangles.SequenceEqual(new[]{0,1,2,2,1,0}) &&
+                avatar.Deformation.Frames.All(f=>f.DeltaVertices.All(v=>v==System.Numerics.Vector3.UnitZ)),
+                "AAO upstream YAML mesh geometry");
+            PlaybackTests.Bundle(run(result,true,[]));
+        }
         var fixtures=Path.Combine(Source,"modular-avatar/UnitTests~/VRChatTests");
         var rename=Path.Combine(fixtures,"RenameParametersTests");
         {
