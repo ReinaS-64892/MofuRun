@@ -32,8 +32,7 @@ internal sealed partial class SceneBinding
         string guid=reference.Guid;
         if(type==typeof(Material))
         {
-            var external=Scene.Materials.Values.FirstOrDefault(m=>m.External?.Guid==guid && m.External?.FileId==reference.FileId);
-            if(external!=null) return Materials[external.Id];
+            if(externalMaterials.TryGetValue((guid,reference.FileId),out var id)) return Materials[id];
         }
         foreach(var id in new[]{guid+":"+reference.FileId,guid+"-"+reference.FileId,guid})
         {
@@ -41,6 +40,7 @@ internal sealed partial class SceneBinding
             if(type.IsAssignableFrom(typeof(Texture2D)) && Scene.Textures.ContainsKey(id)) return TextureAsset(id);
         }
         if(type.IsAssignableFrom(typeof(Texture2D)) && resourceFiles.ContainsKey(guid))return TextureAsset(ReadTextureAsset(guid));
+        if(type==typeof(Material) && HasMaterialFile(reference))return ReadMaterialAsset(reference);
         throw new InvalidDataException($"Missing {type.Name} resource {guid}:{reference.FileId}");
     }
 
@@ -57,28 +57,46 @@ internal sealed partial class SceneBinding
         // The stock AAO shader providers register from editor initialization hooks.
         System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(
             typeof(Anatawa12.AvatarOptimizer.APIInternal.StandardShaderInformation).TypeHandle);
-        foreach (var (id,input) in Scene.Materials)
+        foreach (var input in Scene.Materials.Values.ToArray())
         {
-            var mat=Materials[id]=new Material { Id=id,name=id };
-            if(input.External!=null)
+            if(input.External is {} external)
             {
-                mat.shader=Shader.Find("External");
-                continue;
+                externalMaterials.TryAdd((external.Guid,external.FileId),input.Id);
+                if(HasMaterialFile(external))
+                {
+                    ReadMaterialAsset(external,input.Id);
+                    continue;
+                }
             }
-            mat.SetVector("_Color",new(input.BaseColor.X,input.BaseColor.Y,input.BaseColor.Z,input.Opacity));
-            if(input.Smoothness is {} smoothness) mat.SetFloat("_Glossiness",smoothness);
-            if(input.NormalScale is {} scale) mat.SetFloat("_BumpScale",scale);
-            if(input.EmissionColor is {} emission) mat.SetVector("_EmissionColor",emission);
-            foreach(var binding in input.Textures)
-            {
-                if(!Scene.Textures.ContainsKey(binding.Id)) continue;
-                var key=TextureKey(binding.Property);
-                mat.SetTexture(key,TextureAsset(binding.Id));
-                var uv=binding.MaterialUVTransform;
-                mat.SetVector(key+"_ST",new(uv.M11,uv.M22,uv.M31,uv.M32));
-            }
-            mat.Modified=false;
+            BindMaterial(input);
         }
+    }
+
+    Material BindMaterial(SceneMaterial input)
+    {
+        string id=input.Id;
+        var mat=Materials[id]=new Material { Id=id,name=id };
+        if(input.External!=null)
+        {
+            mat.shader=Shader.Find("External");
+            return mat;
+        }
+        mat.SetVector("_Color",new(input.BaseColor.X,input.BaseColor.Y,input.BaseColor.Z,input.Opacity));
+        mat.SetFloat("_Glossiness",input.Smoothness??0.5f);
+        mat.SetFloat("_BumpScale",input.NormalScale??1);
+        if(input.EmissionColor is {} emission) mat.SetVector("_EmissionColor",emission);
+        if(input.EmitsLight)mat.keywords.Add("_EMISSION");
+        foreach(var binding in input.Textures)
+        {
+            if(!Scene.Textures.ContainsKey(binding.Id)) continue;
+            var key=TextureKey(binding.Property);
+            mat.SetTexture(key,TextureAsset(binding.Id));
+            if(key=="_BumpMap")mat.keywords.Add("_NORMALMAP");
+            var uv=binding.MaterialUVTransform;
+            mat.SetVector(key+"_ST",new(uv.M11,uv.M22,uv.M31,uv.M32));
+        }
+        mat.Modified=false;
+        return mat;
     }
 
     string ExportTexture(Texture texture)

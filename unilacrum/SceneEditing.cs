@@ -2,6 +2,13 @@ namespace Unilacrum
 {
     public sealed partial class SceneDocument
     {
+        internal void DetachExternalMaterial(string id)
+        {
+            if(materials[id].External==null)throw new InvalidOperationException("Expected an external material.");
+            materials.Remove(id);
+            Data.Materials.Remove(Data.Materials.Single(m=>m.Id==id));
+        }
+
         internal void Remove(SceneNode node)
         {
             Data.Nodes.Remove(node.Data);

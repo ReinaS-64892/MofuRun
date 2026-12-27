@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.IO;
 using System.Numerics;
 using Unilacrum;
 using static Unilacrum.ComponentValue;
@@ -33,6 +34,58 @@ static class ReactiveTests
             Enumerable.Range(0,6).Select(i=>new SceneInfluence(i,i/3,1)),
             [new("Sleeve",100,v.Select(p=>p.X<0?Vector3.UnitY:Vector3.Zero))],root.Id);
         return (root,obj,limb);
+    }
+
+    internal static void Materials(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        const string standard="14fe6d8ede57a1a45955b9a0181223ae";
+        const string other="3a2e36f3d1742de498d35f6211fad533";
+        foreach(var guid in new[]{standard,other})
+        {
+            var (root,body,_)=Model();
+            root.AddMonoBehaviour(SetMaterial,("m_objects",Sequence(Mapping(("Object",Ref(body)),("Material",Reference(2100000,guid))))));
+            var scene=run(root.Scene,true,["--assets",Path.Combine(UpstreamTests.Source,"modular-avatar")]);
+            var result=scene.Materials[scene.Roots.Single().Find("Body").MaterialId];
+            check(guid==standard?result.Smoothness==.5f && result.BaseColor==Vector3.One:result.External?.Guid==guid,"External MA material "+guid);
+            if(guid==standard)PlaybackTests.Bundle(scene);
+        }
+        var dir=Directory.CreateTempSubdirectory();
+        try
+        {
+            string path=Path.Combine(dir.FullName,"test.mat");
+            File.WriteAllText(path+".meta","guid: "+standard+"\n");
+            File.WriteAllText(path,"""
+                %YAML 1.1
+                %TAG !u! tag:unity3d.com,2011:
+                --- !u!21 &2100000
+                Material:
+                  m_Shader: {fileID: 46, guid: 0000000000000000f000000000000000, type: 0}
+                  m_SavedProperties:
+                    m_Colors:
+                    - _Color: {r: 1, g: 0, b: 0, a: 0.75}
+                    - _EmissionColor: {r: 0, g: 2, b: 0, a: 1}
+                    m_Floats:
+                    - _Glossiness: 0.125
+                    m_TexEnvs:
+                    - _MainTex:
+                        m_Texture: {fileID: 2800000, guid: f00dcafeab17f00dcafeab17f00dcafe, type: 3}
+                        m_Scale: {x: 4, y: 2}
+                        m_Offset: {x: -1, y: 1}
+                """);
+            var (root,body,_)=Model();
+            var scene=root.Scene;
+            scene.AddTexture(MaskId,"image",1,1,[200,100,80,255]);
+            scene.AddExternalMaterial("imported",standard,2100000);
+            body.MaterialId="imported";
+            var first=run(scene,true,["--assets",dir.FullName]);
+            var second=run(first,true,[]);
+            var result=second.Materials["imported"];
+            check(result.Smoothness==.125f && result.Opacity==.75f && result.BaseColor==Vector3.UnitX &&
+                result.EmissionColor==new Vector4(0,2,0,1) && result.Textures.Single().Id==MaskId &&
+                result.Textures.Single().MaterialUVTransform==new Matrix3x2(4,0,0,2,-1,1),"Unilacrum external material UV and color");
+            PlaybackTests.Bundle(second);
+        }
+        finally {dir.Delete(true);}
     }
 
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)

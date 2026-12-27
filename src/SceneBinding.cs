@@ -71,6 +71,7 @@ internal sealed partial class SceneBinding
         Root = Objects[scene.Roots.Single().Id];
         foreach (var obj in Objects.Values)
             obj.transform.parent?.gameObject.Children.Add(obj);
+        if(assets!=null)IndexAssetDirectory(assets);
         CaptureRenderResources();
         BindMeshes();
         var schemas = scene.MonoBehaviours.Where(b => b.Resolved).ToDictionary(b => b.Component,b => b.TypeName);

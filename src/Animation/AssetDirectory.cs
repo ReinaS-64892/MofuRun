@@ -13,7 +13,7 @@ internal sealed partial class SceneBinding
 {
     // The directory is an explicit CLI input. Only read YAML for reachable
     // assets. Script identities use metadata alone, no DLLs are ever opened.
-    void LoadPlaybackDirectory(string directory)
+    void IndexAssetDirectory(string directory)
     {
         directory=Path.GetFullPath(directory);
         if((File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0)
@@ -26,7 +26,7 @@ internal sealed partial class SceneBinding
         foreach(var meta in Directory.EnumerateFiles(directory,"*.meta",options))
         {
             var path=meta[..^5];
-            if(!ImagePath(path) && Path.GetExtension(path).ToLowerInvariant() is not (".controller" or ".overridecontroller" or ".anim" or ".mask" or ".asset"))continue;
+            if(!ImagePath(path) && Path.GetExtension(path).ToLowerInvariant() is not (".mat" or ".controller" or ".overridecontroller" or ".anim" or ".mask" or ".asset"))continue;
             if(!File.Exists(path) || (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)continue;
             var line=File.ReadLines(meta).FirstOrDefault(s=>s.StartsWith("guid:",StringComparison.Ordinal));
             if(line==null)continue;
@@ -36,6 +36,11 @@ internal sealed partial class SceneBinding
         }
         files[ScriptCatalog.Avatars]="VRCSDK3A.dll";
         files[ScriptCatalog.PhysBones]="VRC.SDK3.Dynamics.PhysBone.dll";
+    }
+
+    void LoadPlaybackDirectory(string directory)
+    {
+        var files=resourceFiles;
         static IEnumerable<V> References(V value)
         {
             if(value.Kind==Kind.Mapping)
@@ -53,16 +58,13 @@ internal sealed partial class SceneBinding
         }
         string Resolve(string guid)=>files.TryGetValue(guid,out var path) ? path :
             throw new InvalidDataException("Missing playback dependency "+guid);
-        string Resource(V pointer)
-        {
-            string guid=pointer["guid"].Scalar;
-            foreach(var id in new[]{guid+":"+pointer["fileID"].Scalar,guid+"-"+pointer["fileID"].Scalar,guid})
-                if(Scene.Textures.ContainsKey(id) || Scene.Materials.ContainsKey(id))return id;
-            return ReadTextureAsset(guid);
-        }
+        string Image(V pointer) => ((UnityEngine.Texture2D)ResolveRenderingAsset(
+            typeof(UnityEngine.Texture2D),new ResourceReference(pointer))).Id;
+        string MaterialId(V pointer) => ((UnityEngine.Material)ResolveRenderingAsset(
+            typeof(UnityEngine.Material),new ResourceReference(pointer))).Id;
         var roots=Objects.Values.SelectMany(o=>o.Components).Where(c=>c.Source!=null && c is not StoredComponent)
             .SelectMany(c=>References(c.Source.Properties));
-        var loader=new AvatarPlayback(directory,files,Resolve,Resource,Resource);
+        var loader=new AvatarPlayback(Path.GetFullPath(directory),files,Resolve,Image,MaterialId);
         foreach(var asset in loader.ImportBuildAssets(roots))
             if(!Root.Node.Snapshots.ContainsKey(asset.Key))
             {
