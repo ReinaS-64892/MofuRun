@@ -98,6 +98,7 @@ internal sealed partial class SceneBinding
     {
         if(type==typeof(List<VRC.Dynamics.VRCConstraintSource>) && value.Kind==Kind.Mapping)return ReadSources(value);
         if (type == typeof(bool)) return ReadBool(value);
+        if(type==typeof(LayerMask))return new LayerMask(unchecked((int)long.Parse((Field(value,"m_Bits")??value).Scalar,Invariant)));
         if (type == typeof(string)) return value.Scalar;
         if (type.IsEnum) return Enum.Parse(type,value.Scalar);
         if (type.IsPrimitive) return Convert.ChangeType(value.Scalar,type,Invariant);

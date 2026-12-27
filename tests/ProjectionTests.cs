@@ -13,6 +13,7 @@ internal static class ProjectionTests
     const string Trace="8ad67726f6714ccbbb27913837ce7b15";
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
+        Raycast(run,check);
         foreach(bool trace in new[]{false,true})
         {
             var scene=new SceneDocument();
@@ -148,5 +149,40 @@ internal static class ProjectionTests
             var projected=run(fixture,true,["--assets",folder,"--project-components"]);
             PlaybackTests.Bundle(run(projected,true,[]));
         }
+    }
+
+    static void Raycast(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        var folder=Path.Combine(UpstreamTests.Source,"modular-avatar/UnitTests~/VRChatTests/RenameParametersTests");
+        var input=UpstreamTests.Read(Path.Combine(folder,"RaycastAndPhysBone/RaycastAndPhysBone.prefab"));
+        var projected=run(input,true,["--assets",folder,"--project-components"]);
+        foreach(var scene in new[]{projected,run(projected,true,[])})
+        {
+            var fields=scene.Nodes.SelectMany(n=>n.Snapshots.Values).Single(s=>s.TypeName=="VRCRaycast").Fields;
+            check(fields.TextOf("parameter")=="rc2" && fields.FloatOf("distance")==10 &&
+                fields.Find("raycastDirection").Children.FloatOf("z")==1,"project MA raycast parameter rename");
+            PlaybackTests.Bundle(scene);
+        }
+
+        var source=new SceneDocument();
+        var avatar=source.CreateGameObject("Avatar");
+        var start=avatar.CreateChild("Origin");
+        var end=avatar.CreateChild("Hit");
+        source.AddMesh("triangle",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]);
+        source.AddMaterial("mat",Vector3.One);
+        end.MeshId="triangle";
+        end.MaterialId="mat";
+        avatar.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",1472509199,("version",Text("1")),
+            ("rootTransform",start.TransformReference),("resultTransform",end.TransformReference),
+            ("raycastDirection",Mapping(("x",Text("1")))),("applyRotation",Text("1")),
+            ("distance",Text("3.5")),("customCollisionLayers",Mapping(("m_Bits",Text("2147483649")))));
+        var result=run(source,true,["--trace-and-optimize","--project-components"]);
+        var again=run(result,true,["--trace-and-optimize"]);
+        var ray=new MofuRun.SceneBinding(again).Root.GetComponent<VRC.SDK3.Avatars.Components.VRCRaycast>();
+        check(ray && ray.Version==VRC.SDK3.Avatars.Components.VRCRaycast.RaycastComponentVersion.Version_1_1 &&
+            ray.RootTransform.name=="Origin" && ray.ResultTransform.name=="Hit" && ray.ApplyRotation &&
+            ray.distance==3.5f && ray.customCollisionLayers.value==unchecked((int)0x80000001),
+            "T&O keeps raycast dependencies and layer mask");
+        PlaybackTests.Bundle(again);
     }
 }

@@ -33,6 +33,14 @@ internal sealed partial class SceneBinding
         {
             var name=spec.Name;
             var source=spec.Source;
+            if(value==null && owner==nameof(VRCRaycast))
+                value=name switch
+                {
+                    "raycastDirection"=>Position(Vector3.forward),
+                    "alignmentAxis"=>Position(Vector3.up),
+                    "distance"=>V.Text("10"),
+                    _=>null
+                };
             if(particle && name=="m_Materials")
                 return F.Group(name,source,particle.sharedMaterials.Select(m=>
                     F.Reference("data",spec.Element.Source,m?ExportMaterial(m):"")),spec.Element.Source);

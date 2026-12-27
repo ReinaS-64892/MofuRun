@@ -93,6 +93,7 @@ MofuRun --help
 - プラットフォームは入力コンポーネントから自動選択します。明示する場合は第 3 引数に `nadena.dev.ndmf.generic` または `nadena.dev.ndmf.vrchat.avatar3` を指定します。
 - `--build-target` でビルド時の SDK 向け処理に渡す端末を指定します。`pc` が既定で、`android` と `ios` も選べます。出力は端末にかかわらず ScenePackage です。
 - 既定では元のコンポーネント形式を維持し、ビルド済みのアニメーション等は Unilacrum のスナップショットとして保存します。`--project-components` は対応する残存コンポーネントも Unilacrum のプレイヤー向けスキーマに変換します。スキーマにない型や解決できない参照がある場合は失敗します。出力形式はどちらも `.ulac` です。
+- [VRCRaycast](https://creators.vrchat.com/avatars/avatar-components/raycast/) では、始点と結果の Transform、衝突レイヤー、MA が変更したパラメーター名を投影できます。MA のサンプルと公開プロパティーに基づく追加の型定義を [MofuRun 内の Unilacrum ライター](unilacrum/ComponentProjection.cs) で使います。追加定義のないライターではこの型を書き出せません。
 - `--project-components` では、専用のルートモーションボーンがない Generic リグについて、既存の `Animator.avatar` がなければビルド後の階層から実験的に生成します。MofuRun が生成した骨格表は再ビルドの際に更新し、外部から与えられた Generic リグのスナップショットは維持します。検証範囲は Unilacrum の書き出しまでです。
 - PhysBone の統合で、スナップショットとファイル ID 形式のコライダーが混在する場合は、参照が必要な PhysBone とコライダーを Unilacrum のスナップショットに揃えます。この変換ではプレイヤーのスキーマにあるフィールドを保存します。
 - `--list-components` はビルド用スクリプトの GUID と完全修飾型名をタブ区切りで表示します。登録は [ScriptCatalog.cs](src/ScriptCatalog.cs) で確認できます。

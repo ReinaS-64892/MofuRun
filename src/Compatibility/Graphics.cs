@@ -17,6 +17,11 @@ namespace UnityEngine.Rendering
 }
 namespace UnityEngine
 {
+    public record struct LayerMask(int value)
+    {
+        public static implicit operator int(LayerMask mask)=>mask.value;
+        public static implicit operator LayerMask(int value)=>new(value);
+    }
     public static partial class SystemInfo
     {
         public static GraphicsDeviceType graphicsDeviceType => GraphicsDeviceType.Managed;

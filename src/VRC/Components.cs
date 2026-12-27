@@ -28,8 +28,14 @@ namespace VRC.SDK3.Avatars.Components
         public enum RaycastComponentVersion { Version_1_0,Version_1_1 }
         public RaycastComponentVersion version;
         public Transform rootTransform,resultTransform;
+        public Vector3 raycastDirection=Vector3.forward,alignmentAxis=Vector3.up;
+        public float distance=10;
+        public bool applyTransformScale;
+        public int collisionMode,behaviorOnMiss;
+        public LayerMask customCollisionLayers;
         public string parameter="";
-        public bool applyRotation;
+        public bool applyRotation,param_HitValue;
+        public float param_RatioValue,param_DistanceValue;
         public RaycastComponentVersion Version=>version;
         public Transform RootTransform=>rootTransform;
         public Transform ResultTransform=>resultTransform;
