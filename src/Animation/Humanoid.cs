@@ -134,7 +134,7 @@ namespace UnityEngine
     }
     public class Avatar : Object
     {
-        public HumanDescription humanDescription;
+        public HumanDescription humanDescription=new(){human=[],skeleton=[]};
         internal bool generic;
         internal GameObject sourceRoot;
         internal string rootMotionTransformName;
