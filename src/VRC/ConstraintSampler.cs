@@ -5,6 +5,7 @@ using UnityEngine;
 using VRC.Dynamics;
 using VRC.Dynamics.ManagedTypes;
 using N=System.Numerics;
+using WorldUp=Unilacrum.ConstraintWorldUp;
 
 namespace MofuRun;
 
@@ -15,9 +16,7 @@ internal sealed class ConstraintSampler
     readonly State[] ordered;
     internal ConstraintSampler(Transform root)
     {
-        var constraints=root.GetComponentsInChildren<VRCConstraintBase>(true)
-            .Where(c=>c is VRCPositionConstraintBase or VRCRotationConstraintBase or VRCScaleConstraintBase or VRCParentConstraintBase)
-            .ToArray();
+        var constraints=root.GetComponentsInChildren<VRCConstraintBase>(true);
         var byTarget=constraints.ToLookup(Target);
         var seen=new HashSet<VRCConstraintBase>();
         var result=new List<State>();
@@ -30,6 +29,8 @@ internal sealed class ConstraintSampler
             // cycles at the first visit and run each component once.
             if(!seen.Add(constraint))return;
             VisitChain(Target(constraint).parent);
+            if(constraint is VRCWorldUpConstraintBase aim && aim.WorldUpTransform!=Target(constraint))
+                VisitChain(aim.WorldUpTransform);
             foreach(var source in constraint.Sources)
                 if(source.SourceTransform!=Target(constraint))VisitChain(source.SourceTransform);
             result.Add(new State(constraint));
@@ -94,7 +95,9 @@ internal sealed class ConstraintSampler
             if(!constraint.FreezeToWorld)frozen=null;
             var desired=constraint.FreezeToWorld ?
                 (frozen??=Pose.World(t)).ToLocal(t,constraint is not VRCScaleConstraintBase) : Resolve(t);
-            var goal=Pose.Blend(baseline,desired,constraint.GlobalWeight);
+            var origin=constraint is VRCWorldUpConstraintBase aim?
+                baseline with {Rotation=Quaternion.Euler(aim.RotationAtRest)}:baseline;
+            var goal=Pose.Blend(origin,desired,constraint.GlobalWeight);
             if(constraint.SmoothingFactor>0)
                 goal=Pose.Blend(current,goal,1-MathF.Exp(-dt/constraint.SmoothingFactor));
             static Vector3 Mask(Vector3 a,Vector3 b,bool x,bool y,bool z)=>new(x?b.x:a.x,y?b.y:a.y,z?b.z:a.z);
@@ -109,6 +112,12 @@ internal sealed class ConstraintSampler
                 case VRCRotationConstraintBase r:
                     Rotate(r.AffectsRotationX,r.AffectsRotationY,r.AffectsRotationZ);
                     break;
+                case VRCAimConstraintBase a:
+                    Rotate(a.AffectsRotationX,a.AffectsRotationY,a.AffectsRotationZ);
+                    break;
+                case VRCLookAtConstraintBase:
+                    t.localRotation=goal.Rotation;
+                    break;
                 case VRCScaleConstraintBase s:
                     t.localScale=Mask(current.Scale,goal.Scale,s.AffectsScaleX,s.AffectsScaleY,s.AffectsScaleZ);
                     break;
@@ -118,6 +127,42 @@ internal sealed class ConstraintSampler
                     break;
             }
             previous=Pose.Local(t);
+        }
+
+        // Align one local axis with the weighted source position. A twist
+        // about it then matches the two up directions in the normal plane.
+        static Quaternion Aim(VRCWorldUpConstraintBase constraint,Transform t,Vector3 point)
+        {
+            bool local=constraint.SolveInLocalSpace;
+            Vector3 Position(Transform node)=>local?node.localPosition:node.position;
+            Quaternion Rotation(Transform node)=>local?node.localRotation:node.rotation;
+            var toLocal=local || !t.parent?Quaternion.identity:Quaternion.Inverse(t.parent.rotation);
+            var direction=(point-Position(t)).normalized;
+            var aim=constraint as VRCAimConstraintBase;
+            var axis=aim?.AimAxis??Vector3.forward;
+            if(direction==Vector3.zero || axis.normalized==Vector3.zero)return t.localRotation;
+            var up=aim?.UpAxis??Vector3.up;
+            var reference=constraint.WorldUpTransform;
+            var look=constraint as VRCLookAtConstraintBase;
+            var mode=aim?(WorldUp)aim.WorldUp:look.UseUpTransform?WorldUp.ObjectUp:WorldUp.SceneUp;
+            var worldUp=mode switch
+            {
+                WorldUp.ObjectUp when reference=>Position(reference)-Position(t),
+                WorldUp.ObjectRotationUp when reference=>Rotation(reference)*aim.WorldUpVector,
+                WorldUp.Vector=>aim.WorldUpVector,
+                WorldUp.None=>Vector3.zero,
+                _=>Vector3.up
+            };
+            var start=Rotation(t);
+            var result=Quaternion.FromToRotation(start*axis,direction)*start;
+            Vector3 Projected(Vector3 v)=>(v-Vector3.Project(v,direction)).normalized;
+            var from=Projected(result*up);
+            var to=Projected(worldUp);
+            float roll=look && !look.UseUpTransform?look.Roll:0;
+            if(from!=Vector3.zero && to!=Vector3.zero)
+                roll+=MathF.Atan2(Vector3.Dot(direction,Vector3.Cross(from,to)),Vector3.Dot(from,to))*Mathf.Rad2Deg;
+            return N.Quaternion.Normalize(toLocal*Quaternion.AngleAxis(roll,direction)*result*
+                Quaternion.Euler(constraint.RotationOffset));
         }
 
         Pose Resolve(Transform t)
@@ -141,10 +186,13 @@ internal sealed class ConstraintSampler
             {
                 VRCPositionConstraintBase p=>baseline with { Position=p.PositionAtRest },
                 VRCRotationConstraintBase r=>baseline with { Rotation=Quaternion.Euler(r.RotationAtRest) },
+                VRCWorldUpConstraintBase a=>baseline with { Rotation=Quaternion.Euler(a.RotationAtRest) },
                 VRCScaleConstraintBase s=>baseline with { Scale=s.ScaleAtRest },
                 VRCParentConstraintBase p=>baseline with { Position=p.PositionAtRest,Rotation=Quaternion.Euler(p.RotationAtRest) },
                 _=>baseline
             };
+            if(constraint is VRCWorldUpConstraintBase aim)
+                return baseline with {Rotation=Aim(aim,t,value.Position)};
             if(!constraint.SolveInLocalSpace)value=value.ToLocal(t,constraint is not VRCScaleConstraintBase);
             return constraint switch
             {

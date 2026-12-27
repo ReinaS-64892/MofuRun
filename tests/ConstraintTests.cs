@@ -30,8 +30,56 @@ internal static class ConstraintTests
         item.LocalPosition=new(1,2,3);
         return root;
     }
+    static void Aiming(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
+    {
+        foreach(bool trace in new[]{false,true})
+        foreach(bool aim in new[]{false,true})
+        {
+            var root=Model();
+            root.AddMonoBehaviour(Convert);
+            if(trace)root.AddMonoBehaviour(Trace);
+            var item=root.Find("Item");
+            var source=root.CreateChild("Focus");
+            source.LocalPosition=item.LocalPosition+Vector3.UnitZ*3;
+            if(aim)
+            {
+                var up=root.CreateChild("Up");
+                up.LocalPosition=item.LocalPosition+Vector3.UnitX;
+                item.SetConstraints([new(ConstraintKind.Aim,All,true,1,default,default,[(source.Id,1f)],null,
+                    new(Vector3.UnitX,Vector3.UnitY,Vector3.UnitY,ConstraintWorldUp.ObjectUp,up.Id))]);
+            }
+            else item.LookAt=new(source.Id,roll:90);
+            var output=run(run(root.Scene,true),true);
+            PlaybackTests.Bundle(output);
+            var scene=new MofuRun.SceneBinding(output);
+            scene.Enter();
+            try
+            {
+                var animator=scene.Root.GetComponent<Animator>()??scene.Root.AddComponent<Animator>();
+                var target=scene.Objects[item.Id].transform;
+                var focus=scene.Objects[source.Id].transform;
+                scene.Root.transform.localRotation=Quaternion.CreateFromAxisAngle(Vector3.UnitY,.74f);
+                animator.Update(0);
+                Vector3 Direction(Vector3 axis)=>Vector3.Transform(axis,target.localRotation);
+                var forward=aim?Vector3.UnitX:Vector3.UnitZ;
+                check(Vector3.Distance(Direction(forward),Vector3.UnitZ)<.0001f &&
+                    Vector3.Distance(Direction(Vector3.UnitY),aim?Vector3.UnitX:-Vector3.UnitX)<.0001f,
+                    $"MA converted Aim={aim} up axis and roll, Trace={trace}");
+                focus.localPosition=target.localPosition+UnityEngine.Vector3.up;
+                animator.Update(.1f);
+                check(Vector3.Distance(Direction(forward),Vector3.UnitY)<.0001f,"follow a moving target");
+                var prior=target.localRotation;
+                focus.localPosition=target.localPosition;
+                animator.Update(.1f);
+                check(UnityEngine.Quaternion.Angle(prior,target.localRotation)<.001f,"hold orientation at coincident target");
+            }
+            finally {scene.Exit();}
+        }
+    }
+
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
+        Aiming(run,check);
         foreach(bool optimize in new[]{false,true})
         {
             var root=Model();
