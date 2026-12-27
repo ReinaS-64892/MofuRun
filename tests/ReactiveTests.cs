@@ -1,4 +1,5 @@
 using System;
+using Descriptor=VRC.SDK3.Avatars.Components.VRCAvatarDescriptor;
 using System.Linq;
 using System.IO;
 using static MofuRun.PlaybackFields;
@@ -376,6 +377,27 @@ static class ReactiveTests
                 check(shapes.Count>0 && avatar.Find("Body").Deformation.Frames.Any(f=>f.Name=="Sleeve"),"MA reactive shape animation");
                 check(materials.Contains(To) && output.Materials.ContainsKey(To),"MA reactive material animation");
                 PlaybackTests.Bundle(output);
+
+                var scene=new MofuRun.SceneBinding(output);
+                scene.Enter();
+                try
+                {
+                    var animator=scene.Root.GetComponent<UnityEngine.Animator>();
+                    animator.runtimeAnimatorController=scene.Root.GetComponent<Descriptor>().baseAnimationLayers
+                        .Single(l=>l.type==Descriptor.AnimLayerType.FX).animatorController;
+                    var renderer=scene.Root.transform.Find("Body").GetComponent<UnityEngine.SkinnedMeshRenderer>();
+                    var original=renderer.sharedMaterial;
+                    int sleeve=renderer.sharedMesh.GetBlendShapeIndex("Sleeve");
+                    foreach(bool on in new[]{false,true,false})
+                    {
+                        animator.SetBool("Outfit",on);
+                        for(int tick=0;tick<8;tick++)animator.Update(1f/60);
+                        check((on?renderer.sharedMaterial?.Id==To:renderer.sharedMaterial==original) &&
+                            MathF.Abs(renderer.GetBlendShapeWeight(sleeve)-(on?35:0))<.001f,
+                            $"MA material and shape playback swap={swap} trace={trace} on={on} material={renderer.sharedMaterial?.Id} shape={renderer.GetBlendShapeWeight(sleeve)}");
+                    }
+                }
+                finally {scene.Exit();}
             }
         }
         foreach(string filter in new[]{"axis","bone","shape","uv","mask","multi","delete"})

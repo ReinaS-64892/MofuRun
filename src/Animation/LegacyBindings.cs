@@ -24,7 +24,7 @@ internal sealed partial class SceneBinding
             foreach(var clip in owner.clips.Append(owner.clip).Where(c=>c).Distinct())
             foreach(var key in clip.curves.Keys.Concat(clip.objectCurves.Keys))
             {
-                var target=AnimationUtility.GetAnimatedObject(owner.gameObject,key);
+                var target=AnimationUtility.ResolvePlaybackTarget(owner.gameObject,key);
                 if(target)targets[key]=target is Component c?c.gameObject:(GameObject)target;
             }
             if(targets.Count>0)legacyTargets.Add(owner,targets);

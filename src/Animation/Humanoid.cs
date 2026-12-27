@@ -70,10 +70,9 @@ namespace UnityEditorInternal
     {
         public static object GetCurrentValue(GameObject root,UnityEditor.EditorCurveBinding binding)
         {
-            var t=string.IsNullOrEmpty(binding.path)?root.transform:root.transform.Find(binding.path);
-            if(!t) return null;
-            if(binding.propertyName=="m_IsActive") return t.gameObject.activeSelf ? 1f:0f;
-            var component=t.GetComponent(binding.type);
+            var target=UnityEditor.AnimationUtility.GetAnimatedObject(root,binding);
+            if(target is GameObject obj && binding.propertyName=="m_IsActive")return obj.activeSelf?1f:0f;
+            if(target is not Component component)return null;
             if(component is SkinnedMeshRenderer skin && skin.sharedMesh && binding.propertyName.StartsWith("blendShape."))
             {
                 int index=skin.sharedMesh.GetBlendShapeIndex(binding.propertyName["blendShape.".Length..]);

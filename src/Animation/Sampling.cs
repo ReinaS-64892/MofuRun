@@ -55,6 +55,8 @@ internal sealed class ControllerSampler
     readonly float[] times,durations,speeds;
     readonly List<(AnimationClip Clip,float Weight,float Scale,float Offset)> clips=new();
     readonly Dictionary<EditorCurveBinding,float> frame=new(),layerValues=new();
+    readonly Dictionary<EditorCurveBinding,(float Weight,Object Value)> layerObjects=new();
+    readonly Dictionary<EditorCurveBinding,Object> objects=new(),objectDefaults=new();
 
     internal ControllerSampler(Animator owner,RuntimeAnimatorController source)
     {
@@ -75,9 +77,13 @@ internal sealed class ControllerSampler
             _=>p.defaultBool?1:0
         };
         foreach(var clip in controller?.animationClips??[])
+        {
             foreach(var curve in clip.curves.Keys)
                 if(curve.type==typeof(Animator) && curve.path=="")
                     parameterDefaults.TryAdd(curve,Parameters.GetValueOrDefault(curve.propertyName));
+            foreach(var key in clip.objectCurves.Keys)
+                if(TrySlot(key,out var renderer,out int index))objectDefaults.TryAdd(key,renderer.sharedMaterials[index]);
+        }
     }
 
     static AnimatorState Default(AnimatorStateMachine machine)=>machine.defaultState??machine.states.FirstOrDefault().state;
@@ -143,6 +149,8 @@ internal sealed class ControllerSampler
     internal void Evaluate(float delta)
     {
         frame.Clear();
+        objects.Clear();
+        foreach(var (binding,value) in objectDefaults)objects[binding]=value;
         // Unweighted parameter curves fall back to the controller default.
         // Manually driven parameters with no curves retain their last value.
         foreach(var (key,value) in parameterDefaults)frame[key]=value;
@@ -166,6 +174,7 @@ internal sealed class ControllerSampler
             float phase=state.timeParameterActive ? Parameters.GetValueOrDefault(state.timeParameter) : times[i];
             phase+=state.cycleOffsetParameterActive ? Parameters.GetValueOrDefault(state.cycleOffsetParameter) : state.cycleOffset;
             layerValues.Clear();
+            layerObjects.Clear();
             foreach(var c in clips)
             {
                 var childPhase=(c.Scale<0 ? 1-phase : c.Scale==0 ? 0 : phase)+c.Offset;
@@ -173,9 +182,22 @@ internal sealed class ControllerSampler
                 var time=childPhase*c.Clip.length;
                 foreach(var (binding,curve) in c.Clip.curves)
                     layerValues[binding]=layerValues.GetValueOrDefault(binding)+curve.Evaluate(time)*c.Weight;
+
+                // Object references are discrete. Select the last key at
+                // or before the sample and the strongest contributing motion.
+                foreach(var (binding,keys) in c.Clip.objectCurves)
+                {
+                    if(keys.Length==0 || c.Weight<layerObjects.GetValueOrDefault(binding).Weight)continue;
+                    int key=keys.Length-1;
+                    while(key>0 && keys[key].time>time)key--;
+                    layerObjects[binding]=(c.Weight,keys[key].value);
+                }
             }
             float weight=i==0?1:layer.defaultWeight;
             if(weight==0)continue;
+            if(weight>=.5f)
+                foreach(var (binding,sample) in layerObjects)
+                    objects[binding]=sample.Value;
             foreach(var (binding,value) in layerValues)
             {
                 float previous=frame.GetValueOrDefault(binding);
@@ -184,6 +206,8 @@ internal sealed class ControllerSampler
             }
         }
         foreach(var (binding,value) in frame)Apply(binding,value);
+        foreach(var (binding,value) in objects)
+            if(TrySlot(binding,out var renderer,out int index))renderer.sharedMaterials[index]=(Material)value;
         constraints.Evaluate(delta);
     }
 
@@ -224,6 +248,17 @@ internal sealed class ControllerSampler
         Child(children[^1],1);
     }
 
+    bool TrySlot(EditorCurveBinding binding,out Renderer renderer,out int index)
+    {
+        const string prefix="m_Materials.Array.data[";
+        var name=binding.propertyName;
+        index=-1;
+        renderer=AnimationUtility.ResolvePlaybackTarget(animator.avatarRoot.gameObject,binding) as Renderer;
+        return renderer && name.StartsWith(prefix,StringComparison.Ordinal) && name.EndsWith(']') &&
+            int.TryParse(name.AsSpan(prefix.Length,name.Length-prefix.Length-1),out index) &&
+            (uint)index<(uint)renderer.sharedMaterials.Length;
+    }
+
     void Apply(EditorCurveBinding binding,float value)
     {
         var name=binding.propertyName;
@@ -232,15 +267,13 @@ internal sealed class ControllerSampler
             Parameters[name]=value;
             return;
         }
-        var obj=animator.avatarRoot.Find(binding.path);
-        if(!obj)return;
-        if(binding.type==typeof(GameObject) && name=="m_IsActive")
+        var target=AnimationUtility.ResolvePlaybackTarget(animator.avatarRoot.gameObject,binding);
+        if(!target)return;
+        if(target is GameObject obj && name=="m_IsActive")
         {
-            obj.gameObject.SetActive(value>=.5f);
+            obj.SetActive(value>=.5f);
             return;
         }
-        var target=obj.GetComponent(binding.type);
-        if(!target)return;
         if(target is Transform t)
         {
             Vector3 Axis(Vector3 v)

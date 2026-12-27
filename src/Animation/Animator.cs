@@ -67,6 +67,20 @@ namespace UnityEditor
             if(!string.IsNullOrEmpty(binding.path))
                 foreach(var segment in binding.path.Split('/'))
                     candidates=candidates.SelectMany(o=>o.Children).Where(child=>child && child.name==segment).ToArray();
+            return FindTarget(candidates,binding);
+        }
+
+        internal static Object ResolvePlaybackTarget(GameObject root,EditorCurveBinding binding)
+        {
+            // AnimationUtility splits the path on slashes. Playback can
+            // also resolve literal slashes in a child's name, in sibling order.
+            var candidates=Anatawa12.AvatarOptimizer.Utils.ResolveAnimationPath(root,binding.path??"",
+                parent=>parent.Children,child=>child.name);
+            return FindTarget(candidates,binding);
+        }
+
+        static Object FindTarget(IEnumerable<GameObject> candidates,EditorCurveBinding binding)
+        {
             foreach(var target in candidates)
             {
                 if(binding.type==typeof(GameObject))return target;
