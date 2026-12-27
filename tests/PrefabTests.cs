@@ -125,6 +125,23 @@ internal static class PrefabTests
         check(ball.ParentId==optimized.Roots.Single().Id,"AAO flattened the static parent");
         VerifyCurve(optimized,ball.Name);
         PlaybackTests.Bundle(optimized);
+        File.AppendAllText(Path.Combine(directory,"Bounce.fbx.meta"),"""
+          animations:
+            clipAnimations:
+            - name: Bounce
+              takeName: Bounce
+              firstFrame: 0
+              lastFrame: 30
+              loopTime: 1
+              hasAdditiveReferencePose: 1
+              additiveReferencePoseFrame: 15
+        """);
+        var additive=run(composed,true,["--assets",directory,"--project-components"]);
+        VerifyCurve(additive,"Outfit/Ball");
+        var clip=additive.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="AnimationClip");
+        var y=clip.Fields.Rows("curves").Single(c=>c.Children.TextOf("property")=="m_LocalPosition.y");
+        check(clip.Fields.FlagOf("loop") && MathF.Abs(y.Children.FloatOf("reference")-1)<1e-5,"FBX additive reference pose");
+        PlaybackTests.Bundle(additive);
         File.WriteAllText(controller,File.ReadAllText(controller).Replace(id.ToString(),"-1123456789012345678"));
         run(scene,false,["--assets",directory]);
     }

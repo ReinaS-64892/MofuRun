@@ -11,8 +11,6 @@ internal sealed partial class AvatarPlayback
     // even when an imported range ends between two frames.
     static ObjectSnapshot ProjectModelClip(string key,string path,SceneDocument model,SceneAnimation clip)
     {
-        if(clip.AdditiveReference!=null)
-            throw new NotSupportedException($"Additive reference in FBX clip {clip.Name} ({path})");
         var paths=new Dictionary<string,string>();
         var nodes=new Dictionary<string,SceneNode>();
         foreach(var node in model.Validate())
@@ -22,13 +20,22 @@ internal sealed partial class AvatarPlayback
                 prefix+"/"+node.Name:node.Name);
         }
 
+        var reference=clip.AdditiveReference;
+        var values=reference==null?null:ReferenceValues(reference,paths,nodes);
         var curves=new List<F>();
         var poses=new Dictionary<int,(float First,float Last)>();
         void Add(string target,string name,Binding binding,AnimatorKey[] keys)
         {
             if(keys.Length==0)return;
-            curves.Add(Row("Curve",Text("path",target),Text("property",name),binding.Target(),
-                F.Scalar("keys","float4[]",Pack(keys))));
+            var fields=new List<F>{ Text("path",target),Text("property",name),binding.Target(),
+                F.Scalar("keys","float4[]",Pack(keys)) };
+            if(values!=null)
+            {
+                if(!values.TryGetValue((target,name),out var value) && binding.Class!=95 && binding.Custom!=20)
+                    throw new InvalidDataException($"No additive reference for {target}/{name} in {clip.Name}");
+                fields.Add(Float("reference",value));
+            }
+            curves.Add(Row("Curve",fields.ToArray()));
             if(binding is {Class:95,Custom:8,Attribute:<42})
                 poses.Add(binding.Attribute,(keys[0].Value,keys[^1].Value));
         }
@@ -124,15 +131,81 @@ internal sealed partial class AvatarPlayback
         return new ObjectSnapshot(key,"AnimationClip",fields);
     }
 
+    // The additive pose is per binding. The source can be an unsliced
+    // preview take which is not itself an asset in the controller.
+    static Dictionary<(string,string),float> ReferenceValues(AdditiveReferencePose pose,
+        Dictionary<string,string> paths,Dictionary<string,SceneNode> nodes)
+    {
+        var result=new Dictionary<(string,string),float>();
+        var source=pose.Source;
+        double time=pose.SampleTime;
+        void Transform(TransformTrack track,string? motion=null)
+        {
+            var sample=source.Sample(track,time);
+            var path=motion==null?paths[track.NodeId]:"";
+            for(int i=0;i<4;i++)
+            {
+                string axis="."+"xyzw"[i];
+                result[(path,(motion==null?"m_LocalRotation":motion+"Q")+axis)]=sample.Rotation[i];
+                if(i==3)break;
+                result[(path,(motion==null?"m_LocalPosition":motion+"T")+axis)]=sample.Position[i];
+                if(motion==null)result[(path,"m_LocalScale"+axis)]=sample.Scale[i];
+            }
+        }
+        foreach(var track in source.Transforms)Transform(track);
+        if(source.Motion?.Root is {} root)Transform(root,"Root");
+        if(source.Motion?.Node is {} node)Transform(node,"Motion");
+        foreach(var shape in source.EffectiveBlendShapes)
+            result[(paths[shape.NodeId],"blendShape."+shape.ShapeName)]=source.Sample(shape,time);
+        foreach(var visibility in source.Visibility)
+            result[(paths[visibility.NodeId],"m_Enabled")]=source.Sample(visibility,time);
+        foreach(var property in source.Properties)
+            result[(paths[property.NodeId],ModelProperty(property,nodes[property.NodeId]).Name)]=source.Sample(property,time);
+        foreach(var curve in source.AnimatorCurves)result[("",curve.Name)]=curve.Evaluate(time);
+        return result;
+    }
+
+    static readonly string[] LightProperties=["m_Intensity","m_Color.r","m_Color.g","m_Color.b","m_SpotAngle","m_Range"];
+    static readonly string[] CameraProperties=["m_FocalLength","m_FocusDistance","m_SensorSize.x","m_SensorSize.y","m_LensShift.x",
+        "m_LensShift.y","near clip plane","far clip plane","field of view","orthographic size"];
+
     static (int Type,string Name) ModelProperty(PropertyTrack track,SceneNode node)
     {
-        string[] light=["m_Intensity","m_Color.r","m_Color.g","m_Color.b","m_SpotAngle","m_Range"];
-        string[] camera=["m_FocalLength","m_FocusDistance","m_SensorSize.x","m_SensorSize.y","m_LensShift.x",
-            "m_LensShift.y","near clip plane","far clip plane","field of view","orthographic size"];
         int index=(int)track.Property-1;
-        if(index<light.Length)return (108,light[index]);
-        if(index-light.Length<camera.Length)return (20,camera[index-light.Length]);
+        if(index<LightProperties.Length)return (108,LightProperties[index]);
+        index-=LightProperties.Length;
+        if(index<CameraProperties.Length)return (20,CameraProperties[index]);
         if(track.Property==AnimatedProperty.LookAtRoll)return(1183024399,"m_Roll");
-        throw new NotSupportedException($"FBX property {track.Property} on {node.Name}");
+        if(track.ConstraintIndex>=0)
+        {
+            int type=node.Constraints[track.ConstraintIndex].Kind switch
+            {
+                ConstraintKind.Position=>1818360608,ConstraintKind.Rotation=>1818360609,
+                ConstraintKind.Scale=>1818360610,ConstraintKind.Parent=>1773428102,ConstraintKind.Aim=>895512359,
+                _=>throw new InvalidDataException("Unknown constraint type")
+            };
+            string suffix=track.SourceIndex>=0?$"s.Array.data[{track.SourceIndex}]":"";
+            string axis="."+"xyz"[(track.Property-AnimatedProperty.TranslationOffsetX+3)%3];
+            string name=track.Property switch
+            {
+                AnimatedProperty.ConstraintWeight=>"m_Weight",
+                AnimatedProperty.ConstraintSourceWeight=>$"m_Sources.Array.data[{track.SourceIndex}].weight",
+                <=AnimatedProperty.TranslationOffsetZ=>"m_TranslationOffset"+suffix+axis,
+                <=AnimatedProperty.RotationOffsetZ=>"m_RotationOffset"+suffix+axis,
+                <=AnimatedProperty.ScaleOffsetZ=>"m_ScaleOffset"+axis,
+                <=AnimatedProperty.AimVectorZ=>"m_AimVector"+axis,
+                <=AnimatedProperty.UpVectorZ=>"m_UpVector"+axis,
+                _=>"m_WorldUpVector"+axis
+            };
+            return (type,name);
+        }
+        if(track.MaterialSlot==0 && node.MaterialIds.Count==1)
+        {
+            bool emission=track.Property>=AnimatedProperty.EmissionRed;
+            int channel=track.Property-(emission?AnimatedProperty.EmissionRed:AnimatedProperty.MaterialRed);
+            return(node.Deformation is {StaticMeshBounds:null}?137:23,
+                (emission?"material._EmissionColor.":"material._Color.")+"rgba"[channel]);
+        }
+        throw new NotSupportedException($"FBX property {track.Property} on {node.Name} slot {track.MaterialSlot}");
     }
 }
