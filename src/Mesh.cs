@@ -124,7 +124,16 @@ namespace UnityEngine
     public class MeshFilter : MeshComponent {}
     public abstract partial class Renderer : MeshComponent
     {
-        public bool enabled { get => gameObject.Node.RendererEnabled; set => gameObject.Node.RendererEnabled = value; }
+        bool auxiliaryEnabled=true;
+        public bool enabled
+        {
+            get => this is MeshRenderer or SkinnedMeshRenderer ? gameObject.Node.RendererEnabled : auxiliaryEnabled;
+            set
+            {
+                if(this is MeshRenderer or SkinnedMeshRenderer)gameObject.Node.RendererEnabled=value;
+                else auxiliaryEnabled=value;
+            }
+        }
         public Material[] sharedMaterials = [];
     }
     public partial class MeshRenderer : Renderer {}

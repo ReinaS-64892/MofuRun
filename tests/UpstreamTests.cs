@@ -24,6 +24,38 @@ internal static class UpstreamTests
             var output=run(input,true,[]);
             check(output.Nodes.Any(n=>n.Snapshots.Values.Any(s=>s.TypeName=="ParentConstraint")),"MA Simple World Fixed Object fixture");
         }
+        SceneNode Build(string file,bool trace=false)
+        {
+            var input=Read(Path.Combine(fixtures,"Animation",file+".prefab"));
+            if(trace)input.Roots.Single().AddMonoBehaviour("8ad67726f6714ccbbb27913837ce7b15");
+            return run(input,true,["--assets",fixtures]).Roots.Single();
+        }
+        {
+            var audio=Build("PlayAudio/PlayAudioRemapping").Snapshots.Values.Where(s=>s.TypeName=="VRCAnimatorPlayAudio").ToArray();
+            check(audio.Length>=2 && audio.All(item=>item.Fields.TextOf("SourcePath")=="New Parent/Bone Proxy/Audio Source"),
+                "MA upstream Play Audio remapping");
+        }
+        {
+            var root=Build("AnimParameterPathRewrite/AnimParameterPathRewriting");
+            var names=root.Snapshots.Values.Where(s=>s.TypeName=="AnimationClip")
+                .SelectMany(s=>s.Fields.Rows("curves"))
+                .Where(c=>c["target"].Children.IntOf("class")==95 && c.Children.TextOf("path")=="")
+                .Select(c=>c.Children.TextOf("property")).ToArray();
+            check(names.Count(s=>s=="x")==2 && !names.Contains("p"),"MA upstream animator override motion paths: "+string.Join(",",names));
+        }
+        {
+            var root=Build("ConvertConstraint/WhenReplacedObjectIsConverted_AnimationIsAdjusted");
+            check(root.Snapshots.Values.Where(s=>s.TypeName=="AnimationClip").SelectMany(s=>s.Fields.Rows("curves"))
+                .Any(c=>c["target"].Children.TextOf("script").EndsWith(".VRCAimConstraint")),"MA upstream converted constraint binding");
+        }
+        {
+            var root=Build("MMD/MMDMode_OptInFirstLayer");
+            var names=root.Snapshots.Values.Where(s=>s.TypeName=="AnimatorController")
+                .SelectMany(s=>s.Fields.Rows("layers")).Select(l=>l.Children.TextOf("name")).ToArray();
+            check(names.Count(n=>n=="Modular Avatar: MMD Dummy")==2 && names.Contains("Modular Avatar: MMD Control")
+                && new[]{"OptIn","L0","L1","L2"}.All(names.Contains) &&
+                !root.Snapshots.Values.Any(s=>s.TypeName=="ModularAvatarMMDLayerControl"),"MA MMD layer controls");
+        }
         foreach(var test in new[]{"RenamesTransitionParameters","RaycastAndPhysBone/RaycastAndPhysBone"})
         {
             var input=Read(Path.Combine(rename,test+".prefab"));

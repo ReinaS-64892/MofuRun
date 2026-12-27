@@ -30,9 +30,9 @@ namespace UnityEngine
             }
             else if (obj is Component component)
             {
-                if (component is Renderer renderer)
+                if (component is MeshRenderer or SkinnedMeshRenderer)
                 {
-                    var node = renderer.gameObject.Node;
+                    var node = component.gameObject.Node;
                     if(node.MeshCollider || node.RetainedMeshFilterId!="")
                         throw new InvalidOperationException($"Cannot remove renderer sharing mesh data on {node.Name}");
                     node.MeshId="";

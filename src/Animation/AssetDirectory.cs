@@ -26,7 +26,7 @@ internal sealed partial class SceneBinding
         foreach(var meta in Directory.EnumerateFiles(directory,"*.meta",options))
         {
             var path=meta[..^5];
-            if(Path.GetExtension(path).ToLowerInvariant() is not (".controller" or ".anim" or ".mask" or ".asset"))continue;
+            if(Path.GetExtension(path).ToLowerInvariant() is not (".controller" or ".overridecontroller" or ".anim" or ".mask" or ".asset"))continue;
             if(!File.Exists(path) || (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)continue;
             var line=File.ReadLines(meta).FirstOrDefault(s=>s.StartsWith("guid:",StringComparison.Ordinal));
             if(line==null)continue;
@@ -64,6 +64,10 @@ internal sealed partial class SceneBinding
             .SelectMany(c=>References(c.Source.Properties));
         var loader=new AvatarPlayback(directory,files,Resolve,Resource,Resource);
         foreach(var asset in loader.ImportBuildAssets(roots))
-            if(!Root.Node.Snapshots.ContainsKey(asset.Key))Root.Node.AddSnapshot(asset);
+            if(!Root.Node.Snapshots.ContainsKey(asset.Key))
+            {
+                Root.Node.AddSnapshot(asset);
+                playbackInputs.Add(asset.Key);
+            }
     }
 }

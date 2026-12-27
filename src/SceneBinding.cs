@@ -135,6 +135,7 @@ internal sealed partial class SceneBinding
             if(Field(fields,"m_ProbeAnchor") is {} anchor) renderer.probeAnchor=(Transform)Read(typeof(Transform),anchor);
             return;
         }
+        if (component is Collider collider) collider.enabled=Flag(fields,"m_Enabled",true);
         if (component is Behaviour behaviour) behaviour.enabled = Flag(fields,"m_Enabled",true);
         if (component is TraceAndOptimize && (component.gameObject != Root || Root.GetComponents<TraceAndOptimize>().Length != 1))
             throw new InvalidDataException("Trace and Optimize must appear once on the avatar root");

@@ -127,6 +127,7 @@ namespace MofuRun
                 95=>typeof(Animator), 137=>typeof(SkinnedMeshRenderer), 82=>typeof(AudioSource),
                 114=>ScriptCatalog.SdkType(fields.TextOf("script")) ??
                     throw new NotSupportedException("Unsupported animation script "+fields.TextOf("script")),
+                var id when ScriptCatalog.NativeComponents.TryGetValue(id,out var builtin)=>builtin,
                 var id when ScriptCatalog.NativeConstraints.TryGetValue(id,out var type)=>type,
                 var type=>throw new NotSupportedException($"Unsupported animation class {type}")
             };

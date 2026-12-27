@@ -15,11 +15,17 @@ internal sealed partial class AvatarPlayback
         {
             var id=Pointer(pointer);
             if(id.Local==0 || keys.ContainsKey(id) || standalone.ContainsKey(id) || !files.TryGetValue(id.Guid,out var path))continue;
-            if(Path.GetExtension(path).ToLowerInvariant() is not (".controller" or ".anim" or ".asset" or ".mask"))
+            if(Path.GetExtension(path).ToLowerInvariant() is not (".controller" or ".overridecontroller" or ".anim" or ".asset" or ".mask"))
                 continue;
             try
             {
+                if(Path.GetExtension(path).ToLowerInvariant() is ".controller" or ".overridecontroller")
+                {
+                    ImportController(id);
+                    continue;
+                }
                 var entry=Read(id);
+                if(entry.Type is "AnimationClip" or "BlendTree")Prepare(entry);
                 string? type=entry.Type=="MonoBehaviour"?Script(Field(entry.Fields,"m_Script")):entry.Type;
                 if(type=="BlendTree")
                 {

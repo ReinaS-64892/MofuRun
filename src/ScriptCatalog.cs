@@ -52,7 +52,7 @@ internal static class ScriptCatalog
         typeof(VRCContactReceiver),typeof(VRCContactSender),
         typeof(VRCPositionConstraint),typeof(VRCRotationConstraint),typeof(VRCScaleConstraint),
         typeof(VRCParentConstraint),typeof(VRCAimConstraint),typeof(VRCLookAtConstraint),
-        typeof(VRCStation),typeof(VRCHeadChop),typeof(VRCRaycast),typeof(VRCImpostorSettings),typeof(VRCImpostorEnvironment)
+        typeof(VRC.Core.PipelineManager),typeof(VRC.SDK3.VRCSpatialAudioSource),typeof(VRCStation),typeof(VRCHeadChop),typeof(VRCRaycast),typeof(VRCImpostorSettings),typeof(VRCImpostorEnvironment)
     ];
     private static readonly Dictionary<string,(string Name, Type Type)> Scripts = ReadMetadata();
 
@@ -79,13 +79,19 @@ internal static class ScriptCatalog
         [1818360608]=typeof(PositionConstraint),[1818360609]=typeof(RotationConstraint),[1818360610]=typeof(ScaleConstraint),
         [1773428102]=typeof(ParentConstraint),[895512359]=typeof(AimConstraint),[1183024399]=typeof(LookAtConstraint)
     };
-    internal static Type SnapshotType(string name)=>name=="AudioSource"?typeof(AudioSource):SdkType(name) ?? NativeConstraints.Values.FirstOrDefault(t=>t.Name==name);
+    internal static readonly Dictionary<int,Type> NativeComponents=new()
+    {
+        [20]=typeof(Camera),[54]=typeof(Rigidbody),[64]=typeof(MeshCollider),[65]=typeof(BoxCollider),
+        [82]=typeof(AudioSource),[96]=typeof(TrailRenderer),[108]=typeof(Light),[120]=typeof(LineRenderer),
+        [135]=typeof(SphereCollider),[136]=typeof(CapsuleCollider),[198]=typeof(ParticleSystem),[199]=typeof(ParticleSystemRenderer)
+    };
+    internal static Type SnapshotType(string name)=>NativeComponents.Values.FirstOrDefault(t=>t.Name==name) ?? SdkType(name) ?? NativeConstraints.Values.FirstOrDefault(t=>t.Name==name);
     internal static Type SdkType(string name) => SDK.FirstOrDefault(t => t.Name == name || t.FullName == name);
 
     internal static Type Resolve(SceneComponent source,string schema)
     {
         if (NativeConstraints.TryGetValue(source.ClassId,out var native))return native;
-        if (source.ClassId==82)return typeof(AudioSource);
+        if (NativeComponents.TryGetValue(source.ClassId,out var builtin))return builtin;
         if (source.ClassId==95) return typeof(Animator);
         if (source.ClassId != 114) return typeof(StoredComponent);
         var script = SceneBinding.Field(source.ScriptReference,"guid")?.Scalar.ToLowerInvariant();
@@ -100,6 +106,8 @@ internal static class ScriptCatalog
             (PhysBones,"-1631200402") => typeof(VRCPhysBoneCollider),
             ("80f1b8067b0760e4bb45023bc2e9de66","-802764141") => typeof(VRCContactSender),
             ("80f1b8067b0760e4bb45023bc2e9de66","-1450912254") => typeof(VRCContactReceiver),
+            ("4ecd63eff847044b68db9453ce219299","-1427037861")=>typeof(VRC.Core.PipelineManager),
+            (Avatars,"1610797297")=>typeof(VRC.SDK3.VRCSpatialAudioSource),
             (Avatars,"542108242") => typeof(VRCAvatarDescriptor),
             (Avatars,"120943834") => typeof(VRCStation),
             (Avatars,"1472509199") => typeof(VRCRaycast),
