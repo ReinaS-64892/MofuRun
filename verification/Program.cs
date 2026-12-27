@@ -5,7 +5,7 @@ using NUnitLite;
 using Unilacrum;
 using Unilacrum.Yaml;
 
-// The compatibility runtime has one active scene per thread.
+// The compatibility runtime has one active scene binding per thread.
 nadena.dev.modular_avatar.test.SharedInterfaces.ITestSupport.Instance=new ModularAvatarSupport();
 return new AutoRun().Execute(["--workers=0","--noresult",..args]);
 

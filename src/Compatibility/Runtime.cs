@@ -40,7 +40,8 @@ namespace UnityEngine
     {
         public GameObject gameObject=>this;
         public override string name { get => Node.Name; set => Node.Name = value; }
-        public Unilacrum.SceneDocument scene => Node.Scene;
+        internal SceneManagement.Scene RootScene;
+        public SceneManagement.Scene scene => transform.root.gameObject.RootScene;
         public string tag {get=>Node.Tag;set=>Node.Tag=value;}
         public bool CompareTag(string tag)=>Node.Tag==tag;
         public bool activeSelf => Node.Active;
@@ -101,10 +102,6 @@ namespace UnityEditor
             delayCall=null;
             pending?.Invoke();
         }
-    }
-    namespace SceneManagement
-    {
-        public static class EditorSceneManager { public static bool MarkSceneDirty(Unilacrum.SceneDocument scene) => true; }
     }
     public static partial class AssetDatabase
     {

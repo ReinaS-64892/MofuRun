@@ -79,6 +79,7 @@ namespace UnityEngine
         public GameObject() : this("New Game Object") {}
         public GameObject(string name) : this(MofuRun.SceneBinding.Current.Scene.CreateGameObject(name),MofuRun.SceneBinding.Current.Objects)
         {
+            RootScene=SceneManagement.SceneManager.GetActiveScene();
             Objects.Add(Node.Id,this);
             MofuRun.SceneBinding.Current.Register(this);
         }
@@ -217,6 +218,7 @@ namespace UnityEngine
         private void SetParentLink(Transform target)
         {
             var previous = parent;
+            if(!target)gameObject.RootScene=gameObject.scene;
             Node.SetParent(target?.Node);
             previous?.gameObject.Children.Remove(gameObject);
             target?.gameObject.Children.Add(gameObject);

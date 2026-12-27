@@ -5,27 +5,6 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using Object=UnityEngine.Object;
 
-namespace UnityEngine.SceneManagement
-{
-    public readonly struct Scene(Unilacrum.SceneDocument document)
-    {
-        public bool IsValid()=>document!=null;
-        public bool isLoaded=>document!=null && MofuRun.SceneBinding.Active?.Scene==document;
-        public GameObject[] GetRootGameObjects()
-        {
-            if(!isLoaded)return [];
-            return document.Roots.Select(n=>MofuRun.SceneBinding.Current.Objects[n.Id]).ToArray();
-        }
-        public static implicit operator Scene(Unilacrum.SceneDocument scene)=>new(scene);
-    }
-    public static class SceneManager
-    {
-        public static int sceneCount=>MofuRun.SceneBinding.Active==null?0:1;
-        public static Scene GetSceneAt(int index)=>index==0 && sceneCount==1 ? GetActiveScene() : throw new System.ArgumentOutOfRangeException(nameof(index));
-        public static Scene GetActiveScene()=>new(MofuRun.SceneBinding.Active?.Scene);
-    }
-}
-
 namespace UnityEngine
 {
     public static class Time

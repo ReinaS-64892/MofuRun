@@ -51,10 +51,6 @@ namespace Unilacrum
 }
 namespace Unilacrum
 {
-    public sealed partial class SceneDocument { public bool IsValid() => true; }
-}
-namespace Unilacrum
-{
     public sealed partial class SceneDocument
     {
         internal void OrderSiblings(System.Collections.Generic.List<SceneNode> siblings)

@@ -97,6 +97,7 @@ internal sealed partial class SceneBinding
         }
         RegisterProxies();
         Scene = scene;
+        OpenScenes.Add(ActiveScene=new(this));
         // Capture the ID set before any build pass removes objects. Never recycle
         // an input reference for a generated object during the same build.
         _ = scene.AllocateId();
@@ -106,7 +107,7 @@ internal sealed partial class SceneBinding
             throw new InvalidDataException("Expected one avatar root");
         foreach (var node in scene.Nodes)
         {
-            var obj = new GameObject(node, Objects);
+            var obj = new GameObject(node, Objects){RootScene=ActiveScene};
             Objects.Add(node.Id,obj);
             Register(obj);
         }

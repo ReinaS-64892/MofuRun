@@ -37,7 +37,7 @@ namespace UnityEditor.SceneManagement
 {
     public sealed class PrefabStage
     {
-        public Unilacrum.SceneDocument scene {get;internal set;}
+        public UnityEngine.SceneManagement.Scene scene {get;internal set;}
     }
     public static class PrefabStageUtility
     {

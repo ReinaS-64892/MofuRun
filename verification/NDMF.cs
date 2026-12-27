@@ -117,3 +117,27 @@ public class TestBase
         return child;
     }
 }
+
+// Tests that do not derive from TestBase also expect a loaded editor scene.
+[SetUpFixture]
+public sealed class EditorProject
+{
+    SceneBinding binding;
+    [OneTimeSetUp]
+    public void Initialize()
+    {
+        var scene=new SceneDocument();
+        scene.CreateGameObject("Test");
+        binding=new SceneBinding(scene);
+        foreach(var path in Directory.EnumerateFiles(Path.Combine(Fixtures.Root,"ndmf/UnitTests~"),"*.po"))
+            binding.assetFactories["Packages/nadena.dev.ndmf/UnitTests/"+Path.GetFileName(path)]=()=>
+            {
+                using var input=File.OpenRead(path);
+                return new LocalizationAsset(input);
+            };
+        binding.Enter();
+    }
+
+    [OneTimeTearDown]
+    public void Dispose()=>binding.Exit();
+}

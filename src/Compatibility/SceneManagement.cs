@@ -1,0 +1,106 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using MofuRun;
+using UnityEngine.SceneManagement;
+
+namespace UnityEngine.SceneManagement
+{
+    // The CLI has a single document. Scene handles group its roots for NDMF
+    // queries and keep error reports tied to the originating editor scene.
+    internal sealed class SceneState(SceneBinding owner,bool preview)
+    {
+        internal readonly SceneBinding Owner=owner;
+        internal readonly bool Preview=preview;
+        internal bool Loaded=true;
+        internal string Path="";
+    }
+
+    public readonly record struct Scene
+    {
+        internal Scene(SceneBinding owner,bool preview=false)=>State=new(owner,preview);
+        internal SceneState State {get;}
+        public bool IsValid()=>State is {Loaded:true};
+        public bool isLoaded=>IsValid() && State.Owner==SceneBinding.Active;
+        public string path=>State?.Path??"";
+        public string name=>System.IO.Path.GetFileNameWithoutExtension(path);
+        public GameObject[] GetRootGameObjects()
+        {
+            if(!isLoaded)return [];
+            var owner=State.Owner;
+            var self=this;
+            return owner.Scene.Roots.Select(n=>owner.Objects[n.Id]).Where(go=>go.scene==self).ToArray();
+        }
+    }
+
+    public static class SceneManager
+    {
+        public static int sceneCount=>SceneBinding.Active?.OpenScenes.Count??0;
+        public static Scene GetSceneAt(int index)=>SceneBinding.Current.OpenScenes[index];
+        public static Scene GetActiveScene()=>SceneBinding.Active?.ActiveScene??default;
+        public static bool SetActiveScene(Scene scene)
+        {
+            if(!scene.isLoaded || scene.State.Preview)return false;
+            SceneBinding.Current.ActiveScene=scene;
+            return true;
+        }
+
+        public static void MoveGameObjectToScene(GameObject go,Scene scene)
+        {
+            if(!go || go.transform.parent || !scene.isLoaded || go.Node.Scene!=scene.State.Owner.Scene)
+                throw new ArgumentException("Expected a root and a loaded scene from the same build");
+            go.RootScene=scene;
+        }
+    }
+}
+
+namespace UnityEditor.SceneManagement
+{
+    public enum NewSceneSetup { EmptyScene }
+    public enum NewSceneMode { Single,Additive }
+
+    public static class EditorSceneManager
+    {
+        public static bool MarkSceneDirty(Scene scene)=>scene.isLoaded;
+        public static Scene NewPreviewScene()=>new(SceneBinding.Current,true);
+        public static Scene NewScene(NewSceneSetup setup,NewSceneMode mode=NewSceneMode.Single)
+        {
+            var owner=SceneBinding.Current;
+            if(mode==NewSceneMode.Single)
+                foreach(var old in owner.OpenScenes.ToArray())CloseScene(old,true);
+            var scene=new Scene(owner);
+            owner.OpenScenes.Add(scene);
+            if(!owner.ActiveScene.isLoaded)owner.ActiveScene=scene;
+            return scene;
+        }
+        public static bool SaveScene(Scene scene,string path)
+        {
+            if(!scene.isLoaded || scene.State.Preview)return false;
+            // Only the logical asset path exists in the temporary database.
+            scene.State.Path=path;
+            scene.State.Owner.SaveTemporaryAsset(path,null);
+            return true;
+        }
+        public static bool ClosePreviewScene(Scene scene)=>scene.isLoaded && scene.State.Preview && CloseScene(scene,true);
+        public static bool CloseScene(Scene scene,bool removeScene)
+        {
+            if(!scene.isLoaded)return false;
+            if(!removeScene)throw new NotSupportedException("Retaining an unloaded scene is not supported");
+            foreach(var root in scene.GetRootGameObjects())UnityEngine.Object.DestroyImmediate(root);
+            scene.State.Loaded=false;
+            var owner=scene.State.Owner;
+            owner.OpenScenes.Remove(scene);
+            if(owner.ActiveScene==scene)owner.ActiveScene=owner.OpenScenes.FirstOrDefault();
+            return true;
+        }
+    }
+}
+
+namespace MofuRun
+{
+    internal sealed partial class SceneBinding
+    {
+        internal readonly List<Scene> OpenScenes=new();
+        internal Scene ActiveScene;
+    }
+}
