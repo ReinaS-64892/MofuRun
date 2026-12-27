@@ -82,8 +82,8 @@ internal sealed partial class SceneBinding
         }
     }
 
-    // Uncompressed text .asset files only. The channel and shape fields
-    // correspond to the layout written by Unilacrum's RenderingWriter.
+    // The channel and shape fields correspond to Unilacrum's RenderingTree.
+    // Only text mesh assets and their declared vertex streams are read.
     internal Mesh ReadMeshAsset(string file,long id)
     {
         using var input=File.OpenRead(file);
@@ -94,13 +94,16 @@ internal sealed partial class SceneBinding
         var document=UnityYamlFile.Read(input).Documents.SingleOrDefault(d=>d.FileId==id && d.ClassId==43)
             ?? throw new InvalidDataException("Missing Mesh subasset");
         var fields=V.FromDocument(YamlProtobuf.ToDocument(document))["Mesh"];
-        if(Number(fields,"m_MeshCompression")!=0)
-            throw new NotSupportedException("Compressed mesh");
+        var packed=Field(fields,"m_CompressedMesh");
+        var positions=new PackedChannel(packed,"m_Vertices");
         var mesh=new Mesh {name=fields["m_Name"].Scalar,isReadable=Field(fields,"m_IsReadable")?.Scalar!="0",indexFormat=(IndexFormat)Number(fields,"m_IndexFormat")};
-        ReadVertexData(mesh,fields["m_VertexData"],file,Field(fields,"m_StreamData"));
+        if(positions.Count>0)ReadPackedMesh(mesh,packed,positions);
+        else ReadVertexData(mesh,fields["m_VertexData"],file,Field(fields,"m_StreamData"));
         mesh.bounds=Field(fields,"m_LocalAABB") is {} aabb ? (Bounds)Read(typeof(Bounds),aabb) : BoundsOf(mesh.vertices);
-        var indices=Convert.FromHexString(fields["m_IndexBuffer"].Scalar);
+        var triangles=new PackedChannel(packed,"m_Triangles");
+        byte[] indices=triangles.Count==0 ? Convert.FromHexString(fields["m_IndexBuffer"].Scalar) : null;
         int width=mesh.indexFormat switch {IndexFormat.UInt16=>2,IndexFormat.UInt32=>4,_=>throw new InvalidDataException("Invalid index format")};
+        int available=triangles.Count==0 ? indices.Length/width : triangles.Count;
         var submeshes=Items(fields["m_SubMeshes"]).ToArray();
         mesh.baseVertices=submeshes.Select(part=>int.Parse(Field(part,"baseVertex")?.Scalar??"0",Invariant)).ToArray();
         mesh.parts=submeshes.Select((part,slot)=>
@@ -110,13 +113,20 @@ internal sealed partial class SceneBinding
             int offset=mesh.baseVertices[slot];
             var topology=(MeshTopology)Number(part,"topology");
             if(topology is not (MeshTopology.Triangles or MeshTopology.Quads))throw new NotSupportedException("Unsupported mesh topology");
-            if(start<0 || count<0 || count%(topology==MeshTopology.Triangles?3:4)!=0 || start+(long)count*width>indices.Length)
+            if(start<0 || start%width!=0 || count<0 || count%(topology==MeshTopology.Triangles?3:4)!=0 ||
+                count>available-start/width)
                 throw new InvalidDataException("Invalid submesh index range");
             var values=new int[count];
             for(int i=0;i<count;i++)
             {
-                var span=indices.AsSpan(start+i*width,width);
-                int index=checked(offset+(width==2?ReadUInt16LittleEndian(span):ReadInt32LittleEndian(span)));
+                int raw;
+                if(triangles.Count>0)raw=checked((int)triangles.Raw(start/width+i));
+                else
+                {
+                    var span=indices.AsSpan(start+i*width,width);
+                    raw=width==2 ? ReadUInt16LittleEndian(span) : checked((int)ReadUInt32LittleEndian(span));
+                }
+                int index=checked(offset+raw);
                 if((uint)index>=mesh.vertexCount)throw new InvalidDataException("Vertex index out of range");
                 values[i]=index;
             }

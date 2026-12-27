@@ -6,7 +6,7 @@ using static Unilacrum.ComponentValue;
 
 internal static class WeightTests
 {
-    const string Guid="55665566556655665566556655665566";
+    internal const string Guid="55665566556655665566556655665566";
     const string Trace="8ad67726f6714ccbbb27913837ce7b15";
 
     static string Pack(params uint[] words)
@@ -16,7 +16,7 @@ internal static class WeightTests
         return Convert.ToHexString(bytes);
     }
 
-    static SceneDocument Model()
+    internal static SceneDocument Model()
     {
         var input=new SceneDocument();
         var root=input.CreateGameObject("Character");

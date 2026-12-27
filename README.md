@@ -28,6 +28,8 @@ dotnet run -c Release --no-build -- avatar.ulac optimized.ulac \
 
 テキスト形式のメッシュ `.asset` では、通常の頂点ウェイト、ボーン番号だけを記録した重み 1 の頂点、`m_VariableBoneCountWeights.m_Data` を読み取ります。可変長の表がある場合は、1 頂点あたり最大 255 本のウェイトを MA と AAO に渡します。`m_StreamData` で参照する頂点バッファーは `--assets` 内の `.resS` または `.resource` ファイルから読み込みます。相対パスをメッシュのディレクトリ、次にアセットルートから解決します。`archive:/` で始まる場合は接頭辞を除いた相対パスに展開済みのファイルが必要です。
 
+圧縮メッシュはテキストの `m_CompressedMesh` から位置、法線、接線、頂点色、UV、ウェイト、インデックスを展開します。[AssetStudio のメッシュ処理](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/Mesh.cs) と [ビット列の形式](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/AnimationClip.cs) を参照し、合成データで検証しています。
+
 画像は PNG、JPEG、TGA、BMP と、[StbImageSharp](https://github.com/StbSharp/StbImageSharp) が読み取れる PSD の合成画像に対応します。PSD のレイヤーは展開しません。`.meta` にあるミップマップやフィルター、ストリーミングなどの設定を SceneTexture と `AvatarTexture.*` に格納します。画像はビルド中に RGBA32 として読み取ります。
 
 [マテリアルバリアント](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Material-parent.html) は `.mat` の親子関係をたどり、保存されたシェーダープロパティーの上書きを反映します。親が見つからない場合や `m_ModifiedSerializedProperties` が 0 以外の場合は外部参照として残します。循環参照はエラーにします。
@@ -131,7 +133,7 @@ dotnet run -c Legacy --no-build -- android.ulac built-android.ulac --build-targe
 - AAO に解析情報がある VRChat のモバイル向けシェーダーは、SDK 本体がなくても GUID と `.mat` の保存値を使って解析します。プロパティーの宣言がない場合、名前だけで保存値を削除する処理は行いません。
 - [lilToon](https://github.com/lilxyzw/lilToon/blob/master/Assets/lilToon/Shader/lts.shader) は `.shader` と `.meta` から取得した GUID、シェーダー名、`_lilToonVersion` の既定値を、[AAO が対応する一覧](upstream/AvatarOptimizer/Editor/APIInternal/ShaderInformation.Liltoon.cs) と照合して、対応する場合にその解析を使います。Unilacrum.Prefabs が生成した GUID のない `AvatarShader.*` では、名前とバージョンに加えて `m_CustomEditorName` が `lilToon.lilToonInspector` であることを確認します。現在の対応上限は 45 です。判定に必要な情報とプロパティーの既定値は `.ulac` に保存されます。lilToon のエディター拡張はロードしません。
 - ShaderLab の `Properties` を解釈できる `.shader` では、マテリアルの外部参照とともに、プロパティー宣言と `.mat` の値・テクスチャをスナップショットに格納します。シェーダーのプログラムは生成しません。宣言が不明な場合は未使用と断定せず外部参照を維持します。
-- 対応する YAML、FBX、シェーダー、メッシュ形式には制限があります。汎用シェーダー実行や圧縮メッシュの復元には対応していません。UV は 8 チャンネル、各 2〜4 成分を扱います。
+- 対応する YAML、FBX、シェーダー、メッシュ形式には制限があります。汎用シェーダー実行とバイナリ形式のメッシュ `.asset` には対応していません。UV は 8 チャンネル、各 2〜4 成分を扱います。
 - UV の XY は Unilacrum の `SceneMesh` に、追加の Z または ZW はルートの `MofuRun.MeshUV.<メッシュ ID>` スナップショットに保存します。`uv0`〜`uv7` の各フィールドは頂点順のリトルエンディアンの単精度浮動小数点列です。MofuRun で再ビルドするときは全成分を復元します。標準の Unilacrum バンドルライターが出力するのは XY までです。
 - Unity との比較や全アバターでの動作保証はありません。プレイヤー向けスナップショットに変換できても、Unilacrum 側のバンドルライターに未対応の機能があります。
 
