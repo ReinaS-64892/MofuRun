@@ -55,7 +55,7 @@ internal sealed class ModularAvatarSupport:ITestSupport
     {
         if(!prefabs.TryGetValue(file,out var template))
         {
-            try {prefabs.Add(file,template=new SceneBinding(Fixtures.Prefab(file),Tests).Root);}
+            try {prefabs.Add(file,template=new SceneBinding(Fixtures.Prefab(file),Path.GetDirectoryName(Tests)).Root);}
             catch(InvalidDataException e) when(e.GetBaseException().Message is
                 "Missing prefab dependency f81e8172c337a714894d6fdbd0900d8d")
             {

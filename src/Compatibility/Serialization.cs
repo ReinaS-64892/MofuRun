@@ -60,6 +60,8 @@ namespace UnityEditor
             foreach(var obj in targetObjects)EditorUtility.SetDirty(obj);
             return true;
         }
+        public bool isEditingMultipleObjects=>targetObjects.Length>1;
+        public bool UpdateIfRequiredOrScript(){Update();return false;}
         public void Update() {}
     }
     public partial class SerializedProperty

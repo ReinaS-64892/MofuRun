@@ -54,5 +54,10 @@ namespace UnityEngine
 }
 namespace UnityEditor
 {
-    public static class Selection {public static GameObject activeGameObject {get;set;}public static Object[] objects=>activeGameObject ? [activeGameObject] : [];}
+    public static class Selection
+    {
+        [ThreadStatic] public static Object activeObject;
+        public static GameObject activeGameObject {get=>activeObject as GameObject;set=>activeObject=value;}
+        public static Object[] objects=>activeObject ? [activeObject] : [];
+    }
 }

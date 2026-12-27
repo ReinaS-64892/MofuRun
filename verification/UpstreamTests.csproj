@@ -19,7 +19,7 @@
     <Compile Remove="Runtime/**/*.cs" />
     <PackageReference Include="NUnitLite" Version="3.14.0" />
     <Compile Include="$(AA)/E2E/*.cs;$(AA)/AnimatorOptimizer/UnityBehaviorChecks/AvatarRootBehaviorChecks.cs" />
-    <Compile Include="$(ND)/RQ-EditorTests/ShadowHierarchyTest.cs;$(MV)/VRCFuryCompatibilityTest.cs;$(MG)/SerializationTests/SerializationTests.cs" />
+    <Compile Include="$(ND)/RQ-EditorTests/ShadowHierarchyTest.cs;$(MV)/VRCFuryCompatibilityTest.cs;$(MV)/MenuItem/MenuItemSerializationTest.cs;$(MG)/SerializationTests/SerializationTests.cs" />
     <Compile Include="$(ND)/PreviewSystem/ChangeNotifierTest.cs;$(ND)/PreviewSystem/ComponentQueryTest.cs;$(ND)/PreviewSystem/ObserveTransformPositionTest.cs" />
     <Compile Include="$(AA)/PrefabSafeSet/*.cs" />
     <Compile Include="$(AA)/AnimatorParser/AnimationTest.cs;$(AA)/AnimatorParser/AnimatorTest.cs;$(AA)/AnimatorParser/TestUtil.cs" />

@@ -12,6 +12,7 @@ public static class Undo
     [ThreadStatic] static int group;
     [ThreadStatic] static Dictionary<Object,Action> changes;
 
+    public static void ClearAll(){changes=null;group=0;}
     public static int GetCurrentGroup()=>group;
     public static void SetCurrentGroupName(string name){}
     public static void IncrementCurrentGroup()

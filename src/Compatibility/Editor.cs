@@ -129,7 +129,7 @@ namespace Unity.Collections.LowLevel.Unsafe
 }
 namespace UnityEngine
 {
-    public class GUIStyle
+    public partial class GUIStyle
     {
         public GUIStyle(){}
         public GUIStyle(GUIStyle other){}
@@ -139,7 +139,7 @@ namespace UnityEngine
         public float CalcHeight(GUIContent content,float width)=>throw new NotSupportedException("Inspector UI");
     }
     public class GUILayoutOption {}
-    public static class GUILayoutUtility
+    public static partial class GUILayoutUtility
     {
         public static Rect GetRect(float width,float height,params GUILayoutOption[] options)=>throw new NotSupportedException("Inspector UI");
         public static Rect GetRect(float minWidth,float maxWidth,float minHeight,float maxHeight,GUIStyle style) => throw new NotSupportedException("Inspector UI");

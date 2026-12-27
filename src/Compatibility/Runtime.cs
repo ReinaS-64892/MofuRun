@@ -74,7 +74,14 @@ namespace UnityEngine
     }
     public partial class AnimationCurve { internal Unilacrum.ComponentValue Data; }
     public record struct Vector2Int(int x, int y);
-    public record struct Rect(float x,float y,float width,float height) { public Vector2 position=>new(x,y); public float xMax=>x+width; public float xMin=>x; public float yMin=>y; }
+    public record struct Rect(float x,float y,float width,float height)
+    {
+        public Vector2 position {get=>new(x,y);set=>(x,y)=(value.x,value.y);}
+        public float xMax {get=>x+width;set=>width=value-x;}
+        public float xMin {get=>x;set {width+=x-value;x=value;}}
+        public float yMax {get=>y+height;set=>height=value-y;}
+        public float yMin {get=>y;set {height+=y-value;y=value;}}
+    }
     public enum TextureFormat
     {
         Alpha8=1, ARGB4444=2, RGB24=3, RGBA32=4, ARGB32=5, RGB565=7, R16=9, DXT1=10, DXT5=12, RGBA4444=13,

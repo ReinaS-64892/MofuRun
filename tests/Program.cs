@@ -262,6 +262,7 @@ try
     PrefabTests.Verify(RunOptions,Check);
     MeshTests.Verify(Run,Check);
     ModularAvatarTests.Verify(Run,Check);
+    MenuExtractionTests.Verify(Check);
     ReactiveTests.Verify(Run,Check);
     ReactiveTests.Materials(RunOptions,Check);
     PlaybackTests.Verify(Run,Check);

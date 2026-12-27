@@ -32,15 +32,22 @@ namespace UnityEditor
 }
 namespace UnityEngine
 {
-    public class GUIContent {public GUIContent(string text="",string tooltip=null){} public static GUIContent none=new();}
-    public static class GUILayout
+    public class GUIContent
+    {
+        public string text,tooltip;
+        public Texture image;
+        public GUIContent(string text="",string tooltip=null)=>(this.text,this.tooltip)=(text,tooltip);
+        public GUIContent(Texture image,string tooltip=null)=>(this.image,this.tooltip)=(image,tooltip);
+        public static GUIContent none=new();
+    }
+    public static partial class GUILayout
     {
         public static bool Button(string label,GUIStyle style=null)=>throw new NotSupportedException("Inspector UI");
         public static void FlexibleSpace()=>throw new NotSupportedException("Inspector UI");
         public static GUILayoutOption ExpandWidth(bool expand)=>throw new NotSupportedException("Inspector UI");
     }
-    public static class GUIUtility { public static string systemCopyBuffer; }
-    public static class GUI { public static bool Button(Rect bounds,string text)=>throw new NotSupportedException("Inspector UI"); public static Color color; public static void Label(Rect bounds,string label)=>throw new NotSupportedException("Inspector UI");}
+    public static partial class GUIUtility { public static string systemCopyBuffer; }
+    public static partial class GUI { public static bool Button(Rect bounds,string text)=>throw new NotSupportedException("Inspector UI"); public static Color color; public static void Label(Rect bounds,string label)=>throw new NotSupportedException("Inspector UI");}
 }
 namespace UnityEngine {public class TextAreaAttribute:Attribute {}}
 namespace UnityEngine
