@@ -61,10 +61,9 @@ internal sealed partial class ControllerSampler
 
     readonly AnimatorState[] states;
     readonly float[] times,durations,speeds;
-    readonly Dictionary<EditorCurveBinding,float> frame=new(),layerValues=new();
+    readonly Dictionary<EditorCurveBinding,float> frame=new();
     readonly Dictionary<Transform,Quaternion> rotations=new();
     readonly Dictionary<Transform,Vector3> eulerAngles=new();
-    readonly Dictionary<EditorCurveBinding,(float Weight,Object Value)> layerObjects=new();
     readonly Dictionary<EditorCurveBinding,Object> objects=new(),objectDefaults=new();
 
     internal ControllerSampler(Animator owner,RuntimeAnimatorController source)
@@ -88,6 +87,10 @@ internal sealed partial class ControllerSampler
         states=new AnimatorState[count];
         graphs=new StateGraph[count];
         entered=new bool[count];
+        transitions=new TransitionClock[count];
+        elapsed=new float[count];
+        poses=new Pose[count];
+        interruptedPoses=new Pose[count];
         times=new float[count];
         durations=new float[count];
         speeds=new float[count];
@@ -105,6 +108,7 @@ internal sealed partial class ControllerSampler
             clock[i]=main>=0?main:i;
             if(main<0 && controller.layers[i].stateMachine)graphs[i]=new(controller.layers[i].stateMachine);
             layers[i]=new();
+            poses[i]=new();
         }
         foreach(var p in Definitions)
         {
@@ -138,7 +142,7 @@ internal sealed partial class ControllerSampler
 
     static AnimatorState Default(AnimatorStateMachine machine)=>machine.defaultState??machine.states.FirstOrDefault().state;
 
-    internal AnimatorStateInfo State(int layer)
+    AnimatorStateInfo Destination(int layer)
     {
         var state=states[layer]??Default(controller.layers[clock[layer]].stateMachine);
         return new(state ? Animator.StringToHash(state.name) : 0,durations[layer],times[layer],speeds[layer]);
@@ -168,23 +172,16 @@ internal sealed partial class ControllerSampler
     {
         // Resolve transitions just once for each shared state machine. A
         // synchronized layer may precede its source in the layer list.
+        Array.Fill(elapsed,delta);
         AdvanceStates();
         EnterStates();
         AdvanceLayers(delta);
         for(int i=0;i<states.Length;i++)
         {
             var state=states[i];
-            var layer=controller.layers[i];
-            layers[i].Clear();
             if(!state)continue;
-            Collect(layers[i],layer.MotionFor(state),1,1,0,0);
-            // Direct trees count each child's weighted length, including
-            // constant clips. All children share the normalized clock.
-            float length=0;
-            foreach(var c in layers[i])
-                if(c.Scale!=0)length+=c.Weight*c.Clip.length/MathF.Abs(c.Scale);
-            durations[i]=length;
-            speeds[i]=state.speed*(state.speedParameterActive?Parameters.GetValueOrDefault(state.speedParameter):1);
+            durations[i]=MotionLength(i,state,layers[i]);
+            speeds[i]=Speed(state);
         }
 
         for(int i=0;i<states.Length;i++)
@@ -194,7 +191,11 @@ internal sealed partial class ControllerSampler
                 durations[clock[i]]=Mathf.Lerp(durations[clock[i]],durations[i],LayerWeights[i]);
         }
         for(int i=0;i<states.Length;i++)
-            if(clock[i]==i)times[i]+=delta*speeds[i]/(durations[i]>0 ? durations[i] : 1);
+        {
+            if(clock[i]!=i)continue;
+            times[i]+=elapsed[i]*speeds[i]/(durations[i]>0 ? durations[i] : 1);
+            AdvanceTransition(i,delta);
+        }
         for(int i=0;i<states.Length;i++)
         {
             times[i]=times[clock[i]];
@@ -219,39 +220,24 @@ internal sealed partial class ControllerSampler
             var layer=controller.layers[i];
             var state=states[i];
             if(!state)continue;
-            float phase=state.timeParameterActive ? Parameters.GetValueOrDefault(state.timeParameter) : times[i];
-            phase+=state.cycleOffsetParameterActive ? Parameters.GetValueOrDefault(state.cycleOffsetParameter) : state.cycleOffset;
-            layerValues.Clear();
-            layerObjects.Clear();
-            foreach(var c in layers[i])
-            {
-                var childPhase=(c.Scale<0 ? 1-phase : c.Scale==0 ? 0 : phase)+c.Offset;
-                if(c.Clip.settings.loopTime)childPhase=Mathf.Repeat(childPhase,1);
-                var time=childPhase*c.Clip.length;
-                foreach(var (binding,curve) in c.Clip.curves)
-                    if(Included(i,binding))layerValues[binding]=layerValues.GetValueOrDefault(binding)+curve.Evaluate(time)*c.Weight;
-
-                // Object references are discrete. Select the last key at
-                // or before the sample and the strongest contributing motion.
-                foreach(var (binding,keys) in c.Clip.objectCurves)
-                {
-                    if(!Included(i,binding) || keys.Length==0 || c.Weight<layerObjects.GetValueOrDefault(binding).Weight)continue;
-                    int key=keys.Length-1;
-                    while(key>0 && keys[key].time>time)key--;
-                    layerObjects[binding]=(c.Weight,keys[key].value);
-                }
-            }
+            var pose=poses[i];
+            SamplePose(i,state,times[i],pose);
+            if(transitions[clock[i]] is {} transition)CrossFade(i,transition);
             float weight=LayerWeights[i];
             if(weight>=.5f)
-                foreach(var (binding,sample) in layerObjects)
+                foreach(var (binding,sample) in pose.Objects)
                     objects[binding]=sample.Value;
-            foreach(var (binding,value) in layerValues)
+            foreach(var (binding,value) in pose.Values)
             {
                 float previous=frame.GetValueOrDefault(binding,authored.GetValueOrDefault(binding));
                 frame[binding]=layer.blendingMode==AnimatorLayerBlendingMode.Additive ? previous+value*weight :
                     weight==1 ? value : previous+(value-previous)*weight;
             }
         }
+        for(int i=0;i<clock.Length;i++)
+            if(transitions[clock[i]] is {Progress:>=1})interruptedPoses[i]=null;
+        for(int i=0;i<transitions.Length;i++)
+            if(transitions[i] is {Progress:>=1})transitions[i]=null;
         // Collect all axes before normalizing a quaternion or converting
         // Euler angles. Per-axis normalization changes the other curves.
         rotations.Clear();

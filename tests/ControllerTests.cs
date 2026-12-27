@@ -71,7 +71,9 @@ internal static class ControllerTests
         // Identical scene, with the animator optimizer enabled or disabled.
         // Two complementary zero-duration transitions can be represented by
         // one state sampling a blend tree with the same animated values.
+        // A visible transition must retain its intermediate weights.
         foreach(bool optimize in new[]{false,true})
+        foreach(bool fade in new[]{false,true})
         {
             var root=PlaybackTests.Fixture();
             PlaybackTests.Skin(root,"Face","Smile");
@@ -86,6 +88,7 @@ internal static class ControllerTests
                 return Row("State",S("name",name),I("machine",0),B("writeDefault",true),
                     Vec("motions","Motion",[Row("Motion",I("type",-1),Link("clip","AnimationClip",clip))]),
                     Vec("transitions","Transition",[Row("Transition",S("kind","state"),I("target",1-i),
+                        N("duration",fade?.25f:0),B("fixedDuration",true),
                         Vec("conditions","Condition",[Row("Condition",I("mode",1+i),S("parameter","Happy"))]))]));
             }
             root.AddSnapshot(new("AvatarController.1","AnimatorController",[
@@ -103,8 +106,9 @@ internal static class ControllerTests
             // slots have separate motionless states until AAO removes them.
             var states=controller.Fields.Rows("layers").SelectMany(l=>l.Children.Rows("states"))
                 .Where(s=>s.Children.Rows("motions").Count>0).ToArray();
-            check(states.Length==(optimize?1:2),"AAO two-state optimization, enabled="+optimize+", count="+states.Length);
-            if(optimize)check(states.Single().Children.Rows("motions").Any(m=>m.Children.TextOf("x")=="Happy" &&
+            bool converted=optimize && !fade;
+            check(states.Length==(converted?1:2),$"AAO two-state optimization, enabled={optimize}, fade={fade}, count={states.Length}");
+            if(converted)check(states.Single().Children.Rows("motions").Any(m=>m.Children.TextOf("x")=="Happy" &&
                 m.Children.Rows("children").Count>=2),"AAO converted boolean parameter to a blend tree");
             foreach(var model in new[]{output,run(output,true)})
             {
@@ -118,11 +122,21 @@ internal static class ControllerTests
                         .Single(l=>l.type==Descriptor.AnimLayerType.FX).animatorController;
                     var face=binding.Root.GetComponentsInChildren<UnityEngine.SkinnedMeshRenderer>(true)
                         .Single(r=>r.sharedMesh && r.sharedMesh.GetBlendShapeIndex("Smile")>=0);
+                    int index=face.sharedMesh.GetBlendShapeIndex("Smile");
                     foreach(bool happy in new[]{false,true,true,false,true})
                     {
+                        float from=face.GetBlendShapeWeight(index);
+                        float to=happy?100:0;
                         animator.SetBool("Happy",happy);
-                        animator.Update(1f/60);
-                        check(face.GetBlendShapeWeight(face.sharedMesh.GetBlendShapeIndex("Smile"))==(happy?100:0),
+                        if(fade)
+                        {
+                            animator.Update(.0625f);
+                            check(face.GetBlendShapeWeight(index)==from+.25f*(to-from),
+                                $"MA and AAO expression crossfade, optimizeAnimator={optimize}, Happy={happy}");
+                            animator.Update(.1875f);
+                        }
+                        else animator.Update(1f/60);
+                        check(face.GetBlendShapeWeight(index)==to,
                             $"AAO optimized replay, optimizeAnimator={optimize}, Happy={happy}");
                     }
                 }

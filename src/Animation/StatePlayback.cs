@@ -74,31 +74,54 @@ internal sealed partial class ControllerSampler
             sampler.entered[index]=!state;
             state??=Resolve(sampler,root);
             if(!state)return null;
-            var owner=owners.GetValueOrDefault(state,root);
-            var edge=sampler.SelectTransition(root.anyStateTransitions,state,sampler.times[index]) ??
-                sampler.SelectTransition(state.transitions,state,sampler.times[index]);
-            if(!edge)return state;
-            sampler.times[index]=edge.offset;
-            sampler.entered[index]=true;
-            return Resolve(sampler,owner,edge);
+            var active=sampler.transitions[index];
+            bool blocked=false;
+            AnimatorState Find(AnimatorState origin,float phase,AnimatorStateTransition[] edges,bool any=false)
+            {
+                if(blocked || edges.Length==0)return null;
+                bool solo=edges.Any(t=>t && t.solo && !t.mute);
+                foreach(var edge in edges)
+                {
+                    if(!edge || edge.mute || solo && !edge.solo)continue;
+                    if(active?.Edge==edge)
+                    {
+                        if(active.Edge.orderedInterruption){blocked=true;return null;}
+                        continue;
+                    }
+                    if(!edge.canTransitionToSelf && edge.destinationState==origin)continue;
+                    if(!sampler.Applies(edge))continue;
+                    float wait=0;
+                    if(edge.hasExitTime && !sampler.Crosses(index,origin,phase,edge.exitTime,out wait))continue;
+                    var next=Resolve(sampler,owners.GetValueOrDefault(origin,root),edge);
+                    if(!next)continue;
+                    sampler.StartTransition(index,origin,phase,edge,any,wait);
+                    return next;
+                }
+                return null;
+            }
+
+            // Any State precedes the interruption queue of the current edge.
+            var global=Find(state,sampler.times[index],root.anyStateTransitions,true);
+            if(global)return global;
+            AnimatorState Source()=>Find(active.Source,active.Phase,active.Source.transitions);
+            AnimatorState Destination()=>Find(state,sampler.times[index],state.transitions);
+            if(active==null)return Destination()??state;
+            return (active.Edge.interruptionSource switch
+            {
+                TransitionInterruptionSource.Source=>Source(),
+                TransitionInterruptionSource.Destination=>Destination(),
+                TransitionInterruptionSource.SourceThenDestination=>Source()??Destination(),
+                TransitionInterruptionSource.DestinationThenSource=>Destination()??Source(),
+                _=>null
+            })??state;
         }
     }
 
-    T SelectTransition<T>(T[] transitions,AnimatorState current=null,float time=0) where T:AnimatorTransitionBase
+    AnimatorTransition SelectTransition(AnimatorTransition[] transitions)
     {
         if(transitions.Length==0)return null;
         bool solo=transitions.Any(t=>t && t.solo && !t.mute);
-        foreach(var edge in transitions)
-        {
-            if(!edge || edge.mute || solo && !edge.solo)continue;
-            if(edge is AnimatorStateTransition state)
-            {
-                if(!state.canTransitionToSelf && state.destinationState==current)continue;
-                if(state.hasExitTime && time<state.exitTime)continue;
-            }
-            if(Applies(edge))return edge;
-        }
-        return null;
+        return transitions.FirstOrDefault(edge=>edge && !edge.mute && (!solo || edge.solo) && Applies(edge));
     }
 
     void Consume(AnimatorTransitionBase transition)
