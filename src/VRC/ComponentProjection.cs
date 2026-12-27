@@ -44,6 +44,24 @@ internal sealed partial class SceneBinding
             }
             if(spec.Members.Length>0)
                 return F.Group(name,source,spec.Members.Select(child=>Project(child,Field(value,child.Name),spec.Type)));
+            // Player-only light baking data and rendering flags are absent
+            // from older editor files. Keep authored fields strict.
+            if(value==null && type=="Light")
+                value=name switch
+                {
+                    "probeOcclusionLightIndex" or "occlusionMaskChannel"=>V.Text("-1"),
+                    "lightmapBakeType"=>Field(data,"m_Lightmapping"),
+                    "mixedLightingMode" or "isBaked" or "m_ForceVisible" or "m_LightUnit" or "m_EnableSpotReflector"=>V.Text("0"),
+                    "m_LuxAtDistance"=>V.Text("1"),
+                    _=>null
+                };
+            if(value==null && type=="ParticleSystemRenderer")
+                value=name switch
+                {
+                    "m_RayTracingAccelStructBuildFlagsOverride" or "m_RayTracingAccelStructBuildFlags" or "m_SmallMeshCulling"=>V.Text("0"),
+                    "m_LightmapIndex" or "m_LightmapIndexDynamic"=>V.Text("65535"),
+                    _=>null
+                };
             if(value==null && !fill)throw new InvalidDataException($"Missing {type}.{name} ({source})");
             string text=value?.Scalar ?? (owner,name) switch
             {
@@ -56,7 +74,7 @@ internal sealed partial class SceneBinding
             {
                 "bool"=>B(name,ReadBool(V.Text(text))), "string"=>S(name,text),
                 "float"=>N(name,text switch { ".inf" or "+.inf"=>float.PositiveInfinity, "-.inf"=>float.NegativeInfinity, _=>float.Parse(text,Invariant) }),
-                "int" or "Enum"=>F.Scalar(name,source,int.Parse(text,Invariant)),
+                "int" or "sbyte" or "short" or "Enum"=>F.Scalar(name,source,int.Parse(text,Invariant)),
                 "uint" or "ushort" or "unsigned int" or "byte" or "UInt8" or "UInt16"=>F.Scalar(name,source,uint.Parse(text,Invariant)),
                 _=>throw new NotSupportedException($"Unsupported {type}.{name} ({source})")
             };

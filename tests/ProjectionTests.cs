@@ -62,6 +62,12 @@ internal static class ProjectionTests
         var unsupported=new SceneDocument();
         unsupported.CreateGameObject("Unrecognized").AddMonoBehaviour("f1111111111111111111111111111111");
         run(unsupported,false,["--project-components"]);
+        var light=UpstreamTests.Read(Path.Combine(UpstreamTests.Source,"modular-avatar/UnitTests~/GenericTests/MergeArmatureTests/ColliderMergeTest.prefab"));
+        light.Roots.Single().AddMonoBehaviour(Trace);
+        var lights=run(light,true,["--project-components"]);
+        check(lights.Nodes.SelectMany(n=>n.Snapshots.Values).Any(s=>s.TypeName=="Light" &&
+            s.Fields.Rows("m_BakingOutput").IntOf("probeOcclusionLightIndex")==-1),"Projected lights after armature merge");
+        PlaybackTests.Bundle(run(lights,true,[]));
         var folder=Path.Combine(UpstreamTests.Source,"modular-avatar/UnitTests~/VRChatTests");
         foreach(string path in new[]{"Animation/AnimParameterPathRewrite/AnimParameterPathRewriting",
             "ActiveAnimationRetargeterTests/SimpleRetarget","MergeAnimatorTests/Replacement/ReplaceParameters",
