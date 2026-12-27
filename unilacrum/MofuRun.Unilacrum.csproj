@@ -15,6 +15,7 @@
     <Compile Include="$(Uni)/src/Unilacrum.Prefabs/AvatarPlayback*.cs" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
+    <PackageReference Include="StbImageSharp" Version="2.30.15" />
     <Protobuf Include="$(Uni)/schemas/yaml.proto;$(Uni)/schemas/behaviour.proto" ProtoRoot="$(Uni)/schemas" GrpcServices="None" />
     <Protobuf Include="$(Uni)/schemas/scene.proto" ProtoRoot="$(Uni)/schemas" GrpcServices="None" Access="Internal" />
     <!-- Reuse Unilacrum's declared avatar script schemas for SDK snapshots. -->

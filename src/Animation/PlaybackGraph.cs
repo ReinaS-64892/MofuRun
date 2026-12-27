@@ -40,6 +40,11 @@ internal sealed partial class SceneBinding
         var queue=new Queue<string>(roots);
         while(queue.TryDequeue(out var key))
         {
+            if(visited==playbackInputs)
+            {
+                if(Scene.Textures.ContainsKey(key))inputTextures.Add(key);
+                if(Scene.Materials.ContainsKey(key))inputMaterials.Add(key);
+            }
             if(!Root.Node.Snapshots.TryGetValue(key,out var snapshot) || !visited.Add(key)) continue;
             foreach(var child in Links(snapshot.Fields)) queue.Enqueue(child);
         }

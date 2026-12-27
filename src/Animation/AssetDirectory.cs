@@ -22,11 +22,11 @@ internal sealed partial class SceneBinding
         {
             RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint,IgnoreInaccessible=false
         };
-        var files=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+        var files=resourceFiles;
         foreach(var meta in Directory.EnumerateFiles(directory,"*.meta",options))
         {
             var path=meta[..^5];
-            if(Path.GetExtension(path).ToLowerInvariant() is not (".controller" or ".overridecontroller" or ".anim" or ".mask" or ".asset"))continue;
+            if(!ImagePath(path) && Path.GetExtension(path).ToLowerInvariant() is not (".controller" or ".overridecontroller" or ".anim" or ".mask" or ".asset"))continue;
             if(!File.Exists(path) || (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)continue;
             var line=File.ReadLines(meta).FirstOrDefault(s=>s.StartsWith("guid:",StringComparison.Ordinal));
             if(line==null)continue;
@@ -58,7 +58,7 @@ internal sealed partial class SceneBinding
             string guid=pointer["guid"].Scalar;
             foreach(var id in new[]{guid+":"+pointer["fileID"].Scalar,guid+"-"+pointer["fileID"].Scalar,guid})
                 if(Scene.Textures.ContainsKey(id) || Scene.Materials.ContainsKey(id))return id;
-            throw new InvalidDataException("Missing embedded texture or material "+guid);
+            return ReadTextureAsset(guid);
         }
         var roots=Objects.Values.SelectMany(o=>o.Components).Where(c=>c.Source!=null && c is not StoredComponent)
             .SelectMany(c=>References(c.Source.Properties));

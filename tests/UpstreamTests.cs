@@ -56,6 +56,25 @@ internal static class UpstreamTests
                 && new[]{"OptIn","L0","L1","L2"}.All(names.Contains) &&
                 !root.Snapshots.Values.Any(s=>s.TypeName=="ModularAvatarMMDLayerControl"),"MA MMD layer controls");
         }
+        foreach(var test in new[]{"FixupExpressionsMenuPassTests/OddSizedTextureTest","ExpressionMenuFixupTests/ExpressionsMenuFixupTestAvatar"})
+        {
+            var input=Read(Path.Combine(fixtures,test+".prefab"));
+            input.Roots.Single().AddMonoBehaviour("8ad67726f6714ccbbb27913837ce7b15");
+            var output=run(input,true,["--assets",fixtures]);
+            int count=output.Textures.Count;
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass>0)output=run(output,true,[]);
+                var icons=output.Roots.Single().Snapshots.Values.Where(s=>s.TypeName=="VRCExpressionsMenu")
+                    .SelectMany(s=>s.Fields.Rows("controls")).Select(c=>c.Children.TextOf("icon"))
+                    .Where(i=>i.Length!=0).Select(i=>output.Textures[i]).ToArray();
+                check(icons.Length>0 && output.Textures.Count==count,"MA menu icon references and reuse");
+                if(test.Contains("OddSized"))check(icons[0].Width==124 && icons[0].Height==48,"MA odd-sized icon");
+                else check(icons[0].Width==192 && icons[0].Height==256 && icons[1].Width==256 && icons[1].Height==192,
+                    "MA large menu icons preserve aspect ratio");
+                check(output.Textures.Values.All(t=>t.Width<=256 && t.Height<=256 && t.Rgba32.ToArray().Any(b=>b>0)),"MA image pixels and dead originals");
+            }
+        }
         foreach(var name in new[]{"BaseController","MergedController","MergedController_AC2"})
         foreach(bool trace in new[]{false,true})
         {

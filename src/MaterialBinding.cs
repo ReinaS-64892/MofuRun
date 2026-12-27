@@ -40,6 +40,7 @@ internal sealed partial class SceneBinding
             if(type==typeof(Material) && Materials.TryGetValue(id,out var material)) return material;
             if(type.IsAssignableFrom(typeof(Texture2D)) && Scene.Textures.ContainsKey(id)) return TextureAsset(id);
         }
+        if(type.IsAssignableFrom(typeof(Texture2D)) && resourceFiles.ContainsKey(guid))return TextureAsset(ReadTextureAsset(guid));
         throw new InvalidDataException($"Missing {type.Name} resource {guid}:{reference.FileId}");
     }
 
