@@ -123,11 +123,13 @@ namespace UnityEngine
     public class Avatar : Object
     {
         public HumanDescription humanDescription;
-        public bool isValid => humanDescription.human?.Length>0;
-        public bool isHuman=>isValid;
+        internal bool generic;
+        public bool isValid => generic || isHuman;
+        public bool isHuman=>humanDescription.human?.Length>0;
     }
     public static class AvatarBuilder
     {
+        public static Avatar BuildGenericAvatar(GameObject root,string rootMotionTransformName)=>new(){name=root.name,generic=true};
         public static Avatar BuildHumanAvatar(GameObject root,HumanDescription description)=>new(){name=root.name,humanDescription=description};
     }
     public partial class Animator

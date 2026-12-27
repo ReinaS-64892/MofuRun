@@ -26,6 +26,22 @@ namespace UnityEngine
         public int vertexCount => vertices.Length;
         internal Vector2[][] channels = Enumerable.Range(0,8).Select(_ => Array.Empty<Vector2>()).ToArray();
         internal (MeshTopology topology,int[] indices)[] parts = [];
+        public Vector2[] uv {get=>channels[0].ToArray();set=>SetUVs(0,value);}
+        int[] indexBuffer;
+        public int[] triangles
+        {
+            get=>parts.SelectMany(p=>p.indices).ToArray();
+            set
+            {
+                indexBuffer=value.ToArray();
+                parts=[(MeshTopology.Triangles,indexBuffer)];
+            }
+        }
+        public void SetSubMesh(int index,SubMeshDescriptor descriptor)
+        {
+            indexBuffer??=triangles;
+            SetIndices(indexBuffer,descriptor.indexStart,descriptor.indexCount,descriptor.topology,index,descriptor.baseVertex);
+        }
         public int subMeshCount
         {
             get => parts.Length;
@@ -68,6 +84,7 @@ namespace UnityEngine
         }
         public void Clear()
         {
+            indexBuffer=null;
             vertices=[]; normals=[]; tangents=[]; vertexColors=[]; parts=[]; bindposes=[]; Counts=[]; Weights=[];
             for(int i=0;i<channels.Length;i++) channels[i]=[];
             Shapes.Clear();
@@ -121,7 +138,14 @@ namespace UnityEngine
         internal Mesh Asset;
         public Mesh sharedMesh { get => Asset; set => Asset=value; }
     }
-    public class MeshFilter : MeshComponent {}
+    public class MeshFilter : MeshComponent
+    {
+        public Mesh mesh
+        {
+            get { if(Asset && !Asset.Temporary)Asset=Asset.Copy(); return Asset; }
+            set=>Asset=value;
+        }
+    }
     public abstract partial class Renderer : MeshComponent
     {
         bool auxiliaryEnabled=true;
@@ -137,6 +161,16 @@ namespace UnityEngine
             }
         }
         public Material[] sharedMaterials = [];
+        public Material sharedMaterial
+        {
+            get=>sharedMaterials.FirstOrDefault();
+            set {if(sharedMaterials.Length==0)sharedMaterials=[value];else sharedMaterials[0]=value;}
+        }
+        public Material material
+        {
+            get {if(sharedMaterial is {Imported:true} source)sharedMaterial=new Material(source); return sharedMaterial;}
+            set=>sharedMaterial=value;
+        }
     }
     public partial class MeshRenderer : Renderer {}
     public partial class SkinnedMeshRenderer : Renderer

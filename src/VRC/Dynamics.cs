@@ -30,24 +30,67 @@ namespace VRC.Dynamics
             float Weight(AnimationCurve c)=>c is {length:>0} ? c.Evaluate(t) : 1;
             return Vector3.Scale(limitRotation,new(Weight(limitRotationXCurve),Weight(limitRotationYCurve),Weight(limitRotationZCurve)));
         }
-        public void InitTransforms(bool force) {} // Depth is evaluated against the current graph on every read.
+        // The merged curves in AAO distinguish sample positions along
+        // transforms from force samples along the segments between them.
+        public readonly record struct Bone(Transform transform,int boneChainIndex,int parentIndex)
+        {
+            public int childIndex {get;init;}
+            public int childCount {get;init;}
+            public Vector3 averageChildPos {get;init;}
+            public Vector3 restPosition {get;init;}
+            public Quaternion restRotation {get;init;}
+            public Vector3 restScale {get;init;}
+            public bool sphereCollision=>childCount==0;
+        }
+        public List<Bone> bones {get;}=new();
+        public void InitTransforms(bool force)
+        {
+            if(!force && bones.Count!=0)return;
+            bones.Clear();
+            bones.Add(new(GetRootTransform(),0,-1));
+            for(int i=0;i<bones.Count;i++)
+            {
+                var item=bones[i];
+                var node=item.transform;
+                int start=bones.Count;
+                var sum=Vector3.zero;
+                foreach (var child in node)
+                {
+                    if(ignoreTransforms.Contains(child))continue;
+                    bones.Add(new(child,item.boneChainIndex+1,i));
+                    sum+=child.localPosition;
+                }
+                int count=bones.Count-start;
+                bones[i]=item with {childIndex=count==0?-1:start,childCount=count,
+                    averageChildPos=count==0?endpointPosition:sum/count,
+                    restPosition=node.localPosition,restRotation=node.localRotation,restScale=node.localScale};
+            }
+        }
         public int maxBoneChainIndex
         {
             get
             {
-                int depth = 0;
-                var queue = new Queue<(Transform node,int level)>();
-                queue.Enqueue((rootTransform ? rootTransform : transform,0));
-                while (queue.TryDequeue(out var item))
-                {
-                    depth = Math.Max(depth,item.level);
-                    foreach (var child in item.node)
-                        if (!ignoreTransforms.Contains(child)) queue.Enqueue((child,item.level+1));
-                }
-                return depth;
+                InitTransforms(true);
+                return bones[^1].boneChainIndex;
             }
         }
-        public Version version;
+        int Length=>maxBoneChainIndex+(endpointPosition==Vector3.zero?0:1);
+        static float Ratio(int i,int n)=>n<=0?0:Math.Clamp((float)i/n,0,1);
+        public float CalcTransformRatio(int i)=>Ratio(i,Length);
+        public float CalcBoneRatio(int i)=>Ratio(i,Length-1);
+        static float Sample(float amount,AnimationCurve curve,float t)=>amount*(curve is {length:>0}?curve.Evaluate(t):1);
+        public float CalcRadius(float t)=>Sample(radius,radiusCurve,t);
+        public float CalcPull(float t)=>Sample(pull,pullCurve,t);
+        public float CalcSpring(float t)=>Sample(spring,springCurve,t);
+        public float CalcStiffness(float t)=>Sample(stiffness,stiffnessCurve,t);
+        public float CalcImmobile(float t)=>Sample(immobile,immobileCurve,t);
+        public float CalcGravity(float t)=>Sample(gravity,gravityCurve,t);
+        public float CalcGravityFalloff(float t)=>Sample(gravityFalloff,gravityFalloffCurve,t);
+        public float CalcMaxSquish(float t)=>Sample(maxSquish,maxSquishCurve,t);
+        public float CalcMaxStretch(float t)=>Sample(maxStretch,maxStretchCurve,t);
+        public float CalcStretchMotion(float t)=>Sample(stretchMotion,stretchMotionCurve,t);
+        public Vector2 CalcMaxAngle(float t)=>new(Sample(maxAngleX,maxAngleXCurve,t),Sample(maxAngleZ,maxAngleZCurve,t));
+        public Version version=Version.Version_1_1;
         public IntegrationType integrationType;
         public Transform rootTransform;
         public Transform GetRootTransform()=>rootTransform ? rootTransform : transform;

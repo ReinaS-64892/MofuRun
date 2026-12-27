@@ -11,7 +11,7 @@ namespace UnityEngine.Rendering
     }
     public enum VertexAttributeFormat { Float32,Float16,UNorm8,SNorm8,UNorm16,SNorm16,UInt8,SInt8,UInt16,SInt16,UInt32,SInt32 }
     public record struct VertexAttributeDescriptor(VertexAttribute attribute, VertexAttributeFormat format=VertexAttributeFormat.Float32,int dimension=3,int stream=0);
-    public record struct SubMeshDescriptor(int indexStart,int indexCount,MeshTopology topology,int baseVertex=0);
+    public record struct SubMeshDescriptor(int indexStart,int indexCount,MeshTopology topology=MeshTopology.Triangles,int baseVertex=0);
     public enum IndexFormat { UInt16,UInt32 }
     public enum GraphicsDeviceType { Null, Managed }
 }
@@ -24,6 +24,7 @@ namespace UnityEngine
     public static class Random
     {
         static readonly System.Random generator = new(0);
+        public static float Range(float min,float max)=>min+(max-min)*generator.NextSingle();
         public static int Range(int min,int max) => generator.Next(min,max);
     }
     public sealed class GraphicsBuffer(byte[] data,int vertexStride)

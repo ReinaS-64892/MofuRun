@@ -42,7 +42,7 @@ namespace MofuRun
             return V.Mapping(field.Children.Select(f => (f.Name,SnapshotValue(f))).ToArray());
         }
 
-        Object SnapshotTarget(string key,Type type)
+        internal Object SnapshotTarget(string key,Type type)
         {
             if (key.Length==0) return null;
             if(type==typeof(Transform) && anchors.TryGetValue(key,out var anchor))return anchor;

@@ -56,6 +56,7 @@ internal sealed partial class SceneBinding
     }
     internal SceneBinding(SceneDocument scene,string assets=null)
     {
+        Build.EnsureInitialized();
         Scene = scene;
         // Capture the ID set before any build pass removes objects. Never recycle
         // an input reference for a generated object during the same build.

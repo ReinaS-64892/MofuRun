@@ -135,7 +135,7 @@ namespace UnityEngine
         public int childCount => gameObject.Children.Count();
         public IEnumerator<Transform> GetEnumerator() => gameObject.Children.Select(o => o.transform).GetEnumerator();
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
-        public Transform Find(string path) => Node.Find(path) is { } node ? gameObject.Objects[node.Id].transform : null;
+        public Transform Find(string path) => path=="" ? this : Node.Find(path) is { } node ? gameObject.Objects[node.Id].transform : null;
         public bool IsChildOf(Transform ancestor)
         {
             for (var t = this; t; t = t.parent) if (t == ancestor) return true;
@@ -170,6 +170,14 @@ namespace UnityEngine
                 if (parent == value) return;
                 if (gameObject == MofuRun.SceneBinding.Current.Root) throw new InvalidOperationException("Cannot reparent avatar root");
                 if (!worldPositionStays)
+                {
+                    SetParentLink(value);
+                    return;
+                }
+                // Under a singular parent a world-preserving inverse does not
+                // exist. A newly created child keeps its local identity.
+                if (value && !parent && localPosition==Vector3.zero && localScale==Vector3.one && localRotation==Quaternion.identity &&
+                    !N.Matrix4x4.Invert(value.localToWorldMatrix.Value,out _))
                 {
                     SetParentLink(value);
                     return;

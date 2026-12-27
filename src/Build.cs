@@ -28,6 +28,7 @@ internal class Build
             foreach(var method in type.GetMethods(System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic))
                 if(method.IsDefined(typeof(UnityEditor.InitializeOnLoadMethodAttribute),false)) method.Invoke(null,null);
     }
+    internal static void EnsureInitialized() { }
     internal Build(SceneDocument scene,string assets=null) => binding = new SceneBinding(scene,assets);
     internal void Run(string platform,bool projectComponents=false)
     {
@@ -67,7 +68,10 @@ internal class Build
             Console.Error.WriteLine($"{step.PhaseName} / {pass.Description}");
             if (pass.Skipped) continue;
             if(pass.InstantiatedPass is EditSkinnedMeshComponentProcessor)binding.TrackShapeRenames(ctx);
-            pass.Execute(ctx);
+            var previousPlugin=ErrorReport.ActivePlugin;
+            ErrorReport.ActivePlugin=pass.Plugin as PluginBase;
+            try { pass.Execute(ctx); }
+            finally { ErrorReport.ActivePlugin=previousPlugin; }
             if(pass.InstantiatedPass is nadena.dev.ndmf.builtin.SyncPlatformConfigPass &&
                 binding.Root.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>() is {} descriptor)
             {

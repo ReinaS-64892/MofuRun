@@ -26,6 +26,8 @@ namespace nadena.dev.ndmf
     public partial class BuildContext
     {
         public BuildContext(){}
+        public BuildContext(GameObject root,string path):this(root,path,
+            PlatformRegistry.GetPrimaryPlatformForAvatar(root)??PlatformRegistry.PlatformProviders[WellKnownPlatforms.Generic]){}
         public BuildContext(GameObject root,string path,INDMFPlatformProvider platform)
         {
             AvatarRootObject=root;

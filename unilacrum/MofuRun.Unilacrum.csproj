@@ -8,6 +8,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MofuRun" />
     <InternalsVisibleTo Include="Tests" />
+    <InternalsVisibleTo Include="UpstreamTests" />
     <PackageReference Include="Google.Protobuf" Version="3.33.5" />
     <PackageReference Include="Grpc.Tools" Version="2.78.0" PrivateAssets="all" />
     <Compile Include="$(Uni)/src/Unilacrum/*.cs" />

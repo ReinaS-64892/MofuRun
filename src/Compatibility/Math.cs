@@ -5,6 +5,7 @@ namespace UnityEngine;
 
 public partial record struct Vector3
 {
+    public override string ToString()=>$"({x:G}, {y:G}, {z:G})";
     public static Vector3 up => new(0, 1, 0);
     public static Vector3 down=>new(0,-1,0);
     public static Vector3 forward => new(0, 0, 1);
@@ -27,6 +28,21 @@ public partial record struct Vector3
 }
 public partial record struct Quaternion(float x, float y, float z, float w)
 {
+    public override string ToString()=>$"({x:G}, {y:G}, {z:G}, {w:G})";
+    public Vector3 eulerAngles
+    {
+        get
+        {
+            var m=N.Matrix4x4.CreateFromQuaternion(N.Quaternion.Normalize(this));
+            var pitch=MathF.Asin(Math.Clamp(-m.M32,-1,1));
+            bool singular=MathF.Abs(m.M32)>0.999999f;
+            var yaw=singular?MathF.Atan2(-m.M13,m.M11):MathF.Atan2(m.M31,m.M33);
+            var roll=singular?0:MathF.Atan2(m.M12,m.M22);
+            static float Degrees(float r)=>r<0?r*Mathf.Rad2Deg+360:r*Mathf.Rad2Deg;
+            return new(Degrees(pitch),Degrees(yaw),Degrees(roll));
+        }
+        set=>this=Euler(value);
+    }
     public static Quaternion identity => new(0,0,0,1);
     public static float Angle(Quaternion a,Quaternion b)=>2*MathF.Acos(MathF.Min(1,MathF.Abs(N.Quaternion.Dot(a,b))))*180/MathF.PI;
     public static implicit operator N.Quaternion(Quaternion q) => new(q.x,q.y,q.z,q.w);
@@ -52,6 +68,7 @@ public static partial class Mathf
 
 public partial record struct Matrix4x4
 {
+    public override string ToString()=>Value.ToString();
     public Matrix4x4(Vector4 a,Vector4 b,Vector4 c,Vector4 d)
         :this(new N.Matrix4x4(a.x,a.y,a.z,a.w,b.x,b.y,b.z,b.w,c.x,c.y,c.z,c.w,d.x,d.y,d.z,d.w)) {}
     public static Matrix4x4 zero => default;
@@ -85,6 +102,7 @@ public partial record struct Matrix4x4
 
 public partial record struct Vector2(float x,float y)
 {
+    public override string ToString()=>$"({x:G}, {y:G})";
     public static implicit operator Vector3(Vector2 v) => new(v.x,v.y,0);
     public static implicit operator Vector4(Vector2 v) => new(v.x,v.y,0,0);
     public static implicit operator N.Vector2(Vector2 v) => new(v.x,v.y);

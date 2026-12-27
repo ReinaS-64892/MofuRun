@@ -94,11 +94,13 @@ namespace UnityEditor
         public static string[] FindAssets(string filter) =>
             filter=="t:AssetDescription" && MofuRun.SceneBinding.Active is {} scene ?
                 System.Linq.Enumerable.ToArray(scene.AssetDescriptions.Keys) : [];
-        public static string GUIDToAssetPath(string guid) => guid;
-        public static string GetAssetPath(Object obj) => obj is Shader shader ? shader.Guid : "";
-        public static string AssetPathToGUID(string path) => path;
+        public static string GUIDToAssetPath(string guid) => MofuRun.SceneBinding.Active?.AssetPath(guid)??guid;
+        public static string GetAssetPath(Object obj) => MofuRun.SceneBinding.Active?.AssetPath(obj) ?? (obj is Shader shader ? shader.Guid : "");
+        public static string AssetPathToGUID(string path) => MofuRun.SceneBinding.Active?.AssetGuid(path)??path;
         public static T LoadAssetAtPath<T>(string path) where T : Object
         {
+            if(MofuRun.SceneBinding.Active?.MainAsset(path) is T cached)return cached;
+            path=AssetPathToGUID(path);
             if(typeof(T)==typeof(Anatawa12.AvatarOptimizer.AssetDescription) && MofuRun.SceneBinding.Active is {} scene)
                 return scene.AssetDescriptions.TryGetValue(path,out var description) ? description as T : null;
             if(typeof(T)==typeof(GameObject) && path is "78828bfbcb4cb4ce3b00de044eb2d927" or "Packages/nadena.dev.modular-avatar/Assets/FixedPrefab.prefab")

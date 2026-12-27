@@ -176,9 +176,16 @@ namespace Anatawa12.AvatarOptimizer.PrefabSafeSet
 {
     internal sealed class PSSEditorUtil<T>
     {
-        public IEnumerable<T> Values {get;private set;}
+        PrefabSafeSet<T> set;
+        public IEnumerable<T> Values=>set.GetAsList();
+        internal readonly record struct Element(PrefabSafeSet<T> Set,T Value)
+        {
+            public void EnsureAdded()=>Set.Values.Add(Value);
+            public void EnsureRemoved()=>Set.Values.Remove(Value);
+        }
+        public Element GetElementOf(T value)=>new(set,value);
         internal static PSSEditorUtil<T> Create(UnityEditor.SerializedProperty property,
             Func<UnityEditor.SerializedProperty,T> getter,Action<UnityEditor.SerializedProperty,T> setter)=>
-            new() {Values=((PrefabSafeSet<T>)property.boxedValue).GetAsList()};
+            new() {set=(PrefabSafeSet<T>)property.boxedValue};
     }
 }

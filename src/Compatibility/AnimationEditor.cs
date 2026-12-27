@@ -85,6 +85,7 @@ namespace VRC.SDK3.Avatars.Components
     public class VRCAnimatorPlayAudio : VRC.SDKBase.VRC_AnimatorPlayAudio {}
     public partial class VRCAvatarDescriptor
     {
+        public VRCAvatarDescriptor()=>InitializeLayers();
         internal void InitializeLayers()
         {
             static CustomAnimLayer Layer(AnimLayerType type)=>new(){type=type,isEnabled=true,isDefault=true};
