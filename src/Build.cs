@@ -99,6 +99,8 @@ internal class Build
             var pass = step.Pass;
             if (pass.Skipped) continue;
             if(Debug.Verbose)Debug.Log($"{step.PhaseName} / {pass.Description}");
+            if(pass.InstantiatedPass is Anatawa12.AvatarOptimizer.Processors.TraceAndOptimizes.LoadTraceAndOptimizeConfiguration)
+                binding.RemapLegacyBindings();
             if(pass.InstantiatedPass is RemoveLayerPass)binding.CheckLayerMerges();
             if(pass.InstantiatedPass is EditSkinnedMeshComponentProcessor)binding.TrackShapeRenames(ctx);
             ctx.RunPassBody(pass);
@@ -125,6 +127,7 @@ internal class Build
             UnityEngine.Object.DestroyImmediate((Component)c);
         binding.FlushSdkFields();
         binding.RemapBindings();
+        binding.RemapLegacyBindings();
         binding.WritePlayback();
         if(projectComponents)binding.ProjectComponents();
         binding.RefreshComponentOrder();

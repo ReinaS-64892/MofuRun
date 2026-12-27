@@ -201,6 +201,39 @@ internal static class PrefabTests
             first=samples.ToArray();
             PlaybackTests.Bundle(built);
         }
+        var legacyFile=Path.Combine(directory,Path.GetFileName(weightedFile));
+        File.WriteAllText(legacyFile,File.ReadAllText(legacyFile).Replace("m_Legacy: 0","m_Legacy: 1"));
+        var legacyScene=new SceneDocument();
+        var legacyRoot=legacyScene.CreateGameObject("Avatar");
+        var pointer=Reference(7400000,"5e861dc6afe634e75a41edd3e0b8efd1",2);
+        foreach(var ownerName in new[]{"Left","Right"})
+        {
+            var owner=legacyRoot.CreateChild(ownerName);
+            owner.AddComponent(111,"Animation",("m_Animation",pointer),("m_Animations",Sequence(pointer)));
+            var body=owner.CreateChild("Body");
+            if(ownerName=="Left")
+            {
+                owner.CreateChild("Mount").AddBoxCollider(Vector3.One);
+                body.AddMonoBehaviour("42581d8044b64899834d3d515ab3a144",("subPath",Text("Left/Mount")),("attachmentMode",Text("1")));
+            }
+        }
+        var remapped=run(legacyScene,true,["--assets",directory]);
+        for(int pass=0;pass<2;pass++)
+        {
+            if(pass==1)remapped=run(remapped,true,["--trace-and-optimize"]);
+            var output=remapped.Roots.Single();
+            check(output.Children.Select(c=>c.Name).Order().SequenceEqual(["Left","Right"]),"Legacy clip owners retained");
+            foreach(var owner in output.Children)
+            {
+                var animation=owner.Components.Single(c=>c.ClassId==111).Properties;
+                var key=animation["m_Animation"]["$snapshot"].Scalar;
+                var legacy=output.Snapshots[key];
+                var path=legacy.Fields.Rows("curves").Single().Children.TextOf("path");
+                check(legacy.Fields.FlagOf("legacy") && animation["m_Animations"].Items.Single()["$snapshot"].Scalar==key &&
+                    path==(owner.Name=="Left"?"Mount/Body":"Body") && owner.Find(path)!=null,
+                    "Shared legacy clip resolves relative to "+owner.Name);
+            }
+        }
     }
 
     static void VerifyModelMaterials(Func<SceneDocument,bool,string[],SceneDocument> run, Action<bool,string> check)

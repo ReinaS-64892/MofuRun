@@ -47,13 +47,14 @@ internal sealed partial class AvatarPlayback
             extra.Add(Row("Curve",Text("path",Str(curve,"path")),Text("property",property),target.Target(),
                 F.Scalar("keys","float4[]",Pack(samples))));
         }
+        bool legacy=Bool(original,"m_Legacy");
         var settings=original["m_AnimationClipSettings"];
         var pose=Pointer(Field(settings,"m_AdditiveReferencePoseClip"),entry.Id.Guid);
         var events=List(original,"m_Events").ToArray();
         var numeric=original.Entries.ToDictionary(p=>p.Key.Scalar,p=>p.Value);
         numeric["m_FloatCurves"]=V.Sequence(standard.ToArray());
         foreach(var (curve,property,target,axis) in NumericCurves(numeric))SaveWeights(curve,property,target,axis);
-        if(extra.Count==0 && pose.Local==0 && events.Length==0 && weighted.Count==0)
+        if(!legacy && extra.Count==0 && pose.Local==0 && events.Length==0 && weighted.Count==0)
         {
             Asset(entry.Id,"AnimationClip",entry);
             return;
@@ -64,7 +65,10 @@ internal sealed partial class AvatarPlayback
         // Keep the editor fields separately for NDMF's clip cloning pass.
         var fields=V.Mapping(original.Entries.Select(p=>(p.Key.Scalar,p.Key.Scalar switch
         {
-            "m_FloatCurves"=>V.Sequence(standard.ToArray()),"m_Events"=>V.Sequence(),_=>p.Value
+            "m_FloatCurves"=>V.Sequence(standard.ToArray()),"m_Events"=>V.Sequence(),
+            // Reuse Unilacrum's numeric track projection for a legacy
+            // Animation component. The resulting clip stays legacy-only.
+            "m_Legacy"=>V.Text("0"),_=>p.Value
         })).ToArray());
         var clip=Clip(entry with {Fields=fields},key);
         var curves=clip["curves"].Children.Concat(extra).Select(row=>
@@ -75,6 +79,7 @@ internal sealed partial class AvatarPlayback
             return weighted.TryGetValue(key,out var keys)?F.Group(row.Name,row.TypeName,row.Children.Append(keys)):row;
         });
         var output=clip.Fields.Select(f=>f.Name=="curves"?Items(f.Name,"Curve",curves):f).ToList();
+        if(legacy)output.Add(Flag("legacy",true));
         if(pose.Local!=0)
         {
             if(!keys.ContainsKey(pose) && !PrepareExternalClip(pose))Prepare(Read(pose,"AnimationClip"),level+1);

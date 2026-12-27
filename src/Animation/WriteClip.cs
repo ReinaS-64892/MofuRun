@@ -109,6 +109,7 @@ internal sealed partial class SceneBinding
             Vec("materialCurves","MaterialCurve",clip.objectCurves.Where(p=>p.Value.Length>0).Select(p=>WriteObjectCurve(p.Key,p.Value))),
             B("m_UseHighQualityCurve",clip.m_UseHighQualityCurve)
         };
+        if(clip.legacy)fields.Add(B("legacy",true));
         if(clip.settings.additiveReferencePoseClip)
         {
             fields.Add(Link("additiveReferencePoseClip","AnimationClip",AssetKey(clip.settings.additiveReferencePoseClip)));

@@ -41,6 +41,7 @@ internal sealed partial class SceneBinding
         CaptureNetworkOwners();
         TrackDescriptor();
         CapturePlaybackInputs();
+        CaptureLegacyBindings();
         BindSceneReferences();
         foreach(var obj in Objects.Values)
         {

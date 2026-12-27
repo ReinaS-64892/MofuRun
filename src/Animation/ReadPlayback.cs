@@ -145,6 +145,7 @@ namespace MofuRun
 
         void ReadClip(AnimationClip clip,IReadOnlyList<F> data)
         {
+            clip.legacy=data.FlagOf("legacy");
             clip.frameRate=data.FloatOf("rate",60);
             if(clip.frameRate<=0 || !float.IsFinite(clip.frameRate))throw new InvalidDataException("Invalid clip frame rate");
             clip.wrapMode=(WrapMode)data.IntOf("wrap");

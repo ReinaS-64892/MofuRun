@@ -137,7 +137,12 @@ internal sealed partial class SceneBinding
             if(depth>128 || !seen.Add(index))throw new InvalidDataException("Invalid blend tree");
             var row=rows.At(index,"motion").Children;
             int type=row.IntOf("type",-1);
-            if(type<0) return PlaybackAsset<AnimationClip>(row.TextOf("clip"));
+            if(type<0)
+            {
+                var clip=PlaybackAsset<AnimationClip>(row.TextOf("clip"));
+                if(clip && clip.legacy)throw new InvalidDataException($"Legacy clip {clip.name} requires an Animation component");
+                return clip;
+            }
             var tree=new BlendTree
             {
                 name=row.TextOf("name","Blend Tree"),blendType=(BlendTreeType)type,

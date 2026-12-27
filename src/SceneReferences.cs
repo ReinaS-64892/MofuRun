@@ -69,6 +69,11 @@ internal sealed partial class SceneBinding
     void BindSceneReferences()
     {
         var referenced=new HashSet<Object>();
+        // MA's garbage collection handles Animator controller paths. An
+        // Animation curve can also address a transform-only GameObject.
+        foreach(var targets in legacyTargets.Values)
+            foreach(var target in targets.Values)
+                referenced.Add(target.transform);
         void Use(string id)
         {
             if(id!=null && Objects.TryGetValue(id,out var go)) referenced.Add(go.transform);
