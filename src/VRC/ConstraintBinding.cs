@@ -129,15 +129,48 @@ internal sealed partial class SceneBinding
         return new(key,data.TypeName,data.Fields,data.TypeNamespace,data.AssemblyName);
     }
 
+    // Raw and SDK constraints already pass through the pointer remapper.
+    // Typed constraints carry node IDs directly and need the final transforms.
+    string ConstraintTarget(Transform current,string original)
+    {
+        if(current && current.gameObject.Node.Scene==Scene)return current.gameObject.Node.Id;
+        if(string.IsNullOrEmpty(original))return "";
+        if(anchors.ContainsKey(original))return original;
+        if(Objects.TryGetValue(original,out var obj) && Replacement(obj.transform) is Transform target && target)
+            return target.gameObject.Node.Id;
+        if(RemapNode(original) is {} mapped && mapped)return mapped.Node.Id;
+        throw new InvalidDataException($"Constraint source {original} was removed without a replacement");
+    }
+
+    SceneConstraint WriteConstraint(Constraint component,SceneConstraint source)
+    {
+        var aim=source.Aim;
+        if(aim!=null && component is AimConstraint c)
+            aim=new(aim.Direction,aim.Up,aim.WorldUp,aim.WorldUpType,ConstraintTarget(c.worldUpObject,aim.WorldUpId));
+        var targets=source.Sources.Select((s,i)=>
+        {
+            var item=component.GetSource(i);
+            return (ConstraintTarget(item.sourceTransform,s.NodeId),item.weight);
+        });
+        return new SceneConstraint(source.Kind,source.Axes,component.constraintActive,component.weight,
+            source.AtRest,source.Offset,targets,source.Parent,aim);
+    }
+
     void WriteConstraints()
     {
         foreach(var g in nativeConstraints.GroupBy(kv=>kv.Key.gameObject))
         {
             if(!g.Key)continue;
-            g.Key.Node.SetConstraints(g.Where(p=>p.Key).Select(p=>p.Value));
+            g.Key.Node.SetConstraints(g.Where(p=>p.Key).Select(p=>WriteConstraint(p.Key,p.Value)));
         }
         foreach(var entry in nativeLookAt)
-            if(!entry && entry.gameObject)entry.gameObject.Node.LookAt=null;
+        {
+            if(!entry.gameObject)continue;
+            var node=entry.gameObject.Node;
+            var look=node.LookAt;
+            node.LookAt=entry ? new SceneLookAt(ConstraintTarget(entry.GetSource(0).sourceTransform,look.TargetId),
+                ConstraintTarget(entry.worldUpObject,look.UpId),entry.m_Roll) : null;
+        }
         foreach(var c in Root.GetComponentsInChildren<VRCConstraintBase>(true))
         {
             if(c.Source!=null || snapshots.ContainsKey(c))continue;

@@ -30,6 +30,35 @@ internal static class ConstraintTests
     }
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
+        foreach(bool optimize in new[]{false,true})
+        {
+            var root=Model();
+            var item=root.Find("Item");
+            var old=root.CreateChild("Source");
+            var oldUp=root.CreateChild("Up");
+            SceneNode Replace(SceneNode target)
+            {
+                var replacement=root.CreateChild("New"+target.Name);
+                replacement.AddBoxCollider(Vector3.One);
+                replacement.AddMonoBehaviour("7e949680c0864ee7b441d9b2c93b890b",
+                    ("targetObject",Mapping(("targetObject",target.GameObjectReference))));
+                return replacement;
+            }
+            var source=Replace(old);
+            var up=Replace(oldUp);
+            item.SetConstraints([
+                new(ConstraintKind.Position,All,true,.8f,Vector3.Zero,Vector3.UnitX,[(old.Id,.7f)]),
+                new(ConstraintKind.Aim,All,true,1,Vector3.Zero,Vector3.UnitZ,[(old.Id,1f)],
+                    aim:new(Vector3.UnitZ,Vector3.UnitY,Vector3.UnitY,ConstraintWorldUp.ObjectUp,oldUp.Id))]);
+            item.LookAt=new SceneLookAt(old.Id,oldUp.Id,15);
+            if(optimize)root.AddMonoBehaviour(Trace);
+            var rebuilt=run(run(root.Scene,true),true);
+            var result=rebuilt.Nodes.Single(n=>n.Id==item.Id);
+            check(result.Constraints.Count==2 && result.Constraints.All(c=>c.Sources.Single().NodeId==source.Id) &&
+                result.Constraints[0].Weight==.8f && result.Constraints[0].Sources[0].Weight==.7f &&
+                result.Constraints[1].Aim.WorldUpId==up.Id && result.LookAt.TargetId==source.Id &&
+                result.LookAt.UpId==up.Id && result.LookAt.Roll==15,"replace native constraint source and up transforms");
+        }
         {
             var root=Model();
             var item=root.Find("Item");
