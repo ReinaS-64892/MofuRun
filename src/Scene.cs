@@ -60,6 +60,11 @@ namespace UnityEngine
                 if (t.gameObject.Components.OfType<T>().FirstOrDefault() is T result) return result;
             return null;
         }
+        public bool TryGetComponent<T>(out T result) where T : Component
+        {
+            result = gameObject.Components.OfType<T>().FirstOrDefault();
+            return result;
+        }
         internal SceneComponent Source;
         public GameObject gameObject { get; internal set; }
         public Transform transform => gameObject.transform;
@@ -84,6 +89,7 @@ namespace UnityEngine
     }
     public readonly record struct Vector3(float x,float y,float z)
     {
+        public static Vector3 zero => default;
         public static Vector3 one => new(1,1,1);
         public static implicit operator N.Vector3(Vector3 v) => new(v.x,v.y,v.z);
         public static implicit operator Vector3(N.Vector3 v) => new(v.X,v.Y,v.Z);

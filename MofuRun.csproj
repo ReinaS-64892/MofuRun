@@ -20,6 +20,7 @@
     <Compile Include="$(ND)/IExtensionContext.cs;$(ND)/Attributes/*.cs;$(ND)/Model/*.cs;$(ND)/Fluent/**/*.cs;$(ND)/Solver/*.cs" />
     <Compile Include="$(MA)/Runtime/RemoveVertexColor.cs;$(MA)/Editor/RemoveVertexColorPass.cs;$(MA)/Runtime/AvatarObjectReference.cs" />
     <Compile Include="$(MA)/Runtime/ModularAvatarMoveTo.cs;$(MA)/Runtime/ModularAvatarPlatformFilter.cs;$(MA)/Editor/MoveToProcessor.cs;$(MA)/Editor/PlatformFilterPass.cs" />
+    <Compile Include="$(AA)/Runtime/RemoveZeroSizedPolygon.cs;$(AA)/Editor/Processors/RemoveZeroSizedPolygonProcessor.cs" />
     <Compile Include="$(AA)/Runtime/MakeChildren.cs;$(AA)/Editor/Processors/MakeChildrenProcessor.cs" />
   </ItemGroup>
 </Project>

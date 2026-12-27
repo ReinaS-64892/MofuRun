@@ -23,6 +23,7 @@ namespace UnityEngine
     public class Texture2D {}
     public class SerializeField : Attribute {}
     public class ExecuteInEditMode : Attribute {}
+    public class RequireComponent : Attribute { public RequireComponent(Type type) {} }
     public class DisallowMultipleComponent : Attribute {}
     public class AddComponentMenu : Attribute { public AddComponentMenu(string name) {} }
     public class HelpURL : Attribute { public HelpURL(string url) {} }

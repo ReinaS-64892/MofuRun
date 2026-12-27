@@ -59,6 +59,22 @@ try
     var first = colored.Nodes[0].Find("First").MeshId;
     Check(colored.Meshes[first].Colors.Count == 0 && colored.Nodes[0].Find("Second").MeshId == first,"mesh reuse");
     Check(colored.Nodes[0].Find("Original").MeshId == "tri" && colored.Meshes["tri"].Colors.Count == 3,"color isolation");
+    var skin = new SceneDocument();
+    skin.AddMaterial("white",Vector3.One);
+    skin.AddMesh("faces",new[] { Vector3.Zero,Vector3.UnitX,Vector3.UnitY,Vector3.Zero,Vector3.Zero },
+        new[] { 0,1,2, 0,0,0, 0,0,3, 0,0,4 });
+    var rig = skin.CreateGameObject("Rig");
+    var bone = rig.CreateChild("Bone");
+    var body = rig.CreateChild("Body");
+    body.MeshId = "faces";
+    body.MaterialId = "white";
+    body.SetDeformation(new[] { new SceneBone(rig.Id,Matrix4x4.Identity),new SceneBone(bone.Id,Matrix4x4.Identity) },
+        new SceneInfluence[] { new(0,0,1),new(1,0,1),new(2,0,1),new(3,1,1),new(4,0,1) },
+        new[] { new SceneBlendFrame("Open",100,new[] { Vector3.Zero,Vector3.Zero,Vector3.Zero,Vector3.Zero,Vector3.UnitX }) });
+    body.AddMonoBehaviour("b87714a042f7485184e185edd88fec6c");
+    var optimized = Run(skin,true);
+    var faces = optimized.Meshes[optimized.Nodes[0].Find("Body").MeshId];
+    Check(System.Linq.Enumerable.SequenceEqual(faces.Triangles,new[] { 0,1,2,0,0,3,0,0,4 }),"animated polygons");
     var bad = new SceneDocument();
     bad.CreateGameObject("Unsupported").AddMonoBehaviour("2df373bf91cf30b4bbd495e11cb1a2ec");
     Run(bad,false);

@@ -21,7 +21,8 @@ internal class HierarchyPlugin : Plugin<HierarchyPlugin>
         InPhase(BuildPhase.Resolving).Run(PlatformFilterPass.Instance)
             .Then.Run("Early Make Children", ctx => new MakeChildrenProcessor(true).Process(ctx));
         InPhase(BuildPhase.Transforming).Run(MoveToPluginPass.Instance).Then.Run(RemoveVertexColorPass.Instance);
-        InPhase(BuildPhase.Optimizing).Run("Make Children", ctx => new MakeChildrenProcessor(false).Process(ctx));
+        InPhase(BuildPhase.Optimizing).Run("Make Children", ctx => new MakeChildrenProcessor(false).Process(ctx))
+            .Then.Run(RemoveZeroSizedPolygonProcessor.Instance);
     }
 }
 
@@ -74,6 +75,8 @@ internal class Build
             var fields = source.Properties;
             Component component = guid switch
             {
+                "b87714a042f7485184e185edd88fec6c" => obj.Components.OfType<SkinnedMeshRenderer>().Any()
+                    ? new RemoveZeroSizedPolygon() : throw new InvalidDataException("Expected skinned mesh"),
                 RemoveColor => new ModularAvatarRemoveVertexColor {
                     Mode = Flag(fields,"Mode") ? ModularAvatarRemoveVertexColor.RemoveMode.DontRemove
                         : ModularAvatarRemoveVertexColor.RemoveMode.Remove
