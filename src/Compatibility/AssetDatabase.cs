@@ -13,6 +13,38 @@ namespace MofuRun
         readonly Dictionary<string,Object> mainAssets=new(StringComparer.Ordinal);
         readonly Dictionary<Object,string> objectPaths=new();
 
+        // Editor tests and passes can create temporary project assets. Their
+        // entire lifetime is scoped to this build, including virtual folders.
+        readonly HashSet<string> localAssets=new(StringComparer.Ordinal);
+        internal string SaveTemporaryAsset(string path,Object value)
+        {
+            if(localAssets.Contains(path))DeleteTemporaryAsset(path);
+            localAssets.Add(path);
+            var guid=Guid.NewGuid().ToString("N");
+            if(value)
+            {
+                value.Imported=true;
+                if(value is Mesh mesh)mesh.Temporary=false;
+            }
+            RegisterAssetPath(guid,path,value);
+            return guid;
+        }
+        internal bool DeleteTemporaryAsset(string path)
+        {
+            bool removed=false;
+            foreach(string file in localAssets.Where(f=>f==path || f.StartsWith(path+"/",StringComparison.Ordinal)).ToArray())
+            {
+                removed|=localAssets.Remove(file);
+                assetPaths.Remove(assetGuids[file]);
+                assetGuids.Remove(file);
+                if(mainAssets.Remove(file,out var old))
+                {
+                    old.Imported=false;
+                    objectPaths.Remove(old);
+                }
+            }
+            return removed;
+        }
         internal void RegisterAssetPath(string guid,string path,Object main=null)
         {
             assetPaths[guid]=path;
@@ -46,6 +78,17 @@ namespace UnityEditor
 {
     public static partial class AssetDatabase
     {
+        public static void CreateAsset(Object value,string path)=>MofuRun.SceneBinding.Current.SaveTemporaryAsset(path,value);
+        public static string CreateFolder(string parent,string name)=>MofuRun.SceneBinding.Current.SaveTemporaryAsset(parent+"/"+name,null);
+        public static bool IsValidFolder(string path)=>path=="Assets" || MofuRun.SceneBinding.Current.AssetGuid(path)!=null && !MofuRun.SceneBinding.Current.MainAsset(path);
+        public static string GenerateUniqueAssetPath(string path)
+        {
+            var scene=MofuRun.SceneBinding.Current;
+            string candidate=path;
+            var extension=System.IO.Path.GetExtension(path);
+            for(int i=1;scene.AssetGuid(candidate)!=null;i++)candidate=path[..^extension.Length]+" "+i+extension;
+            return candidate;
+        }
         public static Object[] LoadAllAssetsAtPath(string path)=>
             MofuRun.SceneBinding.Active?.MainAsset(path) is {} asset ? [asset] : [];
     }

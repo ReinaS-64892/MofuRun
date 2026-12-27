@@ -9,6 +9,7 @@ namespace nadena.dev.ndmf.preview
 {
     public sealed class ComputeContext
     {
+        public ComputeContext(string name=null) {}
         public static readonly ComputeContext NullContext=new();
         public TResult Observe<T,TResult>(T value,Func<T,TResult> read,Func<TResult,TResult,bool> compare=null)=>read(value);
         public void Observe(UnityEngine.Object obj){}

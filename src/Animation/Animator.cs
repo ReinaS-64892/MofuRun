@@ -87,6 +87,7 @@ namespace UnityEditor
                 }
             }
             public AnimatorControllerParameter[] parameters=[];
+            public void AddLayer(string name)=>AddLayer(new AnimatorControllerLayer{name=name,stateMachine=new AnimatorStateMachine{name=name}});
             public void AddLayer(AnimatorControllerLayer layer)=>layers=[..layers,layer];
             public void AddParameter(AnimatorControllerParameter param)=>ArrayUtility.Add(ref parameters,param);
             public void AddParameter(string name,AnimatorControllerParameterType type)=>AddParameter(new(){name=name,type=type});

@@ -96,6 +96,12 @@ internal sealed partial class SceneBinding
                 if (quads) indices.Add(source.Triangles[offset+5]);
                 offset+=quads?6:3;
             }
+            if(mesh.indexFormat==IndexFormat.UInt16 && indices.Any(index=>index>ushort.MaxValue))
+            {
+                int first=indices.Min();
+                if(indices.Max()-first<=ushort.MaxValue)mesh.baseVertices[i]=first;
+                else mesh.indexFormat=IndexFormat.UInt32;
+            }
             mesh.parts[i]=(quads?MeshTopology.Quads:MeshTopology.Triangles,indices.ToArray());
         }
         mesh.Counts=new byte[mesh.vertexCount];

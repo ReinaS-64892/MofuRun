@@ -21,7 +21,7 @@ public static class Undo
     }
     public static void CollapseUndoOperations(int id)
     {
-        if(id!=group)throw new NotSupportedException("Only a single transform undo group is supported");
+        if(id!=group)throw new NotSupportedException("Only a single undo group is supported");
     }
     public static void PerformUndo()
     {
@@ -47,11 +47,33 @@ public static class Undo
             var scale=t.localScale;
             changes[obj]=()=>{t.localPosition=position;t.localRotation=rotation;t.localScale=scale;};
         }
-        if(obj is GameObject go)
+        else if(obj is Component component)
+        {
+            var copy=(Component)Activator.CreateInstance(component.GetType(),true);
+            copy.gameObject=component.gameObject;
+            AssetGraph.Copy(component,copy);
+            changes[obj]=()=>AssetGraph.Copy(copy,component);
+        }
+        else if(obj is GameObject go)
         {
             var original=go.name;
             changes[obj]=()=>go.name=original;
         }
     }
-    public static void DestroyObjectImmediate(Object obj)=>Object.DestroyImmediate(obj);
+    public static void DestroyObjectImmediate(Object obj)
+    {
+        if(changes!=null && obj is Component {Source:null} component && component)
+        {
+            var list=component.gameObject.Components;
+            int index=list.IndexOf(component);
+            changes.TryGetValue(obj,out var restore);
+            changes[obj]=()=>
+            {
+                component.destroyed=false;
+                list.Insert(Math.Min(index,list.Count),component);
+                restore?.Invoke();
+            };
+        }
+        Object.DestroyImmediate(obj);
+    }
 }

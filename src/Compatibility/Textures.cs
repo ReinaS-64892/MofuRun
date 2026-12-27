@@ -55,6 +55,7 @@ namespace UnityEngine
         internal Color32[] pixels;
         internal string Id;
         public TextureWrapMode wrapModeU,wrapModeV;
+        public TextureWrapMode wrapMode {get=>wrapModeU;set=>wrapModeU=wrapModeV=value;}
         public FilterMode filterMode=FilterMode.Bilinear;
         internal void Allocate(int w,int h,int levels=1)
         {

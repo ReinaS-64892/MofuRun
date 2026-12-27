@@ -34,6 +34,7 @@ namespace UnityEngine
                 var z=MathF.Abs(m.M32)<.999999f? MathF.Atan2(m.M12,m.M22):0;
                 return new Vector3(x,y,z)*(180/MathF.PI);
             }
+            set=>localRotation=Quaternion.Euler(value);
         }
     }
 }
@@ -48,5 +49,5 @@ namespace UnityEngine
 }
 namespace UnityEditor
 {
-    public static class Selection {public static GameObject activeGameObject=>null;public static Object[] objects=>[];}
+    public static class Selection {public static GameObject activeGameObject {get;set;}public static Object[] objects=>activeGameObject ? [activeGameObject] : [];}
 }

@@ -61,6 +61,7 @@ namespace UnityEngine
         }
         public void Apply(bool updateMipmaps=true,bool makeNoLongerReadable=false)
         {
+            discarded |= makeNoLongerReadable;
             if(!updateMipmaps || mipmapCount==1) return;
             int offset=0,w=width,h=height;
             for(int i=1;i<mipmapCount;i++)

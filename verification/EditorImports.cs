@@ -2,7 +2,7 @@
 namespace UnityEditor.Advertisements { }
 namespace UnityEditor
 {
-    // Scalar bookmark fields only. No editor project or asset file is written.
+    // Serialized settings with scene references represented by their local identity.
     using System;
     using System.Linq;
     using System.Text.Json;
@@ -10,8 +10,19 @@ namespace UnityEditor
     internal static class EditorJsonUtility
     {
         static FieldInfo[] Fields(object source)=>AssetGraph.Fields(source.GetType()).Where(f=>!f.IsInitOnly).ToArray();
-        public static string ToJson(object source)=>JsonSerializer.Serialize(Fields(source)
-            .ToDictionary(f=>f.Name,f=>f.GetValue(source)));
+        static object Value(object value)=>value switch
+        {
+            null=>null,
+            UnityEngine.Object obj=>obj.GetInstanceID(),
+            UnityEngine.Vector3 v=>new[]{v.x,v.y,v.z},
+            UnityEngine.Bounds b=>new[]{Value(b.center),Value(b.size)},
+            string or decimal=>value,
+            System.Collections.IEnumerable list=>list.Cast<object>().Select(Value).ToArray(),
+            _ when value.GetType().IsPrimitive || value.GetType().IsEnum=>value,
+            _=>Settings(value)
+        };
+        static object Settings(object source)=>Fields(source).ToDictionary(f=>f.Name,f=>Value(f.GetValue(source)));
+        public static string ToJson(object source)=>JsonSerializer.Serialize(Settings(source));
         public static void FromJsonOverwrite(string json,object target)
         {
             using var data=JsonDocument.Parse(json);

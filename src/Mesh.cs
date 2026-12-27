@@ -25,7 +25,10 @@ namespace UnityEngine
         }
         public int vertexCount => vertices.Length;
         internal Array[] channels = Enumerable.Repeat<Array>(Array.Empty<Vector2>(),8).ToArray();
+        // Parts store absolute vertex indices for the Unilacrum bridge.
+        // MeshData and GetIndices(false) expose the original rebased stream.
         internal (MeshTopology topology,int[] indices)[] parts = [];
+        internal int[] baseVertices=[];
         public Vector2[] uv {get=>UV2(0).ToArray();set=>SetUVs(0,value);}
         int[] indexBuffer;
         public int[] triangles
@@ -35,6 +38,7 @@ namespace UnityEngine
             {
                 indexBuffer=value.ToArray();
                 parts=[(MeshTopology.Triangles,indexBuffer)];
+                baseVertices=[0];
             }
         }
         public void SetSubMesh(int index,SubMeshDescriptor descriptor)
@@ -49,6 +53,7 @@ namespace UnityEngine
             {
                 int first = parts.Length;
                 Array.Resize(ref parts,value);
+                Array.Resize(ref baseVertices,value);
                 for (int i=first;i<value;i++) parts[i]=(MeshTopology.Triangles,[]);
             }
         }
@@ -86,6 +91,8 @@ namespace UnityEngine
         {
             indexBuffer=null;
             pendingBoneWidth=0;
+            indexBuffer=null;
+            baseVertices=[];
             vertices=[]; normals=[]; tangents=[]; vertexColors=[]; parts=[]; bindposes=[]; Counts=[]; Weights=[];
             for(int i=0;i<channels.Length;i++) channels[i]=Array.Empty<Vector2>();
             Shapes.Clear();
@@ -98,6 +105,7 @@ namespace UnityEngine
             copy.Temporary=true;
             copy.channels=channels.ToArray();
             copy.parts=parts.ToArray();
+            copy.baseVertices=baseVertices.ToArray();
             copy.Shapes=Shapes.Select(c=>new Channel(c.Name,new(c.Frames))).ToList();
             return copy;
         }
@@ -113,14 +121,29 @@ namespace UnityEngine
         {
             result.Clear();
             result.AddRange(parts[index].indices);
+            if(!applyBaseVertex && baseVertices[index]!=0)
+                for(int i=0;i<result.Count;i++)result[i]-=baseVertices[index];
         }
         public void SetIndices(int[] indices,int start,int count,MeshTopology topology,int index,int baseVertex=0)
         {
             int[] values = indices.AsSpan(start,count).ToArray();
             if (baseVertex!=0) for(int i=0;i<count;i++) values[i]+=baseVertex;
             parts[index]=(topology,values);
+            baseVertices[index]=baseVertex;
         }
-        public SubMeshDescriptor GetSubMesh(int index) => new(parts.Take(index).Sum(p=>p.indices.Length),parts[index].indices.Length,parts[index].topology);
+        public SubMeshDescriptor GetSubMesh(int index) => new(parts.Take(index).Sum(p=>p.indices.Length),
+            parts[index].indices.Length,parts[index].topology,baseVertices[index]);
+        public uint GetBaseVertex(int index)=>checked((uint)baseVertices[index]);
+        public int[] GetTriangles(int index,bool applyBaseVertex=true)
+        {
+            if(parts[index].topology!=MeshTopology.Triangles)throw new InvalidOperationException("Expected triangle topology");
+            return GetIndices(index,applyBaseVertex);
+        }
+        public void SetTriangles(int[] indices,int index,bool calculateBounds=true,int baseVertex=0)
+        {
+            SetIndices(indices,0,indices.Length,MeshTopology.Triangles,index,baseVertex);
+            if(calculateBounds)RecalculateBounds();
+        }
         public void SetUVs(int channel,Vector2[] values) => channels[channel]=values.ToArray();
         public void SetUVs(int channel,Vector3[] values) => channels[channel]=values.ToArray();
         public void SetUVs(int channel,Vector4[] values) => channels[channel]=values.ToArray();

@@ -88,7 +88,7 @@ namespace UnityEngine
         {
             public int vertexCount=>mesh.vertexCount;
             public int subMeshCount=>mesh.subMeshCount;
-            public IndexFormat indexFormat=>mesh.vertexCount>ushort.MaxValue ? IndexFormat.UInt32 : mesh.indexFormat;
+            public IndexFormat indexFormat=>mesh.indexFormat;
             public SubMeshDescriptor GetSubMesh(int submesh)=>mesh.GetSubMesh(submesh);
             public int GetVertexAttributeOffset(VertexAttribute attr)=>mesh.GetVertexAttributeOffset(attr);
             public int GetVertexAttributeStream(VertexAttribute attr)=>mesh.GetVertexAttributeStream(attr);
@@ -98,7 +98,8 @@ namespace UnityEngine
             public bool HasVertexAttribute(VertexAttribute attr)=>mesh.GetVertexAttributeStream(attr)>=0;
             public NativeArray<T> GetIndexData<T>() where T : unmanaged
             {
-                var indices=mesh.parts.SelectMany(p=>p.indices).ToArray();
+                var offsets=mesh.baseVertices;
+                var indices=mesh.parts.SelectMany((p,i)=>p.indices.Select(index=>index-offsets[i])).ToArray();
                 if(typeof(T)==typeof(int)) return new((T[])(object)indices,Allocator.Temp);
                 if(typeof(T)==typeof(ushort)) return new((T[])(object)Array.ConvertAll(indices,i=>checked((ushort)i)),Allocator.Temp);
                 throw new NotSupportedException(typeof(T).Name);
@@ -260,7 +261,13 @@ namespace UnityEngine
         public void GetBindposes(List<Matrix4x4> output){output.Clear();output.AddRange(bindposes);}
         public void ClearBlendShapes()=>Shapes.Clear();
         public MeshTopology GetTopology(int index)=>parts[index].topology;
-        public int[] GetIndices(int index)=>parts[index].indices.ToArray();
+        public int[] GetIndices(int index,bool applyBaseVertex=true)
+        {
+            int[] indices=parts[index].indices.ToArray();
+            if(!applyBaseVertex && baseVertices[index]!=0)
+                for(int i=0;i<indices.Length;i++)indices[i]-=baseVertices[index];
+            return indices;
+        }
         public void SetIndices(int[] indices,MeshTopology topology,int index,bool calculateBounds=true,int baseVertex=0)
             =>SetIndices(indices,0,indices.Length,topology,index,baseVertex);
         public void SetIndices(List<int> indices,int start,int count,MeshTopology topology,int index,int baseVertex=0)
@@ -322,6 +329,8 @@ namespace UnityEngine
             }
             target.vertices=positions;
             target.parts=mesh.parts.ToArray();
+            target.baseVertices=mesh.baseVertices.ToArray();
+            target.indexFormat=mesh.indexFormat;
         }
     }
 }

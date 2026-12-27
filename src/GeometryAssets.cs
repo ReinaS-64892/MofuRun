@@ -102,11 +102,13 @@ internal sealed partial class SceneBinding
         mesh.bounds=Field(fields,"m_LocalAABB") is {} aabb ? (Bounds)Read(typeof(Bounds),aabb) : BoundsOf(mesh.vertices);
         var indices=Convert.FromHexString(fields["m_IndexBuffer"].Scalar);
         int width=mesh.indexFormat switch {IndexFormat.UInt16=>2,IndexFormat.UInt32=>4,_=>throw new InvalidDataException("Invalid index format")};
-        mesh.parts=Items(fields["m_SubMeshes"]).Select(part=>
+        var submeshes=Items(fields["m_SubMeshes"]).ToArray();
+        mesh.baseVertices=submeshes.Select(part=>int.Parse(Field(part,"baseVertex")?.Scalar??"0",Invariant)).ToArray();
+        mesh.parts=submeshes.Select((part,slot)=>
         {
             int start=int.Parse(part["firstByte"].Scalar,Invariant);
             int count=int.Parse(part["indexCount"].Scalar,Invariant);
-            int offset=(int)Number(part,"baseVertex");
+            int offset=mesh.baseVertices[slot];
             var topology=(MeshTopology)Number(part,"topology");
             if(topology is not (MeshTopology.Triangles or MeshTopology.Quads))throw new NotSupportedException("Unsupported mesh topology");
             if(start<0 || count<0 || count%(topology==MeshTopology.Triangles?3:4)!=0 || start+(long)count*width>indices.Length)

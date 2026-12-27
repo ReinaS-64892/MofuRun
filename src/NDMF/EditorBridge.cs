@@ -83,7 +83,7 @@ namespace UnityEditor
         public static void StartAssetEditing() {}
         public static void StopAssetEditing() {}
         public static void SaveAssets() {}
-        public static bool DeleteAsset(string path)=>false;
+        public static bool DeleteAsset(string path)=>MofuRun.SceneBinding.Active?.DeleteTemporaryAsset(path)==true;
         public static string GetAssetOrScenePath(Object obj)=>GetAssetPath(obj);
         public static bool IsForeignAsset(Object obj)=>!string.IsNullOrEmpty(GetAssetPath(obj));
         public static bool IsNativeAsset(Object obj)=>false;

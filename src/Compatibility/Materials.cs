@@ -13,7 +13,13 @@ namespace UnityEngine
     }
     public partial class Texture2D
     {
-        public bool isReadable => pixels != null;
+        private bool discarded;
+        public bool isReadable => pixels != null && !discarded;
+        public void SetPixels32(Color32[] values)
+        {
+            if(!isReadable || values.Length!=width*height)throw new ArgumentException("Invalid texture data");
+            values.CopyTo(pixels,0);
+        }
         public Color32[] GetPixels32() => pixels.AsSpan(0,width*height).ToArray();
     }
     public partial class Shader : Object

@@ -147,11 +147,33 @@ namespace UnityEngine
     public partial class Animator
     {
         Avatar boundAvatar;
+        bool rebind;
+        // A manual rebind can encounter two copies of the same armature
+        // under different parents. Rank them by matching skeleton edges and
+        // use the authored hierarchy for ties.
+        static Transform MatchArmature(Transform preferred,IEnumerable<Transform> candidates,SkeletonBone[] skeleton)
+        {
+            var expected=skeleton.Select(b=>(b.parentName,b.name)).ToHashSet();
+            int Score(Transform root)=>root.GetComponentsInChildren<Transform>(true).Skip(1)
+                .Select(t=>(t.parent.name,t.name)).Distinct().Count(expected.Contains);
+            int best=preferred ? Score(preferred) : -1;
+            foreach(var candidate in candidates)
+            {
+                if(candidate==preferred)continue;
+                int score=Score(candidate);
+                if(score<=best)continue;
+                preferred=candidate;
+                best=score;
+            }
+            return preferred;
+        }
         public Avatar avatar
         {
             get=>boundAvatar;
             set
             {
+                bool refresh=rebind && value;
+                rebind=!value && boundAvatar;
                 boundAvatar=value;
                 boneMap.Clear();
                 if(!value || !value.isHuman || !gameObject)return;
@@ -170,6 +192,8 @@ namespace UnityEngine
                     else if(!string.IsNullOrEmpty(bone.parentName) && mapped.TryGetValue(bone.parentName,out var parent))
                         resolved=parent?.gameObject.Children.FirstOrDefault(c=>c.name==bone.name)?.transform;
                     else resolved=nodes[bone.name].FirstOrDefault();
+                    if(refresh && bone.parentName==skeleton[0].name && nodes[bone.name].Skip(1).Any())
+                        resolved=MatchArmature(resolved,nodes[bone.name],skeleton);
                     mapped.TryAdd(bone.name,resolved);
                 }
                 foreach(var human in value.humanDescription.human)
