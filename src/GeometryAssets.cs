@@ -84,7 +84,7 @@ internal sealed partial class SceneBinding
 
     // Uncompressed text .asset files only. The channel and shape fields
     // correspond to the layout written by Unilacrum's RenderingWriter.
-    Mesh ReadMeshAsset(string file,long id)
+    internal Mesh ReadMeshAsset(string file,long id)
     {
         using var input=File.OpenRead(file);
         Span<byte> header=stackalloc byte[5];

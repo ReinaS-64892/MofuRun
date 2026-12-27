@@ -203,6 +203,26 @@ namespace UnityEngine
     {
         public BoneWeight[] boneWeights
         {
+            get
+            {
+                // BoneWeight is the legacy four-influence view. Keep the
+                // full variable-length stream intact for GetAllBoneWeights.
+                var result=new BoneWeight[Counts.Length];
+                int next=0;
+                for(int i=0;i<Counts.Length;i++)
+                {
+                    BoneWeight1 At(int j)=>j>=Counts[i]?default:Weights[next+j];
+                    result[i]=new BoneWeight
+                    {
+                        boneIndex0=At(0).boneIndex, weight0=At(0).weight,
+                        boneIndex1=At(1).boneIndex, weight1=At(1).weight,
+                        boneIndex2=At(2).boneIndex, weight2=At(2).weight,
+                        boneIndex3=At(3).boneIndex, weight3=At(3).weight
+                    };
+                    next+=Counts[i];
+                }
+                return result;
+            }
             set
             {
                 Counts = new byte[value.Length];

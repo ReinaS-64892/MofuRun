@@ -12,6 +12,7 @@
     <PackageReference Include="NUnitLite" Version="3.14.0" />
     <Compile Include="$(AA)/AnimatorParser/AnimationTest.cs;$(AA)/AnimatorParser/AnimatorTest.cs;$(AA)/AnimatorParser/TestUtil.cs" />
     <Compile Include="$(AA)/AnimatorOptimizer/Ranges/*.cs;$(AA)/AnimatorOptimizer/CompleteGraphToEntryExit/OptimizeConditionTest.cs;$(AA)/AnimatorOptimizer/ConditionsTest.cs;$(AA)/AnimatorOptimizer/IsTimeDependentClipTest.cs" />
+    <Compile Include="$(AA)/MeshInfo2/MeshInfo2Test.cs" />
     <Compile Include="$(AA)/Basic/EnumValues.cs;$(AA)/Basic/AutoMergeSkinnedMeshTest.cs;$(AA)/Basic/RemoveMeshByMaskAPITest.cs" />
     <Compile Include="$(AA)/Utils/AnimatorControllerGenerator.cs;$(AA)/Utils/TestUtils.cs;$(AA)/Utils/LogTest.cs" />
     <Compile Include="$(AA)/Basic/AutoFreezeBlendShapeTest.cs;$(AA)/Basic/MergeBoneTest.cs;$(AA)/Basic/MergePhysBoneTest.cs;$(AA)/Basic/MergeSkinnedMeshTest.cs;$(AA)/Basic/OptimizeTextureTest.cs;$(AA)/Basic/RenameBlendShapeTest.cs;$(AA)/Basic/ReplaceEndBoneWithEndpointPositionTest.cs" />
