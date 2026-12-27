@@ -234,6 +234,14 @@ namespace UnityEditor
         {
             if(write!=null){write(value);return;}
             var owner=parent==null ? root : parent.Get(root);
+            if(owner==null && parent?.field is {} container && !container.FieldType.IsAbstract &&
+                !typeof(Object).IsAssignableFrom(container.FieldType) && !container.IsDefined(typeof(SerializeReference)))
+            {
+                // Growing an array of structs leaves inline serializable
+                // records (e.g. AvatarObjectReference) uninitialized in CLR.
+                owner=Activator.CreateInstance(container.FieldType,true);
+                parent.Set(root,owner);
+            }
             if(field.FieldType.IsEnum && value is int index) value=Enum.ToObject(field.FieldType,index);
             field.SetValue(owner,value);
             if(parent!=null && owner.GetType().IsValueType) parent.Set(root,owner);
@@ -262,8 +270,13 @@ namespace UnityEditor
         public bool boolValue {get=>(bool)boxedValue;set=>boxedValue=value;}
         public int intValue {get=>Convert.ToInt32(boxedValue);set=>boxedValue=value;}
         public long longValue {get=>Convert.ToInt64(boxedValue);set=>boxedValue=value;}
-        public int enumValueIndex {get=>intValue;set=>intValue=value;}
-        public string[] enumDisplayNames=>Enum.GetNames(this.field.FieldType);
+        public string[] enumNames=>Enum.GetNames(boxedValue.GetType());
+        public int enumValueIndex
+        {
+            get=>Array.IndexOf(Enum.GetValues(boxedValue.GetType()),boxedValue);
+            set=>boxedValue=Enum.GetValues(boxedValue.GetType()).GetValue(value);
+        }
+        public string[] enumDisplayNames=>enumNames;
         public bool isExpanded;
         public float floatValue {get=>(float)boxedValue;set=>boxedValue=value;}
         public Color colorValue {get=>(Color)boxedValue;set=>boxedValue=value;}

@@ -79,3 +79,16 @@ namespace Anatawa12.AvatarOptimizer
         public void AddIgnoredComponent(UnityEditor.MonoScript script)=>throw new NotSupportedException("Editor settings");
     }
 }
+
+namespace UnityEditor
+{
+    public static class Menu
+    {
+        public static void SetChecked(string path,bool value) {}
+    }
+    public static partial class EditorUtility
+    {
+        public static string OpenFilePanel(string title,string directory,string extension)=>throw new NotSupportedException("Editor UI");
+        public static string SaveFilePanelInProject(string title,string name,string extension,string message)=>throw new NotSupportedException("Editor UI");
+    }
+}

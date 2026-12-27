@@ -104,17 +104,6 @@ namespace nadena.dev.modular_avatar.core.editor
             internal static readonly PublishedValue<ImmutableDictionary<string,ModularAvatarMenuItem>> MenuItemOverrides=new(null,"ROSimulator.MenuItemOverrides");
         }
     }
-    namespace rc
-    {
-        internal sealed class ReactiveDebugProbe:IDisposable
-        {
-            public static readonly ReactiveDebugProbe None=new();
-            public static ReactiveDebugProbe Create()=>None;
-            public void ConfigurePlatform(string platform){}
-            public void Offer(string stage,params object[] data){}
-            public void Dispose(){}
-        }
-    }
     internal sealed class ScaleAdjusterPreview : DisabledRenderFilter {}
     internal sealed class MeshDeleterPreview : DisabledRenderFilter {}
     internal sealed class ShapeChangerPreview : DisabledRenderFilter {}

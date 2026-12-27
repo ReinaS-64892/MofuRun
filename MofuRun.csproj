@@ -52,6 +52,7 @@
     <Compile Include="$(MA)/Editor/Menu/VirtualMenu.cs;$(MA)/Editor/Menu/SiblingCache.cs;$(MA)/Editor/MenuInstallHook.cs;$(MA)/Editor/MergeAnimatorProcessor.cs;$(MA)/Editor/MergeBlendTreePass.cs;$(MA)/Editor/MeshVertexCopyUtil.cs" />
     <Compile Include="$(MA)/Editor/OptimizationPasses/*.cs;$(MA)/Editor/ParameterPolicy.cs;$(MA)/Editor/RenameParametersHook.cs;$(MA)/Editor/VRChat/*.cs;$(MA)/Editor/VRChatGlobalColliderPass.cs" />
     <Compile Include="$(MA)/Editor/VisibleHeadAccessory*Processor.cs;$(MA)/Editor/WorldFixedObjectProcessor.cs;$(MA)/Editor/WorldScaleObjectPass.cs;$(MA)/Editor/ErrorReporting/ComponentValidation.cs" />
+    <Compile Include="$(MA)/Editor/ReactiveObjects/Debugging/*.cs" />
     <Compile Include="$(MA)/Editor/ReactiveObjects/AnimationGeneration/*.cs;$(MA)/Editor/ReactiveObjects/IR/**/*.cs;$(MA)/Editor/ReactiveObjects/MeshFiltering/*.cs;$(MA)/Editor/ReactiveObjects/MenuItemParameterAllocator.cs;$(MA)/Editor/ReactiveObjects/ParameterAssignerPass.cs" />
     <Compile Include="$(ND)/../VRChat/ParameterIntrospection/**/*.cs;$(ND)/../EnhancerDatabase.cs;$(MA)/Editor/Inspector/Menu/MenuItemDefaultOverrideWarning.cs;$(MA)/Editor/Inspector/Menu/ParameterIntrospectionCache.cs;$(MA)/Editor/ParamsUsage/MAParametersIntrospection.cs" />
     <Compile Include="$(ND)/../AssemblyCollector.cs;$(MA)/Editor/AssemblyCollector.cs;$(MA)/Editor/MeshLODHelper.cs;$(MA)/Editor/ReactiveObjects/MenuItemPreviewCondition.cs" />

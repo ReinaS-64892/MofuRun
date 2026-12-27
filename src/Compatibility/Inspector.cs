@@ -47,6 +47,7 @@ namespace UnityEngine
 {
     public static class Application
     {
+        public static string dataPath=>System.IO.Path.GetFullPath("Assets");
         public static bool isBatchMode=>true;
         public static void OpenURL(string url)=>throw new NotSupportedException("Inspector UI");
     }

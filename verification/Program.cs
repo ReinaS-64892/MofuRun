@@ -7,7 +7,22 @@ using Unilacrum.Yaml;
 
 // The compatibility runtime has one active scene binding per thread.
 nadena.dev.modular_avatar.test.SharedInterfaces.ITestSupport.Instance=new ModularAvatarSupport();
-return new AutoRun().Execute(["--workers=0","--noresult",..args]);
+// Upstream debug/replay tests write diagnostics beneath Library. Isolate
+// the editor project so real project assets are never used as scratch files.
+var cwd=Environment.CurrentDirectory;
+var project=Directory.CreateTempSubdirectory("mofurun-verification-");
+try
+{
+    Environment.CurrentDirectory=project.FullName;
+    Directory.CreateDirectory("Assets");
+    Directory.CreateDirectory("Library");
+    return new AutoRun().Execute(["--workers=0","--noresult",..args]);
+}
+finally
+{
+    Environment.CurrentDirectory=cwd;
+    project.Delete(true);
+}
 
 internal static class Fixtures
 {

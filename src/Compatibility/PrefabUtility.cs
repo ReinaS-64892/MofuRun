@@ -15,6 +15,7 @@ namespace MofuRun
 
 namespace UnityEditor
 {
+    public enum PrefabUnpackMode { OutermostRoot,Completely }
     public enum InteractionMode { AutomatedAction,UserAction }
     public sealed class PropertyModification
     {
@@ -100,6 +101,22 @@ namespace UnityEditor
             return copy;
         }
         public static GameObject InstantiatePrefab(GameObject prefab)=>Copy(prefab,new(prefab,false,false));
+        public static void UnpackPrefabInstance(GameObject root,PrefabUnpackMode unpackMode,InteractionMode interactionMode)
+        {
+            var records=SceneBinding.Current.editedPrefabs;
+            if(!root || !records.TryGetValue(root,out var record) || record.Asset || record.Editing)
+                throw new ArgumentException("Expected a temporary prefab instance root");
+            records.Remove(root);
+            if(unpackMode==PrefabUnpackMode.Completely)
+            {
+                foreach(var child in root.GetComponentsInChildren<Transform>(true))
+                    if(records.GetValueOrDefault(child.gameObject) is {Asset:false,Editing:false})records.Remove(child.gameObject);
+            }
+            else if(Find(record.Source)?.Source is {} inherited)
+                records[root]=new(inherited,false,false);
+            EditorUtility.SetDirty(root);
+        }
+
         public static GameObject LoadPrefabContents(string path)
         {
             var asset=AssetDatabase.LoadAssetAtPath<GameObject>(path);
