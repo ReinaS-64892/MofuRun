@@ -27,6 +27,8 @@ try
         Check(MofuRun.Build.Main(["--list-components"])==0 && text.ToString().Contains(trace+"\tAnatawa12.AvatarOptimizer.TraceAndOptimize") &&
             text.ToString().Contains("ModularAvatarMergeArmature"),"CLI script catalog");
         Check(MofuRun.Build.Main(["in","out","--assets","--project-components"])==2 &&
+            MofuRun.Build.Main(["in","out","--build-target","quest"])==2 &&
+            MofuRun.Build.Main(["in","out","--sync-from"])==2 &&
             MofuRun.Build.Main(["in","out","--aao-trace","TraceAndOptimizeDecision,noSuchArea"])==2 &&
             MofuRun.Build.Main(["in","out","--aao-trace","1"])==2 &&
             MofuRun.Build.Main(["in","out","--dump-reactive","--dump-reactive"])==2 &&
@@ -263,6 +265,7 @@ try
     ReactiveTests.Verify(Run,Check);
     ReactiveTests.Materials(RunOptions,Check);
     PlaybackTests.Verify(Run,Check);
+    SyncParameterTests.Verify(RunOptions,Check,dir.FullName);
     ControllerTests.Verify(Run,Check);
     SerializedPropertyTests.Verify(Check);
     DynamicsTests.Verify(Run,Check);

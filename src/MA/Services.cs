@@ -13,8 +13,21 @@ namespace nadena.dev.ndmf
 }
 namespace UnityEditor
 {
-    public enum BuildTarget { StandaloneWindows64 }
-    public static class EditorUserBuildSettings { public static BuildTarget activeBuildTarget=>BuildTarget.StandaloneWindows64; }
+    public enum BuildTarget { NoTarget=-2, StandaloneWindows64=19, StandaloneLinux64=24, Android=13, iOS=9 }
+    public static class EditorPrefs
+    {
+        public static bool GetBool(string key,bool fallback=false)=>SessionState.GetBool(key,fallback);
+        public static void SetBool(string key,bool value)=>SessionState.SetBool(key,value);
+    }
+    public static class EditorUserBuildSettings
+    {
+        [ThreadStatic] static BuildTarget? target;
+        public static BuildTarget activeBuildTarget
+        {
+            get=>target??BuildTarget.StandaloneWindows64;
+            internal set=>target=value;
+        }
+    }
     public static partial class AssetDatabase { public static Object LoadMainAssetAtPath(string path)=>LoadAssetAtPath<Object>(path); }
 }
 namespace UnityEngine

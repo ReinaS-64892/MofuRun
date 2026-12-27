@@ -79,10 +79,8 @@ internal sealed partial class SceneBinding
         {
             foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly))
             {
-#if MA_VRCSDK3_AVATARS_3_11_0_BETA_1_OR_NEWER
-                // MA no longer reads this legacy external asset on the current SDK.
+                // MA 1.16+ uses the primary build's parameter registry instead of this asset.
                 if(instance is ModularAvatarSyncParameterSequence && field.Name=="Parameters")continue;
-#endif
                 bool managed=field.IsDefined(typeof(SerializeReference));
                 if (field.IsInitOnly || field.IsDefined(typeof(NonSerializedAttribute))
                     || !(managed || field.IsPublic || field.IsDefined(typeof(SerializeField)))) continue;

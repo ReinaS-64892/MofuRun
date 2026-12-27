@@ -78,13 +78,14 @@ AAO の最適化ログでは、メッシュ、PhysBone、パーティクル、�
 ### 入出力とオプション
 
 ```text
-MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY] [--trace-and-optimize] [--project-components] [--aao-trace AREAS] [--dump-reactive]
+MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY] [--trace-and-optimize] [--project-components] [--aao-trace AREAS] [--dump-reactive] [--build-target TARGET] [--sync-from PRIMARY]
 MofuRun --list-components
 MofuRun --help
 ```
 
 - アバターのルートは 1 つです。出力先は新規ファイルに限ります。入力や既存の出力は上書きしません。
 - プラットフォームは入力コンポーネントから自動選択します。明示する場合は第 3 引数に `nadena.dev.ndmf.generic` または `nadena.dev.ndmf.vrchat.avatar3` を指定します。
+- `--build-target` でビルド時の SDK 向け処理に渡す端末を指定します。`pc` が既定で、`android` と `ios` も選べます。出力は端末にかかわらず ScenePackage です。
 - 既定では元のコンポーネント形式を維持し、ビルド済みのアニメーション等は Unilacrum のスナップショットとして保存します。`--project-components` は対応する残存コンポーネントも Unilacrum のプレイヤー向けスキーマに変換します。スキーマにない型や解決できない参照がある場合は失敗します。出力形式はどちらも `.ulac` です。
 - `--project-components` では、専用のルートモーションボーンがない Generic リグについて、既存の `Animator.avatar` がなければビルド後の階層から実験的に生成します。MofuRun が生成した骨格表は再ビルドの際に更新し、外部から与えられた Generic リグのスナップショットは維持します。検証範囲は Unilacrum の書き出しまでです。
 - PhysBone の統合で、スナップショットとファイル ID 形式のコライダーが混在する場合は、参照が必要な PhysBone とコライダーを Unilacrum のスナップショットに揃えます。この変換ではプレイヤーのスキーマにあるフィールドを保存します。
@@ -92,6 +93,19 @@ MofuRun --help
 - 終了コードは成功時に 0、処理失敗時に 1、引数不正時に 2 です。`MOFURUN_DEBUG=1` を設定するとパス名と例外の詳細を標準エラーに出力します。
 
 ビルド診断は重大度、パス名、メッセージのキーと、参照がある場合は対象のオブジェクトパスを表示します。言語は実行環境の設定に従います。例えば `MOFURUN_LANGUAGE=ja-JP` で日本語、`MOFURUN_LANGUAGE=en-US` で英語を選べます。翻訳がない場合は上流のフォールバック規則に従います。
+
+### MA Sync Parameter Sequence を使う場合
+
+通常の構成は MA の SDK 3.11 向け分岐を使います。[上流の Sync Parameter Sequence パス](upstream/modular-avatar/Editor/SyncParameterSequence/SyncParameterSequencePass.cs) が必要な場合は、`-c Legacy` で MA の 3.10 向け分岐を有効にします。他の SDK スタブは共通です。
+
+両方のアバターに同じ空でない `PipelineManager.blueprintId` と、同じ主端末を指定した MA Sync Parameter Sequence を設定します。次は PC を主端末にして、PC にだけある同期パラメーターを Android に補う例です。
+
+```sh
+dotnet run -c Legacy -- pc.ulac built-pc.ulac --build-target pc --trace-and-optimize
+dotnet run -c Legacy --no-build -- android.ulac built-android.ulac --build-target android --sync-from built-pc.ulac --trace-and-optimize
+```
+
+主端末の出力には同期対象の設定を `MofuRun.ParameterSync` として記録します。各ビルドのレジストリはメモリ上にあり、`--sync-from` で渡した記録だけを読み込みます。副端末のみに存在する同期パラメーターや型の不一致は MA のエラーになります。
 
 ## 実装範囲
 

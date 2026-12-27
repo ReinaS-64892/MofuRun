@@ -3,7 +3,7 @@ using UnityEngine;
 namespace VRC.Core
 {
     public class PipelineSaver:MonoBehaviour {}
-    public class PipelineManager:MonoBehaviour {}
+    public class PipelineManager:MonoBehaviour {public string blueprintId;}
 }
 namespace VRC.SDKBase
 {

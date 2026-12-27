@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using BuildTarget = UnityEditor.BuildTarget;
 using Unilacrum;
 using nadena.dev.ndmf;
 using BuildContext = nadena.dev.ndmf.BuildContext;
@@ -38,7 +39,7 @@ internal class Build
     internal static void EnsureInitialized() { }
     internal Build(SceneDocument scene,string assets=null) => binding = new SceneBinding(scene,assets);
     internal SceneDocument Output=>binding.Scene;
-    internal void Run(string platform,bool projectComponents=false,bool trace=false)
+    internal void Run(string platform,bool projectComponents=false,bool trace=false,ObjectSnapshot syncFrom=null)
     {
         if(trace && !binding.Root.GetComponent<TraceAndOptimize>())binding.Root.AddComponent<TraceAndOptimize>();
         if (platform==null)
@@ -61,11 +62,12 @@ internal class Build
         if(PlatformRegistry.GetPrimaryPlatformForAvatar(binding.Root)==null)binding.Root.AddComponent<NDMFAvatarRoot>();
         var provider=PlatformRegistry.PlatformProviders.GetValueOrDefault(platform)??new Platform(platform);
         using var scope=new AmbientPlatform.Scope(provider);
-        try { binding.Enter(); Execute(provider,projectComponents); }
+        try { binding.Enter(); Execute(provider,projectComponents,syncFrom); }
         finally { binding.Exit(); }
     }
-    private void Execute(INDMFPlatformProvider platform,bool projectComponents)
+    private void Execute(INDMFPlatformProvider platform,bool projectComponents,ObjectSnapshot syncFrom)
     {
+        bool syncApplied=false;
         var ctx = new BuildContext(binding.Root,"Assets/MofuRun",platform,false);
         using var diagnostics=new BuildDiagnostics(ctx.ErrorReport);
         var resolver = new PluginResolver(ctx.PlatformProvider);
@@ -103,7 +105,15 @@ internal class Build
                 binding.RemapLegacyBindings();
             if(pass.InstantiatedPass is RemoveLayerPass)binding.CheckLayerMerges();
             if(pass.InstantiatedPass is EditSkinnedMeshComponentProcessor)binding.TrackShapeRenames(ctx);
-            ctx.RunPassBody(pass);
+#if !MA_VRCSDK3_AVATARS_3_11_0_BETA_1_OR_NEWER
+            if(pass.InstantiatedPass is nadena.dev.modular_avatar.core.editor.SyncParameterSequence.SyncParameterSequencePass)
+            {
+                binding.SyncParameters(syncFrom,()=>ctx.RunPassBody(pass));
+                syncApplied=true;
+            }
+            else
+#endif
+                ctx.RunPassBody(pass);
             diagnostics.Check();
             if(pass.InstantiatedPass is nadena.dev.ndmf.builtin.SyncPlatformConfigPass &&
                 binding.Root.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>() is {} descriptor)
@@ -119,6 +129,7 @@ internal class Build
         }
         ctx.Finish();
         diagnostics.Check();
+        if(syncFrom!=null && !syncApplied)throw new InvalidDataException("--sync-from requires the VRChat avatar platform.");
         binding.CommitMeshes();
         foreach(var animator in ctx.GetComponents<Animator>()) animator.WriteSkeleton();
         foreach (var c in ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>())
@@ -144,6 +155,8 @@ internal class Build
         nadena.dev.ndmf.generic and nadena.dev.ndmf.vrchat.avatar3.
 
         --assets DIRECTORY      Resolve dependencies using .meta GUIDs below DIRECTORY
+        --build-target TARGET   Set the SDK build target to pc (default), android or ios
+        --sync-from PRIMARY     Read MA Sync Parameter Sequence from a primary .ulac (Legacy build)
         --trace-and-optimize    Add AAO Trace and Optimize if absent on the root
         --project-components    Convert supported raw components to player snapshots
         --aao-trace AREAS       Log AAO decisions on stderr (All or comma-separated names)
@@ -168,7 +181,8 @@ internal class Build
         }
         bool trace=false,projection=false,dump=false;
         TracingArea? areas=null;
-        string assets=null;
+        BuildTarget? target=null;
+        string assets=null,syncFile=null;
         var paths=new List<string>();
         for(int i=0;i<args.Length;i++)
         {
@@ -177,6 +191,19 @@ internal class Build
                 case "--trace-and-optimize" when !trace:trace=true;break;
                 case "--project-components" when !projection:projection=true;break;
                 case "--dump-reactive" when !dump:dump=true;break;
+                case "--build-target" when target==null && i+1<args.Length:
+                    target=args[++i].ToLowerInvariant() switch
+                    {
+                        "pc"=>BuildTarget.StandaloneWindows64,
+                        "android"=>BuildTarget.Android,
+                        "ios"=>BuildTarget.iOS,
+                        _=>null
+                    };
+                    if(target==null)return InvalidArguments();
+                    break;
+                case "--sync-from" when syncFile==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
+                    syncFile=args[++i];
+                    break;
                 case "--aao-trace" when areas==null && i+1<args.Length:
                     if(!BuildLogging.Areas(args[++i],out var selection))return InvalidArguments();
                     areas=selection;
@@ -200,11 +227,23 @@ internal class Build
 
         try
         {
+            ObjectSnapshot syncFrom=null;
+            if(syncFile!=null)
+            {
+#if MA_VRCSDK3_AVATARS_3_11_0_BETA_1_OR_NEWER
+                throw new InvalidDataException("--sync-from requires a Legacy build (dotnet run -c Legacy).");
+#else
+                using var source=File.OpenRead(syncFile);
+                var primary=ScenePackage.Read(source,ScenePackage.AvatarSceneLimit).Roots.Single();
+                if(!primary.Snapshots.TryGetValue(SceneBinding.ParameterSyncKey,out syncFrom))
+                    throw new InvalidDataException("--sync-from needs a primary build with MA Sync Parameter Sequence and a blueprint ID.");
+#endif
+            }
             SceneDocument scene;
             using (var input = File.OpenRead(paths[0])) scene = ScenePackage.Read(input, ScenePackage.AvatarSceneLimit);
-            using var logging=new BuildLogging(areas??TracingArea.None,dump);
+            using var logging=new BuildLogging(areas??TracingArea.None,dump,target??BuildTarget.StandaloneWindows64);
             var build=new Build(scene,assets);
-            build.Run(paths.Count==3 ? paths[2] : null,projection,trace);
+            build.Run(paths.Count==3 ? paths[2] : null,projection,trace,syncFrom);
             scene=build.Output;
             using var buffer = new MemoryStream();
             ScenePackage.Write(buffer, new SceneDocument(scene.Manifest,scene.Data), ScenePackage.AvatarSceneLimit);
