@@ -176,6 +176,7 @@ try
     var restored=Run(extended,true).Roots.Single().Find("Strand");
     Check(restored.Components.Single().Properties["endpointPosition"]["y"].Scalar=="1" &&
         restored.Components.Single().Properties["ignoreTransforms"].Items.Count()==1,"endpoint replacement");
+    UpstreamTests.Verify(RunOptions,Check);
     MeshTests.Verify(Run,Check);
     ModularAvatarTests.Verify(Run,Check);
     ReactiveTests.Verify(Run,Check);
@@ -200,14 +201,16 @@ void Check(bool ok,string message)
 {
     if (!ok) throw new Exception(message);
 }
-SceneDocument Run(SceneDocument scene,bool success)
+SceneDocument Run(SceneDocument scene,bool success)=>RunOptions(scene,success);
+
+SceneDocument RunOptions(SceneDocument scene,bool success,params string[] options)
 {
     var input = Path.Combine(dir.FullName,Guid.NewGuid().ToString());
     var output = input + ".out";
     using (var stream = File.Create(input)) ScenePackage.Write(stream,scene);
     int Execute()
     {
-        if (!cliSmoke) return MofuRun.Build.Main([input,output]);
+        if (!cliSmoke) return MofuRun.Build.Main([input,output,..options]);
         using var p = Process.Start(new ProcessStartInfo("dotnet") {
             ArgumentList = { typeof(UnityEngine.GameObject).Assembly.Location,input,output }
         });

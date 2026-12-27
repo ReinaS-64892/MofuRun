@@ -110,6 +110,7 @@ namespace MofuRun
                 tree.Imported=true;
                 tree.Origin=source;
                 playbackAssets.Add(source.Key,tree);
+                if(source.Key.StartsWith("BlendTree.",StringComparison.Ordinal))assetAliases.TryAdd(source.Key[10..],tree);
             }
             if(Root.Node.Snapshots.TryGetValue("AvatarPlayback",out var playback))
             {

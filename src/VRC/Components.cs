@@ -23,10 +23,15 @@ namespace VRC.SDK3.Avatars.Components
     public class VRCRaycast:MonoBehaviour
     {
         public enum RaycastComponentVersion { Version_1_0,Version_1_1 }
-        public RaycastComponentVersion Version;
-        public Transform RootTransform,ResultTransform;
-        public string Parameter="";
-        public bool ApplyRotation;
+        public RaycastComponentVersion version;
+        public Transform rootTransform,resultTransform;
+        public string parameter="";
+        public bool applyRotation;
+        public RaycastComponentVersion Version=>version;
+        public Transform RootTransform=>rootTransform;
+        public Transform ResultTransform=>resultTransform;
+        public string Parameter {get=>parameter;set=>parameter=value;}
+        public bool ApplyRotation=>applyRotation;
         public const string PARAM_DISTANCE="_Distance",PARAM_HIT="_Hit",PARAM_RATIO="_Ratio";
     }
 }

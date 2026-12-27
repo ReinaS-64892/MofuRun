@@ -54,7 +54,7 @@ internal sealed partial class SceneBinding
             Local.Add(ids.Transform,obj.transform);
         }
     }
-    internal SceneBinding(SceneDocument scene)
+    internal SceneBinding(SceneDocument scene,string assets=null)
     {
         Scene = scene;
         // Capture the ID set before any build pass removes objects. Never recycle
@@ -98,6 +98,7 @@ internal sealed partial class SceneBinding
                 catch (NotSupportedException e) { throw new NotSupportedException($"{node.Name}: {e.Message}"); }
             }
         }
+        if(assets!=null)LoadPlaybackDirectory(assets);
         BindSnapshots();
         BindConstraints();
         foreach(var obj in Objects.Values)

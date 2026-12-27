@@ -25,7 +25,7 @@ internal class Build
             foreach(var method in type.GetMethods(System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic))
                 if(method.IsDefined(typeof(UnityEditor.InitializeOnLoadMethodAttribute),false)) method.Invoke(null,null);
     }
-    internal Build(SceneDocument scene) => binding = new SceneBinding(scene);
+    internal Build(SceneDocument scene,string assets=null) => binding = new SceneBinding(scene,assets);
     internal void Run(string platform)
     {
         if (platform==null)
@@ -77,16 +77,23 @@ internal class Build
 
     public static int Main(string[] args)
     {
-        if (args.Length is < 2 or > 3)
+        string assets=null;
+        int assetOption=Array.IndexOf(args,"--assets");
+        if(assetOption>=0 && assetOption+1<args.Length)
         {
-            Console.Error.WriteLine("MofuRun INPUT OUTPUT [PLATFORM]");
+            assets=args[assetOption+1];
+            args=[..args[..assetOption],..args[(assetOption+2)..]];
+        }
+        if (args.Length is < 2 or > 3 || args.Any(s=>s.StartsWith("--",StringComparison.Ordinal)))
+        {
+            Console.Error.WriteLine("MofuRun INPUT OUTPUT [PLATFORM] [--assets DIRECTORY]");
             return 2;
         }
         try
         {
             SceneDocument scene;
             using (var input = File.OpenRead(args[0])) scene = ScenePackage.Read(input, ScenePackage.AvatarSceneLimit);
-            new Build(scene).Run(args.Length == 3 ? args[2] : null);
+            new Build(scene,assets).Run(args.Length == 3 ? args[2] : null);
             using var buffer = new MemoryStream();
             ScenePackage.Write(buffer, new SceneDocument(scene.Manifest,scene.Data), ScenePackage.AvatarSceneLimit);
             using var output = new FileStream(args[1], FileMode.CreateNew);

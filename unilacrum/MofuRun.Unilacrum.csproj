@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
     <Uni Condition="'$(Uni)' == ''">$(HOME)/Unilacrum</Uni>
   </PropertyGroup>
   <ItemGroup>
@@ -10,6 +11,10 @@
     <PackageReference Include="Google.Protobuf" Version="3.33.5" />
     <PackageReference Include="Grpc.Tools" Version="2.78.0" PrivateAssets="all" />
     <Compile Include="$(Uni)/src/Unilacrum/*.cs" />
+    <Compile Include="$(Uni)/src/Unilacrum.Yaml/*.cs" Exclude="$(Uni)/src/Unilacrum.Yaml/Forwarders.cs" />
+    <Compile Include="$(Uni)/src/Unilacrum.Prefabs/AvatarPlayback*.cs" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+    <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
     <Protobuf Include="$(Uni)/schemas/yaml.proto;$(Uni)/schemas/behaviour.proto" ProtoRoot="$(Uni)/schemas" GrpcServices="None" />
     <Protobuf Include="$(Uni)/schemas/scene.proto" ProtoRoot="$(Uni)/schemas" GrpcServices="None" Access="Internal" />
     <!-- Reuse Unilacrum's declared avatar script schemas for SDK snapshots. -->

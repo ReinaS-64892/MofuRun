@@ -102,6 +102,7 @@ internal static class ScriptCatalog
             ("80f1b8067b0760e4bb45023bc2e9de66","-1450912254") => typeof(VRCContactReceiver),
             (Avatars,"542108242") => typeof(VRCAvatarDescriptor),
             (Avatars,"120943834") => typeof(VRCStation),
+            (Avatars,"1472509199") => typeof(VRCRaycast),
             _ => SdkType(name) ?? typeof(StoredComponent)
         };
     }
