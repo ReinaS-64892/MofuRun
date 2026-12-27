@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Unilacrum
 {
     public sealed partial class SceneDocument
@@ -7,6 +9,27 @@ namespace Unilacrum
             if(materials[id].External==null)throw new InvalidOperationException("Expected an external material.");
             materials.Remove(id);
             Data.Materials.Remove(Data.Materials.Single(m=>m.Id==id));
+        }
+
+        internal void PruneResources(Predicate<string> mesh,Predicate<string> material,Predicate<string> texture)
+        {
+            // Keep the public resource indexes in sync with the serialized lists.
+            static void Prune<T,U>(Google.Protobuf.Collections.RepeatedField<T> rows,
+                Dictionary<string,U> index,Func<T,string> id,Predicate<string> remove)
+            {
+                int count=0;
+                for(int i=0;i<rows.Count;i++)
+                {
+                    var row=rows[i];
+                    string key=id(row);
+                    if(remove(key))index.Remove(key);
+                    else rows[count++]=row;
+                }
+                while(rows.Count>count)rows.RemoveAt(rows.Count-1);
+            }
+            Prune(Data.Meshes,meshes,m=>m.Id,mesh);
+            Prune(Data.Materials,materials,m=>m.Id,material);
+            Prune(Data.Textures,textures,t=>t.Id,texture);
         }
 
         internal void Remove(SceneNode node)

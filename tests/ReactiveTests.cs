@@ -145,6 +145,34 @@ static class ReactiveTests
     internal static void Materials(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
         Liltoon(run,check);
+        foreach(bool share in new[]{true,false})
+        {
+            var (root,body,_)=Model();
+            var scene=root.Scene;
+            scene.AddTexture(To,"image",1,1,[32,42,20,255]);
+            root.AddSnapshot(new("AvatarTexture."+To,"Texture2D",[B("m_IsReadable",true)]));
+            scene.AddTexture("library","library",1,1,[3,7,10,255]);
+            root.AddSnapshot(new("AvatarShader.0","Shader",[]));
+            root.AddSnapshot(new("AvatarMaterial."+From,"Material",[
+                S("name",From),Link("shader","Shader","AvatarShader.0"),
+                Vec("textureSlots","TextureSlot",[Row("TextureSlot",S("property","_MainTex"),Link("texture","Texture2D",To))])]));
+            if(share)
+            {
+                scene.AddMaterial("library-item",Vector3.One);
+                root.AddSnapshot(new("AvatarMaterial.library-item","Material",[
+                    Link("shader","Shader","AvatarShader.0"),
+                    Vec("textureSlots","TextureSlot",[Row("TextureSlot",S("property","_MainTex"),Link("texture","Texture2D",To))])]));
+            }
+            root.AddMonoBehaviour(SetMaterial,("m_objects",Sequence(Mapping(("Object",Ref(body)),("Material",Reference(2100000,To))))));
+            var built=run(scene,true,["--trace-and-optimize"]);
+            var metadata=built.Roots.Single().Snapshots;
+            check(!built.Materials.ContainsKey(From) && !metadata.ContainsKey("AvatarMaterial."+From) &&
+                metadata.ContainsKey("AvatarTexture."+To)==share && metadata.ContainsKey("AvatarShader.0")==share && built.Textures.ContainsKey(To)==share &&
+                built.Textures.ContainsKey("library") && built.Materials.ContainsKey("library-item")==share,
+                "MA removes material metadata and T&O keeps shared resources "+share);
+            run(built,true,[]);
+        }
+
         const string standard="14fe6d8ede57a1a45955b9a0181223ae";
         const string other="3a2e36f3d1742de498d35f6211fad533";
         foreach(var guid in new[]{standard,other})
