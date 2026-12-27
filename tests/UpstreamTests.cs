@@ -15,8 +15,44 @@ internal static class UpstreamTests
         using var stream=File.OpenRead(path);
         return SceneYaml.Import(UnityYamlFile.Read(stream)).Document;
     }
+    static void Clap(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        const string icon="5acca5d9b1a37724880f1a1dc1bc54d3";
+        var folder=Path.Combine(Source,"modular-avatar/Samples");
+        var source=Read(Path.Combine(folder,"ClapSample.prefab"));
+        var built=run(source,true,["--trace-and-optimize","--assets",folder]);
+        var repeat=run(built,true,[]);
+        static string Icon(SceneDocument scene)=>scene.Roots.Single().Snapshots.Values
+            .Where(s=>s.TypeName=="VRCExpressionsMenu").SelectMany(s=>s.Fields.Rows("controls"))
+            .First(c=>c.Children.TextOf("name")=="Clap")["icon"].GetValue<string>();
+        foreach(var scene in new[]{built,repeat})
+        {
+            var root=scene.Roots.Single();
+            check(Icon(scene)==$"MofuRun.MenuIcon.{icon}:2800000:3" && !scene.Textures.ContainsKey(Icon(scene)),
+                "retain an unresolved menu icon without generating image data");
+            check(root.Snapshots["AvatarPlayback"].Fields.TextOf("controller")=="" &&
+                root.Snapshots.Values.Any(s=>s.TypeName=="AnimatorController" &&
+                    s.Fields.Rows("parameters").Any(p=>p.Children.TextOf("name")=="ClapEnable")),
+                "AAO parses the merged layer after removing the outfit animator");
+        }
+        run(repeat,false,["--project-components"]);
+        var dir=Directory.CreateTempSubdirectory();
+        try
+        {
+            var file=Path.Combine(dir.FullName,"clap.tga");
+            byte[] header=[0,0,2,0,0,0,0,0,0,0,0,0,4,0,4,0,32,8];
+            File.WriteAllBytes(file,[..header,..Enumerable.Repeat((byte)255,64)]);
+            File.WriteAllText(file+".meta","guid: "+icon+"\n");
+            var supplied=run(repeat,true,["--assets",dir.FullName]);
+            foreach(var resolved in new[]{supplied,run(supplied,true,[])})
+                check(resolved.Textures[Icon(resolved)].Width==4,"resolve a deferred menu icon");
+        }
+        finally {dir.Delete(true);}
+    }
+
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
+        Clap(run,check);
         {
             var folder=Path.Combine(Source,"AvatarOptimizer/Test~/Assets/HAOLAN-based");
             var path=Path.Combine(folder,"HaolanLike.prefab");

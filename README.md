@@ -95,6 +95,8 @@ MofuRun --help
 - プラットフォームは入力コンポーネントから自動選択します。明示する場合は第 3 引数に `nadena.dev.ndmf.generic` または `nadena.dev.ndmf.vrchat.avatar3` を指定します。
 - `--build-target` でビルド時の SDK 向け処理に渡す端末を指定します。`pc` が既定で、`android` と `ios` も選べます。出力は端末にかかわらず ScenePackage です。
 - 既定では元のコンポーネント形式を維持し、ビルド済みのアニメーション等は Unilacrum のスナップショットとして保存します。`--project-components` は対応する残存コンポーネントも Unilacrum のプレイヤー向けスキーマに変換します。スキーマにない型や解決できない参照がある場合は失敗します。出力形式はどちらも `.ulac` です。
+- メニューのアイコン画像がない場合、通常出力では警告を出し、アイコンの参照に `MofuRun.MenuIcon.<GUID>:<fileID>:<type>` を保持します。画像と `.meta` を後から `--assets` に渡すと再解決します。`--project-components` を指定した場合は未解決のアイコンが残ると失敗します。
+- VRChat のアバタールートで MA Merge Animator が元の Animator を削除した場合は、AAO が統合済みレイヤーを解析できるよう同じリグの Animator を補います。元のコントローラーは再追加しません。
 - TrailRenderer と LineRenderer では色と幅の設定、マテリアル、線の頂点などを投影します。MA の Fingerpen では、保存後に CPU で軌跡の有効化と描画の切り替えをテストしています。軌跡の描画自体は行いません。外部マテリアルを含むデータはバンドル化する前に参照の解決が必要です。
 - [VRCRaycast](https://creators.vrchat.com/avatars/avatar-components/raycast/) では、始点と結果の Transform、衝突レイヤー、MA が変更したパラメーター名を投影できます。MA のサンプルと公開プロパティーに基づく追加の型定義を [MofuRun 内の Unilacrum ライター](unilacrum/ComponentProjection.cs) で使います。追加定義のないライターではこの型を書き出せません。
 - `--assets` で Animator から参照されたテキスト形式の Avatar（クラス ID 90 の `.asset`）を読み込めます。ヒューマノイドのボーン、基準姿勢、パス表を保存し、シーンの階層が省略されたアバターでも既存の `Animator.avatar` を利用します。

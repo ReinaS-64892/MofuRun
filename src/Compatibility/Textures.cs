@@ -134,6 +134,9 @@ namespace UnityEngine
         public TextureFormat format {get;internal set;}
         public bool streamingMipmaps;
         public int streamingMipmapsPriority;
+        // A missing object compares equal to null in editor code. Its
+        // serialized ID still survives a copy of the enclosing control.
+        internal Texture2D(string missingIcon) { Id=missingIcon; destroyed=true; }
         public Texture2D(int width,int height,TextureFormat format=TextureFormat.RGBA32,bool mipChain=true,bool linear=false)
             :this(width,height,format,mipChain ? -1:1,linear) {}
         public Texture2D(int width,int height,TextureFormat format,int mipCount,bool linear)

@@ -32,6 +32,14 @@ internal sealed partial class SceneBinding
         return textures[id]=tex;
     }
 
+    Texture2D EmbeddedImage(ResourceReference reference)
+    {
+        var guid=reference.Guid;
+        foreach(var id in new[]{guid+":"+reference.FileId,guid+"-"+reference.FileId,guid})
+            if(Scene.Textures.ContainsKey(id))return TextureAsset(id);
+        return null;
+    }
+
     UnityEngine.Object ResolveRenderingAsset(Type type,ResourceReference reference)
     {
         if(reference.IsNull) return null;
@@ -39,13 +47,14 @@ internal sealed partial class SceneBinding
         if(type==typeof(Material))
         {
             if(externalMaterials.TryGetValue((guid,reference.FileId),out var id)) return Materials[id];
+            foreach(var key in new[]{guid+":"+reference.FileId,guid+"-"+reference.FileId,guid})
+                if(Materials.TryGetValue(key,out var material))return material;
         }
-        foreach(var id in new[]{guid+":"+reference.FileId,guid+"-"+reference.FileId,guid})
+        if(type.IsAssignableFrom(typeof(Texture2D)))
         {
-            if(type==typeof(Material) && Materials.TryGetValue(id,out var material)) return material;
-            if(type.IsAssignableFrom(typeof(Texture2D)) && Scene.Textures.ContainsKey(id)) return TextureAsset(id);
+            if(EmbeddedImage(reference) is {} texture)return texture;
+            if(resourceFiles.ContainsKey(guid))return LoadTexture(guid);
         }
-        if(type.IsAssignableFrom(typeof(Texture2D)) && resourceFiles.ContainsKey(guid))return TextureAsset(ReadTextureAsset(guid));
         if(type==typeof(Material) && HasMaterialFile(reference))return ReadMaterialAsset(reference);
         if(type==typeof(Material) && ModelMaterial(reference) is {} source)return BindModelMaterial(reference,source);
         throw new InvalidDataException($"Missing {type.Name} resource {guid}:{reference.FileId}");

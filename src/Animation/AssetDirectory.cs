@@ -65,8 +65,7 @@ internal sealed partial class SceneBinding
         }
         string Resolve(string guid)=>files.TryGetValue(guid,out var path) ? path :
             throw new InvalidDataException("Missing playback dependency "+guid);
-        string Image(V pointer) => ((UnityEngine.Texture2D)ResolveRenderingAsset(
-            typeof(UnityEngine.Texture2D),new ResourceReference(pointer))).Id;
+        string Image(V pointer) => MenuIcon(pointer)?.Id??"";
         string MaterialId(V pointer) => ((UnityEngine.Material)ResolveRenderingAsset(
             typeof(UnityEngine.Material),new ResourceReference(pointer))).Id;
         var roots=Objects.Values.SelectMany(o=>o.Components).Where(c=>c.Source!=null && c is not StoredComponent)

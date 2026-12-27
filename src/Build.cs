@@ -113,6 +113,12 @@ internal class Build
                 binding.RemapLegacyBindings();
             if(pass.InstantiatedPass is RemoveLayerPass)binding.CheckLayerMerges();
             if(pass.InstantiatedPass is EditSkinnedMeshComponentProcessor)binding.TrackShapeRenames(ctx);
+            // A standalone outfit can request deletion of the Animator
+            // attached to its Merge Animator. The merged FX lives on the
+            // descriptor, and VRChat still needs a root animator for AAO.
+            bool merging=platform.QualifiedName==WellKnownPlatforms.VRChatAvatar30 &&
+                pass.InstantiatedPass is nadena.dev.modular_avatar.core.editor.plugin.MergeAnimatorPluginPass;
+            var rig=merging ? binding.Root.GetComponent<Animator>()?.avatar : null;
 #if !MA_VRCSDK3_AVATARS_3_11_0_BETA_1_OR_NEWER
             if(pass.InstantiatedPass is nadena.dev.modular_avatar.core.editor.SyncParameterSequence.SyncParameterSequencePass)
             {
@@ -123,6 +129,8 @@ internal class Build
 #endif
                 ctx.RunPassBody(pass);
             diagnostics.Check();
+            if(merging && binding.Root && !binding.Root.GetComponent<Animator>())
+                binding.Root.AddComponent<Animator>().avatar=rig;
             if(pass.InstantiatedPass is nadena.dev.ndmf.builtin.SyncPlatformConfigPass &&
                 binding.Root.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>() is {} descriptor)
             {

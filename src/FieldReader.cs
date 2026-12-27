@@ -9,6 +9,7 @@ using nadena.dev.modular_avatar.core;
 using Unilacrum;
 using UnityEngine;
 using UnityEngine.Serialization;
+using Control=VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu.Control;
 using Object = UnityEngine.Object;
 using Kind = Unilacrum.Yaml.Wire.Node.KindOneofCase;
 
@@ -88,7 +89,12 @@ internal sealed partial class SceneBinding
                 foreach (var alias in field.GetCustomAttributes<FormerlySerializedAsAttribute>())
                     value ??= Field(data,alias.oldName);
                 if (value == null) continue;
-                try { field.SetValue(instance,managed ? ReadManagedList(field.FieldType,value) : Read(field.FieldType,value,field.GetValue(instance))); }
+                try
+                {
+                    var item=field.Name=="icon" && instance is Control or Control.Label ? MenuIcon(value) :
+                        managed ? ReadManagedList(field.FieldType,value) : Read(field.FieldType,value,field.GetValue(instance));
+                    field.SetValue(instance,item);
+                }
                 catch (Exception e) { throw new InvalidDataException($"{field.Name}: {e.Message}", e); }
             }
         }

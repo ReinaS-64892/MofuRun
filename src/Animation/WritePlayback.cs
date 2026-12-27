@@ -29,6 +29,8 @@ internal sealed partial class SceneBinding
 
     string AssetKey(Object value)
     {
+        if(value is Texture2D {destroyed:true,Id:{} icon} && icon.StartsWith(ExternalIcon,StringComparison.Ordinal))
+            return icon;
         if(!value)return "";
         if(value is Texture texture)return ExportTexture(texture);
         if(value is Material material)return ExportMaterial(material);
