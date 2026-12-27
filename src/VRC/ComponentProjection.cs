@@ -95,6 +95,7 @@ internal sealed partial class SceneBinding
     // outside the current player's schema, so the default output retains it.
     internal void ProjectComponents()
     {
+        ProjectRenderers();
         var raw=Scene.Nodes.SelectMany(node=>node.Components.Select(source=>(node,source))).ToList();
         var keys=new Dictionary<long,string>();
         foreach(var (node,source) in raw)

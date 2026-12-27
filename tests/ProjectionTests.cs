@@ -59,6 +59,23 @@ internal static class ProjectionTests
                 PlaybackTests.Bundle(result);
             }
         }
+        foreach(var file in new[]{
+            "UnitTests~/GenericTests/ScaleAdjusterTests/Generic",
+            "UnitTests~/GenericTests/TransformMappingThroughSwitchedObject/TransformMappingThroughSwitchedObject",
+            "UnitTests~/VRChatTests/AnimateAddedBones/AnimateAddedBones",
+            "UnitTests~/VRChatTests/ReactiveComponent/ParameterAssignment/MenuItemsWithChildRC_CreateParameterOnAnimator",
+            "Samples/ReactiveMove_FixToWorldExample"})
+        {
+            var input=UpstreamTests.Read(Path.Combine(UpstreamTests.Source,"modular-avatar",file+".prefab"));
+            var numbers=input.Nodes.Where(n=>n.LinkedRendering?.Mesh!=null)
+                .Select(n=>n.LinkedRendering.Mesh.FileId).Distinct().Order().ToArray();
+            input.Roots.Single().AddMonoBehaviour(Trace);
+            var result=run(input,true,["--assets",UpstreamTests.Source,"--project-components"]);
+            var projected=result.Roots.Single().Snapshots.Values.Where(s=>s.Key.StartsWith("AvatarMesh."))
+                .Select(s=>s["defaultResourceId"].GetValue<long>()).Order();
+            check(numbers.Length>0 && numbers.SequenceEqual(projected),"Built-in meshes for "+file);
+            PlaybackTests.Bundle(run(result,true,[]));
+        }
         var unsupported=new SceneDocument();
         unsupported.CreateGameObject("Unrecognized").AddMonoBehaviour("f1111111111111111111111111111111");
         run(unsupported,false,["--project-components"]);

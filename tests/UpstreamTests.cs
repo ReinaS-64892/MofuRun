@@ -20,6 +20,21 @@ internal static class UpstreamTests
         var fixtures=Path.Combine(Source,"modular-avatar/UnitTests~/VRChatTests");
         var rename=Path.Combine(fixtures,"RenameParametersTests");
         {
+            var settings=Read(Path.Combine(Source,"modular-avatar/UnitTests~/GenericTests/MeshSettingsTests/MeshSettingsTests.prefab"));
+            var output=run(settings,true,[]);
+            var target=output.Nodes.Single(n=>n.Name=="ProbeTarget").TransformReference["fileID"].Scalar;
+            foreach(string name in new[]{"SkinnedMeshRenderer","MeshRenderer","TrailRenderer","ParticleSystemRenderer","SetOrInherit"})
+            {
+                var obj=output.Nodes.Single(n=>n.Name==name && n.Parent?.Name=="ProbeTargetRenderers");
+                var renderer=obj.Components.Single(c=>c.ClassId is 23 or 96 or 137 or 199);
+                check(renderer.Properties["m_ProbeAnchor"]["fileID"].Scalar==target,"MA probe anchor for "+name);
+            }
+            var inherit=output.Nodes.Single(n=>n.Name=="Inherit" && n.Parent?.Name=="Bounds")
+                .Components.Single(c=>c.ClassId==137).Properties;
+            check(inherit["m_RootBone"]["fileID"].Scalar==target && inherit["m_AABB"]["m_Center"]["z"].Scalar=="3"
+                && inherit["m_AABB"]["m_Extent"]["x"].Scalar=="4","MA inherited raw bounds");
+        }
+        {
             var input=Read(Path.Combine(fixtures,"WorldFixedObjectTest/Simple.prefab"));
             var output=run(input,true,[]);
             check(output.Nodes.Any(n=>n.Snapshots.Values.Any(s=>s.TypeName=="ParentConstraint")),"MA Simple World Fixed Object fixture");

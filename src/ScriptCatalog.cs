@@ -104,6 +104,8 @@ internal static class ScriptCatalog
 
     internal static Type Resolve(SceneComponent source,string schema)
     {
+        if(source.ClassId==23)return typeof(MeshRenderer);
+        if(source.ClassId==33)return typeof(MeshFilter);
         if (NativeConstraints.TryGetValue(source.ClassId,out var native))return native;
         if (NativeComponents.TryGetValue(source.ClassId,out var builtin))return builtin;
         if (source.ClassId==95) return typeof(Animator);

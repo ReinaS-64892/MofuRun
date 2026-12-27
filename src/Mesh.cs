@@ -125,12 +125,14 @@ namespace UnityEngine
     public abstract partial class Renderer : MeshComponent
     {
         bool auxiliaryEnabled=true;
+        bool Embedded => this is MeshRenderer or SkinnedMeshRenderer && gameObject.Node.MeshId.Length!=0;
+        internal bool OutputEnabled=>auxiliaryEnabled;
         public bool enabled
         {
-            get => this is MeshRenderer or SkinnedMeshRenderer ? gameObject.Node.RendererEnabled : auxiliaryEnabled;
+            get => Embedded ? gameObject.Node.RendererEnabled : auxiliaryEnabled;
             set
             {
-                if(this is MeshRenderer or SkinnedMeshRenderer)gameObject.Node.RendererEnabled=value;
+                if(Embedded)gameObject.Node.RendererEnabled=value;
                 else auxiliaryEnabled=value;
             }
         }

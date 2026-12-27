@@ -50,10 +50,10 @@ internal sealed partial class SceneBinding
 
     // SceneNode has one non-null material per submesh. The player's slot
     // list can be shorter, longer (extra passes) or have explicit nulls.
-    void WriteMaterialSlots(SceneNode node,Renderer renderer,Mesh mesh)
+    void WriteMaterialSlots(SceneNode node,Renderer renderer,int submeshes)
     {
         var slots=renderer.sharedMaterials.Select(m=>m?ExportMaterial(m):"").ToArray();
-        int count=Math.Max(1,mesh.subMeshCount);
+        int count=Math.Max(1,submeshes);
         var primary=new string[count];
         for(int i=0;i<count;i++)
         {
@@ -76,7 +76,7 @@ internal sealed partial class SceneBinding
     {
         const string key="Renderer.settings";
         var existing=node.Snapshots.GetValueOrDefault(key);
-        if(existing!=null || renderer.probeAnchor || renderer.lightProbeProxyVolumeOverride ||
+        if(existing!=null || renderer.Source!=null || renderer.probeAnchor || renderer.lightProbeProxyVolumeOverride ||
             renderer.lightProbeUsage!=LightProbeUsage.BlendProbes || renderer.reflectionProbeUsage!=ReflectionProbeUsage.BlendProbes ||
             renderer.shadowCastingMode!=ShadowCastingMode.On || !renderer.receiveShadows || !renderer.allowOcclusionWhenDynamic)
         {
@@ -115,6 +115,16 @@ internal sealed partial class SceneBinding
             case "m_DynamicOccludee":return B(name,renderer.allowOcclusionWhenDynamic);
         }
         if(prior!=null)return prior;
+        if(Field(renderer.Source?.Properties,name) is {} raw && spec.Members.Length==0)
+        {
+            switch(spec.Source)
+            {
+                case "bool":return B(name,ReadBool(raw));
+                case "byte":case "ushort":case "uint":return F.Scalar(name,spec.Source,uint.Parse(raw.Scalar,Invariant));
+                case "int":case "short":case "Enum":return F.Scalar(name,spec.Source,int.Parse(raw.Scalar,Invariant));
+                case "PPtr<Transform>":return F.Reference(name,spec.Source,AssetKey((Transform)Read(typeof(Transform),raw)));
+            }
+        }
         if(spec.Source.StartsWith("PPtr<",StringComparison.Ordinal))return F.Reference(name,spec.Source,"");
         if(spec.Members.Length!=0)return F.Group(name,spec.Source,spec.Members.Select(m=>RendererField(m,renderer,null)));
         return spec.Source switch

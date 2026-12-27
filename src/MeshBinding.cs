@@ -122,7 +122,9 @@ internal sealed partial class SceneBinding
             var node=renderer.gameObject.Node;
             var mesh=renderer is MeshRenderer ? renderer.GetComponent<MeshFilter>()?.sharedMesh : renderer.sharedMesh;
             if (!mesh) continue;
-            WriteMaterialSlots(node,renderer,mesh);
+            if(node.MeshId.Length==0 && mesh.vertexCount==0 && renderer.Source!=null)continue;
+            if(node.MeshId.Length==0)node.RendererEnabled=renderer.OutputEnabled;
+            WriteMaterialSlots(node,renderer,mesh.subMeshCount);
             WriteRendererSettings(node,renderer);
             if (!mesh.Temporary)
             {

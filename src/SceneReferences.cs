@@ -118,6 +118,15 @@ internal sealed partial class SceneBinding
                 n.Snapshots.Values.Any(s=>s.Key!="GameObject.components" && !snapshotTargets.ContainsKey(s.Key)) || n.LookAt!=null || n.Constraints.Count!=0 || n.LegacyPlayer!=null ||
                 n.HumanoidAvatarSource!=null || n.GenericAvatarSource!=null) referenced.Add(go);
             if(n.MeshCollider && go.GetComponent<Renderer>() is {} r)referenced.Add(r);
+            // A renderer with unresolved geometry is not an empty mesh.
+            // Keep the component and its dependencies for later resolution.
+            if(n.MeshId.Length==0)
+                foreach(var component in go.Components.Where(c=>c.Source!=null && c is MeshRenderer or SkinnedMeshRenderer or MeshFilter))
+                {
+                    referenced.Add(component);
+                    foreach(var id in LocalReferences(component.Source.Properties))
+                        if(Local.TryGetValue(id,out var target))referenced.Add(target);
+                }
             foreach(var lod in n.Lods) foreach(var id in lod.RendererIds)
                 if(Objects[id].GetComponent<Renderer>() is {} renderer)referenced.Add(renderer);
             if(n.LookAt is {} look) {Use(look.TargetId);Use(look.UpId);}
