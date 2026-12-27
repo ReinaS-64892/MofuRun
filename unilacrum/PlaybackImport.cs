@@ -6,6 +6,19 @@ namespace Unilacrum.Prefabs;
 // components using the same reader and snapshot schema as AvatarPrefab.
 internal sealed partial class AvatarPlayback
 {
+    internal Func<string,string,ObjectSnapshot?>? FallbackClip {get;init;}
+    bool PrepareProxy(Id id)
+    {
+        if(id.Local!=7400000 || files.ContainsKey(id.Guid))return false;
+        if(keys.ContainsKey(id))return true;
+        string key="AvatarClip."+keys.Count;
+        if(FallbackClip?.Invoke(id.Guid,key) is not {} clip)return false;
+        keys.Add(id,(key,"AnimationClip"));
+        looping[id]=false;
+        root.AddSnapshot(clip);
+        return true;
+    }
+
     internal Func<string,string,ObjectSnapshot?>? FallbackMask {get;init;}
     void PrepareMask(Id id)
     {
@@ -28,6 +41,7 @@ internal sealed partial class AvatarPlayback
             if(!files.TryGetValue(id.Guid,out var path))
             {
                 PrepareMask(id);
+                PrepareProxy(id);
                 continue;
             }
             if(Path.GetExtension(path).ToLowerInvariant() is not (".controller" or ".overridecontroller" or ".anim" or ".asset" or ".mask"))

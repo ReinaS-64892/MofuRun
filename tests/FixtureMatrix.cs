@@ -16,7 +16,6 @@ internal static class FixtureMatrix
     };
     static readonly Dictionary<string,string> Missing=new()
     {
-        ["ProxyAnimTest"]="645a7092829eff9478fb3a29f959a6fa",
         ["RIS-Test"]="41bb6b2c6d143428e9d37199e4eb0e72",
         ["TempAvatar"]="mask: External object reference",
         ["WithAnimatedObject"]="f81e8172c337a714894d6fdbd0900d8d",
@@ -64,7 +63,7 @@ internal static class FixtureMatrix
                 finally { Console.SetError(stderr); }
             }
             Console.WriteLine($"Trace={trace}  rebuilt={built}  invalid={invalid}  missing assets={missing}");
-            if(invalid!=Invalid.Count || missing!=Missing.Count || built!=114)
+            if(invalid!=Invalid.Count || missing!=Missing.Count || built!=115)
                 throw new InvalidOperationException("The upstream fixture set has changed");
         }
     }

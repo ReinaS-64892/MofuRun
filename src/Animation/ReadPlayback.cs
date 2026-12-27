@@ -56,6 +56,12 @@ namespace MofuRun
             // Create all objects before binding fields. Menus may point back to a parent.
             foreach(var source in Root.Node.Snapshots.Values)
             {
+                if(ProxyIdentity(source) is {} proxy)
+                {
+                    playbackAssets.Add(source.Key,proxy);
+                    assetAliases.TryAdd(source.Key["AvatarClip.".Length..],proxy);
+                    continue;
+                }
                 Object asset=source.TypeName switch
                 {
                     "AnimatorController"=>new AnimatorController(),
@@ -93,6 +99,7 @@ namespace MofuRun
             }
             foreach(var asset in playbackAssets.Values)
             {
+                if(asset is AnimationClip sample && proxyMotions.ContainsValue(sample))continue;
                 var f=asset.Origin.Fields;
                 switch(asset)
                 {

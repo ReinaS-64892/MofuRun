@@ -91,6 +91,7 @@ internal sealed partial class SceneBinding
                 scene=new SceneDocument(scene.Manifest,scene.Data);
             }
         }
+        RegisterProxies();
         Scene = scene;
         // Capture the ID set before any build pass removes objects. Never recycle
         // an input reference for a generated object during the same build.

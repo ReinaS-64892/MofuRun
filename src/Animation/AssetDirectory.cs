@@ -65,11 +65,11 @@ internal sealed partial class SceneBinding
             typeof(UnityEngine.Material),new ResourceReference(pointer))).Id;
         var roots=Objects.Values.SelectMany(o=>o.Components).Where(c=>c.Source!=null && c is not StoredComponent)
             .SelectMany(c=>References(c.Source.Properties));
-        // Raw descriptors can refer to an SDK gesture mask even without
+        // Raw descriptors can refer to an SDK gesture mask or proxy even without
         // an asset directory. This path does not scan the working directory.
-        if(directory==null)roots=roots.Where(p=>Field(p,"fileID")?.Scalar=="31900000");
+        if(directory==null)roots=roots.Where(p=>Field(p,"fileID")?.Scalar is "31900000" or "7400000");
         var loader=new AvatarPlayback(directory==null?"":Path.GetFullPath(directory),files,Resolve,Image,MaterialId)
-            {ExtraBehaviours=extraBehaviours,FallbackMask=GestureMask};
+            {ExtraBehaviours=extraBehaviours,FallbackMask=GestureMask,FallbackClip=ProxySnapshot};
         foreach(var asset in loader.ImportBuildAssets(roots))
             if(!Root.Node.Snapshots.ContainsKey(asset.Key))
             {

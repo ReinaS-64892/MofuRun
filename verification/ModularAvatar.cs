@@ -30,7 +30,6 @@ internal sealed class ModularAvatarSupport:ITestSupport
         ErrorReport.Clear();
         scene=new SceneBinding(Fixtures.Prefab(Path.Combine(Common,"MinimalAvatarVRC.prefab")));
         scene.Enter();
-        UnitTests.TestBase.RegisterSample(scene);
         foreach(var path in Directory.GetFiles(Common,"*.fbx"))
         {
             var key=Package+"_CommonAssets/"+Path.GetFileName(path);
@@ -58,8 +57,7 @@ internal sealed class ModularAvatarSupport:ITestSupport
         {
             try {prefabs.Add(file,template=new SceneBinding(Fixtures.Prefab(file),Tests).Root);}
             catch(InvalidDataException e) when(e.GetBaseException().Message is
-                "Missing prefab dependency f81e8172c337a714894d6fdbd0900d8d" or
-                "Missing playback dependency 645a7092829eff9478fb3a29f959a6fa")
+                "Missing prefab dependency f81e8172c337a714894d6fdbd0900d8d")
             {
                 NUnit.Framework.Assert.Ignore(e.Message);
             }

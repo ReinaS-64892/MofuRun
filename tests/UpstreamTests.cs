@@ -83,6 +83,24 @@ internal static class UpstreamTests
             PlaybackTests.Bundle(run(result,true,[]));
         }
         var fixtures=Path.Combine(Source,"modular-avatar/UnitTests~/VRChatTests");
+        foreach(bool trace in new[]{true,false})
+        {
+            var folder=Path.Combine(fixtures,"MergeAnimatorTests/ProxyAnim");
+            var input=Read(Path.Combine(folder,"ProxyAnimTest.prefab"));
+            var result=run(input,true,trace?["--assets",folder,"--trace-and-optimize"]:["--assets",folder]);
+            const string proxy="645a7092829eff9478fb3a29f959a6fa";
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass!=0)result=run(result,true,[]);
+                var assets=result.Roots.Single().Snapshots;
+                var key="AvatarClip."+proxy+":7400000";
+                var clip=assets[key];
+                check(clip.Fields.TextOf("name")=="proxy_tpose" && clip.Fields.TextOf("sdkProxy")==proxy &&
+                    clip.Fields.Rows("curves").Count==0 && assets.Values.Where(s=>s.TypeName=="AnimatorController")
+                        .SelectMany(s=>s.Fields.Rows("clips")).Any(f=>f.GetValue<string>()==key),
+                    "SDK proxy identity in merged FX layer");
+            }
+        }
         var rename=Path.Combine(fixtures,"RenameParametersTests");
         {
             var settings=Read(Path.Combine(Source,"modular-avatar/UnitTests~/GenericTests/MeshSettingsTests/MeshSettingsTests.prefab"));

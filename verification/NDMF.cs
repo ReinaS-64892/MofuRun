@@ -19,11 +19,6 @@ public class TestBase
 {
     SceneBinding binding;
     static readonly string DirectoryName=Path.Combine(Fixtures.Root,"ndmf/UnitTests~/AnimationServices");
-    // Only identity and the path are observed by the upstream clone test.
-    // No VRChat sample animation data is included.
-    static readonly AnimationClip proxy=new(){name="proxy_afk"};
-    internal static void RegisterSample(SceneBinding binding)=>
-        binding.RegisterAssetPath("proxy-marker","Packages/com.vrchat.avatars/Samples/AV3 Demo Assets/Animation/ProxyAnim/proxy_afk.anim",proxy);
     readonly Dictionary<string,Object> assets=new();
     [SetUp]
     public virtual void TestBaseSetup()
@@ -35,7 +30,6 @@ public class TestBase
         const string shapell="_CommonAssets/ShapellAvatar.prefab";
         binding.assetFactories["Packages/nadena.dev.ndmf/UnitTests/AnimationServices/"+shapell]=()=>
             new SceneBinding(Fixtures.Prefab(Path.Combine(DirectoryName,shapell)),DirectoryName).Root;
-        RegisterSample(binding);
     }
 
     [TearDown]
