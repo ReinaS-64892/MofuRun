@@ -31,19 +31,41 @@ internal sealed partial class SceneBinding
     // Give repeated channels stable names before any plugin sees them.
     string channelSuffix;
     readonly Dictionary<Mesh,Dictionary<string,(string name,int occurrence)>> outputChannels=new();
-    internal string ChannelName(string name,int occurrence)
+    internal string ChannelName(string name,int occurrence) =>
+        occurrence==0 || channelSuffix==null ? name : name+channelSuffix+occurrence.ToString(Invariant);
+
+    internal void PrepareShapeChannels()
     {
-        if(occurrence==0)return name;
-        if(channelSuffix==null)
+        // Leave imported model assets untouched. Only the avatar being built
+        // needs unique names, including for channels loaded via external FBX.
+        var skinned=Root.GetComponentsInChildren<SkinnedMeshRenderer>(true)
+            .Where(r=>r.sharedMesh && r.sharedMesh.blendShapeCount>1)
+            .GroupBy(r=>r.sharedMesh).ToArray();
+        foreach(var group in skinned)
         {
-            var names=Scene.Nodes.SelectMany(n=>n.Deformation?.Frames??[]).Select(f=>f.Name)
-                .Distinct(StringComparer.Ordinal).ToArray();
-            int salt=0;
-            channelSuffix="__MofuRunChannel_";
-            while(names.Any(n=>n.Contains(channelSuffix,StringComparison.Ordinal)))
-                channelSuffix="__MofuRunChannel"+(++salt).ToString(Invariant)+"_";
+            var shapes=group.Key.Shapes;
+            if(shapes.Select(c=>c.Name).Distinct(StringComparer.Ordinal).Count()==shapes.Count)continue;
+            if(channelSuffix==null)
+            {
+                var names=Root.GetComponentsInChildren<Renderer>(true).Where(r=>r.sharedMesh)
+                    .SelectMany(r=>r.sharedMesh.Shapes.Select(c=>c.Name)).Distinct(StringComparer.Ordinal).ToArray();
+                int salt=0;
+                channelSuffix="__MofuRunChannel_";
+                while(names.Any(n=>n.Contains(channelSuffix,StringComparison.Ordinal)))
+                    channelSuffix="__MofuRunChannel"+(++salt).ToString(Invariant)+"_";
+            }
+            var copy=group.Key.Copy();
+            copy.Temporary=group.Key.Temporary;
+            var occurrences=new Dictionary<string,int>(StringComparer.Ordinal);
+            for(int i=0;i<copy.Shapes.Count;i++)
+            {
+                var shape=copy.Shapes[i];
+                int occurrence=occurrences.GetValueOrDefault(shape.Name);
+                occurrences[shape.Name]=occurrence+1;
+                copy.Shapes[i]=shape with { Name=ChannelName(shape.Name,occurrence) };
+            }
+            foreach(var renderer in group)renderer.sharedMesh=copy;
         }
-        return name+channelSuffix+occurrence.ToString(Invariant);
     }
 
     string DisplayChannel(string name)
@@ -119,7 +141,7 @@ internal sealed partial class SceneBinding
         }
     }
 
-    Mesh ImportMesh(SceneMesh source, SceneDeformation skin)
+    static Mesh ImportMesh(SceneMesh source, SceneDeformation skin)
     {
         var mesh=new Mesh {
             Temporary=false, Id=source.Id, name=source.Name,
@@ -168,7 +190,7 @@ internal sealed partial class SceneBinding
         foreach (var group in skin.Frames.GroupBy(f=>(f.Name,f.NameOccurrence)))
         {
             static Vector3[] Convert(IReadOnlyList<N.Vector3> values) => values.Select(v=>(Vector3)v).ToArray();
-            mesh.Shapes.Add(new(ChannelName(group.Key.Name,group.Key.NameOccurrence),group.Select(f=>new Mesh.Frame(f.FrameWeight,Convert(f.DeltaVertices),
+            mesh.Shapes.Add(new(group.Key.Name,group.Select(f=>new Mesh.Frame(f.FrameWeight,Convert(f.DeltaVertices),
                 Convert(f.DeltaNormals),Convert(f.DeltaTangents))).ToList()));
         }
         return mesh;

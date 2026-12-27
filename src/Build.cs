@@ -75,6 +75,7 @@ internal class Build
     }
     private void Execute(INDMFPlatformProvider platform,bool projectComponents,ObjectSnapshot syncFrom)
     {
+        binding.PrepareShapeChannels();
         bool syncApplied=false;
         var ctx = new BuildContext(binding.Root,"Assets/MofuRun",platform,false);
         using var diagnostics=new BuildDiagnostics(ctx.ErrorReport);
