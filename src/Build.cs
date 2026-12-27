@@ -61,6 +61,7 @@ internal class HierarchyPlugin : Plugin<HierarchyPlugin>
                     .Then.Run(AutoMergeCompatiblePhysBone.Instance)
                     .Then.Run(ClearEndpointPositionProcessor.Instance)
                     .Then.Run(MergePhysBoneProcessor.Instance)
+                    .Then.Run(MaxTextureSizeProcessor.Instance)
                     .Then.Run(EditSkinnedMeshComponentProcessor.Instance)
                     .Then.Run("Make Children", ctx => new MakeChildrenProcessor(false).Process(ctx))
                     .Then.Run(OptimizePhysBoneIsAnimated.Instance)
@@ -72,9 +73,12 @@ internal class HierarchyPlugin : Plugin<HierarchyPlugin>
                     .Then.Run(SweepComponentsOrGameObjects.Instance)
                     .Then.Run(ConfigureMergeBone.Instance)
                     .Then.Run(ConfigureRemoveZeroSizedPolygon.Instance)
+                    .Then.Run(RemoveUnusedMaterialProperties.Instance)
+                    .Then.Run(RemoveUnusedMaterialTextures.Instance)
                     .Then.Run(AutoMergeBlendShape.Instance)
                     .Then.Run(MergeBoneProcessor.Instance)
                     .Then.Run(RemoveZeroSizedPolygonProcessor.Instance)
+                    .Then.Run(OptimizeTexture.Instance)
                     .Then.Run(ValidateAnimatorAvatarRootPass.Instance)));
     }
 }
@@ -113,6 +117,7 @@ internal class Build
             UnityEngine.Object.DestroyImmediate(c);
         binding.FlushSdkFields();
         binding.RemapBindings();
+        binding.PruneReplacedResources();
     }
 
     public static int Main(string[] args)

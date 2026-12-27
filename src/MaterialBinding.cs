@@ -18,11 +18,11 @@ internal sealed partial class SceneBinding
     {
         if (textures.TryGetValue(id,out var tex)) return tex;
         var input=Scene.Textures[id];
-        tex=new Texture2D(input.Width,input.Height) {
+        tex=new Texture2D(input.Width,input.Height,TextureFormat.RGBA32,input.MipCount,input.Linear) {
             name=input.Name,Id=id,wrapModeU=(TextureWrapMode)input.WrapU,wrapModeV=(TextureWrapMode)input.WrapV,
-            filterMode=(FilterMode)input.Filter
+            filterMode=(FilterMode)input.Filter, anisoLevel=input.Aniso, mipMapBias=input.MipBias
         };
-        input.Rgba32[..checked(input.Width*input.Height*4)].CopyTo(MemoryMarshal.AsBytes(tex.pixels.AsSpan()));
+        input.Rgba32.CopyTo(MemoryMarshal.AsBytes(tex.pixels.AsSpan()));
         return textures[id]=tex;
     }
 
@@ -76,6 +76,7 @@ internal sealed partial class SceneBinding
                 var uv=binding.MaterialUVTransform;
                 mat.SetVector(key+"_ST",new(uv.M11,uv.M22,uv.M31,uv.M32));
             }
+            mat.Modified=false;
         }
     }
 
@@ -87,14 +88,37 @@ internal sealed partial class SceneBinding
         int next=1;
         do id="texture-mofu-"+next++; while(Scene.Textures.ContainsKey(id));
         Scene.AddTexture(id,texture.name,texture.width,texture.height,MemoryMarshal.AsBytes(texture.pixels.AsSpan()),
-            wrapU:(TextureWrap)texture.wrapModeU,wrapV:(TextureWrap)texture.wrapModeV,filter:(TextureFilter)texture.filterMode);
+            mipCount:(texture as Texture2D)?.mipmapCount ?? 1,linear:!texture.isDataSRGB,
+            wrapU:(TextureWrap)texture.wrapModeU,wrapV:(TextureWrap)texture.wrapModeV,filter:(TextureFilter)texture.filterMode,
+            aniso:texture.anisoLevel,mipBias:texture.mipMapBias);
         return outputTextures[texture]=id;
     }
 
     string ExportMaterial(Material material)
     {
         if(!material) throw new InvalidDataException("Missing renderer material");
-        if(material.Id!=null) return material.Id;
+        if(material.Id!=null)
+        {
+            if(material.Modified)
+            {
+                var source=Scene.Data.Materials.First(m=>m.Id==material.Id);
+                for(int i=source.Textures.Count-1;i>=0;i--)
+                {
+                    var dest=source.Textures[i];
+                    var key=TextureKey(dest.Property);
+                    if(!material.HasTexture(key)) continue;
+                    var changed=material.GetTexture(key);
+                    if(!changed) source.Textures.RemoveAt(i);
+                    else
+                    {
+                        dest.Id=ExportTexture(changed);
+                        dest.Embedded=true;
+                    }
+                }
+                material.Modified=false;
+            }
+            return material.Id;
+        }
         string id;
         int next=1;
         do id="material-mofu-"+next++; while(Scene.Materials.ContainsKey(id));
@@ -111,6 +135,7 @@ internal sealed partial class SceneBinding
         Scene.AddStandardMaterial(id,new(color.r,color.g,color.b),material.GetFloat("_Glossiness"),false,
             bindings,color.a,material.HasColor("_EmissionColor")?(N.Vector4)material.GetVector("_EmissionColor"):null,
             normalScale:bindings.Any(t=>t.IsNormalMap) ? material.GetFloat("_BumpScale") : null);
+        material.Modified=false;
         return material.Id=id;
     }
 }

@@ -121,3 +121,18 @@ public static partial class Mathf
     public static float Cos(float value)=>MathF.Cos(value);
     public static float Sin(float value)=>MathF.Sin(value);
 }
+public static partial class Mathf
+{
+    public static float Ceil(float x)=>MathF.Ceiling(x);
+    public static int CeilToInt(float x)=>(int)MathF.Ceiling(x);
+    public static int Min(int a,int b)=>Math.Min(a,b);
+    public static int Min(int a,int b,int c)=>Math.Min(a,Math.Min(b,c));
+    public static int Max(int a,int b,int c)=>Math.Max(a,Math.Max(b,c));
+}
+public partial record struct Vector2
+{
+    public static Vector2 Min(Vector2 a,Vector2 b)=>N.Vector2.Min(a,b);
+    public static Vector2 Max(Vector2 a,Vector2 b)=>N.Vector2.Max(a,b);
+    public static Vector2 operator -(Vector2 a,Vector2 b)=>N.Vector2.Subtract(a,b);
+    public static Vector2 operator /(Vector2 a,Vector2 b)=>N.Vector2.Divide(a,b);
+}

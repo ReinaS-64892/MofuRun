@@ -58,9 +58,11 @@ namespace Anatawa12.AvatarOptimizer
     {
         public static T EnumAllOne<T>() where T : struct,Enum => (T)Enum.ToObject(typeof(T),-1);
     }
-    internal enum TracingArea { BuildObjectMapping, TraceAndOptimizeDecision }
+    internal enum TracingArea { OptimizeTexture, Assertions, BuildObjectMapping, TraceAndOptimizeDecision }
     internal static class Tracing
     {
+        public static bool IsEnabled(TracingArea area)=>false;
+        public static void TraceError(TracingArea area,string message)=>Console.Error.WriteLine(message);
         [System.Diagnostics.Conditional("MOFURUN_TRACE")]
         public static void Trace(TracingArea area,string message) => Console.Error.WriteLine(message);
     }

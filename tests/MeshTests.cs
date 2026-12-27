@@ -134,6 +134,30 @@ static class MeshTests
             check(texture.Width==4 && texture.Height==2 && texture.Rgba32[0]==255 && texture.Rgba32[14]==255 &&
                 result.Meshes[clothes.MeshId].SubMeshIndexCounts.Single()==6,"texture atlas");
         }
+        {
+            var root=Model();
+            var source=new byte[4*(128*128+64*64)];
+            Array.Fill(source,(byte)42,0,4*128*128);
+            Array.Fill(source,(byte)82,4*128*128,4*64*64);
+            root.Scene.AddTexture("mips","base",128,128,source,2,true,TextureWrap.Mirror,TextureWrap.Clamp,TextureFilter.Point,2,.125f);
+            root.Scene.AddMaterial("textured",Vector3.One,[new SceneTextureBinding("mips","DiffuseColor","","",Matrix3x2.Identity,embedded:true)]);
+            Skin(root,"Clothes").MaterialId="textured";
+            root.AddMonoBehaviour("acf2b2f991ee840d2a8ef37261ff8291",("maxTextureSize",Text("64")));
+            var result=run(root.Scene,true);
+            var output=result.Textures[result.Materials["textured"].Textures.Single().Id];
+            check(result.Textures.Count==1 && output.Width==64 && output.Height==64 && output.MipCount==1 && output.Linear &&
+                output.Rgba32[4]==82 && output.WrapU==TextureWrap.Mirror && output.MipBias==.125f,"mip extraction");
+        }
+        {
+            var root=Model();
+            root.Scene.AddTexture("constant","constant",128,128,Enumerable.Repeat((byte)127,4*128*128).ToArray());
+            root.Scene.AddMaterial("uniform",Vector3.One,[new SceneTextureBinding("constant","DiffuseColor","","",Matrix3x2.Identity,embedded:true)]);
+            Skin(root,"Clothes").MaterialId="uniform";
+            root.AddMonoBehaviour(Trace);
+            var result=run(root.Scene,true);
+            var image=result.Textures[result.Materials["uniform"].Textures.Single().Id];
+            check(result.Textures.Count==1 && image.Width==1 && image.Height==1 && image.Rgba32[0]==127,"T&O constant texture");
+        }
         foreach (bool auto in new[]{true,false})
         {
             var root=Model();

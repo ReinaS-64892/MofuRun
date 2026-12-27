@@ -38,6 +38,7 @@
     <Compile Include="$(AA)/Internal/Utils/Utils.TransformParentEnumerable.cs;$(AA)/Internal/Utils/Utils.TransformDirectChildrenEnumerable.cs" />
     <Compile Include="$(AA)/Editor/Processors/TraceAndOptimize/FindUnusedObjectsProcessor.cs;$(AA)/Editor/Processors/TraceAndOptimize/OptimizePhysBone.cs" />
     <Compile Include="$(AA)/Internal/Utils/Utils.Partition.cs" />
+    <Compile Include="$(AA)/Internal/Utils/UnionFind.cs;$(AA)/Internal/Utils/Utils.TemporaryRenderTexture.cs;$(AA)/Editor/Processors/MaxTextureSizeProcessor.cs;$(AA)/Editor/Processors/TraceAndOptimize/OptimizeTexture.cs;$(AA)/Editor/Processors/TraceAndOptimize/RemoveUnusedMaterialProperties.cs" />
     <Compile Include="$(AA)/Editor/MergePhysBoneEditorModificationUtils*.cs;$(AA)/Editor/Processors/MergePhysBoneProcessor.cs;$(AA)/Editor/Processors/TraceAndOptimize/AutoMergeCompatiblePhysBone.cs;$(AA)/Editor/Processors/TraceAndOptimize/AutoMergeBlendShape.cs;$(AA)/Editor/Processors/UnusedBonesByReferencesToolEarlyProcessor.cs" />
     <Compile Include="$(AA)/Editor/Processors/ClearEndpointPositionProcessor.cs;$(AA)/Editor/Processors/ReplaceEndBoneWithEndpointPositionProcessor.cs" />
     <Compile Include="$(AA)/Internal/MeshInfo2/*.cs;$(AA)/Internal/Utils/ReferenceCount.cs;$(AA)/Internal/Utils/Matrix3x3.cs;$(AA)/Internal/Utils/Matrix4x4.cs" />

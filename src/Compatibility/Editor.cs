@@ -79,6 +79,7 @@ namespace UnityEngine
 }
 namespace UnityEditor
 {
+    public class ScriptableSingleton<T>:ScriptableObject where T:ScriptableObject {public static T instance {get;}=CreateInstance<T>();}
     public class InitializeOnLoadAttribute : Attribute {}
     public static partial class EditorUtility
     {

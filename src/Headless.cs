@@ -82,6 +82,7 @@ namespace nadena.dev.ndmf
         internal MofuRun.SceneBinding Scene { get; init; }
         public Transform AvatarRootTransform => AvatarRootObject.transform;
         public bool IsTemporaryAsset(Mesh mesh) => mesh.Temporary;
+        public bool IsTemporaryAsset(Material material)=>material.Id==null;
         public GameObject AvatarRootObject { get; init; }
         public INDMFPlatformProvider PlatformProvider { get; init; }
         public T[] GetComponents<T>() where T : Component => AvatarRootObject.GetComponentsInChildren<T>(true);
@@ -108,7 +109,7 @@ namespace nadena.dev.ndmf
     internal static class ErrorReport
     {
         public static void WithContextObject(Component component,Action action)=>action();
-        public static IDisposable WithContextObject(Component component) => null;
+        public static IDisposable WithContextObject(UnityEngine.Object component) => null;
         public static void ReportError(object localizer, ErrorSeverity severity, string message) =>
             throw new InvalidOperationException(message);
     }

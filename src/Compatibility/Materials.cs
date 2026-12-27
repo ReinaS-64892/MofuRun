@@ -13,15 +13,19 @@ namespace UnityEngine
     public partial class Texture2D
     {
         public bool isReadable => pixels != null;
-        public Color32[] GetPixels32() => (Color32[])pixels.Clone();
+        public Color32[] GetPixels32() => pixels.AsSpan(0,width*height).ToArray();
     }
     public partial class Shader : Object
     {
         private static readonly Dictionary<string,int> ids=new();
+        private static readonly List<string> names=new();
+        public static string IDToProperty(int id)=>names[id-1];
+        public int GetPropertyCount()=>names.Count;
+        public string GetPropertyName(int index)=>names[index];
         public int FindPropertyIndex(string name) => ids.TryGetValue(name,out var id) ? id : -1;
         public static int PropertyToID(string name)
         {
-            if(!ids.TryGetValue(name,out int value)) ids[name]=value=ids.Count+1;
+            if(!ids.TryGetValue(name,out int value)) {ids[name]=value=ids.Count+1; names.Add(name);}
             return value;
         }
     }
@@ -96,7 +100,14 @@ namespace UnityEngine
         public Texture GetTexture(int key)=>textures.GetValueOrDefault(key);
         public Vector4 GetVector(int key)=>vectors.GetValueOrDefault(key);
         public float GetFloat(int key)=>scalars.GetValueOrDefault(key);
-        public void SetTexture(int key,Texture value)=>textures[key]=value;
+        public string[] GetTexturePropertyNames()=>System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(textures.Keys,Shader.IDToProperty));
+        internal bool Modified;
+        public void SetInt(int key,int value)=>scalars[key]=value;
+        public void SetTexture(int key,Texture value)
+        {
+            if(GetTexture(key)!=value) Modified=true;
+            textures[key]=value;
+        }
         public void SetTexture(string key,Texture value)=>SetTexture(Shader.PropertyToID(key),value);
         public void SetVector(int key,Vector4 value)=>vectors[key]=value;
         public void SetVector(string key,Vector4 value)=>SetVector(Shader.PropertyToID(key),value);

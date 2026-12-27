@@ -30,6 +30,8 @@ namespace UnityEditor
         const BindingFlags Flags=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
         internal static SerializedProperty Field(SerializedObject root,SerializedProperty parent,string key)
         {
+            if(root.targetObject is Material material && key.StartsWith("m_SavedProperties."))
+                return SavedProperties(root,material,key);
             var type=parent?.field.FieldType ?? root.targetObject.GetType();
             var fieldName=key switch
             {
@@ -47,7 +49,60 @@ namespace UnityEditor
             }
             return null;
         }
-        public SerializedProperty FindPropertyRelative(string key)=>Field(serializedObject,this,key);
+        public SerializedProperty FindPropertyRelative(string key)
+        {
+            if(properties!=null && key=="first") return new SerializedProperty {serializedObject=serializedObject,name=key,read=()=>Shader.IDToProperty(properties[index])};
+            return Field(serializedObject,this,key);
+        }
+        Func<object> read;
+        List<int> properties;
+        Action<int> remove;
+        int index;
+        public uint contentHash=>unchecked((uint)Animator.StringToHash(stringValue));
+        static SerializedProperty SavedProperties(SerializedObject root,Material material,string key)
+        {
+            var target=new SerializedProperty{serializedObject=root,name=key};
+            void Bind<T>(Dictionary<int,T> map)
+            {
+                target.properties=map.Keys.ToList();
+                target.remove=k=>map.Remove(k);
+            }
+            switch(key)
+            {
+                case "m_SavedProperties.m_Floats": Bind(material.scalars); break;
+                case "m_SavedProperties.m_Colors": Bind(material.vectors); break;
+                case "m_SavedProperties.m_TexEnvs": Bind(material.textures); break;
+                default: return null;
+            }
+            return target;
+        }
+        public int arraySize
+        {
+            get=>properties.Count;
+            set
+            {
+                if(value<0 || value>arraySize) throw new ArgumentOutOfRangeException();
+                while(properties.Count>value) DeleteArrayElementAtIndex(properties.Count-1);
+            }
+        }
+        public SerializedProperty GetArrayElementAtIndex(int i)
+        {
+            var copy=(SerializedProperty)MemberwiseClone();
+            copy.index=i;
+            return copy;
+        }
+        public bool NextVisible(bool enterChildren)=>++index<arraySize;
+        public void MoveArrayElement(int from,int to)
+        {
+            int value=properties[from];
+            properties.RemoveAt(from);
+            properties.Insert(to,value);
+        }
+        public void DeleteArrayElementAtIndex(int i)
+        {
+            remove(properties[i]);
+            properties.RemoveAt(i);
+        }
         object Get(Object root)=>field.GetValue(parent==null ? root : parent.Get(root));
         void Set(Object root,object value)
         {
@@ -58,7 +113,7 @@ namespace UnityEditor
         }
         public object boxedValue
         {
-            get=>Get(serializedObject.targetObject);
+            get=>read!=null ? read() : Get(serializedObject.targetObject);
             set { foreach(var root in serializedObject.targetObjects) Set(root,value); }
         }
         public bool hasMultipleDifferentValues => serializedObject.targetObjects.Skip(1).Any(o=>!Equals(Get(o),boxedValue));

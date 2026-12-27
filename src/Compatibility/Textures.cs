@@ -4,9 +4,9 @@ using UnityEngine.Experimental.Rendering;
 
 namespace UnityEngine.Experimental.Rendering
 {
-    public enum GraphicsFormat { None, R8G8B8A8_UNorm }
+    public enum GraphicsFormat { None, R8G8B8A8_UNorm,R8G8B8A8_SRGB }
     public enum FormatUsage { Render }
-    public static class GraphicsFormatUtility
+    public static partial class GraphicsFormatUtility
     {
         public static GraphicsFormat GetGraphicsFormat(RenderTextureFormat format,RenderTextureReadWrite mode) => GraphicsFormat.R8G8B8A8_UNorm;
     }
@@ -25,12 +25,19 @@ namespace UnityEngine
         internal string Id;
         public TextureWrapMode wrapModeU,wrapModeV;
         public FilterMode filterMode=FilterMode.Bilinear;
-        internal void Allocate(int w,int h)
+        internal void Allocate(int w,int h,int levels=1)
         {
             if(w<=0 || h<=0 || (long)w*h>67108864) throw new ArgumentOutOfRangeException(nameof(w),$"Invalid texture size {w}x{h}");
             width=w;
             height=h;
-            pixels=new Color32[w*h];
+            int count=0;
+            for(int level=0;level<levels;level++)
+            {
+                count=checked(count+w*h);
+                w=Math.Max(1,w/2);
+                h=Math.Max(1,h/2);
+            }
+            pixels=new Color32[count];
         }
         internal Color Sample(float u,float v)
         {
@@ -56,10 +63,17 @@ namespace UnityEngine
         public TextureFormat format {get;internal set;}
         public bool streamingMipmaps;
         public int streamingMipmapsPriority;
-        public Texture2D(int width,int height,TextureFormat format=TextureFormat.RGBA32,bool mipChain=true)
+        public Texture2D(int width,int height,TextureFormat format=TextureFormat.RGBA32,bool mipChain=true,bool linear=false)
+            :this(width,height,format,mipChain ? -1:1,linear) {}
+        public Texture2D(int width,int height,TextureFormat format,int mipCount,bool linear)
         {
-            Allocate(width,height);
+            int levels=1+System.Numerics.BitOperations.Log2((uint)Math.Max(width,height));
+            if(mipCount==-1) mipCount=levels;
+            if(mipCount<1 || mipCount>levels) throw new ArgumentOutOfRangeException(nameof(mipCount));
+            Allocate(width,height,mipCount);
             this.format=format;
+            mipmapCount=mipCount;
+            isDataSRGB=!linear;
         }
         public void ReadPixels(Rect rect,int x,int y)
         {
@@ -67,12 +81,16 @@ namespace UnityEngine
             for(int row=0;row<(int)rect.height;row++)
                 Array.Copy(source.pixels,((int)rect.y+row)*source.width+(int)rect.x,pixels,(y+row)*width+x,(int)rect.width);
         }
-        public void Apply() {}
+
     }
     public partial class RenderTexture:Texture
     {
         public static RenderTexture active;
-        public RenderTexture(int w,int h,int depth,GraphicsFormat format)=>Allocate(w,h);
+        public RenderTexture(int w,int h,int depth,GraphicsFormat format)
+        {
+            Allocate(w,h);
+            isDataSRGB=format==GraphicsFormat.R8G8B8A8_SRGB;
+        }
     }
     public static partial class Graphics
     {
@@ -82,7 +100,8 @@ namespace UnityEngine
             bool v2=material.shader.name=="MergeTextureHelperV2";
             if(!v2 && material.shader.name!="MergeTextureHelper") throw new NotSupportedException(material.shader.name);
             Vector4 r=material.GetVector("_Rect");
-            Vector4 st=material.GetVector("_MainTex_ST");
+            Vector4 src=material.HasVector("_SrcRect") ? material.GetVector("_SrcRect") : new(0,0,1,1);
+            bool clip=material.GetInt("_NoClip")==0;
             Matrix4x4 matrix=v2?material.matrices[Shader.PropertyToID("_MainTexTransform")]:default;
             int x0=Math.Max(0,(int)MathF.Ceiling(r.x*target.width-.5f));
             int y0=Math.Max(0,(int)MathF.Ceiling(r.y*target.height-.5f));
@@ -92,9 +111,9 @@ namespace UnityEngine
             for(int x=x0;x<x1;x++)
             {
                 float u=((x+.5f)/target.width-r.x)/r.z, v=((y+.5f)/target.height-r.y)/r.w;
-                var uv=v2 ? matrix.MultiplyVector(new(u,v,1)) : new Vector3(st.x*u+st.z,st.y*v+st.w,0);
+                var uv=v2 ? matrix.MultiplyVector(new(u,v,1)) : new Vector3(src.z*u+src.x,src.w*v+src.y,0);
                 var color=source ? source.Sample(uv.x,uv.y) : Color.white;
-                if(color.a>=.0001f) target.pixels[y*target.width+x]=color;
+                if(!clip || color.a>=.0001f) target.pixels[y*target.width+x]=color;
             }
         }
     }
