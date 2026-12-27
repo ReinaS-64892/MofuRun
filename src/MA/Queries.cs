@@ -4,15 +4,33 @@ using UnityEngine;
 using nadena.dev.ndmf.preview;
 
 // In a single, synchronous build all inspected properties are read directly.
-// No invalidation tracking, preview caching, debug recording or UI overrides.
+// Record observed assets to invalidate queries on an explicit reimport.
 namespace nadena.dev.ndmf.preview
 {
     public sealed class ComputeContext
     {
         public ComputeContext(string name=null) {}
         public static readonly ComputeContext NullContext=new();
-        public TResult Observe<T,TResult>(T value,Func<T,TResult> read,Func<TResult,TResult,bool> compare=null)=>read(value);
-        public void Observe(UnityEngine.Object obj){}
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UnityEngine.Object,
+            System.Collections.Generic.HashSet<ComputeContext>> observers=new();
+        public bool IsInvalidated {get;private set;}
+        public void Invalidate()=>IsInvalidated=true;
+        public static void FlushInvalidates(){} // Notifications are synchronous.
+        internal static void NotifyChanged(UnityEngine.Object obj)
+        {
+            if(!obj || !observers.TryGetValue(obj,out var seen))return;
+            foreach(var context in seen)context.Invalidate();
+            observers.Remove(obj);
+        }
+        public TResult Observe<T,TResult>(T value,Func<T,TResult> read,Func<TResult,TResult,bool> compare=null)
+        {
+            if(value is UnityEngine.Object obj)Observe(obj);
+            return read(value);
+        }
+        public void Observe(UnityEngine.Object obj)
+        {
+            if(obj && this!=NullContext && !IsInvalidated)observers.GetOrCreateValue(obj).Add(this);
+        }
         public T[] GetComponentsInChildren<T>(GameObject obj,bool includeInactive=false)=>obj.GetComponentsInChildren<T>(includeInactive);
         public Component[] GetComponents(GameObject obj,Type type)=>obj.GetComponents(type);
         public void ObservePath(Transform obj){}

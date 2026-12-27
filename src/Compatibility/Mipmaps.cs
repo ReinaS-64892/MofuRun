@@ -26,7 +26,18 @@ namespace UnityEngine
     public enum VRTextureUsage { None }
     public class CubemapArray:Texture {public int cubemapCount;}
     public class Texture2DArray:Texture {public int depth;}
-    public class Texture3D:Texture {public int depth;}
+    public class Texture3D:Texture
+    {
+        public int depth;
+        public Texture3D(int width,int height,int depth,TextureFormat format,bool mipChain)
+        {
+            if(depth<=0 || width<=0 || height<=0)throw new ArgumentOutOfRangeException();
+            this.depth=depth;
+            this.width=width;
+            this.height=height;
+            mipmapCount=mipChain?1+System.Numerics.BitOperations.Log2((uint)Math.Max(depth,Math.Max(width,height))):1;
+        }
+    }
     public partial class Texture
     {
         public int mipmapCount {get;protected set;}=1;
@@ -39,6 +50,14 @@ namespace UnityEngine
     public partial class RenderTexture
     {
         public int volumeDepth=1;
+        public bool useMipMap,autoGenerateMips;
+        public RenderTexture(int width,int height,int depth):this(width,height,depth,GraphicsFormat.R8G8B8A8_UNorm){}
+        public bool Create()
+        {
+            mipmapCount=useMipMap?1+System.Numerics.BitOperations.Log2((uint)Math.Max(width,height)):1;
+            Allocate(width,height,mipmapCount);
+            return true;
+        }
         public static RenderTexture GetTemporary(int width,int height,int depth,GraphicsFormat format,int aa,
             RenderTextureMemoryless mode,VRTextureUsage usage,bool dynamicScale)=>new(width,height,depth,format);
         public static void ReleaseTemporary(RenderTexture target)=>DestroyImmediate(target);

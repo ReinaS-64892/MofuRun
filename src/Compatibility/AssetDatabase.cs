@@ -77,8 +77,11 @@ namespace MofuRun
 
 namespace UnityEditor
 {
+    public enum ImportAssetOptions { Default, ForceUpdate }
     public static partial class AssetDatabase
     {
+        public static void ImportAsset(string path,ImportAssetOptions options=ImportAssetOptions.Default)=>
+            nadena.dev.ndmf.preview.ComputeContext.NotifyChanged(MofuRun.SceneBinding.Current.MainAsset(path));
         public static bool CopyAsset(string path,string destination)
         {
             var asset=LoadMainAssetAtPath(path);

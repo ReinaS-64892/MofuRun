@@ -14,6 +14,8 @@ internal sealed partial class SceneBinding
     readonly Dictionary<string,string> resourceFiles=new(StringComparer.OrdinalIgnoreCase);
     static bool ImagePath(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".tga" or ".bmp";
 
+    internal Texture2D LoadTexture(string guid)=>TextureAsset(ReadTextureAsset(guid));
+
     string ReadTextureAsset(string guid)
     {
         if(Scene.Textures.ContainsKey(guid))return guid;
@@ -36,6 +38,8 @@ internal sealed partial class SceneBinding
         var texture=new Texture2D(data.Width,data.Height,TextureFormat.RGBA32,Get("enableMipMap",0,1)!=0,linear)
         {
             name=Path.GetFileNameWithoutExtension(path),Id=guid,
+            streamingMipmaps=Get("streamingMipmaps",0,1)!=0,
+            streamingMipmapsPriority=options.GetValueOrDefault("streamingMipmapsPriority"),
             wrapModeU=(TextureWrapMode)Get("wrapU",0,3),wrapModeV=(TextureWrapMode)Get("wrapV",0,3),
             filterMode=(FilterMode)Get("filterMode",1,2),anisoLevel=Get("aniso",1,16)
         };
@@ -50,6 +54,7 @@ internal sealed partial class SceneBinding
             (TextureWrap)texture.wrapModeU,(TextureWrap)texture.wrapModeV,(TextureFilter)texture.filterMode,texture.anisoLevel);
         inputTextures.Add(guid);
         textures.Add(guid,texture);
+        RegisterAssetPath(guid,"Assets/"+Path.GetRelativePath(assetRoot,path),texture);
         return guid;
     }
 }

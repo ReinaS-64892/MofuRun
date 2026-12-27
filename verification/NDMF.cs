@@ -28,6 +28,16 @@ public class TestBase
         document.CreateGameObject("Test");
         binding=new SceneBinding(document);
         binding.Enter();
+        if(GetType().Namespace=="UnitTests.MipStreamingChecks")
+        {
+            var folder=Path.Combine(DirectoryName,"../MipStreamingChecks");
+            var resources=new SceneDocument();
+            resources.CreateGameObject("Textures");
+            var library=new SceneBinding(resources,folder);
+            foreach(var path in Directory.GetFiles(folder,"*.png"))
+                binding.assetFactories["Packages/nadena.dev.ndmf/UnitTests/MipStreamingChecks/"+Path.GetFileName(path)]=()=>
+                    library.LoadTexture(Fixtures.Guid(path));
+        }
         const string shapell="_CommonAssets/ShapellAvatar.prefab";
         binding.assetFactories["Packages/nadena.dev.ndmf/UnitTests/AnimationServices/"+shapell]=()=>
             new SceneBinding(Fixtures.Prefab(Path.Combine(DirectoryName,shapell)),DirectoryName).Root;

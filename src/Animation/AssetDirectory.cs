@@ -11,11 +11,12 @@ namespace MofuRun;
 
 internal sealed partial class SceneBinding
 {
+    string assetRoot;
     // The directory is an explicit CLI input. Only read YAML for reachable
     // assets. Script identities use metadata alone, no DLLs are ever opened.
     void IndexAssetDirectory(string directory)
     {
-        directory=Path.GetFullPath(directory);
+        assetRoot=directory=Path.GetFullPath(directory);
         if((File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0)
             throw new IOException("The asset directory must not be a symbolic link");
         var options=new EnumerationOptions
