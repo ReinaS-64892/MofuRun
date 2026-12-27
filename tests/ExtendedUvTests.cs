@@ -89,6 +89,25 @@ internal static class ExtendedUvTests
             ("m_Materials",Sequence(Reference(10303,"0000000000000000f000000000000000",0))));
         var loaded=run(input,true,["--assets",directory]);
         VerifyUV(loaded,0,check);
+
+        var stream=Path.Combine(directory,"data","body.resS");
+        Directory.CreateDirectory(Path.GetDirectoryName(stream));
+        var bytes=Convert.FromHexString(Geometry());
+        File.WriteAllBytes(stream,[1,2,3,4,5,..bytes,6]);
+        var yaml=File.ReadAllText(path).Replace(Geometry(),"");
+        void Streamed(string name,int offset)=>File.WriteAllText(path,yaml+
+            $"\n  m_StreamData: {{offset: {offset}, size: {bytes.Length}, path: {name}}}\n");
+        foreach(var name in new[]{"data/body.resS","archive:/data/body.resS"})
+        {
+            Streamed(name,5);
+            VerifyUV(run(input,true,["--assets",directory]),0,check);
+        }
+        Streamed("data/body.resS",7);
+        run(input,false,["--assets",directory]);
+        Streamed("missing.resS",0);
+        run(input,false,["--assets",directory]);
+        Streamed(Path.GetFullPath(stream),5);
+        run(input,false,["--assets",directory]);
         var root=loaded.Roots.Single();
         root.Find("Jacket").AddMonoBehaviour(ByTile,("materials",Sequence(Mapping(("removeTile0",Text("1"))))));
         var filtered=run(loaded,true,["--trace-and-optimize"]);

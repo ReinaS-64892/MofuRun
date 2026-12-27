@@ -94,10 +94,10 @@ internal sealed partial class SceneBinding
         var document=UnityYamlFile.Read(input).Documents.SingleOrDefault(d=>d.FileId==id && d.ClassId==43)
             ?? throw new InvalidDataException("Missing Mesh subasset");
         var fields=V.FromDocument(YamlProtobuf.ToDocument(document))["Mesh"];
-        if(Number(fields,"m_MeshCompression")!=0 || Number(Field(fields,"m_StreamData"),"size")!=0)
-            throw new NotSupportedException("Compressed or streamed mesh");
+        if(Number(fields,"m_MeshCompression")!=0)
+            throw new NotSupportedException("Compressed mesh");
         var mesh=new Mesh {name=fields["m_Name"].Scalar,isReadable=Field(fields,"m_IsReadable")?.Scalar!="0",indexFormat=(IndexFormat)Number(fields,"m_IndexFormat")};
-        ReadVertexData(mesh,fields["m_VertexData"]);
+        ReadVertexData(mesh,fields["m_VertexData"],file,Field(fields,"m_StreamData"));
         mesh.bounds=Field(fields,"m_LocalAABB") is {} aabb ? (Bounds)Read(typeof(Bounds),aabb) : BoundsOf(mesh.vertices);
         var indices=Convert.FromHexString(fields["m_IndexBuffer"].Scalar);
         int width=mesh.indexFormat switch {IndexFormat.UInt16=>2,IndexFormat.UInt32=>4,_=>throw new InvalidDataException("Invalid index format")};
@@ -162,10 +162,37 @@ internal sealed partial class SceneBinding
         _=>throw new InvalidDataException("Unsupported vertex format")
     };
 
-    static void ReadVertexData(Mesh mesh,V data)
+    byte[] VertexBuffer(V data,string file,V info)
+    {
+        int size=int.Parse(Field(info,"size")?.Scalar??"0",Invariant);
+        if(size==0)return Convert.FromHexString(data["_typelessdata"].Scalar);
+        long offset=long.Parse(info["offset"].Scalar,Invariant);
+        var path=info["path"].Scalar.Replace('\\','/');
+        if(size<0 || offset<0 || assetRoot==null || Path.IsPathRooted(path))
+            throw new InvalidDataException("Invalid mesh stream location");
+        // Only sidecars indexed below --assets can supply vertices. An archive
+        // path denotes its extracted relative path, never a live archive.
+        string target;
+        if(path.StartsWith("archive:/",StringComparison.Ordinal))
+            target=Path.GetFullPath(path["archive:/".Length..],assetRoot);
+        else
+        {
+            target=Path.GetFullPath(path,Path.GetDirectoryName(Path.GetFullPath(file)));
+            if(!geometryStreams.Contains(target))target=Path.GetFullPath(path,assetRoot);
+        }
+        if(!geometryStreams.Contains(target))throw new InvalidDataException("Missing mesh stream "+path);
+        using var stream=File.OpenRead(target);
+        if(offset>stream.Length-size)throw new InvalidDataException("Truncated mesh stream "+path);
+        stream.Position=offset;
+        var bytes=new byte[size];
+        stream.ReadExactly(bytes);
+        return bytes;
+    }
+
+    void ReadVertexData(Mesh mesh,V data,string file,V info)
     {
         int count=int.Parse(data["m_VertexCount"].Scalar,Invariant);
-        var bytes=Convert.FromHexString(data["_typelessdata"].Scalar);
+        var bytes=VertexBuffer(data,file,info);
         // A zero-vertex mesh can still carry named blend shape channels.
         if(count==0 && bytes.Length==0)return;
         var channels=Items(data["m_Channels"]).Select((c,index)=>new

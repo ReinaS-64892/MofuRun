@@ -12,6 +12,7 @@ namespace MofuRun;
 internal sealed partial class SceneBinding
 {
     string assetRoot;
+    readonly HashSet<string> geometryStreams=new(StringComparer.Ordinal);
     // The directory is an explicit CLI input. Only read YAML for reachable
     // assets. Script identities use metadata alone, no DLLs are ever opened.
     void IndexAssetDirectory(string directory)
@@ -24,8 +25,11 @@ internal sealed partial class SceneBinding
             RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint,IgnoreInaccessible=false
         };
         var files=resourceFiles;
-        foreach(var meta in Directory.EnumerateFiles(directory,"*.meta",options))
+        foreach(var meta in Directory.EnumerateFiles(directory,"*",options))
         {
+            if(meta.EndsWith(".resS",StringComparison.OrdinalIgnoreCase) || meta.EndsWith(".resource",StringComparison.OrdinalIgnoreCase))
+                geometryStreams.Add(meta);
+            if(!meta.EndsWith(".meta",StringComparison.Ordinal))continue;
             var path=meta[..^5];
             if(!ImagePath(path) && Path.GetExtension(path).ToLowerInvariant() is not (".prefab" or ".fbx" or ".wav" or ".shader" or ".mat" or ".controller" or ".overridecontroller" or ".anim" or ".mask" or ".asset"))continue;
             if(!File.Exists(path) || (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)continue;
