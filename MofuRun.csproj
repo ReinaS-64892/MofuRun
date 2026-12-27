@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>annotations</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Uni Condition="'$(Uni)' == ''">$(HOME)/Unilacrum</Uni>
+    <ND>upstream/ndmf/Editor/API</ND>
+    <MA>upstream/modular-avatar</MA>
+    <AA>upstream/AvatarOptimizer</AA>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Google.Protobuf" Version="3.33.5" />
+    <PackageReference Include="Grpc.Tools" Version="2.78.0" PrivateAssets="all" />
+    <Compile Include="$(Uni)/src/Unilacrum/*.cs" />
+    <Protobuf Include="$(Uni)/schemas/yaml.proto;$(Uni)/schemas/behaviour.proto" ProtoRoot="$(Uni)/schemas" GrpcServices="None" />
+    <Protobuf Include="$(Uni)/schemas/scene.proto" ProtoRoot="$(Uni)/schemas" GrpcServices="None" Access="Internal" />
+    <Compile Include="src/*.cs" />
+    <EmbeddedResource Include="$(MA)/Runtime/**/*.cs.meta;$(AA)/Runtime/**/*.cs.meta" WithCulture="false" />
+    <Compile Include="$(ND)/IExtensionContext.cs;$(ND)/Attributes/*.cs;$(ND)/Model/*.cs;$(ND)/Fluent/**/*.cs;$(ND)/Solver/*.cs" Exclude="$(ND)/Solver/BuildStepPlan.cs" />
+    <Compile Include="$(MA)/Runtime/ModularAvatarMoveTo.cs;$(MA)/Runtime/ModularAvatarPlatformFilter.cs;$(MA)/Editor/MoveToProcessor.cs;$(MA)/Editor/PlatformFilterPass.cs" />
+    <Compile Include="$(AA)/Runtime/MakeChildren.cs;$(AA)/Editor/Processors/MakeChildrenProcessor.cs" />
+  </ItemGroup>
+</Project>
