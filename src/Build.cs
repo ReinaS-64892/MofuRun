@@ -57,6 +57,7 @@ internal class Build
             var pass = step.Pass;
             Console.Error.WriteLine($"{step.PhaseName} / {pass.Description}");
             if (pass.Skipped) continue;
+            if(pass.InstantiatedPass is EditSkinnedMeshComponentProcessor)binding.TrackShapeRenames(ctx);
             pass.Execute(ctx);
             if (!binding.Root) throw new InvalidDataException("Avatar root was removed");
         }

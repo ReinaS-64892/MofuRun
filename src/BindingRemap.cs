@@ -21,19 +21,28 @@ internal sealed partial class SceneBinding
     internal ObjectMapping Mapping;
     readonly Dictionary<string,Renderer> originalRenderers=new();
     readonly Dictionary<string,GameObject> oldPaths=new();
-    readonly Dictionary<Renderer,List<Dictionary<string,string>>> shapeRenames=new();
-
     void CaptureBindings()
     {
         foreach(var go in Objects.Values)
-        {
             oldPaths.TryAdd(Utils.RelativePath(Root.transform,go.transform),go);
-            foreach(var rename in go.GetComponents<RenameBlendShape>())
+    }
+
+    internal void TrackShapeRenames(nadena.dev.ndmf.BuildContext context)
+    {
+        // RenameBlendShape changes the vertex buffers. Record the corresponding
+        // property moves at the end of that processor, before subsequent AAO
+        // merges and removal of invalid properties. Simultaneous moves allow swaps.
+        foreach(var rename in context.GetComponents<RenameBlendShape>())
+        {
+            var renderer=rename.GetComponent<SkinnedMeshRenderer>();
+            var renameMap=rename.nameMap.GetAsMap();
+            DestroyTracker.Track(rename,_=>
             {
-                var renderer=go.GetComponent<Renderer>();
-                if(!shapeRenames.TryGetValue(renderer,out var names)) shapeRenames.Add(renderer,names=new());
-                names.Add(rename.nameMap.GetAsMap());
-            }
+                var shapes=context.GetMeshInfoFor(renderer).BlendShapes.Select(x=>x.name).ToHashSet();
+                var moves=renameMap.Where(kv=>kv.Key!=kv.Value && shapes.Contains(kv.Value))
+                    .Select(kv=>(ShapeProperty(kv.Key),ShapeProperty(kv.Value))).ToArray();
+                if(moves.Length>0) context.RecordMoveProperties(renderer,moves);
+            });
         }
     }
 
@@ -90,12 +99,6 @@ internal sealed partial class SceneBinding
     internal (GameObject target,string property) MapRenderer(string id,string property)
     {
         if(!originalRenderers.TryGetValue(id,out var renderer)) return (Objects.GetValueOrDefault(id),property);
-        if(property.StartsWith("blendShape.",StringComparison.Ordinal) && shapeRenames.TryGetValue(renderer,out var maps))
-        {
-            var name=property["blendShape.".Length..];
-            foreach(var map in maps) name=map.GetValueOrDefault(name) ?? name;
-            property=ShapeProperty(name);
-        }
         var info=Mapping?.GetComponentMapping(renderer.GetEntityId());
         if(info!=null && info.PropertyMapping.TryGetValue(property,out var result))
         {

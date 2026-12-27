@@ -96,8 +96,11 @@ namespace MofuRun
                     values=>F.Group(name,"vector",values.Select(item=>F.Reference("data",targetType,
                         item is Transform ? item.gameObject.Node.Id : snapshots[item].Key)),targetType));
             }
+            if(c is ContactReceiver receiver)
+                Watch("parameter",()=>receiver.parameter,V.Text,v=>F.Scalar("parameter","string",v));
             if (c is VRCPhysBoneBase bone)
             {
+                Watch("parameter",()=>bone.parameter,V.Text,v=>F.Scalar("parameter","string",v));
                 Watch("isAnimated",()=>bone.isAnimated,b=>V.Text(b?"1":"0"),b=>F.Scalar("isAnimated","bool",b));
                 Watch("endpointPosition",()=>bone.endpointPosition,Position,p=>PositionField("endpointPosition",p));
                 References("ignoreTransforms","Transform",()=>bone.ignoreTransforms);

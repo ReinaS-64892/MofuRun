@@ -19,6 +19,7 @@ internal sealed partial class SceneBinding
     internal void Enter()
     {
         current = this;
+        TrackDescriptor();
         CapturePlaybackInputs();
         BindSceneReferences();
         foreach(var obj in Objects.Values)
