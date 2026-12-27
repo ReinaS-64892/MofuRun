@@ -41,6 +41,24 @@ try
         Check(result.Components.Count == 1 && result.GetComponent("BoxCollider") != null,"preserve collider");
         Check(avatar.Find("Target").Components.Count == 0 && avatar.Find("Mount").Components.Count == 0,"strip");
     }
+    const string color = "dc5f8bfae24244aeaedcd6c2bb7264f9";
+    var model = new SceneDocument();
+    model.AddMaterial("white",Vector3.One);
+    model.AddMesh("tri",new[] { Vector3.Zero,Vector3.UnitX,Vector3.UnitY },new[] { 0,1,2 },
+        null,colors:new[] { Vector4.One,Vector4.One,Vector4.One });
+    var parent = model.CreateGameObject("Model");
+    parent.AddMonoBehaviour(color);
+    foreach (string name in new[] { "Original","First","Second" })
+    {
+        var node = parent.CreateChild(name);
+        node.MeshId = "tri";
+        node.MaterialId = "white";
+        if (name == "Original") node.AddMonoBehaviour(color,("Mode",Text("1")));
+    }
+    var colored = Run(model,true);
+    var first = colored.Nodes[0].Find("First").MeshId;
+    Check(colored.Meshes[first].Colors.Count == 0 && colored.Nodes[0].Find("Second").MeshId == first,"mesh reuse");
+    Check(colored.Nodes[0].Find("Original").MeshId == "tri" && colored.Meshes["tri"].Colors.Count == 3,"color isolation");
     var bad = new SceneDocument();
     bad.CreateGameObject("Unsupported").AddMonoBehaviour("2df373bf91cf30b4bbd495e11cb1a2ec");
     Run(bad,false);

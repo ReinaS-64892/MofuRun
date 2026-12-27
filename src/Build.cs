@@ -20,13 +20,14 @@ internal class HierarchyPlugin : Plugin<HierarchyPlugin>
     {
         InPhase(BuildPhase.Resolving).Run(PlatformFilterPass.Instance)
             .Then.Run("Early Make Children", ctx => new MakeChildrenProcessor(true).Process(ctx));
-        InPhase(BuildPhase.Transforming).Run(MoveToPluginPass.Instance);
+        InPhase(BuildPhase.Transforming).Run(MoveToPluginPass.Instance).Then.Run(RemoveVertexColorPass.Instance);
         InPhase(BuildPhase.Optimizing).Run("Make Children", ctx => new MakeChildrenProcessor(false).Process(ctx));
     }
 }
 
 internal class Build
 {
+    internal const string RemoveColor = "dc5f8bfae24244aeaedcd6c2bb7264f9";
     internal const string Filter = "8c8a67d5c01849629fa90c3b2eded93f";
     internal const string Move = "4e6bb6a99e499d2489ccf296662fa3cd";
     internal const string Children = "e669ae62d2734783847b8ab34e452617";
@@ -64,6 +65,7 @@ internal class Build
             }
         }
         root = map[scene.Roots.Single().Id];
+        Mesh.Bind(scene,map.Values);
         foreach (var obj in map.Values)
         foreach (var source in obj.Node.Components)
         {
@@ -72,12 +74,16 @@ internal class Build
             var fields = source.Properties;
             Component component = guid switch
             {
+                RemoveColor => new ModularAvatarRemoveVertexColor {
+                    Mode = Flag(fields,"Mode") ? ModularAvatarRemoveVertexColor.RemoveMode.DontRemove
+                        : ModularAvatarRemoveVertexColor.RemoveMode.Remove
+                },
                 Filter => new ModularAvatarPlatformFilter {
                     Platform = fields["m_platform"].Scalar,
                     ExcludePlatform = Flag(fields,"m_excludePlatform",true)
                 },
                 Move => new ModularAvatarMoveTo {
-                    target = new AvatarObjectReference { Target = Target(fields["target"]) },
+                    target = new AvatarObjectReference(Target(fields["target"])),
                     matchPosition = Flag(fields,"matchPosition",true),
                     matchRotation = Flag(fields,"matchRotation",true),
                     matchScale = Flag(fields,"matchScale")
@@ -144,14 +150,18 @@ internal class Build
     {
         var ctx = new BuildContext { AvatarRootObject = root, PlatformProvider = new Platform(platform) };
         var resolver = new PluginResolver(new IPluginInternal[] { InternalPasses.Instance, HierarchyPlugin.Instance },ctx.PlatformProvider);
-        foreach (var (phase,passes) in resolver.Passes)
-        foreach (var pass in passes)
+        foreach (var step in new BuildStepPlan(resolver).Steps)
         {
-            Console.Error.WriteLine($"{phase.Name} / {pass.Description}");
+            if (step.Kind == BuildStepKind.Complete) break;
+            if (step.Kind != BuildStepKind.ExecutePass) throw new NotSupportedException(step.DisplayName);
+            var pass = step.Pass;
+            Console.Error.WriteLine($"{step.PhaseName} / {pass.Description}");
             if (pass.Skipped) throw new NotSupportedException(pass.Description);
             pass.Execute(ctx);
             if (!root) throw new InvalidDataException("Avatar root was removed");
         }
+        foreach (var remover in ctx.GetComponents<ModularAvatarRemoveVertexColor>())
+            UnityEngine.Object.DestroyImmediate(remover);
         foreach (var filter in ctx.GetComponents<ModularAvatarPlatformFilter>())
             UnityEngine.Object.DestroyImmediate(filter);
     }

@@ -78,6 +78,8 @@ namespace nadena.dev.ndmf
     }
     public class BuildContext
     {
+        public Transform AvatarRootTransform => AvatarRootObject.transform;
+        public bool IsTemporaryAsset(Mesh mesh) => mesh.Temporary;
         public GameObject AvatarRootObject { get; init; }
         public INDMFPlatformProvider PlatformProvider { get; init; }
         public T[] GetComponents<T>() where T : Component => AvatarRootObject.GetComponentsInChildren<T>(true);
@@ -101,14 +103,25 @@ namespace nadena.dev.modular_avatar.editor.ErrorReporting
 namespace nadena.dev.modular_avatar.core
 {
     internal static class Localization { public static object L => null; }
-    internal static class RuntimeUtil { public static bool isPlaying => false; }
+    internal static class RuntimeUtil
+    {
+        public static bool isPlaying => false;
+        public static bool IsAvatarRoot(Transform t) => !t.parent;
+        public static Transform FindAvatarTransformInParents(Transform t)
+        {
+            while (t.parent) t = t.parent;
+            return t;
+        }
+        public static string AvatarRootPath(GameObject obj)
+        {
+            var path = new Stack<string>();
+            for (var t = obj.transform; t.parent; t = t.parent) path.Push(t.name);
+            return string.Join("/",path);
+        }
+    }
     public abstract class AvatarTagComponent : Component { public virtual void ResolveReferences() {} }
     public interface IHaveObjReferences { IEnumerable<AvatarObjectReference> GetObjectReferences(); }
-    public class AvatarObjectReference
-    {
-        internal GameObject Target;
-        public GameObject Get(Component owner) => Target ? Target : null;
-    }
+
 }
 namespace Anatawa12.AvatarOptimizer
 {

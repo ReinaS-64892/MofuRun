@@ -30,6 +30,7 @@ namespace UnityEngine
 {
     public class Object
     {
+        public static Mesh Instantiate(Mesh mesh) => mesh.Copy();
         internal bool destroyed;
         public static implicit operator bool(Object obj) => obj != null && !obj.destroyed;
         public static void DestroyImmediate(Object obj)
@@ -51,6 +52,14 @@ namespace UnityEngine
     }
     public class Component : Object
     {
+        public T[] GetComponentsInChildren<T>(bool includeInactive) where T : Component =>
+            gameObject.GetComponentsInChildren<T>(includeInactive);
+        public T GetComponentInParent<T>() where T : Component
+        {
+            for (var t = transform; t; t = t.parent)
+                if (t.gameObject.Components.OfType<T>().FirstOrDefault() is T result) return result;
+            return null;
+        }
         internal SceneComponent Source;
         public GameObject gameObject { get; internal set; }
         public Transform transform => gameObject.transform;
@@ -93,6 +102,15 @@ namespace UnityEngine
     }
     public class Transform : Component
     {
+        public string name => Node.Name;
+        public int childCount => gameObject.Children.Count();
+        public IEnumerator<Transform> GetEnumerator() => gameObject.Children.Select(o => o.transform).GetEnumerator();
+        public Transform Find(string path) => Node.Find(path) is {} node ? gameObject.Objects[node.Id].transform : null;
+        public bool IsChildOf(Transform ancestor)
+        {
+            for (var t = this; t; t = t.parent) if (t == ancestor) return true;
+            return false;
+        }
         SceneNode Node => gameObject.Node;
         public Vector3 localPosition { get => Node.LocalPosition; set => Node.LocalPosition = value; }
         public Quaternion localRotation { get => Node.LocalRotation; set => Node.LocalRotation = value; }
