@@ -86,10 +86,12 @@ namespace UnityEngine
     }
     public class BoxCollider : Collider {public Vector3 center; public Vector3 size=Vector3.one;}
     public enum WeightedMode { None, In, Out, Both }
-    public record struct Keyframe(float time,float value,float inTangent=0,float outTangent=0,float inWeight=1f/3,float outWeight=1f/3)
+    public record struct Keyframe(float time,float value,float inTangent,float outTangent,float inWeight,float outWeight)
     {
+        public Keyframe(float time,float value,float inTangent=0,float outTangent=0)
+            : this(time,value,inTangent,outTangent,1f/3,1f/3) => weightedMode=WeightedMode.None;
         public int tangentMode;
-        public WeightedMode weightedMode;
+        public WeightedMode weightedMode=WeightedMode.Both;
     }
 }
 namespace UnityEditor

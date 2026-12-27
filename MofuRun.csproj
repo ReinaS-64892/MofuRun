@@ -34,6 +34,7 @@
     <Compile Include="$(ND)/BuildContext.cs;$(ND)/../VRChatBuildContextExtensions.cs;$(ND)/../AvatarProcessor.cs;$(ND)/../../Runtime/AlreadyProcessedTag.cs" />
     <Compile Include="$(ND)/Serialization/IAssetSaver.cs;$(ND)/Serialization/NullAssetSaver.cs;$(ND)/Serialization/SerializationScope.cs" />
     <Compile Include="$(ND)/../Reporting/BuildEvent.cs;$(ND)/../ErrorReporting/*.cs" />
+    <Compile Include="$(ND)/../PreviewSystem/IRenderFilter.cs;$(MA)/Editor/BlendshapeSyncPreview.cs" />
     <Compile Include="$(ND)/ObjectReference.cs;$(ND)/ObjectRegistry.cs" />
     <Compile Include="$(ND)/IExtensionContext.cs;$(ND)/Attributes/*.cs;$(ND)/Model/*.cs;$(ND)/Fluent/**/*.cs;$(ND)/Solver/*.cs" />
     <Compile Include="$(ND)/../../Runtime/API/*.cs;$(ND)/../../Runtime/Attributes/NDMFExperimental.cs" />

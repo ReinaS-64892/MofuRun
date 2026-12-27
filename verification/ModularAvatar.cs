@@ -79,6 +79,8 @@ internal sealed class ModularAvatarSupport:ITestSupport
             ??Directory.EnumerateFiles(Tests,Path.GetFileName(path),new EnumerationOptions
                 {RecurseSubdirectories=true,MatchCasing=MatchCasing.CaseInsensitive})
                 .Single(f=>f.EndsWith("/"+path,StringComparison.OrdinalIgnoreCase));
+        // NUnit evaluates ValueSource before the first per-test Setup.
+        scene??=new SceneBinding(Fixtures.Prefab(Path.Combine(Common,"MinimalAvatarVRC.prefab")));
         if(scene.MainAsset(file) is T previous)return previous;
         Object asset=Path.GetExtension(file).ToLowerInvariant() switch
         {

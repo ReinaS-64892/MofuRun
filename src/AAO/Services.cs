@@ -37,10 +37,10 @@ namespace Anatawa12.AvatarOptimizer
     }
     namespace EditModePreview
     {
-        internal class RemoveMeshByMaskRenderFilter:IRenderFilter { public static readonly RemoveMeshByMaskRenderFilter Instance=new(); }
-        internal class RemoveMeshByBlendShapeRenderFilter:IRenderFilter { public static readonly RemoveMeshByBlendShapeRenderFilter Instance=new(); }
-        internal class RemoveMeshInBoxRenderFilter:IRenderFilter { public static readonly RemoveMeshInBoxRenderFilter Instance=new(); }
-        internal class RemoveMeshByUVTileRenderFilter:IRenderFilter { public static readonly RemoveMeshByUVTileRenderFilter Instance=new(); }
+        internal class RemoveMeshByMaskRenderFilter:DisabledRenderFilter { public static readonly RemoveMeshByMaskRenderFilter Instance=new(); }
+        internal class RemoveMeshByBlendShapeRenderFilter:DisabledRenderFilter { public static readonly RemoveMeshByBlendShapeRenderFilter Instance=new(); }
+        internal class RemoveMeshInBoxRenderFilter:DisabledRenderFilter { public static readonly RemoveMeshInBoxRenderFilter Instance=new(); }
+        internal class RemoveMeshByUVTileRenderFilter:DisabledRenderFilter { public static readonly RemoveMeshByUVTileRenderFilter Instance=new(); }
     }
     internal abstract class AvatarTagComponentEditorBase:UnityEditor.Editor
     {

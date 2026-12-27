@@ -23,6 +23,15 @@ public static class Undo
     {
         if(id!=group)throw new NotSupportedException("Only a single undo group is supported");
     }
+    public static void RegisterCreatedObjectUndo(Object obj,string name)=>
+        changes?.TryAdd(obj,()=>Object.DestroyImmediate(obj));
+
+    public static void RevertAllDownToGroup(int id)
+    {
+        if(id!=group)throw new NotSupportedException("Only a single undo group is supported");
+        PerformUndo();
+    }
+
     public static void PerformUndo()
     {
         if(changes==null)return;

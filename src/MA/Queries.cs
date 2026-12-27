@@ -72,14 +72,13 @@ namespace nadena.dev.modular_avatar.core.editor
             public void Dispose(){}
         }
     }
-    internal sealed class ScaleAdjusterPreview : IRenderFilter {}
-    internal sealed class MeshDeleterPreview : IRenderFilter {}
-    internal sealed class ShapeChangerPreview : IRenderFilter {}
-    internal sealed class ObjectSwitcherPreview : IRenderFilter {}
-    internal sealed class MaterialSetterPreview : IRenderFilter {}
-    internal sealed class ReactiveMovePreview : IRenderFilter {}
-    internal sealed class BlendshapeSyncPreview : IRenderFilter {}
-    internal sealed class RemoveVertexColorPreview : IRenderFilter {}
+    internal sealed class ScaleAdjusterPreview : DisabledRenderFilter {}
+    internal sealed class MeshDeleterPreview : DisabledRenderFilter {}
+    internal sealed class ShapeChangerPreview : DisabledRenderFilter {}
+    internal sealed class ObjectSwitcherPreview : DisabledRenderFilter {}
+    internal sealed class MaterialSetterPreview : DisabledRenderFilter {}
+    internal sealed class ReactiveMovePreview : DisabledRenderFilter {}
+    internal sealed class RemoveVertexColorPreview : DisabledRenderFilter {}
     internal static class LogoDisplay {public static Texture2D LOGO_ASSET=>null;}
 }
 namespace nadena.dev.ndmf.preview

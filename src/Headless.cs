@@ -67,7 +67,6 @@ namespace UnityEngine
 }
 namespace nadena.dev.ndmf.preview
 {
-    public interface IRenderFilter { }
     internal class SequencePoint { }
     internal class PreviewSession
     {
