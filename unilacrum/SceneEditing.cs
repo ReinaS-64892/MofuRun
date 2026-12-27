@@ -7,6 +7,13 @@ namespace Unilacrum
         internal void DetachExternalMaterial(string id)
         {
             if(materials[id].External==null)throw new InvalidOperationException("Expected an external material.");
+            DetachMaterial(materials[id]);
+        }
+
+        internal void DetachMaterial(SceneMaterial material)
+        {
+            var id=material.Id;
+            if(materials[id]!=material)throw new InvalidOperationException("Expected the original material.");
             materials.Remove(id);
             Data.Materials.Remove(Data.Materials.Single(m=>m.Id==id));
         }

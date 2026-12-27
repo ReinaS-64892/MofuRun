@@ -25,6 +25,68 @@ internal static class LocalTestTests
         check(!test.Output.Nodes.SelectMany(n=>n.Components).Any() &&
             test.Output.Roots.Single().Snapshots.ContainsKey("AvatarDescriptor"),"Local Test player components");
         check(MofuRun.SceneBinding.BindingName("TTT:Image/1\\A")=="TTT_Image_1_A","generated texture label");
+        VerifyGridSprites(run,check);
+        VerifySurface(check);
+    }
+
+    static void VerifyGridSprites(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        var source=Path.Combine(UpstreamTests.Source,"ndmf/UnitTests~/MipStreamingChecks/BuiltinResourceTest.prefab");
+        foreach(var (enabled,mode) in new[]{("0","0"),("0","1"),("1","0")})
+        {
+            var scene=UpstreamTests.Read(source);
+            var emitter=scene.Nodes.SelectMany(n=>n.Components).Single(c=>c.ClassId==198);
+            var sprite=Reference(21300000,Texture,3);
+            emitter.SetField("UVModule",Mapping(emitter.Properties["UVModule"].Entries.Select(p=>
+                (p.Key.Scalar,p.Key.Scalar switch
+                {
+                    "enabled"=>Text(enabled),"mode"=>Text(mode),
+                    "sprites"=>Sequence(Mapping(("sprite",sprite))),_=>p.Value
+                })).ToArray()));
+            var raw=run(scene,true,[]);
+            check(raw.Nodes.SelectMany(n=>n.Components).Single(c=>c.ClassId==198)
+                .Properties["UVModule"]["sprites"].Items.Single()["sprite"]["guid"].Scalar==Texture,
+                "Raw builds preserve particle sprite dependencies");
+            run(raw,false,["--project-components"]);
+            var build=new MofuRun.Build(raw);
+            bool inactive=enabled=="0" && mode=="0";
+            try
+            {
+                build.Run(null,localTest:true);
+                check(inactive && build.Output.Nodes.SelectMany(n=>n.Snapshots.Values)
+                    .Single(s=>s.TypeName=="ParticleSystem")["UVModule"]["sprites"].Children.Count==0,
+                    "Local Test omits unused sprites only on disabled grid modules");
+            }
+            catch(InvalidDataException e) when(!inactive && e.Message.Contains("Unresolved player asset")) { }
+        }
+    }
+
+    static void VerifySurface(Action<bool,string> check)
+    {
+        var scene=new SceneDocument();
+        var root=scene.CreateGameObject("Preview");
+        scene.AddTexture("pixel","Sample",1,1,[0,255,0,255]);
+        var importer=new Unilacrum.Prefabs.LilToon(scene,"",_=>throw new Exception("No source expected"),
+            _=>"pixel",(_,_)=>throw new Exception("No compile expected"));
+        var slot=Mapping(("m_Texture",Reference(2800000,Texture,3)),
+            ("m_Scale",Mapping(("x",Text("2")),("y",Text("1")))),
+            ("m_Offset",Mapping(("x",Text("0")),("y",Text("0.25")))));
+        var tint=Mapping(("r",Text("0.5")),("g",Text("1")),("b",Text("0")),("a",Text("0.75")));
+        string Shader(string id,string mode)
+        {
+            importer.PreviewSurfaceMaterial(id,Mapping(("m_Name",Text(id)),("m_SavedProperties",Mapping(
+                ("m_TexEnvs",Sequence(Mapping(("_BaseMap",slot)))),
+                ("m_Floats",Sequence(Mapping(("_Mode",Text(mode))))),
+                ("m_Colors",Sequence(Mapping(("_BaseColor",tint))))))));
+            return root.Snapshots["AvatarMaterial."+id].Fields.TextOf("shader");
+        }
+        var opaque=Shader("surface","0");
+        var material=scene.Materials["surface"];
+        check(material.BaseColor==new Vector3(.5f,1,0) && material.Opacity==.75f &&
+            material.Textures.Single().Property=="_BaseMap" &&
+            material.Textures.Single().MaterialUVTransform==new Matrix3x2(2,0,0,1,0,.25f) &&
+            opaque==Shader("same","0") && opaque!=Shader("cutout","1") && opaque!=Shader("alpha","2"),
+            "Surface previews preserve base color, UVs and opacity and separate render modes");
     }
 
     // Optional end-to-end check. Use only the shader sources and notices from
@@ -140,20 +202,22 @@ internal static class LocalTestTests
         using(var f=File.Create(input))ScenePackage.Write(f,scene);
         File.WriteAllText(input+".licenses.txt","test notice");
         string output=Path.Combine(dir.FullName,"Local Test.vrca");
-        int Build(bool replace=false,string source=null,string destination=null)
+        int Build(bool replace=false,string source=null,string destination=null,bool preview=false)
         {
             var script=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../write-local-test.sh"));
             var info=new ProcessStartInfo(script){UseShellExecute=false,RedirectStandardError=true};
             if(replace)info.ArgumentList.Add("--replace");
             foreach(string option in new[]{project.FullName,source??input,destination??output,"--trace-and-optimize"})
                 info.ArgumentList.Add(option);
+            if(preview)info.ArgumentList.Add("--preview-shaders");
             using var p=Process.Start(info);
             string log=p.StandardError.ReadToEnd();
             Console.Error.Write(log);
             p.WaitForExit();
             if(p.ExitCode==0)
                 check(log.Contains("1 missing Texture2D, 1 unsupported cubemap") &&
-                    log.Contains("shadows for 1 Fur material") && log.Contains("particle preview for 1 material"),
+                    log.Contains("shadows for 1 Fur material") && log.Contains("particle preview for 1 material") &&
+                    (!preview || log.Contains("surface preview for 2 material")),
                     "Local Test reports unresolved preview slots, fur and particle approximations");
             return p.ExitCode;
         }
@@ -173,7 +237,23 @@ internal static class LocalTestTests
         check(Build(true,broken)!=0 && first.SequenceEqual(File.ReadAllBytes(output)) &&
             File.ReadAllText(output+".licenses.txt")==notices,"Failed replacement retains previous avatar and notices");
         File.WriteAllText(input+".licenses.txt","updated notice");
-        check(Build(true)==0 && new FileInfo(output).Length>0 &&
+        const string surface="adc965028df84ec998f6a5ee079e7398";
+        string extra=Path.Combine(assets.FullName,"surface.mat");
+        File.WriteAllText(extra+".meta","guid: "+surface+"\n");
+        File.WriteAllText(extra,File.ReadAllText(particlePath).Replace("_MainTex","_BaseMap")
+            .Replace("_Color","_BaseColor").Replace("  m_Name: Cloth","  m_Name: Cutout\n  m_CustomRenderQueue: 2450"));
+        scene.AddExternalMaterial("alt",surface,2100000);
+        scene.AddStandardMaterial("simple",Vector3.UnitX,.5f);
+        foreach(string id in new[]{"alt","simple"})
+        {
+            var child=root.CreateChild(id);
+            child.MeshId="mesh";
+            child.MaterialId=id;
+        }
+        using(var f=File.Create(input))ScenePackage.Write(f,scene);
+        check(Build(true)!=0 && first.SequenceEqual(File.ReadAllBytes(output)),
+            "Surface approximation is opt-in");
+        check(Build(true,preview:true)==0 && new FileInfo(output).Length>0 &&
             File.ReadAllText(output+".licenses.txt").StartsWith("updated notice") &&
             dir.EnumerateFiles("*.vrca").Single().FullName==output && !dir.EnumerateDirectories(".mofurun.*").Any(),
             "Replace the same Local Test slot and clean up staging");

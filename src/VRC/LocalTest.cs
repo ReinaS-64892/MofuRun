@@ -20,7 +20,7 @@ internal sealed partial class SceneBinding
     // Local Test is opt-in. Normal .ulac builds never invoke a shader compiler.
     // Use Unilacrum's material importer with the values AFTER the NDMF passes,
     // including texture IDs that have no corresponding source file.
-    internal string CompileLocalTest()
+    internal string CompileLocalTest(bool previewShaders=false)
     {
         var root=Root.Node;
         if(root.HumanoidAvatar==null)throw new InvalidDataException("Local Test requires a Humanoid avatar.");
@@ -58,7 +58,7 @@ internal sealed partial class SceneBinding
         {
             if(Field(pointer,"texture") is {} id)return id.Scalar;
             var link=new ResourceReference(pointer);
-            if(link.IsLocal || link.IsNull)throw new InvalidDataException("Invalid particle texture reference.");
+            if(link.IsLocal || link.IsNull)throw new InvalidDataException("Invalid preview texture reference.");
             return ReadTextureAsset(link.Guid,link.FileId);
         }
         var lilToon=new LilToon(Scene,package,guid=>resourceFiles[guid],TextureId,Compile);
@@ -68,33 +68,39 @@ internal sealed partial class SceneBinding
         particles.ExceptWith(Scene.Nodes.SelectMany(n=>n.MaterialIds));
         particles.ExceptWith(snapshots.Where(s=>s.TypeName!="ParticleSystemRenderer")
             .SelectMany(s=>s.Fields.Rows("m_Materials")).Select(f=>f.GetValue<string>()));
-        int previews=0,fur=0;
+        int previews=0,surfaces=0,fur=0;
         foreach(var material in Scene.Materials.Values.ToArray())
         {
             root.Snapshots.TryGetValue("AvatarMaterial."+material.Id,out var data);
             string guid=data!=null && root.Snapshots.TryGetValue(data.Fields.TextOf("shader"),out var shader)
                 ? shader.Fields.TextOf("guid") : "";
             bool projectShader=resourceFiles.TryGetValue(guid,out var path) && Path.GetDirectoryName(path)==package;
-            if(material.External==null || data==null && !particles.Contains(material.Id))
-                throw new NotSupportedException("Local Test expects resolved project materials.");
-            if(!projectShader && !particles.Contains(material.Id))
-                throw new NotSupportedException("Expected a lilToon shader under Packages/jp.lilxyzw.liltoon/Shader.");
-            var fields=data!=null ? LocalMaterialFields(data,guid) : MaterialFields(material.External);
+            bool particle=particles.Contains(material.Id);
+            if(!previewShaders && (material.External==null || !projectShader && !particle))
+                throw new NotSupportedException("Expected a project lilToon shader. Use --preview-shaders for an unlit surface preview.");
+            var fields=data!=null ? LocalMaterialFields(data,guid) :
+                material.External!=null ? MaterialFields(material.External) : SurfaceFields(material);
             if(Field(fields,"m_SavedProperties")==null)
-                throw new NotSupportedException("Missing project particle material properties.");
-            Scene.DetachExternalMaterial(material.Id);
+                throw new NotSupportedException("Missing project material properties.");
+            Scene.DetachMaterial(material);
             if(data!=null)root.RemoveSnapshot(data);
             if(projectShader)
             {
                 if(lilToon.Material(material.Id,fields,previewFur:true))fur++;
             }
-            else
+            else if(particle)
             {
                 lilToon.PreviewParticleMaterial(material.Id,fields);
                 previews++;
             }
+            else
+            {
+                lilToon.PreviewSurfaceMaterial(material.Id,fields);
+                surfaces++;
+            }
         }
         if(previews!=0)Console.Error.WriteLine($"Local Test used an unlit particle preview for {previews} material(s). Custom shader effects are not included.");
+        if(surfaces!=0)Console.Error.WriteLine($"Local Test used an unlit surface preview for {surfaces} material(s). Lighting and custom shader effects are not included.");
         if(fur!=0)Console.Error.WriteLine($"Local Test compiled the base surface and shadows for {fur} Fur material(s). Geometry shader strands are not included.");
         lilToon.Build();
         return licenses;
@@ -102,6 +108,25 @@ internal sealed partial class SceneBinding
 
     internal static string BindingName(string name) => name is "." or ".." ? "" :
         name.Replace('/','_').Replace('\\','_').Replace(':','_').Replace('\0','_');
+
+    static V SurfaceFields(SceneMaterial material)
+    {
+        static V Number(float value)=>V.Text(value.ToString("R",Invariant));
+        static V Pair(float x,float y)=>V.Mapping(("x",Number(x)),("y",Number(y)));
+        static V Slot(SceneTextureBinding texture)
+        {
+            var uv=texture.MaterialUVTransform;
+            return V.Mapping((TextureKey(texture.Property),V.Mapping(
+                ("m_Texture",V.Mapping(("fileID",V.Text("1")),("texture",V.Text(texture.Id)))),
+                ("m_Scale",Pair(uv.M11,uv.M22)),("m_Offset",Pair(uv.M31,uv.M32)))));
+        }
+        var color=material.BaseColor;
+        var rgba=V.Mapping(("r",Number(color.X)),("g",Number(color.Y)),("b",Number(color.Z)),("a",Number(material.Opacity)));
+        return V.Mapping(("m_Name",V.Text(material.Id)),("m_SavedProperties",V.Mapping(
+            ("m_Colors",V.Sequence(V.Mapping(("_Color",rgba)))),
+            ("m_Floats",V.Sequence(V.Mapping(("_Mode",Number(material.IsTransparent?2:0))))),
+            ("m_TexEnvs",V.Sequence(material.Textures.Select(Slot).ToArray())))));
+    }
 
     static V LocalMaterialFields(ObjectSnapshot material,string guid)
     {

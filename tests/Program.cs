@@ -44,6 +44,7 @@ try
             text.ToString().Contains("ModularAvatarMergeArmature"),"CLI script catalog");
         Check(MofuRun.Build.Main(["in","out","--assets","--project-components"])==2 &&
             MofuRun.Build.Main(["in","out","--local-test"])==2 &&
+            MofuRun.Build.Main(["in","out","--preview-shaders"])==2 &&
             MofuRun.Build.Main(["in","out","--local-test","--project",".","--build-target","android"])==2 &&
             MofuRun.Build.Main(["in","out","--build-target","quest"])==2 &&
             MofuRun.Build.Main(["in","out","--sync-from"])==2 &&

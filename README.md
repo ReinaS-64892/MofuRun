@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `4ab5f6ff1efa58196dcabb439a4823458870d5c1` です。既定の場所に `Unilacrum.Importers` がないときは隣の `../Unilacrum` を探します。環境変数 `Uni` に絶対パスを指定するとその場所を優先します。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `693766c9b85fc3f9443f7b5fd80bf1e45af202de` です。既定の場所に `Unilacrum.Importers` がないときは隣の `../Unilacrum` を探します。環境変数 `Uni` に絶対パスを指定するとその場所を優先します。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
 
 ```sh
 ./fetch.sh
@@ -73,7 +73,8 @@ export ULAC_D3DCOMPILER=/path/to/d3dcompiler_47.dll
 Local Test での描画には次の制約があります。近似や代替を使った場合は標準エラーに件数を出します。
 
 - lilToon Multi はマテリアルに保存されたローカルキーワードをパスごとに選んでコンパイルします。実行時のキーワード切り替えは対象外です。Fur は表面と影を描画し、ジオメトリシェーダーによる毛束は省略します。
-- パーティクル専用の独自シェーダーは、主テクスチャや色を使う簡易的な Unlit 表示になります。
+- パーティクル専用の独自シェーダーは、主テクスチャや色を使う簡易的な Unlit 表示になります。無効かつグリッド方式に設定されたテクスチャシートでは、使用されない Sprite 参照を省きます。
+- メッシュに lilToon 以外のシェーダーが混在する場合は、`write-local-test.sh` の出力名の後に `--preview-shaders` を指定すると簡易表示にできます。CLI では `--local-test` と併用します。主テクスチャ、色、UV、透過・カットアウト設定などを使い、照明や独自の効果を省きます。独自シェーダーのコードは実行しません。
 - GUID に対応する画像がない Texture2D と、画像から作る未対応のキューブマップはシェーダーの既定値を使います。解決できた他のスロットは TTT の処理対象です。
 
 MA がメッシュの一部を隠すために生成した 3 軸すべてが NaN の定数スケールと、初期状態を保つ単一ソースの VRCScaleConstraint の重みは、そのまま書き出します。
@@ -210,7 +211,7 @@ jq '.stages[] | select(.stage == "AfterAutoMergeSkinnedMesh" or .stage == "After
 ミップを含む非圧縮の画像が多いビルドでは、ScenePackage のシーン本体が大きくなります。CLI は読み書きに `ScenePackage.ExtendedAvatarSceneLimit`（1 GiB）を使用します。別のプログラムで大きな出力を読むときもこの上限を明示してください。
 
 ```text
-MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY | --project DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--local-test] [--aao-trace AREAS] [--dump-reactive | --dump-aao] [--build-target TARGET] [--sync-from PRIMARY]
+MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY | --project DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--local-test [--preview-shaders]] [--aao-trace AREAS] [--dump-reactive | --dump-aao] [--build-target TARGET] [--sync-from PRIMARY]
 MofuRun --list-components
 MofuRun --help
 ```
@@ -290,7 +291,7 @@ dotnet run -c Release --project verification -- --noheader
 - `--corpus` は上流のテスト・サンプル 122 プレハブを通常設定と Trace and Optimize 追加の両方で処理します。成功した出力は外部アセットディレクトリを指定せずに再ビルドします。エラーを期待するケースは [FixtureMatrix.cs](tests/FixtureMatrix.cs) に理由を列挙しています。
 - `--bundle-corpus` は同じ 122 件に `--project-components` を適用し、再ビルド後に Unilacrum のバンドルライターを実行します。通常設定で 113 件、Trace and Optimize 追加時で 114 件が再ビルドに成功し、そのうち 106 件と 107 件がバンドル作成まで通ります。残る各 7 件はルート名、外部マテリアル、画像の欠落、Play Audio のいずれかで書き出しが失敗することを確認します。
 - MA の重み付きカーブの組み合わせを追加で検査するには `dotnet run -c Release --project verification -p:CurveStress=true -- --test=nadena.dev.modular_avatar.test.Tests.BlendShapeSyncRemapCurveTest` を使います。
-- Local Test の依存関係を用意した環境では `dotnet run -c Release --project tests -- --local-test /path/to/jp.lilxyzw.liltoon` で合成 Humanoid に TTT と AAO を適用し、Multi・Fur・パーティクルを含むシェーダーコンパイル、バンドルの新規作成、更新と失敗時の保護を検査できます。lilToon 2.4.1 で確認しています。
+- Local Test の依存関係を用意した環境では `dotnet run -c Release --project tests -- --local-test /path/to/jp.lilxyzw.liltoon` で合成 Humanoid に TTT と AAO を適用し、Multi・Fur・パーティクルを含むシェーダーコンパイル、簡易表示の明示指定、バンドルの新規作成、更新と失敗時の保護を検査できます。lilToon 2.4.1 で確認しています。
 - MA Native Facial Tracking の設定では、上流の Inspector から自動入力、Descriptor とのコピー、表情ごとの部分編集、Prefab の継承、取り消しとやり直しを検査します。テスト用の入力と選択、イベント処理をメモリ上で実行します。レイアウトや描画の再現は対象外です。
 - `verification` は上流のテストソースを選んで直接コンパイルし、NUnitLite で実行します。AAO のエンドツーエンドテストやプレハブの上書き、NDMF の Animator 再有効化や MA のリアクティブコンポーネントも含みます。[UpstreamTests.csproj](verification/UpstreamTests.csproj) に対象ファイルを列挙しています。テスト用のプロジェクト、アセットの読み込み、ログの取得などをインメモリで提供します。
 

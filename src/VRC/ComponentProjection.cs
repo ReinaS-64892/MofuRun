@@ -190,6 +190,7 @@ internal sealed partial class SceneBinding
             };
         }
 
+        int unusedSprites=0;
         foreach(var (node,source) in raw)
         {
             var component=(Component)Local[source.FileId];
@@ -197,6 +198,21 @@ internal sealed partial class SceneBinding
             string key=keys[source.FileId];
             try
             {
+                // In grid mode the texture sheet does not use the editor's
+                // sprite list. Leave active modules and sprite mode strict.
+                if(localTest && source.ClassId==198 && Field(fields,"UVModule") is {} uv &&
+                    !Flag(uv,"enabled",true) && Field(uv,"mode")?.Scalar=="0" && Field(uv,"sprites") is {} sprites)
+                {
+                    int unused=Items(sprites).Count(item=>Field(item,"sprite") is {} ptr &&
+                        Field(ptr,"fileID")!=null && !new ResourceReference(ptr).IsNull);
+                    if(unused>0)
+                    {
+                        unusedSprites+=unused;
+                        source.SetField("UVModule",V.Mapping(uv.Entries.Select(pair=>
+                            (pair.Key.Scalar,pair.Key.Scalar=="sprites"?V.Sequence():pair.Value)).ToArray()));
+                        fields=source.Properties;
+                    }
+                }
                 ObjectSnapshot data;
                 if(component is VRC.Core.PipelineManager)
                 {
@@ -258,6 +274,7 @@ internal sealed partial class SceneBinding
                 throw new InvalidDataException($"Projecting {node.Name} / {component.GetType().Name} ({source.FileId}): {ex.Message}",ex);
             }
         }
+        if(unusedSprites>0)Console.Error.WriteLine($"Local Test skipped {unusedSprites} unused sprite reference(s) in disabled grid modules.");
     }
 
     static ObjectSnapshot AnimatorSettings(V fields)

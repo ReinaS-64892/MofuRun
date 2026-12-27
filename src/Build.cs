@@ -207,6 +207,7 @@ internal class Build
         --trace-settings FILE   Add or override Trace and Optimize settings using JSON
         --print-trace-settings  Print AAO component defaults as editable JSON
         --local-test            Prepare a Win64 Humanoid .ulac for Unilacrum Local Test (requires --project)
+        --preview-shaders       Allow unlit previews of non-lilToon surfaces (requires --local-test)
         --project-components    Convert supported raw components to player snapshots
         --aao-settings FILE     Use ignored script references from AvatarOptimizerSettings.asset
         --aao-trace AREAS       Log AAO decisions on stderr (All or comma-separated names)
@@ -235,7 +236,7 @@ internal class Build
             foreach(var (guid,name) in ScriptCatalog.BuildScripts)Console.WriteLine($"{guid}\t{name}");
             return 0;
         }
-        bool trace=false,projection=false,dump=false,dumpAao=false,project=false,localTest=false;
+        bool trace=false,projection=false,dump=false,dumpAao=false,project=false,localTest=false,previewShaders=false;
         TracingArea? areas=null;
         BuildTarget? target=null;
         string assets=null,syncFile=null,optimizerSettings=null,traceSettings=null;
@@ -246,6 +247,7 @@ internal class Build
             {
                 case "--trace-and-optimize" when !trace:trace=true;break;
                 case "--local-test" when !localTest:localTest=true;break;
+                case "--preview-shaders" when !previewShaders:previewShaders=true;break;
                 case "--project-components" when !projection:projection=true;break;
                 case "--dump-aao" when !dump && !dumpAao:dumpAao=true;break;
                 case "--dump-reactive" when !dump && !dumpAao:dump=true;break;
@@ -286,6 +288,7 @@ internal class Build
             }
         }
         if(paths.Count is <2 or >3)return InvalidArguments();
+        if(previewShaders && !localTest)return InvalidArguments();
         if(localTest && (!project || (target!=null && target!=BuildTarget.StandaloneWindows64) ||
             paths.Count==3 && paths[2]!=WellKnownPlatforms.VRChatAvatar30))return InvalidArguments();
 
@@ -319,7 +322,7 @@ internal class Build
             if(optimizerSettings!=null)build.binding.ReadOptimizerSettings(optimizerSettings);
             if(traceSettings!=null)build.binding.ReadTraceSettings(traceSettings);
             build.Run(paths.Count==3 ? paths[2] : null,projection,trace,syncFrom,localTest);
-            string licenses=localTest ? build.binding.CompileLocalTest() : null;
+            string licenses=localTest ? build.binding.CompileLocalTest(previewShaders) : null;
             scene=build.Output;
             using var buffer = new MemoryStream();
             ScenePackage.Write(buffer, new SceneDocument(scene.Manifest,scene.Data), ScenePackage.ExtendedAvatarSceneLimit);
