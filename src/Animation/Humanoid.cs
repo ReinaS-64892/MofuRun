@@ -41,49 +41,6 @@ namespace UnityEngine
     }
     public static partial class Mathf { public static int RoundToInt(float value)=>(int)MathF.Round(value); }
 }
-namespace MofuRun
-{
-    // Keep the ordering of the SDK's playable layers without loading SDK assets.
-    // Empty-motion states keep the FX slots addressable after MA's layer cleanup.
-    internal static class DefaultControllers
-    {
-        internal static string Name(string layer)=>"vrc_AvatarV3"+(layer switch
-        {
-            "Base"=>"LocomotionLayer","Additive"=>"IdleLayer","Gesture"=>"HandsLayer","FX"=>"FaceLayer",
-            "TPose" or "IKPose"=>"Utility"+layer,_=>layer+"Layer"
-        });
-
-        internal static AnimatorController Lookup(string guid)
-        {
-            string layer=System.IO.Path.GetFileName(guid) switch
-            {
-                "4e4e1a372a526074884b7311d6fc686b" or "vrc_AvatarV3LocomotionLayer.controller"=>"Base",
-                "573a1373059632b4d820876efe2d277f" or "vrc_AvatarV3IdleLayer.controller"=>"Additive",
-                "404d228aeae421f4590305bc4cdaba16" or "vrc_AvatarV3HandsLayer.controller"=>"Gesture",
-                "3e479eeb9db24704a828bffb15406520" or "vrc_AvatarV3ActionLayer.controller"=>"Action",
-                "d40be620cf6c698439a2f0a5144919fe" or "vrc_AvatarV3FaceLayer.controller"=>"FX",
-                "1268460c14f873240981bf15aa88b21a" or "vrc_AvatarV3SittingLayer.controller"=>"Sitting",
-                "00121b5812372b74f9012473856d8acf" or "vrc_AvatarV3UtilityTPose.controller"=>"TPose",
-                "a9b90a833b3486e4b82834c9d1f7c4ee" or "vrc_AvatarV3UtilityIKPose.controller"=>"IKPose",
-                _=>null
-            };
-            if(layer==null) return null;
-
-            AnimatorControllerLayer Slot(string name,bool keep=false)
-            {
-                var machine=new AnimatorStateMachine();
-                if(keep)
-                {
-                    machine.defaultState=machine.AddState("Idle");
-                    machine.defaultState.sdkLayerPlaceholder=true;
-                }
-                return new(){name=name,stateMachine=machine,defaultWeight=1};
-            }
-            return new AnimatorController { name=Name(layer),
-                layers=layer=="FX" ? [Slot("Base Layer"),Slot("Eyes",true),Slot("FaceMood",true)] : [Slot(layer+"0")] };
-        }
-    }
-}
 namespace UnityEditor
 {
     public class AnimationWindow {}

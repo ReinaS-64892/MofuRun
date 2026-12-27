@@ -70,6 +70,10 @@ internal sealed partial class SceneBinding
         // Raw descriptors can refer to an SDK gesture mask or proxy even without
         // an asset directory. This path does not scan the working directory.
         if(directory==null)roots=roots.Where(p=>Field(p,"fileID")?.Scalar is "31900000" or "7400000");
+        else if(Build.DefaultsToVRChat(Root) || Root.Node.Snapshots.ContainsKey("AvatarDescriptor") ||
+            Root.Node.Snapshots.TryGetValue("AvatarPlayback",out var legacy) && legacy.Fields.Any(f=>f.Name=="baseAnimationLayers"))
+            roots=roots.Concat(DefaultControllers.Guids.Where(files.ContainsKey)
+                .Select(guid=>V.Reference(9100000,guid,2)));
         var loader=new AvatarPlayback(directory==null?"":Path.GetFullPath(directory),files,Resolve,Image,MaterialId)
             {
                 ExtraBehaviours=extraBehaviours,FallbackMask=GestureMask,FallbackClip=ProxySnapshot,ModelClip=LoadModelClip,

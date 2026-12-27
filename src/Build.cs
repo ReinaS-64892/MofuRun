@@ -42,18 +42,17 @@ internal class Build
     internal static void EnsureInitialized() { }
     internal Build(SceneDocument scene,string assets=null) => binding = new SceneBinding(scene,assets);
     internal SceneDocument Output=>binding.Scene;
-    internal void Run(string platform,bool projectComponents=false,bool trace=false,ObjectSnapshot syncFrom=null)
-    {
-        if(trace && !binding.Root.GetComponent<TraceAndOptimize>())binding.Root.AddComponent<TraceAndOptimize>();
-        if (platform==null)
-            platform = binding.Root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
+    internal static bool DefaultsToVRChat(GameObject root)=>root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
                 || c is NDMFViewpoint or PortableBlendshapeVisemes or ModularAvatarRenameVRChatCollisionTags or ModularAvatarMergeAnimator or ModularAvatarMergeBlendTree
                 or ModularAvatarMenuItem or ModularAvatarMenuInstaller or ModularAvatarMenuGroup or ModularAvatarParameters
                 or ModularAvatarVRChatSettings or ModularAvatarBlendshapeSync or ModularAvatarReactiveMove
                 or ModularAvatarVisibleHeadAccessory or ModularAvatarFloorAdjuster or ModularAvatarSyncParameterSequence
                 or ModularAvatarNativeFT or ModularAvatarGlobalCollider or ModularAvatarConvertConstraints
-                or ModularAvatarWorldFixedObject or ModularAvatarWorldScaleObject)
-                ? WellKnownPlatforms.VRChatAvatar30 : WellKnownPlatforms.Generic;
+                or ModularAvatarWorldFixedObject or ModularAvatarWorldScaleObject);
+    internal void Run(string platform,bool projectComponents=false,bool trace=false,ObjectSnapshot syncFrom=null)
+    {
+        if(trace && !binding.Root.GetComponent<TraceAndOptimize>())binding.Root.AddComponent<TraceAndOptimize>();
+        platform??=DefaultsToVRChat(binding.Root) ? WellKnownPlatforms.VRChatAvatar30 : WellKnownPlatforms.Generic;
         if(platform==WellKnownPlatforms.VRChatAvatar30)
         {
             var root=binding.Root;

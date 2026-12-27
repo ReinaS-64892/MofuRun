@@ -123,7 +123,7 @@ dotnet run -c Legacy --no-build -- android.ulac built-android.ulac --build-targe
 ### 制約
 
 - 互換 API の対象はアバタービルドです。Editor の GUI・プレビュー、実機の物理演算、ネットワーク、VRChat へのアップロード、外部プラグインの動的ロードは対象外です。
-- SDK 付属の既定コントローラーにはレイヤー構造だけの代替データを使います。SDK 固有のモーションや外部アセットの中身は同梱しません。最適化の解析結果は参照できるデータに依存します。
+- SDK 既定コントローラーは、`--assets` 内で [AAO が参照する GUID](upstream/AvatarOptimizer/Editor/Utils/VRCSDKUtils.cs) に対応するテキスト形式の `.controller` が見つかれば読み込みます。未提供のレイヤーには空の代替データを使います。未変更の代替データは出力時に既定へ戻します。SDK 固有のモーションは同梱していません。最適化の解析結果は参照できるデータに依存します。
 - [VRChat のプロキシアニメーション](https://creators.vrchat.com/avatars/#proxy-animations) のうち `proxy_afk` と `proxy_tpose` は、ファイル未提供時に名前と SDK の識別子を保持するスタブとして扱います。カーブは含みません。
 - SDK のジェスチャー用マスクがない場合、既知の 3 つの GUID に対し全身・左指・右指のスタブを用い、標準エラーに通知します。オリジナルの Transform 設定が必要な場合は `--assets` で対応する `.mask` と `.meta` を指定します。
 - AAO に解析情報がある VRChat のモバイル向けシェーダーは、SDK 本体がなくても GUID と `.mat` の保存値を使って解析します。プロパティーの宣言がない場合、名前だけで保存値を削除する処理は行いません。

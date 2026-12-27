@@ -265,6 +265,7 @@ try
     ReactiveTests.Verify(Run,Check);
     ReactiveTests.Materials(RunOptions,Check);
     PlaybackTests.Verify(Run,Check);
+    DefaultLayerTests.Verify(RunOptions,Check,dir.CreateSubdirectory("defaults").FullName);
     SyncParameterTests.Verify(RunOptions,Check,dir.FullName);
     ControllerTests.Verify(Run,Check);
     SerializedPropertyTests.Verify(Check);
