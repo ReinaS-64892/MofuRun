@@ -183,8 +183,13 @@ internal static class UpstreamTests
             {
                 if(pass>0)result=run(result,true,[]);
                 var assets=result.Roots.Single().Snapshots;
-                var layers=assets.Values.Single(s=>s.TypeName=="AnimatorController" &&
-                    s.Fields.Rows("layers").Any(l=>l.Children.TextOf("name")=="sync")).Fields.Rows("layers");
+                var controller=assets.Values.Single(s=>s.TypeName=="AnimatorController" &&
+                    s.Fields.Rows("layers").Any(l=>l.Children.TextOf("name")=="sync"));
+                var layers=controller.Fields.Rows("layers");
+                var scene=new MofuRun.SceneBinding(result);
+                var restored=(UnityEditor.Animations.AnimatorController)scene.SnapshotTarget(controller.Key,
+                    typeof(UnityEditor.Animations.AnimatorController));
+                var names=restored.animationClips.Select(c=>c.name).ToHashSet();
                 var sync=layers.Single(l=>l.Children.TextOf("name")=="sync");
                 int index=sync.Children.IntOf("syncedLayerIndex",-1);
                 check(index>=0 && layers[index].Children.TextOf("name")=="main","MA synchronized layer index");
@@ -195,6 +200,7 @@ internal static class UpstreamTests
                     string Clip(SnapshotField layer)=>assets[State(layer).Children.Rows("motions").Single().Children.TextOf("clip")].Fields.TextOf("name");
                     check(Clip(main).Contains("m"+i) && Clip(sync).Contains("m"+(i+2)) &&
                         State(sync).Children.FlagOf("motionOverride"),"MA synchronized motion overrides");
+                    check(names.Contains(Clip(sync)) && names.Contains(Clip(main)),"synchronized clips included in controller dependencies");
                 }
                 var state=sync.Children.Rows("states").Single(s=>s.Children.FlagOf("behaviourOverride"));
                 var driver=assets[state.Children.Rows("behaviours").Single().GetValue<string>()];

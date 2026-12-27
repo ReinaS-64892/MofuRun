@@ -133,13 +133,21 @@ namespace UnityEditor
                         if(!motion || !seen.Add(motion)) return;
                         if(motion is BlendTree tree) foreach(var child in tree.children) Walk(child.motion);
                     }
+                    // Synced layers share the state graph, and have their own
+                    // motion table. Visit the graph once for each such table.
+                    var machines=new HashSet<AnimatorStateMachine>();
                     void Collect(AnimatorStateMachine machine,AnimatorControllerLayer layer)
                     {
-                        if(!machine || !seen.Add(machine)) return;
-                        foreach(var item in machine.states) Walk(layer.GetOverrideMotion(item.state) ?? item.state?.motion);
-                        foreach(var group in machine.stateMachines) Collect(group.stateMachine,layer);
+                        if(!machine || !machines.Add(machine))return;
+                        foreach(var item in machine.states)Walk(layer.MotionFor(item.state));
+                        foreach(var group in machine.stateMachines)Collect(group.stateMachine,layer);
                     }
-                    foreach(var layer in layers) Collect(layer.stateMachine,layer);
+                    foreach(var layer in layers)
+                    {
+                        machines.Clear();
+                        int sync=layer.syncedLayerIndex;
+                        Collect((uint)sync<(uint)layers.Length ? layers[sync].stateMachine : layer.stateMachine,layer);
+                    }
                     return seen.OfType<AnimationClip>().ToArray();
                 }
             }
@@ -158,6 +166,8 @@ namespace UnityEditor
             struct StateBehaviourPair { public AnimatorState m_State; public ScriptableObject[] m_Behaviours; }
             StateMotionPair[] m_Motions=[];
             StateBehaviourPair[] m_Behaviours=[];
+            internal Motion MotionFor(AnimatorState state)=>
+                HasOverrideMotion(state)?GetOverrideMotion(state):state?.motion;
             internal bool HasOverrideMotion(AnimatorState state)=>m_Motions.Any(p=>p.m_State==state);
             public Motion GetOverrideMotion(AnimatorState state)=>m_Motions.FirstOrDefault(p=>p.m_State==state).m_Motion;
             public void SetOverrideMotion(AnimatorState state,Motion motion)

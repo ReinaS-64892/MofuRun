@@ -17,6 +17,47 @@ public sealed class SamplingTests:TestBase
 
     [TestCase(false)]
     [TestCase(true)]
+    public void SyncedMotionContributesItsOwnClipsAndSharesNormalizedTime(bool affectsTiming)
+    {
+        var root=CreateRoot("Avatar");
+        var bone=CreateChild(root,"Bone");
+        AnimationClip Clip(string axis,float length)
+        {
+            var clip=new AnimationClip();
+            clip.SetCurve("Bone",typeof(Transform),"m_LocalPosition."+axis,AnimationCurve.Linear(0,0,length,1));
+            return clip;
+        }
+
+        var primary=Clip("x",1);
+        var secondary=Clip("y",2);
+        var replacement=Clip("y",3);
+        var controller=Single(primary);
+        controller.AddParameter("value",AnimatorControllerParameterType.Float);
+        var source=controller.layers[0];
+        var sync=new AnimatorControllerLayer {name="Sync",stateMachine=new(),syncedLayerIndex=0,
+            defaultWeight=.5f,syncedLayerAffectsTiming=affectsTiming};
+        sync.SetOverrideMotion(source.stateMachine.defaultState,secondary);
+        controller.AddLayer(sync);
+        var overlay=new AnimatorOverrideController(controller){[secondary]=replacement};
+        Assert.That(controller.animationClips,Is.EquivalentTo(new[]{primary,secondary}));
+        Assert.That(overlay.animationClips,Is.EquivalentTo(new[]{primary,replacement}));
+
+        var animator=root.GetComponent<Animator>();
+        animator.runtimeAnimatorController=overlay;
+        Assert.That(animator.parameters[0].name,Is.EqualTo("value"));
+        animator.Update(.5f);
+        float phase=affectsTiming?.25f:.5f;
+        Assert.That(animator.GetCurrentAnimatorStateInfo(0).normalizedTime,Is.EqualTo(phase));
+        Assert.That(animator.GetCurrentAnimatorStateInfo(1).normalizedTime,Is.EqualTo(phase));
+        Assert.That(bone.transform.localPosition.x,Is.EqualTo(phase).Within(1e-5f));
+        Assert.That(bone.transform.localPosition.y,Is.EqualTo(phase*.5f).Within(1e-5f));
+
+        sync.SetOverrideMotion(source.stateMachine.defaultState,null);
+        Assert.That(controller.animationClips,Is.EquivalentTo(new[]{primary}));
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
     public void SlashPathsUseSiblingOrder(bool literalFirst)
     {
         var root=CreateRoot("Avatar");

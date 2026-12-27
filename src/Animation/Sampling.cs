@@ -32,7 +32,7 @@ public partial class Animator
             return sampler;
         }
     }
-    public AnimatorControllerParameter[] parameters=>runtimeAnimatorController is AnimatorController c ? c.parameters : [];
+    public AnimatorControllerParameter[] parameters=>Sampler.Definitions;
     public void SetInteger(string name,int value)=>SetFloat(name,value);
     public void SetBool(string name,bool value)=>SetFloat(name,value?1:0);
     public void SetTrigger(string name)=>SetBool(name,true);
@@ -51,9 +51,14 @@ internal sealed class ControllerSampler
     readonly Animator animator;
     readonly MofuRun.ConstraintSampler constraints;
     readonly AnimatorController controller;
+    readonly List<AnimatorOverrideController> overrides=new();
+    internal AnimatorControllerParameter[] Definitions=>controller?.parameters??[];
+    readonly record struct Sample(AnimationClip Clip,float Weight,float Scale,float Offset);
+    readonly List<Sample>[] layers;
+    readonly int[] clock;
+
     readonly AnimatorState[] states;
     readonly float[] times,durations,speeds;
-    readonly List<(AnimationClip Clip,float Weight,float Scale,float Offset)> clips=new();
     readonly Dictionary<EditorCurveBinding,float> frame=new(),layerValues=new();
     readonly Dictionary<EditorCurveBinding,(float Weight,Object Value)> layerObjects=new();
     readonly Dictionary<EditorCurveBinding,Object> objects=new(),objectDefaults=new();
@@ -63,6 +68,13 @@ internal sealed class ControllerSampler
         animator=owner;
         constraints=new(owner.avatarRoot);
         Source=source;
+        while(source is AnimatorOverrideController overlay)
+        {
+            if(overrides.Contains(overlay))throw new InvalidOperationException("Circular animator override");
+            overrides.Add(overlay);
+            source=overlay.runtimeAnimatorController;
+        }
+        overrides.Reverse();
         controller=source as AnimatorController;
         if(!controller && source)throw new NotSupportedException("Sampling controller "+source.GetType().Name);
         int count=controller?.layers.Length??0;
@@ -70,14 +82,25 @@ internal sealed class ControllerSampler
         times=new float[count];
         durations=new float[count];
         speeds=new float[count];
-        foreach(var p in controller?.parameters??[])Parameters[p.name]=p.type switch
+        clock=new int[count];
+        layers=new List<Sample>[count];
+        for(int i=0;i<count;i++)
+        {
+            int main=controller.layers[i].syncedLayerIndex;
+            if(main>=count || main>=0 && controller.layers[main].syncedLayerIndex>=0)
+                throw new InvalidOperationException("Invalid synchronized layer");
+            clock[i]=main>=0?main:i;
+            layers[i]=new();
+        }
+        foreach(var p in Definitions)Parameters[p.name]=p.type switch
         {
             AnimatorControllerParameterType.Float=>p.defaultFloat,
             AnimatorControllerParameterType.Int=>p.defaultInt,
             _=>p.defaultBool?1:0
         };
-        foreach(var clip in controller?.animationClips??[])
+        foreach(var original in controller?.animationClips??[])
         {
+            var clip=Override(original);
             foreach(var curve in clip.curves.Keys)
                 if(curve.type==typeof(Animator) && curve.path=="")
                     parameterDefaults.TryAdd(curve,Parameters.GetValueOrDefault(curve.propertyName));
@@ -86,11 +109,18 @@ internal sealed class ControllerSampler
         }
     }
 
+    AnimationClip Override(AnimationClip original)
+    {
+        var clip=original;
+        foreach(var layer in overrides)clip=layer[clip];
+        return clip;
+    }
+
     static AnimatorState Default(AnimatorStateMachine machine)=>machine.defaultState??machine.states.FirstOrDefault().state;
 
     internal AnimatorStateInfo State(int layer)
     {
-        var state=states[layer]??Default(controller.layers[layer].stateMachine);
+        var state=states[layer]??Default(controller.layers[clock[layer]].stateMachine);
         return new(state ? Animator.StringToHash(state.name) : 0,durations[layer],times[layer],speeds[layer]);
     }
 
@@ -143,6 +173,44 @@ internal sealed class ControllerSampler
         return current;
     }
 
+    void Advance(float delta)
+    {
+        // Resolve transitions just once for each shared state machine. A
+        // synchronized layer may precede its source in the layer list.
+        for(int i=0;i<states.Length;i++)
+            if(clock[i]==i && controller.layers[i].stateMachine)
+                states[i]=Step(i,controller.layers[i].stateMachine);
+        for(int i=0;i<states.Length;i++)
+        {
+            var state=states[i]=states[clock[i]];
+            var layer=controller.layers[i];
+            layers[i].Clear();
+            if(!state)continue;
+            Collect(layers[i],layer.MotionFor(state),1,1,0,0);
+            // Direct trees count each child's weighted length, including
+            // constant clips. All children share the normalized clock.
+            float length=0;
+            foreach(var c in layers[i])
+                if(c.Scale!=0)length+=c.Weight*c.Clip.length/MathF.Abs(c.Scale);
+            durations[i]=length;
+            speeds[i]=state.speed*(state.speedParameterActive?Parameters.GetValueOrDefault(state.speedParameter):1);
+        }
+
+        for(int i=0;i<states.Length;i++)
+        {
+            var layer=controller.layers[i];
+            if(clock[i]!=i && layer.syncedLayerAffectsTiming)
+                durations[clock[i]]=Mathf.Lerp(durations[clock[i]],durations[i],layer.defaultWeight);
+        }
+        for(int i=0;i<states.Length;i++)
+            if(clock[i]==i)times[i]+=delta*speeds[i]/(durations[i]>0 ? durations[i] : 1);
+        for(int i=0;i<states.Length;i++)
+        {
+            times[i]=times[clock[i]];
+            durations[i]=durations[clock[i]];
+        }
+    }
+
     // All conditions and direct weights use the same previous frame of
     // parameters. Applying animated parameters eagerly breaks counters and
     // turns delayed signals into combinational feedback.
@@ -154,28 +222,17 @@ internal sealed class ControllerSampler
         // Unweighted parameter curves fall back to the controller default.
         // Manually driven parameters with no curves retain their last value.
         foreach(var (key,value) in parameterDefaults)frame[key]=value;
+        Advance(delta);
         for(int i=0;i<states.Length;i++)
         {
             var layer=controller.layers[i];
-            if(!layer.stateMachine)continue;
-            var state=states[i]=Step(i,layer.stateMachine);
+            var state=states[i];
             if(!state)continue;
-            clips.Clear();
-            Collect(state.motion,1,1,0,0);
-
-            // All children share a single normalized clock. In a direct
-            // tree even a constant clip contributes its weighted length.
-            float length=0;
-            foreach(var c in clips)
-                if(c.Scale!=0)length+=c.Weight*c.Clip.length/MathF.Abs(c.Scale);
-            durations[i]=length;
-            float speed=speeds[i]=state.speed*(state.speedParameterActive?Parameters.GetValueOrDefault(state.speedParameter):1);
-            times[i]+=delta*speed/(length>0 ? length : 1);
             float phase=state.timeParameterActive ? Parameters.GetValueOrDefault(state.timeParameter) : times[i];
             phase+=state.cycleOffsetParameterActive ? Parameters.GetValueOrDefault(state.cycleOffsetParameter) : state.cycleOffset;
             layerValues.Clear();
             layerObjects.Clear();
-            foreach(var c in clips)
+            foreach(var c in layers[i])
             {
                 var childPhase=(c.Scale<0 ? 1-phase : c.Scale==0 ? 0 : phase)+c.Offset;
                 if(c.Clip.settings.loopTime)childPhase=Mathf.Repeat(childPhase,1);
@@ -211,19 +268,19 @@ internal sealed class ControllerSampler
         constraints.Evaluate(delta);
     }
 
-    void Collect(Motion motion,float weight,float scale,float offset,int depth)
+    void Collect(List<Sample> clips,Motion motion,float weight,float scale,float offset,int depth)
     {
         if(!motion || weight==0)return;
         if(depth>128)throw new InvalidOperationException("Nested blend tree limit exceeded");
         if(motion is AnimationClip clip)
         {
-            clips.Add((clip,weight,scale,offset));
+            clips.Add(new(Override(clip),weight,scale,offset));
             return;
         }
         var tree=(BlendTree)motion;
         var children=tree.children;
         if(children.Length==0)return;
-        void Child(ChildMotion child,float factor)=>Collect(child.motion,weight*factor,scale*child.timeScale,
+        void Child(ChildMotion child,float factor)=>Collect(clips,child.motion,weight*factor,scale*child.timeScale,
             offset+child.cycleOffset,depth+1);
         if(tree.blendType==BlendTreeType.Direct)
         {
