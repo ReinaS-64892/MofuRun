@@ -29,7 +29,7 @@ namespace UnityEngine.SceneManagement
             if(!isLoaded)return [];
             var owner=State.Owner;
             var self=this;
-            return owner.Scene.Roots.Select(n=>owner.Objects[n.Id]).Where(go=>go.scene==self).ToArray();
+            return owner.Scene.Roots.Select(n=>owner.Objects[n.Id]).Where(go=>go && go.scene==self).ToArray();
         }
     }
 
@@ -61,6 +61,9 @@ namespace UnityEditor.SceneManagement
 
     public static class EditorSceneManager
     {
+        public static Action<Scene,NewSceneMode> sceneOpened;
+        public static Action<Scene> sceneClosed;
+        public static Action<Scene,NewSceneSetup,NewSceneMode> newSceneCreated;
         public static bool MarkSceneDirty(Scene scene)=>scene.isLoaded;
         public static Scene NewPreviewScene()=>new(SceneBinding.Current,true);
         public static Scene NewScene(NewSceneSetup setup,NewSceneMode mode=NewSceneMode.Single)
@@ -71,6 +74,7 @@ namespace UnityEditor.SceneManagement
             var scene=new Scene(owner);
             owner.OpenScenes.Add(scene);
             if(!owner.ActiveScene.isLoaded)owner.ActiveScene=scene;
+            newSceneCreated?.Invoke(scene,setup,mode);
             return scene;
         }
         public static bool SaveScene(Scene scene,string path)
@@ -91,6 +95,7 @@ namespace UnityEditor.SceneManagement
             var owner=scene.State.Owner;
             owner.OpenScenes.Remove(scene);
             if(owner.ActiveScene==scene)owner.ActiveScene=owner.OpenScenes.FirstOrDefault();
+            sceneClosed?.Invoke(scene);
             return true;
         }
     }
@@ -101,6 +106,6 @@ namespace MofuRun
     internal sealed partial class SceneBinding
     {
         internal readonly List<Scene> OpenScenes=new();
-        internal Scene ActiveScene;
+        internal Scene ActiveScene,PreviewScene;
     }
 }

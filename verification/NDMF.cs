@@ -126,6 +126,8 @@ public sealed class EditorProject
     [OneTimeSetUp]
     public void Initialize()
     {
+        // NUnit runs editor tests on a worker with its own thread-local state.
+        Application.ProjectDirectory=Environment.CurrentDirectory;
         var scene=new SceneDocument();
         scene.CreateGameObject("Test");
         binding=new SceneBinding(scene);
@@ -139,5 +141,9 @@ public sealed class EditorProject
     }
 
     [OneTimeTearDown]
-    public void Dispose()=>binding.Exit();
+    public void Dispose()
+    {
+        binding.Exit();
+        Application.ProjectDirectory=null;
+    }
 }

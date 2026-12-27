@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using nadena.dev.ndmf.preview;
 using UnityEngine;
 using Object=UnityEngine.Object;
 
@@ -73,6 +75,7 @@ namespace MofuRun
                     }
                 if(mainAssets.Remove(file,out var old))
                 {
+                    ChangeNotifier.NotifyObjectUpdate(old);
                     old.Imported=false;
                     if(old is Mesh mesh)mesh.Temporary=true;
                     objectPaths.Remove(old);
@@ -115,8 +118,28 @@ namespace UnityEditor
     public enum ImportAssetOptions { Default, ForceUpdate }
     public static partial class AssetDatabase
     {
+        public static void Refresh()
+        {
+            // Only an explicitly created scratch project supplies editable files.
+            // User-supplied --assets repositories have their own GUID index.
+            if(Application.ProjectDirectory==null || !Directory.Exists(Application.dataPath))return;
+            var binding=MofuRun.SceneBinding.Current;
+            foreach(var file in Directory.EnumerateFiles(Application.dataPath,"*.txt"))
+            {
+                var path="Assets/"+Path.GetFileName(file);
+                var text=File.ReadAllText(file);
+                if(binding.MainAsset(path) is TextAsset asset)
+                {
+                    if(asset.text==text)continue;
+                    asset.text=text;
+                    ChangeNotifier.NotifyObjectUpdate(asset);
+                }
+                else binding.SaveTemporaryAsset(path,new TextAsset(text){name=Path.GetFileNameWithoutExtension(file)});
+            }
+            ComputeContext.FlushInvalidates();
+        }
         public static void ImportAsset(string path,ImportAssetOptions options=ImportAssetOptions.Default)=>
-            nadena.dev.ndmf.preview.ComputeContextQueries.NotifyChanged(MofuRun.SceneBinding.Current.MainAsset(path));
+            nadena.dev.ndmf.preview.ChangeNotifier.NotifyObjectUpdate(MofuRun.SceneBinding.Current.MainAsset(path));
         public static bool CopyAsset(string path,string destination)
         {
             var asset=LoadMainAssetAtPath(path);

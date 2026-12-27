@@ -35,8 +35,8 @@
     <Compile Include="$(ND)/Serialization/AssetSaver.cs;$(ND)/../../Runtime/GeneratedAssets.cs;$(ND)/../../Runtime/SubAssetContainer.cs" />
     <Compile Include="$(ND)/Serialization/IAssetSaver.cs;$(ND)/Serialization/NullAssetSaver.cs;$(ND)/Serialization/SerializationScope.cs" />
     <Compile Include="$(ND)/../Reporting/BuildEvent.cs;$(ND)/../ErrorReporting/*.cs" />
-    <Compile Include="$(ND)/../PreviewSystem/ComputeContext.cs;$(ND)/../PreviewSystem/EmptyDisposable.cs;$(ND)/../PreviewSystem/ComputeContext/PublishedValue.cs;$(ND)/../PreviewSystem/ComputeContext/PropCache.cs" />
-    <Compile Include="$(ND)/../ChangeStream/ListenerSet.cs;$(ND)/../ChangeStream/RepaintTrigger.cs;$(ND)/../PreviewSystem/Trace/TraceBuffer.cs;$(ND)/../PreviewSystem/Trace/TraceEvent.cs" />
+    <Compile Include="$(ND)/../PreviewSystem/ComputeContext.cs;$(ND)/../PreviewSystem/EmptyDisposable.cs;$(ND)/../PreviewSystem/ComputeContext/*.cs" />
+    <Compile Include="$(ND)/../ChangeStream/*.cs;$(ND)/../UnityObjectIDHelper.cs;$(ND)/../PreviewSystem/Trace/TraceBuffer.cs;$(ND)/../PreviewSystem/Trace/TraceEvent.cs" />
     <Compile Include="$(ND)/../PreviewSystem/IRenderFilter.cs;$(MA)/Editor/BlendshapeSyncPreview.cs" />
     <Compile Include="$(ND)/ObjectReference.cs;$(ND)/ObjectRegistry.cs" />
     <Compile Include="$(ND)/IExtensionContext.cs;$(ND)/Attributes/*.cs;$(ND)/Model/*.cs;$(ND)/Fluent/**/*.cs;$(ND)/Solver/*.cs" />

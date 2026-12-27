@@ -26,6 +26,20 @@ namespace Unity.Collections
     }
     public partial struct NativeArray<T>
     {
+        public readonly struct ReadOnly(NativeArray<T> source)
+        {
+            public int Length=>source.Length;
+            public T this[int index]=>source[index];
+            public ReadOnlySpan<T>.Enumerator GetEnumerator()=>source.AsReadOnlySpan().GetEnumerator();
+            public NativeArray<U>.ReadOnly Reinterpret<U>() where U:unmanaged
+            {
+                if(source.segment.Array is not int[] ids || System.Runtime.CompilerServices.Unsafe.SizeOf<U>()!=4)
+                    throw new NotSupportedException(typeof(T).Name);
+                return new(new NativeArray<U>(MemoryMarshal.Cast<int,U>(ids.AsSpan(source.segment.Offset,Length)).ToArray(),Allocator.Temp));
+            }
+        }
+        public readonly ReadOnly AsReadOnly()=>new(this);
+        public static void Copy(NativeArray<T> src,NativeArray<T> dst,int length)=>Copy(src,0,dst,0,length);
         public static void Copy(NativeArray<T> src,int start,NativeArray<T> dst,int offset,int length)=>src.AsReadOnlySpan().Slice(start,length).CopyTo(dst.AsSpan().Slice(offset,length));
         public U ReinterpretLoad<U>(int offset) where U : unmanaged =>
             MemoryMarshal.Read<U>(((byte[])(object)segment.Array).AsSpan(segment.Offset,Length)[offset..]);
@@ -59,6 +73,11 @@ namespace Unity.Mathematics
     }
     public record struct float4x4(Matrix4x4 value)
     {
+        public float4x4(float4 c0,float4 c1,float4 c2,float4 c3):this(new Matrix4x4(c0,c1,c2,c3)){}
+        public float4 c0=>new(value.m00,value.m10,value.m20,value.m30);
+        public float4 c1=>new(value.m01,value.m11,value.m21,value.m31);
+        public float4 c2=>new(value.m02,value.m12,value.m22,value.m32);
+        public float4 c3=>new(value.m03,value.m13,value.m23,value.m33);
         public static float4x4 identity=>new(Matrix4x4.identity);
         public static implicit operator float4x4(Matrix4x4 m)=>new(m);
     }
@@ -66,6 +85,7 @@ namespace Unity.Mathematics
     {
         public static float4x4 mul(float4x4 a,float4x4 b)=>a.value*b.value;
         public static float3 transform(float4x4 m,float3 point)=>m.value.MultiplyPoint3x4(point);
+        public static float lengthsq(float4 v)=>v.x*v.x+v.y*v.y+v.z*v.z+v.w*v.w;
         public static float dot(float3 a,float3 b)=>Vector3.Dot(a,b);
         public static int clamp(int a,int min,int max)=>Math.Clamp(a,min,max);
         public static float floor(float v)=>MathF.Floor(v);

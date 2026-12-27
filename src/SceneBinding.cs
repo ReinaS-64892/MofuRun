@@ -54,6 +54,9 @@ internal sealed partial class SceneBinding
     {
         // PropCaches can otherwise retain scene keys across successive builds.
         nadena.dev.ndmf.preview.PropCacheDebug.InvalidateAllCaches();
+        nadena.dev.ndmf.cs.ObjectWatcher.Instance.Hierarchy.InvalidateAll();
+        // No editor frame loop runs between builds to release monitored assets.
+        nadena.dev.ndmf.cs.ObjectWatcher.Instance.PropertyMonitor=new();
         nadena.dev.ndmf.preview.ComputeContext.FlushInvalidates();
         UnityEditor.EditorApplication.delayCall=null;
         ReleaseShaderProviders();

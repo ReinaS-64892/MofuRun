@@ -55,7 +55,7 @@ namespace UnityEngine
                 }
                 if (component.Source != null) component.gameObject.Node.Remove(component.Source);
                 component.gameObject.Components.Remove(component);
-                UnityEditor.EditorUtility.SetDirty(component.gameObject);
+                UnityEditor.ObjectChangeEvents.Publish(UnityEditor.ObjectChangeKind.ChangeGameObjectStructure,component.gameObject.InstanceId);
             }
             UnityEditor.EditorUtility.SetDirty(obj);
         }
@@ -92,6 +92,7 @@ namespace UnityEngine
             RootScene=SceneManagement.SceneManager.GetActiveScene();
             Objects.Add(Node.Id,this);
             MofuRun.SceneBinding.Current.Register(this);
+            UnityEditor.ObjectChangeEvents.Publish(UnityEditor.ObjectChangeKind.CreateGameObjectHierarchy,InstanceId);
         }
         public GameObject(string name,params Type[] components):this(name)
         {
@@ -232,6 +233,7 @@ namespace UnityEngine
             Node.SetParent(target?.Node);
             previous?.gameObject.Children.Remove(gameObject);
             target?.gameObject.Children.Add(gameObject);
+            UnityEditor.ObjectChangeEvents.Publish(UnityEditor.ObjectChangeKind.ChangeGameObjectParent,gameObject.InstanceId);
             UnityEditor.EditorUtility.SetDirty(this);
             UnityEditor.EditorUtility.SetDirty(gameObject);
             if(previous)UnityEditor.EditorUtility.SetDirty(previous.gameObject);

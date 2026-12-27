@@ -118,6 +118,5 @@ namespace nadena.dev.modular_avatar.core.editor
 }
 namespace UnityEditor
 {
-    public static partial class AssetDatabase {public static void Refresh(){}}
     public static partial class EditorGUILayout {public static void Separator()=>throw new NotSupportedException("Editor UI");}
 }

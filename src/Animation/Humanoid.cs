@@ -47,6 +47,12 @@ namespace MofuRun
     // Empty-motion states keep the FX slots addressable after MA's layer cleanup.
     internal static class DefaultControllers
     {
+        internal static string Name(string layer)=>"vrc_AvatarV3"+(layer switch
+        {
+            "Base"=>"LocomotionLayer","Additive"=>"IdleLayer","Gesture"=>"HandsLayer","FX"=>"FaceLayer",
+            "TPose" or "IKPose"=>"Utility"+layer,_=>layer+"Layer"
+        });
+
         internal static AnimatorController Lookup(string guid)
         {
             string layer=System.IO.Path.GetFileName(guid) switch
@@ -62,11 +68,7 @@ namespace MofuRun
                 _=>null
             };
             if(layer==null) return null;
-            string suffix=layer switch
-            {
-                "Base"=>"LocomotionLayer","Additive"=>"IdleLayer","Gesture"=>"HandsLayer","FX"=>"FaceLayer",
-                "TPose" or "IKPose"=>"Utility"+layer,_=>layer+"Layer"
-            };
+
             AnimatorControllerLayer Slot(string name,bool keep=false)
             {
                 var machine=new AnimatorStateMachine();
@@ -77,7 +79,7 @@ namespace MofuRun
                 }
                 return new(){name=name,stateMachine=machine,defaultWeight=1};
             }
-            return new AnimatorController { name="vrc_AvatarV3"+suffix,
+            return new AnimatorController { name=Name(layer),
                 layers=layer=="FX" ? [Slot("Base Layer"),Slot("Eyes",true),Slot("FaceMood",true)] : [Slot(layer+"0")] };
         }
     }

@@ -65,8 +65,8 @@ namespace UnityEngine
             // MA initializes the serialized control on its validation hook.
             if(component is nadena.dev.modular_avatar.core.ModularAvatarMenuItem menu)menu.Control??=new();
             Components.Add(component);
-            UnityEditor.EditorUtility.SetDirty(this);
             MofuRun.SceneBinding.Active?.RegisterEntity(component);
+            UnityEditor.ObjectChangeEvents.Publish(UnityEditor.ObjectChangeKind.ChangeGameObjectStructure,InstanceId);
             return component;
         }
         public T GetComponentInChildren<T>(bool includeInactive = false) where T : Component =>
@@ -100,7 +100,11 @@ namespace UnityEditor
     public static class EditorApplication
     {
         public static bool isPlayingOrWillChangePlaymode=>false;
-        [ThreadStatic] public static Action hierarchyChanged,update;
+        public delegate void CallbackFunction();
+        public static bool isFocused=>true;
+        [ThreadStatic] public static Action<bool> focusChanged;
+        [ThreadStatic] public static CallbackFunction update;
+        [ThreadStatic] public static Action hierarchyChanged,quitting;
         [ThreadStatic] public static Action delayCall;
         internal static void FlushDelayed()
         {

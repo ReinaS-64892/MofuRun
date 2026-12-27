@@ -4,13 +4,6 @@ using UnityEngine;
 using Object=UnityEngine.Object;
 using nadena.dev.ndmf.platform;
 
-namespace nadena.dev.ndmf
-{
-    public static class EntityIdentifiers
-    {
-        public static int GetEntityId(this Object obj)=>obj.GetInstanceID();
-    }
-}
 namespace UnityEditor
 {
     public enum BuildTarget { NoTarget=-2, StandaloneWindows64=19, StandaloneLinux64=24, Android=13, iOS=9 }

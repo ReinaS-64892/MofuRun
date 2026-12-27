@@ -23,6 +23,8 @@ internal class Build
     readonly SceneBinding binding;
     static Build()
     {
+        nadena.dev.ndmf.reporting.BuildEvent.OnBuildEvent+=SceneBinding.TrackDefaultLayers;
+
         // Load AAO's built-in and VRChat shader analyzers once. They register
         // via class constructors in the editor, some only by shader GUID.
         var shaderInfo=typeof(Anatawa12.AvatarOptimizer.API.ShaderInformation);
@@ -31,7 +33,7 @@ internal class Build
                 System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(type.TypeHandle);
 
         // Register the upstream relative-path callbacks used during animator virtualization.
-        foreach(var type in new[]{typeof(PlatformRegistry),typeof(VRChatPlatform),typeof(nadena.dev.ndmf.multiplatform.editor.VRChatPlatformExtensions),
+        foreach(var type in new[]{typeof(nadena.dev.ndmf.cs.ChangeStreamMonitor),typeof(PlatformRegistry),typeof(VRChatPlatform),typeof(nadena.dev.ndmf.multiplatform.editor.VRChatPlatformExtensions),
             typeof(HeuristicBoneMapper),typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(ConstraintConverterPass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry),
             typeof(Anatawa12.AvatarOptimizer.APIInternal.MeshRemovalProviderImpl),typeof(Anatawa12.AvatarOptimizer.APIInternal.UVUsageCompabilityAPIImpl)})
             foreach(var method in type.GetMethods(System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic))

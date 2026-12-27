@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.Linq;
 using System.Threading.Tasks;
-using nadena.dev.ndmf.runtime;
 using UnityEngine;
 
 namespace UnityEditor.Graphs { }
@@ -29,9 +27,5 @@ namespace nadena.dev.ndmf.preview
     public static class PreviewQueries
     {
         public static bool Observe(this ComputeContext context,bool value)=>value;
-        public static ImmutableList<GameObject> GetAvatarRoots(this ComputeContext context)=>
-            MofuRun.SceneBinding.Current.Objects.Values.Where(obj=>obj && !obj.transform.parent)
-                .SelectMany(root=>RuntimeUtil.FindAvatarRoots(root,true))
-                .Where(obj=>obj.activeInHierarchy).Distinct().ToImmutableList();
     }
 }

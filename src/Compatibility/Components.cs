@@ -27,7 +27,23 @@ namespace UnityEngine
     public partial class GameObject
     {
         public Component GetComponent(Type type)=>Components.Find(c=>type.IsInstanceOfType(c));
-        public bool TryGetComponent<T>(out T component) where T : Component => transform.TryGetComponent(out component);
+        public bool TryGetComponent<T>(out T component)=>transform.TryGetComponent(out component);
+        public bool TryGetComponent(Type type,out Component component)=>transform.TryGetComponent(type,out component);
+        public void GetComponents<T>(System.Collections.Generic.List<T> results)
+        {
+            results.Clear();
+            results.AddRange(GetComponents<T>());
+        }
+        public void GetComponents(Type type,System.Collections.Generic.List<Component> results)
+        {
+            results.Clear();
+            results.AddRange(GetComponents(type));
+        }
+        public void GetComponentsInChildren<T>(bool includeInactive,System.Collections.Generic.List<T> results)
+        {
+            results.Clear();
+            results.AddRange(GetComponentsInChildren<T>(includeInactive));
+        }
     }
     public partial class RuntimeAnimatorController : Object {}
     public partial class AnimationClip : Motion {}
@@ -56,7 +72,14 @@ namespace UnityEditor
     public static partial class EditorUtility
     {
         public static int GetObjectEnabled(UnityEngine.Object obj) => obj is Behaviour b ? (b.enabled ? 1 : 0) : -1;
-        public static void SetDirty(UnityEngine.Object obj)=>nadena.dev.ndmf.preview.ComputeContextQueries.NotifyChanged(obj);
+        public static void SetDirty(UnityEngine.Object obj)
+        {
+            if(obj is null || MofuRun.SceneBinding.Active==null)return;
+            var kind=obj is GameObject or Component ?
+                ObjectChangeKind.ChangeGameObjectOrComponentProperties : ObjectChangeKind.ChangeAssetObjectProperties;
+            if(!obj)kind=obj is GameObject ? ObjectChangeKind.DestroyGameObjectHierarchy : ObjectChangeKind.DestroyAssetObject;
+            ObjectChangeEvents.Publish(kind,obj.InstanceId);
+        }
     }
 }
 namespace Anatawa12.AvatarOptimizer
@@ -64,5 +87,30 @@ namespace Anatawa12.AvatarOptimizer
     internal static class UtilsUsingUnsafe
     {
         public static T EnumAllOne<T>() where T : struct,Enum => (T)Enum.ToObject(typeof(T),-1);
+    }
+}
+
+namespace UnityEngine
+{
+    public sealed class TextAsset(string contents):Object
+    {
+        public string text {get;internal set;}=contents;
+        public byte[] bytes=>System.Text.Encoding.UTF8.GetBytes(text);
+    }
+}
+
+namespace UnityEditorInternal
+{
+    public static class ComponentUtility
+    {
+        public static bool MoveComponentUp(Component component)
+        {
+            var go=component.gameObject;
+            var index=go.Components.IndexOf(component);
+            if(index<2)return false;
+            (go.Components[index-1],go.Components[index])=(component,go.Components[index-1]);
+            UnityEditor.ObjectChangeEvents.Publish(UnityEditor.ObjectChangeKind.ChangeGameObjectStructure,go.InstanceId);
+            return true;
+        }
     }
 }
