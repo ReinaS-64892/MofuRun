@@ -89,6 +89,9 @@ internal sealed partial class SceneBinding
                 else throw new InvalidDataException("Unknown array property");
                 return V.Sequence(values.ToArray());
             }
+            // Array.size creates empty entries before their individual
+            // fields are assigned. An empty scalar has no mapping yet.
+            if (current?.Kind == Kind.Scalar && current.Scalar == "") current = null;
             var fields=current?.Entries.ToDictionary(pair=>pair.Key.Scalar,pair=>pair.Value)??new();
             if(fields.ContainsKey("fileID"))throw new NotSupportedException("Cannot override part of a pointer");
             fields[parts[i]]=Replacement(fields.GetValueOrDefault(parts[i]),i+1);

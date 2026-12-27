@@ -61,6 +61,14 @@ jq '.configuration' report.json
 
 `--assets` は外部参照がある場合に、アセット本体と対応する `.meta` があるディレクトリを指定します。サブディレクトリも検索します。ファイル名だけで依存先を推定せず、GUID とファイル ID で解決します。プレハブの入れ子や FBX、メッシュ、マテリアル、画像、アニメーション、コントローラー、アバターマスク、表情メニューなどが対象です。DLL は参照しません。
 
+プロジェクト全体を指定する場合は `--project DIRECTORY` を使います。`Assets` と、存在すれば `Packages` の下のメタデータを索引化します。`Library` やパッケージキャッシュは対象外です。外部パッケージのアセットを参照する場合は `Packages` に実体が必要です。`--assets` との併用はできません。
+
+`--project` のときは入力にテキスト形式の `.prefab` も指定できます。Unilacrum の SceneDocument に読み込んでから通常のビルドを実行します。入力プロジェクトへのインポートや書き戻しは行いません。出力には新しいファイル名を指定してください。
+
+```sh
+./bin/Release/net11.0/MofuRun ./Project/Assets/Avatar.prefab built.ulac --project ./Project
+```
+
 メッシュの `.asset` では、通常の頂点ウェイト、ボーン番号だけを記録した重み 1 の頂点、`m_VariableBoneCountWeights.m_Data` を読み取ります。可変長の表がある場合は、1 頂点あたり最大 255 本のウェイトを MA と AAO に渡します。`m_StreamData` で参照する頂点バッファーは `--assets` 内の `.resS` または `.resource` ファイルから読み込みます。相対パスをメッシュのディレクトリ、次にアセットルートから解決します。`archive:/` で始まる場合は接頭辞を除いた相対パスに展開済みのファイルが必要です。
 
 Mesh、Avatar、Texture2D、Material は YAML に加え、型情報を含むリトルエンディアンの [SerializedFile v22](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/SerializedFile.cs) を読み取ります。複数のオブジェクトがある場合は参照のファイル ID とクラス ID を照合します。[テスト](tests/SerializedAssetTests.cs) では Unilacrum が書き出したデータを使っています。マテリアルと画像を同じファイルに保存した場合のローカル参照にも対応します。外部参照では [UnityGuid の表記](https://github.com/AssetRipper/AssetRipper.Primitives/blob/master/AssetRipper.Primitives/UnityGuid.cs) に変換した GUID を照合します。型情報の省略されたファイルや AssetBundle 自体の入力には対応していません。
@@ -141,7 +149,7 @@ jq '.stages[] | select(.stage == "AfterAutoMergeSkinnedMesh" or .stage == "After
 ### 入出力とオプション
 
 ```text
-MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--aao-trace AREAS] [--dump-reactive | --dump-aao] [--build-target TARGET] [--sync-from PRIMARY]
+MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY | --project DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--aao-trace AREAS] [--dump-reactive | --dump-aao] [--build-target TARGET] [--sync-from PRIMARY]
 MofuRun --list-components
 MofuRun --help
 ```

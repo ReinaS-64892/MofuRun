@@ -15,9 +15,26 @@ internal sealed partial class SceneBinding
     readonly HashSet<string> assetStreams=new(StringComparer.Ordinal);
     // The directory is an explicit CLI input. Only read YAML for reachable
     // assets. Script identities use metadata alone, no DLLs are ever opened.
-    void IndexAssetDirectory(string directory)
+    bool projectLayout;
+    string LogicalAssetPath(string path) => (projectLayout ? "" : "Assets/") + Path.GetRelativePath(assetRoot,path);
+    void IndexAssetDirectory(string directory,bool project)
     {
-        assetRoot=directory=Path.GetFullPath(directory);
+        assetRoot=Path.GetFullPath(directory);
+        projectLayout=project;
+        if(!project)IndexFolder(assetRoot);
+        else
+        {
+            if((File.GetAttributes(assetRoot)&FileAttributes.ReparsePoint)!=0)
+                throw new IOException("The project directory must not be a symbolic link");
+            IndexFolder(Path.Combine(assetRoot,"Assets"));
+            string packages=Path.Combine(assetRoot,"Packages");
+            if(Directory.Exists(packages))IndexFolder(packages);
+        }
+        resourceFiles[ScriptCatalog.Avatars]="VRCSDK3A.dll";
+        resourceFiles[ScriptCatalog.PhysBones]="VRC.SDK3.Dynamics.PhysBone.dll";
+    }
+    void IndexFolder(string directory)
+    {
         if((File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0)
             throw new IOException("The asset directory must not be a symbolic link");
         var options=new EnumerationOptions
@@ -41,8 +58,6 @@ internal sealed partial class SceneBinding
             if(ImagePath(path))imageGuids.Add(path,guid);
             RegisterAssetPath(guid,path);
         }
-        files[ScriptCatalog.Avatars]="VRCSDK3A.dll";
-        files[ScriptCatalog.PhysBones]="VRC.SDK3.Dynamics.PhysBone.dll";
     }
 
     byte[] ReadAssetStream(string file,V info,int size,string kind)

@@ -92,7 +92,7 @@ internal sealed partial class SceneBinding
     }
     readonly IReadOnlyDictionary<string,Type> extraBehaviours;
     internal SceneBinding(SceneDocument scene,string assets=null,IReadOnlyDictionary<string,Type> behaviours=null,
-        IReadOnlyDictionary<string,Type> components=null)
+        IReadOnlyDictionary<string,Type> components=null,bool project=false)
     {
         Build.EnsureInitialized();
         extraBehaviours=behaviours??new Dictionary<string,Type>();
@@ -100,7 +100,7 @@ internal sealed partial class SceneBinding
             throw new ArgumentException("Expected concrete StateMachineBehaviour bindings");
         if(assets!=null)
         {
-            IndexAssetDirectory(assets);
+            IndexAssetDirectory(assets,project);
             scene=ExpandPrefabs(scene);
             BindModelRigs(scene);
         }

@@ -37,7 +37,7 @@ internal sealed partial class SceneBinding
             I("m_WrapW",Math.Clamp(options.GetValueOrDefault("wrapW"),0,3)),
             B("m_StreamingMipmaps",image.streamingMipmaps),
             I("m_StreamingMipmapsPriority",image.streamingMipmapsPriority)]));
-        RegisterAssetPath(guid,"Assets/"+Path.GetRelativePath(assetRoot,path),textures[guid]);
+        RegisterAssetPath(guid,LogicalAssetPath(path),textures[guid]);
         return guid;
     }
 

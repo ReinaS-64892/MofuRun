@@ -34,7 +34,7 @@ internal static class PrefabTests
             var extra=leaf.AddBoxCollider(Vector3.UnitX);
             parent.AddMonoBehaviour("ec63d6267eea44079dcba13e919cc40b",
                 ("target",leaf.TransformReference),("other",Reference(extra.FileId)),
-                ("values",Sequence(Text("first"),Text("second"))));
+                ("values",Sequence(Text("first"),Text("second"))),("items",Sequence()));
             string guid=Save("part",template);
             var owner=parent.UnityIds().Value;
             var outer=new SceneDocument();
@@ -43,7 +43,9 @@ internal static class PrefabTests
                 ("target",Reference(id,guid)),("propertyPath",Text(name)),("value",Text(value)),("objectReference",Reference(0)));
             var nested=outer.AddNestedPrefab(1234,guid,owner.Transform,3456,avatar.UnityIds().Value.Transform,0,
                 Change(owner.GameObject,"m_Name","Instance"),Change(owner.Transform,"m_LocalPosition.y","3.5"),
-                Change(parent.Components.Last().FileId,"values.Array.data[1]","edited"));
+                Change(parent.Components.Last().FileId,"values.Array.data[1]","edited"),
+                Change(parent.Components.Last().FileId,"items.Array.size","1"),
+                Change(parent.Components.Last().FileId,"items.Array.data[0].nested.value","5"));
             var removed=nested.Modification;
             removed.SetEntry("m_RemovedGameObjects",removed["m_RemovedGameObjects"],Sequence(Reference(child.UnityIds().Value.GameObject,guid)));
             // Access the field again after modifying the serialized tree.
@@ -61,11 +63,39 @@ internal static class PrefabTests
             var script=changed.Components.Single().Properties;
             check(!built.PrefabInstances.Any() && !changed.Children.Any() && changed.LocalPosition.Y==3.5f &&
                 script["target"]["fileID"].Scalar=="0" && script["other"]["fileID"].Scalar=="0" &&
-                script["values"].Items.Last().Scalar=="edited","nested prefab removals, overrides and null references");
+                script["values"].Items.Last().Scalar=="edited" && script["items"].Items.Single()["nested"]["value"].Scalar=="5","nested prefab removals, overrides and null references");
             check(unmodified.Find("Child/Leaf").TransformReference["fileID"].Scalar==
                 unmodified.Components.Last().Properties["target"]["fileID"].Scalar &&
                 unmodified.Components.Count==2 && unmodified.Components.Last().Properties["values"].Items.Last().Scalar=="second",
                 "nested prefab instance isolation");
+
+            // A project has two dependency trees. A cached copy of the same
+            // package in Library must not be indexed as a duplicate GUID.
+            var project=Directory.CreateTempSubdirectory();
+            try
+            {
+                var assets=project.CreateSubdirectory("Assets");
+                var packages=project.CreateSubdirectory("Packages/tools");
+                var cache=project.CreateSubdirectory("Library/PackageCache/tools");
+                foreach(var suffix in new[]{".prefab",".prefab.meta"})
+                {
+                    File.Copy(Path.Combine(folder.FullName,"container"+suffix),Path.Combine(assets.FullName,"container"+suffix));
+                    foreach(var dir in new[]{packages,cache})
+                        File.Copy(Path.Combine(folder.FullName,"part"+suffix),Path.Combine(dir.FullName,"part"+suffix));
+                }
+                var fromPackage=run(input,true,["--project",project.FullName]);
+                check(fromPackage.Roots.Single().Find("Instance")?.LocalPosition.Y==3.5f,"project cross-directory dependencies");
+                var prefab=Path.Combine(assets.FullName,"container.prefab");
+                var output=Path.Combine(folder.FullName,"result.ulac");
+                check(MofuRun.Build.Main([prefab,output,"--project",project.FullName])==0,"prefab CLI");
+                using var file=File.OpenRead(output);
+                var package=ScenePackage.Read(file,ScenePackage.AvatarSceneLimit);
+                check(!package.PrefabInstances.Any() && package.Roots.Single().Find("Instance")?.LocalPosition.Y==3.5f,
+                    "prefab CLI roundtrip");
+                check(MofuRun.Build.Main([prefab,output,"--project",project.FullName,"--assets",folder.FullName])==2,
+                    "project and assets are mutually exclusive");
+            }
+            finally { project.Delete(true); }
 
             var cyclic=new SceneDocument();
             cyclic.AddPrefabInstance(82345,container);

@@ -47,7 +47,7 @@ internal class Build
                 if(method.IsDefined(typeof(UnityEditor.InitializeOnLoadMethodAttribute),false)) method.Invoke(null,null);
     }
     internal static void EnsureInitialized() { }
-    internal Build(SceneDocument scene,string assets=null) => binding = new SceneBinding(scene,assets);
+    internal Build(SceneDocument scene,string assets=null,bool project=false) => binding = new SceneBinding(scene,assets,project:project);
     internal SceneDocument Output=>binding.Scene;
     internal static bool DefaultsToVRChat(GameObject root)=>root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
                 || c is NDMFViewpoint or PortableBlendshapeVisemes or ModularAvatarRenameVRChatCollisionTags or ModularAvatarMergeAnimator or ModularAvatarMergeBlendTree
@@ -176,10 +176,11 @@ internal class Build
         MofuRun --list-components
         MofuRun --print-trace-settings
 
-        Both files are Unilacrum ScenePackages. OUTPUT must be a new file.
+        Input and output use Unilacrum ScenePackages by default. OUTPUT must be a new file.
         The avatar selects the platform by default. Common platform IDs are
         nadena.dev.ndmf.generic and nadena.dev.ndmf.vrchat.avatar3.
 
+        --project DIRECTORY     Resolve .meta GUIDs in Assets and Packages, also accepts INPUT.prefab
         --assets DIRECTORY      Resolve dependencies using .meta GUIDs below DIRECTORY
         --build-target TARGET   Set the SDK build target to pc (default), android or ios
         --sync-from PRIMARY     Read MA Sync Parameter Sequence from a primary .ulac (Legacy build)
@@ -214,7 +215,7 @@ internal class Build
             foreach(var (guid,name) in ScriptCatalog.BuildScripts)Console.WriteLine($"{guid}\t{name}");
             return 0;
         }
-        bool trace=false,projection=false,dump=false,dumpAao=false;
+        bool trace=false,projection=false,dump=false,dumpAao=false,project=false;
         TracingArea? areas=null;
         BuildTarget? target=null;
         string assets=null,syncFile=null,optimizerSettings=null,traceSettings=null;
@@ -250,6 +251,10 @@ internal class Build
                     if(!BuildLogging.Areas(args[++i],out var selection))return InvalidArguments();
                     areas=selection;
                     break;
+                case "--project" when assets==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
+                    project=true;
+                    assets=args[++i];
+                    break;
                 case "--assets" when assets==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
                     assets=args[++i];
                     break;
@@ -282,9 +287,12 @@ internal class Build
 #endif
             }
             SceneDocument scene;
-            using (var input = File.OpenRead(paths[0])) scene = ScenePackage.Read(input, ScenePackage.AvatarSceneLimit);
+            using (var input = File.OpenRead(paths[0]))
+                scene = project && paths[0].EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)
+                    ? Unilacrum.Yaml.SceneYaml.Import(Unilacrum.Yaml.UnityYamlFile.Read(input)).Document
+                    : ScenePackage.Read(input, ScenePackage.AvatarSceneLimit);
             using var logging=new BuildLogging(areas??TracingArea.None,dump,target??BuildTarget.StandaloneWindows64,dumpAao);
-            var build=new Build(scene,assets);
+            var build=new Build(scene,assets,project);
             if(optimizerSettings!=null)build.binding.ReadOptimizerSettings(optimizerSettings);
             if(traceSettings!=null)build.binding.ReadTraceSettings(traceSettings);
             build.Run(paths.Count==3 ? paths[2] : null,projection,trace,syncFrom);
