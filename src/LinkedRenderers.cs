@@ -109,6 +109,26 @@ internal sealed partial class SceneBinding
 
     // Default meshes are identified by their resource number in a snapshot.
     // No vertex or index data is read from an engine installation.
+    string ProjectDefaultMesh(ResourceReference mesh)
+    {
+        if(mesh is not {Guid:BuiltinResources,FileId:10202 or 10206 or 10207 or 10208 or 10209 or 10210})
+            return null;
+        string id="builtin-mesh-"+mesh.FileId;
+        string key="AvatarMesh."+id;
+        if(Scene.Meshes.ContainsKey(id))
+        {
+            if(!Root.Node.Snapshots.TryGetValue(key,out var prior) ||
+                prior.Fields.SingleOrDefault(f=>f.Name=="defaultResourceId")?.Value is not long fileId ||
+                fileId!=mesh.FileId)throw new InvalidDataException("Conflicting built-in mesh reference "+id);
+        }
+        else
+        {
+            Scene.AddMesh(id,[],[]);
+            Root.Node.AddSnapshot(new(key,"Mesh",[F.Scalar("defaultResourceId","long",mesh.FileId)]));
+        }
+        return id;
+    }
+
     void ProjectRenderers()
     {
         foreach(var node in Scene.Nodes)
@@ -120,15 +140,8 @@ internal sealed partial class SceneBinding
                 continue;
             }
             var link=node.LinkedRendering;
-            if(link?.Mesh is not {Guid:BuiltinResources,FileId:10202 or 10206 or 10207 or 10208 or 10209 or 10210} mesh ||
-                link.Renderer==null)continue;
+            if(link?.Renderer==null || ProjectDefaultMesh(link.Mesh) is not {} id)continue;
             var renderer=(MeshRenderer)Local[link.Renderer.FileId];
-            string id="builtin-mesh-"+mesh.FileId;
-            if(!Scene.Meshes.ContainsKey(id))
-            {
-                Scene.AddMesh(id,[],[]);
-                Root.Node.AddSnapshot(new("AvatarMesh."+id,"Mesh",[F.Scalar("defaultResourceId","long",mesh.FileId)]));
-            }
             node.Remove(link.Renderer);
             node.Remove(link.Filter);
             node.Data.MeshRendererFileId=link.Renderer.FileId;

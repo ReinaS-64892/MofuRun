@@ -60,6 +60,9 @@ internal sealed partial class SceneBinding
                     .Select(b=>F.Scalar("data","byte",(uint)b)),"byte");
             if(spec.Element is {} element)
                 return F.Group(name,source,Items(value).Select(item=>Project(element,item,source)),element.Source);
+            if(source=="PPtr<Mesh>" && Field(value,"fileID")!=null &&
+                ProjectDefaultMesh(new ResourceReference(value)) is {} mesh)
+                return F.Reference(name,source,mesh);
             if(source.StartsWith("PPtr<",StringComparison.Ordinal))
                 return F.Reference(name,source,value==null?"":resolve(value));
             if(source=="LayerMask")

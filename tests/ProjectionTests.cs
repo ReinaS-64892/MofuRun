@@ -242,10 +242,28 @@ internal static class ProjectionTests
                 "Particle renderer streams, tiling and material references");
         }
         particles.AddMaterial("particle",Vector3.One);
-        particles.Nodes.SelectMany(n=>n.Components).Single(c=>c.ClassId==199)
-            .SetField("m_Materials",Sequence(Mapping(("$snapshot",Text("particle")))));
+        var drawing=particles.Nodes.SelectMany(n=>n.Components).Single(c=>c.ClassId==199);
+        drawing.SetField("m_Materials",Sequence(Mapping(("$snapshot",Text("particle")))));
+        var sphere=Reference(10207,"0000000000000000e000000000000000",0);
+        drawing.SetField("m_Mesh",sphere);
+        drawing.SetField("m_Mesh1",sphere);
+        drawing.SetField("m_RenderMode",Text("4"));
+        var emitter=particles.Nodes.SelectMany(n=>n.Components).Single(c=>c.ClassId==198);
+        emitter.SetField("ShapeModule",Mapping(emitter.Properties["ShapeModule"].Entries
+            .Select(p=>(p.Key.Scalar,p.Key.Scalar=="m_Mesh"?sphere:p.Value)).ToArray()));
         var embedded=run(particles,true,["--trace-and-optimize","--project-components"]);
-        PlaybackTests.Bundle(run(embedded,true,[]));
+        foreach(var output in new[]{embedded,run(embedded,true,["--trace-and-optimize"])})
+        {
+            var data=output.Nodes.SelectMany(n=>n.Snapshots.Values).ToArray();
+            var drawingData=data.Single(s=>s.TypeName=="ParticleSystemRenderer");
+            var particleData=data.Single(s=>s.TypeName=="ParticleSystem");
+            var id=drawingData["m_Mesh"].GetValue<string>();
+            check(id==drawingData["m_Mesh1"].GetValue<string>() &&
+                id==particleData["ShapeModule"]["m_Mesh"].GetValue<string>() &&
+                data.Single(s=>s.Key=="AvatarMesh."+id)["defaultResourceId"].GetValue<long>()==10207,
+                "Particle shape and renderer share a built-in mesh resource");
+            PlaybackTests.Bundle(output);
+        }
         var unsupported=new SceneDocument();
         unsupported.CreateGameObject("Unrecognized").AddMonoBehaviour("f1111111111111111111111111111111");
         run(unsupported,false,["--project-components"]);
