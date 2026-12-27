@@ -17,6 +17,18 @@ dotnet run -c Release --no-build -- avatar.ulac built.ulac
 
 FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。このスクリプトは C コンパイラと curl を使い、Unilacrum が指定する ufbx と MikkTSpace のソースをハッシュで検証して `obj/ufbx` にビルドします。
 
+### TexTransCore と TTCE-Wgpu
+
+Linux x86_64 では [TexTransCore](https://github.com/ReinaS-64892/TexTransCore) の計算を [TTCE-Wgpu](https://github.com/ReinaS-64892/TTCE-Wgpu) と Mesa Lavapipe を使って CPU 上で実行できます。Rust、Cargo、Python 3、curl、Vulkan ローダー、Mesa の CPU ドライバー（Arch Linux の `vulkan-swrast`、Debian 系の `mesa-vulkan-drivers`）を用意します。Arch Linux で依存ライブラリと `vulkaninfo` が揃っていれば、`./setup-lavapipe.sh` で pacman のパッケージをハッシュ検証し、システムにインストールせず `obj/lavapipe` に展開できます。
+
+```sh
+./build-ttce.sh
+dotnet build -c Release
+./with-lavapipe.sh dotnet run -c Release --project tests -- --ttce
+```
+
+`build-ttce.sh` は固定した Cargo.lock で Rust コアをビルドし、生成した C# バインディングが同梱版と一致することを確認します。Microsoft の Linux 版 DXC をハッシュ検証して取得します。ネイティブライブラリを追加・更新したら .NET プロジェクトを再ビルドしてください。ドライバーの JSON を直接指定する場合は環境変数 `LAVAPIPE_ICD` を使えます。`--ttce` テストはアダプター情報を標準エラーに出し、シェーダーによるアルファ値の変更と読み戻しを全画素で検査します。
+
 ### Trace and Optimize
 
 ルートに AAO Trace and Optimize があればそのまま設定を使います。次のコマンドでは未設定のときだけ上流の既定値で追加します。

@@ -16,3 +16,6 @@ fetch() {
 fetch bdunderscore/ndmf ad7ab8b0ea2f2a3e88f9395dd01739876a19259e
 fetch bdunderscore/modular-avatar 386858d56416aa4f5250f7235ed183e5922c2531
 fetch anatawa12/AvatarOptimizer 46884ed4f21d7bc6848df5aaeaf6a3fdff4b98de
+fetch ReinaS-64892/TexTransTool 741b7dc3febc1d77269f267f4cf139db0f12492a
+fetch ReinaS-64892/TexTransCore d2d0db32cb60d25bc21b1b56b3c7d2f3a230f3bd
+fetch ReinaS-64892/TTCE-Wgpu cbe610c3c991fdb18c64fd3b8ec19d5c9ddb44d2

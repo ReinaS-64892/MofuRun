@@ -7,6 +7,8 @@ using Unilacrum;
 using nadena.dev.ndmf.localization;
 using static Unilacrum.ComponentValue;
 
+if (args is ["--ttce"]) { WgpuTests.Run(); return; }
+
 const string trace = "8ad67726f6714ccbbb27913837ce7b15";
 const string filter = "8c8a67d5c01849629fa90c3b2eded93f";
 const string move = "4e6bb6a99e499d2489ccf296662fa3cd";

@@ -29,6 +29,7 @@
     <None Include="$(NuGetPackageRoot)/communitytoolkit.highperformance/8.4.0/ThirdPartyNotices.txt" Link="licenses/CommunityToolkit-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(NuGetPackageRoot)/astcsharp/3.1.0/NOTICE" Link="licenses/AstcSharp-NOTICE" CopyToOutputDirectory="PreserveNewest" />
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="ttce/MofuRun.TTCE.csproj" />
     <ProjectReference Include="unilacrum/MofuRun.Unilacrum.csproj" />
     <Compile Include="src/**/*.cs" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
