@@ -180,6 +180,7 @@ try
     ModularAvatarTests.Verify(Run,Check);
     ReactiveTests.Verify(Run,Check);
     PlaybackTests.Verify(Run,Check);
+    ControllerTests.Verify(Run,Check);
     DynamicsTests.Verify(Run,Check);
     DescriptorTests.Verify(Run,Check);
     ConstraintTests.Verify(Run,Check);

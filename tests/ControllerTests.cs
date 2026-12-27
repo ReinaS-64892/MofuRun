@@ -1,0 +1,142 @@
+using System;
+using System.Linq;
+using Unilacrum;
+using static Unilacrum.ComponentValue;
+using F=Unilacrum.SnapshotField;
+using static MofuRun.PlaybackFields;
+
+internal static class ControllerTests
+{
+    const string Trace="8ad67726f6714ccbbb27913837ce7b15";
+    const string Parameters="71a96d4ea0c344f39e277d82035bf9bd";
+    const string Merge="1bb122659f724ebf85fe095ac02dc339";
+
+    static F Transition(string kind,int target,int condition) =>
+        Row("Transition",S("kind",kind),I("target",target),N("duration",.25f),
+            Vec("conditions","Condition",[Row("Condition",I("mode",condition),S("parameter","Trigger"))]));
+
+    static ObjectSnapshot Nested() => new("AvatarController.1","AnimatorController",[
+        S("name","Expressions"),
+        Vec("parameters","Parameter", [
+            Row("Parameter",S("name","Trigger"),I("type",4)),
+            Row("Parameter",S("name","Ratio"),I("type",1),N("float",.2f)),
+            Row("Parameter",S("name","Copy"),I("type",1))]),
+        Vec("layers","Layer",[
+            Row("Layer",S("name","States"),N("weight",1),Link("mask","AvatarMask","AvatarMask.Face"),
+                Vec("machines","Machine",[
+                    Row("Machine",I("parent",-1),I("default",0),S("path","States"),
+                        Vec("entry","Transition",[Transition("entry",1,1)])),
+                    Row("Machine",I("parent",0),I("default",1),S("path","States.Enabled"),
+                        Vec("exit","Transition",[Transition("state",0,2)]))]),
+                Vec("states","State",[
+                    Row("State",S("name","Idle"),I("machine",0),
+                        Vec("transitions","Transition",[Transition("entry",1,1)])),
+                    Row("State",S("name","Smile"),I("machine",1),S("tag","Grin"),
+                        Vec("behaviours","PPtr<StateMachineBehaviour>",[Link("data","StateMachineBehaviour","AvatarBehaviour.Copy")]),
+                        Vec("motions","Motion",[
+                            Row("Motion",I("type",0),S("x","Ratio"),Vec("children","Child",[
+                                Row("Child",I("index",1),N("threshold",0)),
+                                Row("Child",I("index",2),N("threshold",1))])),
+                            Row("Motion",I("type",-1),N("speed",1),Link("clip","AnimationClip","AvatarClip.0")),
+                            Row("Motion",I("type",-1),N("speed",1.5f),Link("clip","AnimationClip","AvatarClip.1"))]),
+                        Vec("transitions","Transition",[Transition("exit",-1,2)]))])),
+            Row("Layer",S("name","Disposable"),N("weight",1),Vec("machines","Machine",[
+                Row("Machine",I("parent",-1),I("default",-1),S("path","Disposable"))]))])
+    ]);
+
+    internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
+    {
+        // Identical scene, with the animator optimizer enabled or disabled.
+        // Two complementary zero-duration transitions can be represented by
+        // one state sampling a blend tree with the same animated values.
+        foreach(bool optimize in new[]{false,true})
+        {
+            var root=PlaybackTests.Fixture();
+            PlaybackTests.Skin(root,"Face","Smile");
+            F State(string name,int i)
+            {
+                var clip="AvatarClip."+i;
+                var target=PlaybackTests.Clip("Face")["curves"].Children.Single()["target"];
+                var keys=new float[]{0,i*100,0,0};
+                root.AddSnapshot(new(clip,"AnimationClip",[S("name",name),N("rate",60),N("stop",0),
+                    Vec("curves","Curve",[Row("Curve",S("path","Face"),S("property","blendShape.Smile"),target,
+                        F.Scalar("keys","float4[]",System.Runtime.InteropServices.MemoryMarshal.AsBytes(keys.AsSpan()).ToArray()))])]));
+                return Row("State",S("name",name),I("machine",0),B("writeDefault",true),
+                    Vec("motions","Motion",[Row("Motion",I("type",-1),Link("clip","AnimationClip",clip))]),
+                    Vec("transitions","Transition",[Row("Transition",S("kind","state"),I("target",1-i),
+                        Vec("conditions","Condition",[Row("Condition",I("mode",1+i),S("parameter","Happy"))]))]));
+            }
+            root.AddSnapshot(new("AvatarController.1","AnimatorController",[
+                S("name","Toggle"),Vec("parameters","Parameter",[Row("Parameter",S("name","Happy"),I("type",4))]),
+                Vec("layers","Layer",[Row("Layer",S("name","Toggle"),N("weight",1),
+                    Vec("machines","Machine",[Row("Machine",I("parent",-1),I("default",0),S("path","Toggle"))]),
+                    Vec("states","State",[State("Off",0),State("On",1)]))])]));
+            root.AddMonoBehaviour(Merge,("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
+            root.AddMonoBehaviour(Trace,("optimizeAnimator",Text(optimize?"1":"0")));
+            var output=run(root.Scene,true);
+            var assets=output.Roots.Single().Snapshots;
+            var fx=assets["AvatarDescriptor"].Fields.Rows("baseAnimationLayers").Single(l=>l.Children.IntOf("type")==5);
+            var controller=assets[fx.Children.TextOf("animatorController")];
+            var states=controller.Fields.Rows("layers").SelectMany(l=>l.Children.Rows("states")).ToArray();
+            check(states.Length==(optimize?1:2),"AAO two-state optimization, enabled="+optimize+", count="+states.Length);
+            if(optimize)check(states.Single().Children.Rows("motions").Any(m=>m.Children.TextOf("x")=="Happy" &&
+                m.Children.Rows("children").Count>=2),"AAO converted boolean parameter to a blend tree");
+            PlaybackTests.Bundle(output);
+            PlaybackTests.Bundle(run(output,true));
+        }
+        foreach(bool trace in new[]{false,true})
+        {
+            var root=PlaybackTests.Fixture();
+            var mount=root.CreateChild("Mount");
+            PlaybackTests.Skin(mount,"Face","Smile");
+            mount.AddMonoBehaviour(Parameters,("parameters",Sequence(
+                new[]{"Trigger","Ratio","Copy"}.Select(s=>Mapping(("nameOrPrefix",Text(s)),("remapTo",Text("New"+s)),
+                    ("syncType",Text(s=="Trigger"?"3":"2")))).ToArray())));
+            mount.AddMonoBehaviour(Merge,("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
+            root.AddSnapshot(Nested());
+            root.AddSnapshot(PlaybackTests.Clip("Face"));
+            root.AddSnapshot(new("AvatarClip.1","AnimationClip",[S("name","Rest"),N("rate",60),N("stop",1)]));
+            root.AddSnapshot(new("AvatarBehaviour.Copy","VRCAvatarParameterDriver",[
+                B("localOnly",true),Vec("parameters","Parameter",[
+                    Row("Parameter",I("type",3),S("source","Ratio"),S("name","Copy"),B("convertRange",true),
+                        N("sourceMax",1),N("destMax",.65f))])]));
+            root.AddSnapshot(new("AvatarMask.Face","AvatarMask",[
+                S("name","Mask"),Vec("body","bool",Enumerable.Range(0,13).Select(i=>B("data",i==1))),
+                Vec("transforms","TransformMask",[
+                    Row("TransformMask",S("path",""),B("active",false)),
+                    Row("TransformMask",S("path","Face"),B("active",true))])]));
+            if(trace)root.AddMonoBehaviour(Trace);
+            var result=run(root.Scene,true);
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass==1)result=run(result,true);
+                var assets=result.Roots.Single().Snapshots;
+                var fx=assets["AvatarDescriptor"].Fields.Rows("baseAnimationLayers").Single(l=>l.Children.IntOf("type")==5);
+                var controller=assets[fx.Children.TextOf("animatorController")];
+                var layers=controller.Fields.Rows("layers");
+                var layer=layers.Single(l=>l.Children.TextOf("name")=="States").Children;
+                check(!layers.Any(l=>l.Children.TextOf("name")=="Disposable"),"MA removes empty layers");
+                var states=layer.Rows("states");
+                var smile=states.Single(s=>s.Children.TextOf("name")=="Smile").Children;
+                var m=layer.Rows("machines");
+                check(m.Count==2 && m[1].Children.IntOf("parent")==0 && smile.IntOf("machine")==1 &&
+                    m[1].Children.Rows("exit").Single().Children.IntOf("target")==0 && smile.TextOf("tag")=="Grin","Nested state machine");
+                var transitions=states.SelectMany(s=>s.Children.Rows("transitions")).Concat(m[0].Children.Rows("entry"))
+                    .Concat(m[1].Children.Rows("exit")).ToArray();
+                check(transitions.Length==4 && transitions.All(t=>t.Children.Rows("conditions").Single().Children.TextOf("parameter")=="NewTrigger") &&
+                    transitions[0].Children.FloatOf("duration")==.25f,"MA transition remap");
+                var motions=smile.Rows("motions");
+                check(motions.Count==3 && motions[0].Children.TextOf("x")=="NewRatio" &&
+                    motions[2].Children.FloatOf("speed")==1.5f,"MA blend tree child and remap");
+                var behaviour=assets[smile.Rows("behaviours").Single().GetValue<string>()];
+                var driver=behaviour.Fields.Rows("parameters").Single().Children;
+                check(behaviour.Fields.FlagOf("localOnly") && driver.TextOf("source")=="NewRatio" &&
+                    driver.TextOf("name")=="NewCopy" && driver.FloatOf("destMax")==.65f,"VRC Parameter Driver");
+                var mask=assets[layer.TextOf("mask")];
+                check(mask.Fields.Rows("transforms").Any(t=>t.Children.TextOf("path")=="Mount/Face" && t.Children.FlagOf("active")),
+                    "MA relative AvatarMask");
+                PlaybackTests.Bundle(result);
+            }
+        }
+    }
+}

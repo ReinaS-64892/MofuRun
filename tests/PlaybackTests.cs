@@ -26,7 +26,7 @@ static class PlaybackTests
                 new("Test.dll","Test","Pipeline"),Vector3.Zero));
         if(output.Length==0) throw new Exception("Expected Unilacrum prefab bundle");
     }
-    static SceneNode Fixture()
+    internal static SceneNode Fixture()
     {
         var scene=new SceneDocument();
         var root=scene.CreateGameObject("Avatar");
@@ -121,7 +121,7 @@ static class PlaybackTests
         return node;
     }
 
-    static ObjectSnapshot Clip(string path)=>new("AvatarClip.0","AnimationClip",[
+    internal static ObjectSnapshot Clip(string path)=>new("AvatarClip.0","AnimationClip",[
         S("name","Smile"),N("rate",60),N("stop",1),Vec("curves","Curve",[
             Row("Curve",S("path",path),S("property","blendShape.Smile"),
                 F.Group("target","Property",[I("class",137),I("attribute",UnityEngine.Animator.StringToHash("Smile")),I("custom",20),S("script","")]),

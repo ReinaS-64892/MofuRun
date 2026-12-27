@@ -142,9 +142,23 @@ namespace UnityEditor
             public AnimatorStateTransition[] anyStateTransitions=[];
             public StateMachineBehaviour[] behaviours=[];
             public Vector3 anyStatePosition,entryPosition,exitPosition,parentStateMachinePosition;
-            readonly Dictionary<AnimatorStateMachine,AnimatorTransition[]> transitions=new();
-            public AnimatorTransition[] GetStateMachineTransitions(AnimatorStateMachine sm)=>transitions.GetValueOrDefault(sm) ?? [];
-            public void SetStateMachineTransitions(AnimatorStateMachine sm,AnimatorTransition[] entries)=>transitions[sm]=entries;
+            // AAO follows serialized object references when cloning controllers.
+            // Both ends of each sub-machine edge must be visited and remapped.
+            struct MachineEdge
+            {
+                public AnimatorStateMachine machine;
+                public AnimatorTransition[] transitions;
+            }
+            MachineEdge[] m_StateMachineTransitions=[];
+            public AnimatorTransition[] GetStateMachineTransitions(AnimatorStateMachine sm)=>
+                m_StateMachineTransitions.FirstOrDefault(edge=>edge.machine==sm).transitions ?? [];
+            public void SetStateMachineTransitions(AnimatorStateMachine sm,AnimatorTransition[] entries)
+            {
+                int index=Array.FindIndex(m_StateMachineTransitions,e=>e.machine==sm);
+                var edge=new MachineEdge{machine=sm,transitions=entries};
+                if(index<0)ArrayUtility.Add(ref m_StateMachineTransitions,edge);
+                else m_StateMachineTransitions[index]=edge;
+            }
             public AnimatorState AddState(string name)=>AddState(name,default);
             public AnimatorState AddState(string name,Vector3 position)
             {
