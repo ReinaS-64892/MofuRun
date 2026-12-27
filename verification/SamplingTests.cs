@@ -2,6 +2,10 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
+using VRC.SDK3.Avatars.Components;
+using VRC.SDK3.Avatars.ScriptableObjects;
+using Change=VRC.SDKBase.VRC_AvatarParameterDriver.ChangeType;
+using Kind=UnityEngine.AnimatorControllerParameterType;
 
 namespace UnitTests;
 
@@ -13,6 +17,58 @@ public sealed class SamplingTests:TestBase
         controller.AddLayer("Base");
         controller.layers[0].stateMachine.AddState("Sample").motion=motion;
         return controller;
+    }
+
+    [Test]
+    public void LocalParameterDriverRunsInListOrderAndRespectsExpressionRanges()
+    {
+        var root=CreateRoot("Avatar");
+        var animator=root.GetComponent<Animator>();
+        var expressions=ScriptableObject.CreateInstance<VRCExpressionParameters>();
+        root.GetComponent<VRCAvatarDescriptor>().expressionParameters=expressions;
+        expressions.parameters=[
+            new(){name="Int",valueType=VRCExpressionParameters.ValueType.Int,bitWidth=3,flippedRepresentation=true},
+            new(){name="Float",valueType=VRCExpressionParameters.ValueType.Float,flippedRepresentation=true}
+        ];
+        var controller=Single(null);
+        controller.AddParameter("Local",Kind.Float);
+        controller.AddParameter("Int",Kind.Int);
+        controller.AddParameter("Floor",Kind.Int);
+        controller.AddParameter("Float",Kind.Float);
+        controller.AddParameter("Bool",Kind.Bool);
+        controller.AddParameter("Coin",Kind.Int);
+        controller.AddParameter("Count",Kind.Int);
+        controller.AddParameter("IsLocal",Kind.Bool);
+        var state=controller.layers[0].stateMachine.defaultState;
+        var driver=state.AddStateMachineBehaviour<VRCAvatarParameterDriver>();
+        driver.parameters=[
+            new(){name="Local",type=Change.Set,value=-4.25f},
+            new(){name="Local",type=Change.Add,value=-1},
+            new(){name="Int",type=Change.Copy,source="Local"},
+            new(){name="Floor",type=Change.Copy,source="Local"},
+            new(){name="Float",type=Change.Copy,source="Int"},
+            new(){name="Bool",type=Change.Random,chance=1},
+            new(){name="Coin",type=Change.Random,valueMin=0,valueMax=1,preventRepeats=true},
+            new(){name="Count",type=Change.Add,value=1},
+            new(){name="IsLocal",type=Change.Set,value=1}
+        ];
+        controller.AddParameter("Again",Kind.Trigger);
+        state.AddTransition(state).AddCondition(AnimatorConditionMode.If,0,"Again");
+        animator.runtimeAnimatorController=controller;
+        animator.Update(0);
+        animator.Update(.1f);
+        Assert.That(animator.GetFloat("Local"),Is.EqualTo(-5.25f));
+        Assert.That(animator.GetInteger("Int"),Is.EqualTo(-4));
+        Assert.That(animator.GetInteger("Floor"),Is.EqualTo(-6));
+        Assert.That(animator.GetFloat("Float"),Is.Zero);
+        Assert.That(animator.GetBool("Bool"),Is.True);
+        Assert.That(animator.GetInteger("Coin"),Is.EqualTo(1));
+        Assert.That(animator.GetInteger("Count"),Is.EqualTo(1));
+        Assert.That(animator.GetBool("IsLocal"),Is.False);
+        animator.SetTrigger("Again");
+        animator.Update(.1f);
+        Assert.That(animator.GetInteger("Coin"),Is.Zero);
+        Assert.That(animator.GetInteger("Count"),Is.EqualTo(2));
     }
 
     [Test]

@@ -101,6 +101,7 @@ internal sealed partial class ControllerSampler
         }
         foreach(var p in Definitions)
         {
+            parameterTypes[p.name]=p.type;
             if(p.type==AnimatorControllerParameterType.Trigger)triggers.Add(p.name);
             Parameters[p.name]=p.type switch
             {
@@ -160,6 +161,7 @@ internal sealed partial class ControllerSampler
         // Resolve transitions just once for each shared state machine. A
         // synchronized layer may precede its source in the layer list.
         AdvanceStates();
+        EnterStates();
         for(int i=0;i<states.Length;i++)
         {
             var state=states[i];

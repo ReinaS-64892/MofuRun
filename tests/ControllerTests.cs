@@ -3,6 +3,7 @@ using System.Linq;
 using Unilacrum;
 using static Unilacrum.ComponentValue;
 using F=Unilacrum.SnapshotField;
+using Descriptor=VRC.SDK3.Avatars.Components.VRCAvatarDescriptor;
 using static MofuRun.PlaybackFields;
 
 internal static class ControllerTests
@@ -166,6 +167,28 @@ internal static class ControllerTests
                 check(mask.Fields.Rows("transforms").Any(t=>t.Children.TextOf("path")=="Mount/Face" && t.Children.FlagOf("active")),
                     "MA relative AvatarMask");
                 PlaybackTests.Bundle(result);
+                var scene=new MofuRun.SceneBinding(result);
+                scene.Enter();
+                try
+                {
+                    var animator=scene.Root.GetComponent<UnityEngine.Animator>();
+                    animator.runtimeAnimatorController=scene.Root.GetComponent<Descriptor>().baseAnimationLayers
+                        .Single(l=>l.type==Descriptor.AnimLayerType.FX).animatorController;
+                    animator.Update(.1f);
+                    animator.SetFloat("NewRatio",.5f);
+                    animator.SetBool("NewTrigger",true);
+                    animator.Update(.3f);
+                    check(MathF.Abs(animator.GetFloat("NewCopy")-.325f)<.0001f,"renamed driver copy on nested state entry");
+                    animator.SetFloat("NewRatio",2);
+                    animator.Update(.3f);
+                    check(MathF.Abs(animator.GetFloat("NewCopy")-.325f)<.0001f,"driver only runs once on entry");
+                    animator.SetBool("NewTrigger",false);
+                    animator.Update(.3f);
+                    animator.SetBool("NewTrigger",true);
+                    animator.Update(.3f);
+                    check(MathF.Abs(animator.GetFloat("NewCopy")-.65f)<.0001f,"nested exit and converted range on re-entry");
+                }
+                finally {scene.Exit();}
             }
         }
     }
