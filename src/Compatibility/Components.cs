@@ -31,7 +31,7 @@ namespace UnityEngine
     }
     public partial class RuntimeAnimatorController : Object {}
     public partial class AnimationClip : Motion {}
-    public partial class Animator : Behaviour { public Transform avatarRoot => transform; public RuntimeAnimatorController runtimeAnimatorController; }
+    public partial class Animator : Behaviour { public RuntimeAnimatorController runtimeAnimatorController; }
     public partial class Cloth : Component { public bool enabled = true; }
     public class Collider : Component { public bool enabled = true; }
     public class LODGroup : Component { public bool enabled = true; }

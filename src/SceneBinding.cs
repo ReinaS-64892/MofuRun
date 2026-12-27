@@ -146,7 +146,12 @@ internal sealed partial class SceneBinding
             if(description!=null || obj.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>() || obj.Node.GenericAvatar!=null)
             {
                 var animator=obj.GetComponent<Animator>() ?? obj.AddComponent<Animator>();
-                if(description!=null) animator.BindSkeleton(description);
+                if(description!=null)animator.BindSkeleton(description);
+                else if(obj.Node.GenericAvatar is {} generic)
+                {
+                    animator.avatar=AvatarBuilder.BuildGenericAvatar(obj,generic.RootMotionTransform);
+                    animator.avatar.name=generic.Name;
+                }
                 if(obj==Root && !obj.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>()) animator.runtimeAnimatorController??=new UnityEditor.Animations.AnimatorController();
             }
         }

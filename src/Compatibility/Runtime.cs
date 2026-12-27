@@ -71,7 +71,8 @@ namespace UnityEngine
     public enum TextureFormat
     {
         Alpha8=1, ARGB4444=2, RGB24=3, RGBA32=4, ARGB32=5, RGB565=7, R16=9, DXT1=10, DXT5=12, RGBA4444=13,
-        BGRA32=14, BC7=25, BC4=26, BC5=27, ASTC_4x4=48, ASTC_5x5=49, ASTC_6x6=50, ASTC_8x8=51,
+        BGRA32=14, YUY2=21, RGB9e5Float=22, BC7=25, BC4=26, BC5=27,
+        EAC_R_SIGNED=42, EAC_RG_SIGNED=44, ASTC_4x4=48, ASTC_5x5=49, ASTC_6x6=50, ASTC_8x8=51,
         ASTC_10x10=52, ASTC_12x12=53, RG16=62, R8=63
     }
 }

@@ -35,10 +35,12 @@ internal sealed partial class SceneBinding
             .SelectMany(e=>e.Entries).Select(e=>(e.Key.Scalar,e.Value));
         var textures=Entries("m_TexEnvs").Where(pair=>Field(pair.Value,"m_Texture") is {} pointer &&
             !new ResourceReference(pointer).IsNull).ToList();
+        bool inherited=Field(fields,"m_Parent") is {} parent && !new ResourceReference(parent).IsNull;
         if(!standard || saved==null || textures.Any(tex=>tex.Name is not ("_MainTex" or "_BumpMap" or "_EmissionMap"))
-            || Field(fields,"m_Parent") is {} parent && !new ResourceReference(parent).IsNull)
+            || inherited)
         {
             var external=existing==null ? Scene.AddExternalMaterial(id,link.Guid,link.FileId,link.Type??2) : Scene.Materials[id];
+            if(saved!=null && !inherited)CaptureSourceMaterial(id,fields,saved,shader);
             return BindMaterial(external);
         }
         var colors=Entries("m_Colors").ToDictionary(e=>e.Name,e=>e.Value);

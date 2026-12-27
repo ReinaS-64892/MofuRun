@@ -39,6 +39,7 @@ internal sealed partial class SceneBinding
         mat.Origin=data;
         mat.name=fields.TextOf("name",mat.Id);
         mat.shader=CapturedShader(fields.TextOf("shader"));
+        foreach(var keyword in fields.Rows("m_ValidKeywords"))mat.keywords.Add(keyword.GetValue<string>());
         foreach(var tag in fields.Rows("stringTagMap"))
             mat.tags[tag.Children.TextOf("first")]=tag.Children.TextOf("second");
         foreach(var value in fields.Rows("m_Floats"))
@@ -56,7 +57,9 @@ internal sealed partial class SceneBinding
             string name=slot.Children.TextOf("property");
             var scale=slot.Children.Rows("m_Scale");
             var offset=slot.Children.Rows("m_Offset");
-            mat.SetTexture(name,null);
+            string id=slot.Children.TextOf("texture");
+            if(id.Length!=0 && inputMaterials.Contains(mat.Id))inputTextures.Add(id);
+            mat.SetTexture(name,id.Length==0?null:TextureAsset(id));
             mat.SetVector(name+"_ST",new(scale.FloatOf("x",1),scale.FloatOf("y",1),offset.FloatOf("x"),offset.FloatOf("y")));
         }
         return true;
@@ -77,6 +80,11 @@ internal sealed partial class SceneBinding
             Retain(field.Children,row=>
             {
                 string name=row.Children.Single(f=>f.Name==key).Text;
+                if(field.Name=="textureSlots" && row.Children.FirstOrDefault(f=>f.Name=="texture") is {} link)
+                {
+                    var texture=material.GetTexture(name);
+                    link.Reference=texture?ExportTexture(texture):"";
+                }
                 return field.Name switch
                 {
                     "textureSlots"=>material.HasTexture(name),

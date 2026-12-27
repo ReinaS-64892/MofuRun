@@ -82,6 +82,10 @@ namespace UnityEngine
             Objects.Add(Node.Id,this);
             MofuRun.SceneBinding.Current.Register(this);
         }
+        public GameObject(string name,params Type[] components):this(name)
+        {
+            foreach(var type in components)if(type!=typeof(Transform))AddComponent(type);
+        }
         internal GameObject(SceneNode node, Dictionary<string, GameObject> objects)
         {
             Node = node;

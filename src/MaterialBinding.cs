@@ -62,7 +62,7 @@ internal sealed partial class SceneBinding
             if(input.External is {} external)
             {
                 externalMaterials.TryAdd((external.Guid,external.FileId),input.Id);
-                if(HasMaterialFile(external))
+                if(HasMaterialFile(external) && !Root.Node.Snapshots.ContainsKey("AvatarMaterial."+input.Id))
                 {
                     ReadMaterialAsset(external,input.Id);
                     continue;
@@ -76,12 +76,12 @@ internal sealed partial class SceneBinding
     {
         string id=input.Id;
         var mat=Materials[id]=new Material { Id=id,name=id,Imported=true };
-        if(input.External!=null)
+        bool captured=LoadCapturedMaterial(mat);
+        if(input.External!=null && !captured)
         {
             mat.shader=Shader.Find("External");
             return mat;
         }
-        bool captured=LoadCapturedMaterial(mat);
         if(!captured)
         {
             mat.SetVector("_Color",new(input.BaseColor.X,input.BaseColor.Y,input.BaseColor.Z,input.Opacity));

@@ -58,6 +58,23 @@ namespace UnityEditor
 {
     public static partial class AnimationUtility
     {
+        public static Object GetAnimatedObject(GameObject root,EditorCurveBinding binding)
+        {
+            if(!root || binding.type==null)return null;
+            // Several children can share a name. Resolve the whole path
+            // before choosing the first object that has the requested type.
+            IEnumerable<GameObject> candidates=[root];
+            if(!string.IsNullOrEmpty(binding.path))
+                foreach(var segment in binding.path.Split('/'))
+                    candidates=candidates.SelectMany(o=>o.Children).Where(child=>child && child.name==segment).ToArray();
+            foreach(var target in candidates)
+            {
+                if(binding.type==typeof(GameObject))return target;
+                if(target.GetComponent(binding.type) is {} component)return component;
+            }
+            return null;
+        }
+
         public static string CalculateTransformPath(Transform target,Transform root)=>nadena.dev.ndmf.runtime.RuntimeUtil.RelativePath(root,target);
         public static EditorCurveBinding[] GetCurveBindings(AnimationClip clip)=>clip.curves.Keys.ToArray();
         public static EditorCurveBinding[] GetObjectReferenceCurveBindings(AnimationClip clip)=>clip.objectCurves.Keys.ToArray();

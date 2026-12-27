@@ -136,17 +136,33 @@ namespace UnityEngine
     {
         public HumanDescription humanDescription;
         internal bool generic;
+        internal GameObject sourceRoot;
+        internal string rootMotionTransformName;
         public bool isValid => generic || isHuman;
         public bool isHuman=>humanDescription.human?.Length>0;
     }
     public static class AvatarBuilder
     {
-        public static Avatar BuildGenericAvatar(GameObject root,string rootMotionTransformName)=>new(){name=root.name,generic=true};
+        public static Avatar BuildGenericAvatar(GameObject root,string rootMotionTransformName)=>new()
+        {
+            name=root.name,generic=true,sourceRoot=root,rootMotionTransformName=rootMotionTransformName
+        };
         public static Avatar BuildHumanAvatar(GameObject root,HumanDescription description)=>new(){name=root.name,humanDescription=description};
     }
     public partial class Animator
     {
         Avatar boundAvatar;
+        public Transform avatarRoot
+        {
+            get
+            {
+                var source=avatar?.sourceRoot;
+                if(!source)return transform;
+                if(source.transform.IsChildOf(transform))return source.transform;
+                // A cloned object can share its rig with the original.
+                return transform.Find(source.name)??transform;
+            }
+        }
         bool rebind;
         // A manual rebind can encounter two copies of the same armature
         // under different parents. Rank them by matching skeleton edges and

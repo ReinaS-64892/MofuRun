@@ -36,10 +36,30 @@ namespace UnityEngine.Experimental.Rendering
         YUV2, D16_UNorm, D24_UNorm, D24_UNorm_S8_UInt, D32_SFloat,
         D32_SFloat_S8_UInt, S8_UInt, D16_UNorm_S8_UInt
     }
-    public enum FormatUsage { Render }
+    public enum FormatUsage { Render,ReadPixels }
     public static partial class GraphicsFormatUtility
     {
-        public static GraphicsFormat GetGraphicsFormat(RenderTextureFormat format,RenderTextureReadWrite mode) => GraphicsFormat.R8G8B8A8_UNorm;
+        public static GraphicsFormat GetGraphicsFormat(RenderTextureFormat format,RenderTextureReadWrite mode)=>
+            GetGraphicsFormat(TextureFormat.RGBA32,mode==RenderTextureReadWrite.sRGB);
+        // All readable scene textures use a decoded RGBA8 backing buffer.
+        public static GraphicsFormat GetGraphicsFormat(TextureFormat format,bool isSRGB)=>format switch
+        {
+            TextureFormat.YUY2=>GraphicsFormat.YUV2,
+            TextureFormat.RGB9e5Float=>GraphicsFormat.E5B9G9R9_UFloatPack32,
+            TextureFormat.EAC_R_SIGNED=>GraphicsFormat.R_EAC_SNorm,
+            TextureFormat.EAC_RG_SIGNED=>GraphicsFormat.RG_EAC_SNorm,
+            _=>isSRGB ? GraphicsFormat.R8G8B8A8_SRGB:GraphicsFormat.R8G8B8A8_UNorm
+        };
+        public static bool IsSRGBFormat(GraphicsFormat format)=>format.ToString().Contains("SRGB",StringComparison.Ordinal);
+        public static TextureFormat GetTextureFormat(GraphicsFormat format)=>format switch
+        {
+            GraphicsFormat.None=>0,
+            GraphicsFormat.YUV2=>TextureFormat.YUY2,
+            GraphicsFormat.E5B9G9R9_UFloatPack32=>TextureFormat.RGB9e5Float,
+            GraphicsFormat.R_EAC_SNorm=>TextureFormat.EAC_R_SIGNED,
+            GraphicsFormat.RG_EAC_SNorm=>TextureFormat.EAC_RG_SIGNED,
+            _=>TextureFormat.RGBA32
+        };
     }
 }
 namespace UnityEngine

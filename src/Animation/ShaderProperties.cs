@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Unilacrum;
+using UnityEngine;
+using UnityEngine.Rendering;
+using F=Unilacrum.SnapshotField;
+using V=Unilacrum.ComponentValue;
+using static MofuRun.PlaybackFields;
+
+namespace MofuRun;
+
+internal sealed partial class SceneBinding
+{
+    // Only use a complete ShaderLab Properties block as evidence that a
+    // material value is obsolete. Skip variants, preprocessor directives,
+    // and unfamiliar syntax. No shader program is compiled or executed.
+    static readonly Regex shaderToken=new("""
+        \G(?:(?:\s+|//[^\n]*|/\*.*?\*/)*)(?:"(?<str>(?:[^"\\]|\\.)*)"|(?<id>\w+)|(?<other>.))
+        """,RegexOptions.Singleline|RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
+
+    static ObjectSnapshot ReadShaderProperties(string path,string guid)
+    {
+        string text=File.ReadAllText(path);
+        int offset=0;
+        string token=null;
+        string Advance()
+        {
+            var match=shaderToken.Match(text,offset);
+            if(!match.Success)throw new InvalidDataException("Incomplete ShaderLab property block");
+            offset+=match.Length;
+            string previous=token;
+            token=match.Groups["str"].Success?"\""+match.Groups["str"].Value:
+                match.Groups["id"].Success?match.Groups["id"].Value:match.Groups["other"].Value;
+            return previous;
+        }
+        void Expect(string expected)
+        {
+            if(token!=expected)throw new InvalidDataException("Unsupported ShaderLab property declaration");
+            Advance();
+        }
+        void Skip(string start,string end)
+        {
+            Expect(start);
+            int depth=1;
+            while(depth>0)
+            {
+                if(token==start)depth++;
+                if(token==end)depth--;
+                Advance();
+            }
+        }
+        Advance();
+        Expect("Shader");
+        if(!token.StartsWith('"'))return null;
+        string name=Advance()[1..];
+        Expect("{");
+        Expect("Properties");
+        Expect("{");
+        var declarations=new List<F>();
+        var seen=new HashSet<string>(StringComparer.Ordinal);
+        while(token!="}")
+        {
+            while(token=="[")Skip("[","]");
+            string key=Advance();
+            if(!key.All(c=>c=='_' || char.IsAsciiLetterOrDigit(c)) || !seen.Add(key))return null;
+            Expect("(");
+            if(!token.StartsWith('"'))return null;
+            Advance();
+            Expect(",");
+            var type=Advance() switch
+            {
+                "Float" or "Int"=>ShaderPropertyType.Float,
+                "Integer"=>ShaderPropertyType.Int,
+                "Color"=>ShaderPropertyType.Color,
+                "Vector"=>ShaderPropertyType.Vector,
+                "Range"=>ShaderPropertyType.Range,
+                "2D" or "3D" or "Cube" or "2DArray" or "CubeArray"=>ShaderPropertyType.Texture,
+                _=>throw new InvalidDataException("Unsupported ShaderLab property type")
+            };
+            if(type==ShaderPropertyType.Range)Skip("(",")");
+            Expect(")");
+            Expect("=");
+            if(token=="(")Skip("(",")");
+            else if(token.StartsWith('"'))
+            {
+                Advance();
+                if(token=="{")Skip("{","}");
+            }
+            else
+            {
+                string literal="";
+                while(token is "+" or "-" or "." || char.IsAsciiDigit(token[0]) || token=="e" || token=="E")
+                    literal+=Advance();
+                if(!float.TryParse(literal,System.Globalization.NumberStyles.Float,Invariant,out _))return null;
+            }
+            declarations.Add(Row("SerializedProperty",S("m_Name",key),I("m_Type",(int)type)));
+        }
+        if(declarations.Count==0)return null;
+        return new("ShaderProperties."+guid,"Shader",[S("name",name),S("guid",guid),
+            F.Group("m_PropInfo","SerializedProperties",[Vec("m_Props","SerializedProperty",declarations)])]);
+    }
+
+    // Keep the original external material link. Record the editable portion
+    // separately, including resources referenced by the material. A shader
+    // property table alone cannot be exported as a compiled shader.
+    void CaptureSourceMaterial(string id,V fields,V saved,ResourceReference shader)
+    {
+        if(shader.Guid==null || shader.FileId!=4800000 || !resourceFiles.TryGetValue(shader.Guid,out string path) ||
+            !path.EndsWith(".shader",StringComparison.OrdinalIgnoreCase))return;
+        var root=Root.Node;
+        if(!root.Snapshots.TryGetValue("ShaderProperties."+shader.Guid,out var schema))
+        {
+            try { schema=ReadShaderProperties(path,shader.Guid); }
+            catch(Exception e) when(e is InvalidDataException or RegexMatchTimeoutException) { return; }
+            if(schema==null)return;
+        }
+        IEnumerable<(string Name,V Value)> Entries(string group)=>Items(Field(saved,group))
+            .SelectMany(e=>e.Entries).Select(e=>(e.Key.Scalar,e.Value));
+        F Pair(string key,F value)=>Row("pair",S("first",key),value);
+        F Vector(string name,V value,float fallback)=>F.Group(name,"Vector2",[
+            N("x",Number(value,"x",fallback)),N("y",Number(value,"y",fallback))]);
+        var slots=new List<F>();
+        foreach(var (name,data) in Entries("m_TexEnvs"))
+        {
+            var link=new ResourceReference(data["m_Texture"]);
+            string texture="";
+            if(!link.IsNull)
+            {
+                if(link.FileId!=2800000 || link.Guid==null || !resourceFiles.TryGetValue(link.Guid,out var image)
+                    || !ImagePath(image))return;
+                texture=ReadTextureAsset(link.Guid);
+            }
+            slots.Add(Row("TextureSlot",S("property",name),Link("texture","Texture2D",texture),
+                Vector("m_Scale",Field(data,"m_Scale"),1),Vector("m_Offset",Field(data,"m_Offset"),0)));
+        }
+        var tags=Field(fields,"stringTagMap")?.Entries.Select(p=>Pair(p.Key.Scalar,S("second",p.Value.Scalar)))??[];
+        var captured=new ObjectSnapshot("AvatarMaterial."+id,"Material",[
+            F.Reference("shader","Shader",schema.Key),S("name",Field(fields,"m_Name")?.Scalar??id),
+            I("queue",(int)Number(fields,"m_CustomRenderQueue",-1)),I("m_LightmapFlags",(int)Number(fields,"m_LightmapFlags",4)),
+            B("m_EnableInstancingVariants",Flag(fields,"m_EnableInstancingVariants")),B("m_DoubleSidedGI",Flag(fields,"m_DoubleSidedGI")),
+            Vec("stringTagMap","pair",tags),Vec("textureSlots","TextureSlot",slots),
+            Vec("disabledShaderPasses","string",Items(Field(fields,"disabledShaderPasses")).Select(p=>S("data",p.Scalar))),
+            Vec("m_ValidKeywords","string",Items(Field(fields,"m_ValidKeywords")).Select(p=>S("data",p.Scalar))),
+            Vec("m_Floats","pair",Entries("m_Floats").Select(e=>Pair(e.Name,N("second",float.Parse(e.Value.Scalar,Invariant))))),
+            Vec("m_Ints","pair",Entries("m_Ints").Select(e=>Pair(e.Name,I("second",int.Parse(e.Value.Scalar,Invariant))))),
+            Vec("m_Colors","pair",Entries("m_Colors").Select(e=>Pair(e.Name,F.Group("second","ColorRGBA",
+                "rgba".Select(c=>N(c.ToString(),Number(e.Value,c.ToString())))))))]);
+        if(!root.Snapshots.ContainsKey(schema.Key))root.AddSnapshot(schema);
+        root.AddSnapshot(captured);
+    }
+}

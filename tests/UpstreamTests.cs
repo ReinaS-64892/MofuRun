@@ -32,6 +32,32 @@ internal static class UpstreamTests
                 c.ScriptReference["fileID"].Scalar=="542108242");
             check(descriptor.Properties["lipSync"].Scalar=="4","AAO remaps missing viseme mesh to parameter-only mode");
         }
+        foreach(bool staged in new[]{false,true})
+        {
+            var folder=Path.Combine(Source,"AvatarOptimizer/Test~/Basic/RemoveUnusedMaterialProperties");
+            var root=PlaybackTests.Fixture();
+            const string source="a622cee6f472e477b937287c42817af5";
+            root.Scene.AddExternalMaterial("cloth",source,2100000);
+            PlaybackTests.Skin(root,"Clothes","Shape").MaterialId="cloth";
+            var input=root.Scene;
+            if(staged)
+            {
+                input=run(input,true,["--assets",folder]);
+                check(input.Textures.Count==5,"No material cleanup without Trace and Optimize");
+            }
+            var result=run(input,true,staged?["--trace-and-optimize"]:["--trace-and-optimize","--assets",folder]);
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass>0)result=run(result,true,[]);
+                var material=result.Roots.Single().Snapshots["AvatarMaterial.cloth"].Fields;
+                var slots=material.Rows("textureSlots");
+                check(result.Materials["cloth"].External?.Guid==source && result.Textures.Count==2 &&
+                    slots.Select(v=>v.Children.TextOf("property")).SequenceEqual(["_MainTex","_MainTex2nd"]) &&
+                    slots.All(v=>result.Textures.ContainsKey(v.Children.TextOf("texture"))) &&
+                    material.Rows("m_Colors").Select(v=>v.Children.TextOf("first")).SequenceEqual(["_Color","_Color2nd"]),
+                    $"T&O source shader staged={staged} pass={pass} textures={result.Textures.Count} slots={slots.Count}");
+            }
+        }
         foreach(var mode in new[]{"none","enabled","keep shapes"})
         {
             var folder=Path.Combine(Source,"AvatarOptimizer/Test~/AnimatorParser");

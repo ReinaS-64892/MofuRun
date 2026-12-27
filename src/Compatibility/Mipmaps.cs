@@ -91,12 +91,3 @@ namespace UnityEngine
         public static void CopyTexture(Texture source,Texture target)=>source.pixels.CopyTo(target.pixels,0);
     }
 }
-namespace Anatawa12.AvatarOptimizer
-{
-    public static partial class Utils
-    {
-        public static GraphicsFormat GetRenderingFormatForTexture(TextureFormat format,bool isSRGB)=>
-            isSRGB?GraphicsFormat.R8G8B8A8_SRGB:GraphicsFormat.R8G8B8A8_UNorm;
-        public static TextureFormat GetTextureFormatForReading(GraphicsFormat format)=>TextureFormat.RGBA32;
-    }
-}
