@@ -38,12 +38,14 @@ public partial class Animator
     public void SetTrigger(string name)=>SetBool(name,true);
     public void ResetTrigger(string name)=>SetBool(name,false);
     public void SetFloat(string name,float value)=>Sampler.Parameters[name]=value;
+    public bool GetBool(string name)=>GetFloat(name)!=0;
+    public int GetInteger(string name)=>(int)GetFloat(name);
     public float GetFloat(string name)=>Sampler.Parameters.GetValueOrDefault(name);
     public AnimatorStateInfo GetCurrentAnimatorStateInfo(int layerIndex)=>Sampler.State(layerIndex);
     public void Update(float deltaTime)=>Sampler.Evaluate(deltaTime);
 }
 
-internal sealed class ControllerSampler
+internal sealed partial class ControllerSampler
 {
     internal readonly RuntimeAnimatorController Source;
     internal readonly Dictionary<string,float> Parameters=new(StringComparer.Ordinal);
@@ -81,6 +83,8 @@ internal sealed class ControllerSampler
         if(!controller && source)throw new NotSupportedException("Sampling controller "+source.GetType().Name);
         int count=controller?.layers.Length??0;
         states=new AnimatorState[count];
+        graphs=new StateGraph[count];
+        entered=new bool[count];
         times=new float[count];
         durations=new float[count];
         speeds=new float[count];
@@ -92,14 +96,19 @@ internal sealed class ControllerSampler
             if(main>=count || main>=0 && controller.layers[main].syncedLayerIndex>=0)
                 throw new InvalidOperationException("Invalid synchronized layer");
             clock[i]=main>=0?main:i;
+            if(main<0 && controller.layers[i].stateMachine)graphs[i]=new(controller.layers[i].stateMachine);
             layers[i]=new();
         }
-        foreach(var p in Definitions)Parameters[p.name]=p.type switch
+        foreach(var p in Definitions)
         {
-            AnimatorControllerParameterType.Float=>p.defaultFloat,
-            AnimatorControllerParameterType.Int=>p.defaultInt,
-            _=>p.defaultBool?1:0
-        };
+            if(p.type==AnimatorControllerParameterType.Trigger)triggers.Add(p.name);
+            Parameters[p.name]=p.type switch
+            {
+                AnimatorControllerParameterType.Float=>p.defaultFloat,
+                AnimatorControllerParameterType.Int=>p.defaultInt,
+                _=>p.defaultBool?1:0
+            };
+        }
         foreach(var original in controller?.animationClips??[])
         {
             var clip=Override(original);
@@ -128,7 +137,6 @@ internal sealed class ControllerSampler
 
     bool Applies(AnimatorTransitionBase transition)
     {
-        if(transition.mute)return false;
         foreach(var condition in transition.conditions)
         {
             float value=Parameters.GetValueOrDefault(condition.parameter);
@@ -147,44 +155,14 @@ internal sealed class ControllerSampler
         return true;
     }
 
-    AnimatorState Enter(AnimatorStateMachine machine)
-    {
-        for(int depth=0;machine && depth<128;depth++)
-        {
-            var entry=machine.entryTransitions.FirstOrDefault(Applies);
-            if(!entry)return Default(machine);
-            if(entry.destinationState)return entry.destinationState;
-            machine=entry.destinationStateMachine;
-        }
-        throw new InvalidOperationException("Invalid animator entry");
-    }
-
-    AnimatorState Step(int index,AnimatorStateMachine machine)
-    {
-        var current=states[index]??Enter(machine);
-        if(!current)return null;
-        foreach(var edge in machine.anyStateTransitions.Concat(current.transitions))
-        {
-            if(!edge.canTransitionToSelf && edge.destinationState==current)continue;
-            if(edge.hasExitTime && times[index]<edge.exitTime)continue;
-            if(!Applies(edge))continue;
-            times[index]=edge.offset;
-            if(edge.isExit)return Enter(machine);
-            return edge.destinationState ? edge.destinationState : Enter(edge.destinationStateMachine);
-        }
-        return current;
-    }
-
     void Advance(float delta)
     {
         // Resolve transitions just once for each shared state machine. A
         // synchronized layer may precede its source in the layer list.
-        for(int i=0;i<states.Length;i++)
-            if(clock[i]==i && controller.layers[i].stateMachine)
-                states[i]=Step(i,controller.layers[i].stateMachine);
+        AdvanceStates();
         for(int i=0;i<states.Length;i++)
         {
-            var state=states[i]=states[clock[i]];
+            var state=states[i];
             var layer=controller.layers[i];
             layers[i].Clear();
             if(!state)continue;

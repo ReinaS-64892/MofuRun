@@ -15,6 +15,70 @@ public sealed class SamplingTests:TestBase
         return controller;
     }
 
+    [Test]
+    public void OnlySelectedTransitionsConsumeTriggersAcrossLayers()
+    {
+        var animator=CreateRoot("Avatar").GetComponent<Animator>();
+        var controller=new AnimatorController();
+        controller.AddParameter("Go",AnimatorControllerParameterType.Trigger);
+        controller.AddParameter("Ready",AnimatorControllerParameterType.Bool);
+        for(int i=0;i<2;i++)
+        {
+            controller.AddLayer("Layer"+i);
+            var layer=controller.layers[i];
+            layer.defaultWeight=1;
+            var machine=layer.stateMachine;
+            var idle=machine.AddState("Idle");
+            var running=machine.AddState("Running");
+            var muted=idle.AddTransition(machine.AddState("Muted"));
+            muted.mute=true;
+            idle.AddTransition(machine.AddState("Ignored"));
+            var edge=idle.AddTransition(running);
+            edge.solo=true;
+            edge.AddCondition(AnimatorConditionMode.If,0,"Go");
+            edge.AddCondition(AnimatorConditionMode.If,0,"Ready");
+            running.AddTransition(idle);
+        }
+        animator.runtimeAnimatorController=controller;
+        animator.SetTrigger("Go");
+        animator.Update(0);
+        Assert.That(animator.GetBool("Go"),Is.True);
+        animator.SetBool("Ready",true);
+        animator.Update(0);
+        Assert.That(animator.GetBool("Go"),Is.False);
+        for(int layer=0;layer<2;layer++)
+            Assert.That(animator.GetCurrentAnimatorStateInfo(layer).shortNameHash,Is.EqualTo(Animator.StringToHash("Running")));
+        animator.Update(.1f);
+        animator.Update(.1f);
+        Assert.That(animator.GetCurrentAnimatorStateInfo(0).shortNameHash,Is.EqualTo(Animator.StringToHash("Idle")));
+    }
+
+    [Test]
+    public void NestedExitResolvesThroughParentMachineTransitions()
+    {
+        var animator=CreateRoot("Avatar").GetComponent<Animator>();
+        var controller=Single(null);
+        var root=controller.layers[0].stateMachine;
+        var outer=root.AddStateMachine("Outer");
+        var inner=outer.AddStateMachine("Inner");
+        var active=inner.AddState("Active");
+        outer.AddState("Other");
+        var done=root.AddState("Done");
+        root.defaultState.AddTransition(outer);
+        outer.entryTransitions=[new(){destinationStateMachine=inner}];
+        inner.defaultState.AddExitTransition().AddCondition(AnimatorConditionMode.If,0,"Go");
+        outer.SetStateMachineTransitions(inner,[new(){isExit=true}]);
+        root.SetStateMachineTransitions(outer,[new(){destinationState=done}]);
+        controller.AddParameter("Go",AnimatorControllerParameterType.Trigger);
+        animator.runtimeAnimatorController=controller;
+        animator.Update(.1f);
+        Assert.That(animator.GetCurrentAnimatorStateInfo(0).shortNameHash,Is.EqualTo(Animator.StringToHash(active.name)));
+        animator.SetTrigger("Go");
+        animator.Update(.1f);
+        Assert.That(animator.GetCurrentAnimatorStateInfo(0).shortNameHash,Is.EqualTo(Animator.StringToHash(done.name)));
+        Assert.That(animator.GetBool("Go"),Is.False);
+    }
+
     [TestCase(BlendTreeType.SimpleDirectional2D)]
     [TestCase(BlendTreeType.FreeformDirectional2D)]
     [TestCase(BlendTreeType.FreeformCartesian2D)]
