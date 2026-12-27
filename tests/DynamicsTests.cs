@@ -116,6 +116,26 @@ static class DynamicsTests
             }
             run(result,true);
         }
+        foreach(var test in new[]{"same","different-pull","different-list","different-parent","single"})
+        {
+            var scene=new SceneDocument();
+            var avatar=scene.CreateGameObject("Avatar");
+            var hair=avatar.CreateChild("Hair");
+            var collider=avatar.CreateChild("Collider").AddMonoBehaviour(Physics,-1631200402);
+            var refs=Enumerable.Range(0,test=="single"?1:2).Select(i=>
+            {
+                var parent=i==1 && test=="different-parent"?avatar:hair;
+                var strand=parent.CreateChild("Strand"+i);
+                strand.CreateChild("Tip");
+                return strand.AddMonoBehaviour(Physics,1661641543,("pull",Text(i==1 && test=="different-pull"?".9":".5")),
+                    ("colliders",i==1 && test=="different-list"?Sequence():Sequence(collider.Reference))).Reference;
+            }).ToArray();
+            avatar.CreateChild("Merged").AddMonoBehaviour(Merge,("componentsSet",Mapping(("mainSet",Sequence(refs)))));
+            var output=run(scene,test=="same");
+            if(output!=null)
+                check(output.Nodes.SelectMany(n=>n.Components).Any(c=>c.Properties.Values("colliders").Any(f=>f.Items.Count()==1)),
+                    "AAO accepts identical PhysBone collider lists");
+        }
         foreach(bool auto in new[]{true,false})
         {
             var scene=new SceneDocument();

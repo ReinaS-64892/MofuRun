@@ -35,7 +35,7 @@ namespace UnityEngine
     public class GUIContent {public GUIContent(string text=""){} public static GUIContent none=new();}
     public static class GUILayout { public static bool Button(string label)=>throw new NotSupportedException("Inspector UI");}
     public static class GUIUtility { public static string systemCopyBuffer; }
-    public static class GUI { public static Color color; public static void Label(Rect bounds,string label)=>throw new NotSupportedException("Inspector UI");}
+    public static class GUI { public static bool Button(Rect bounds,string text)=>throw new NotSupportedException("Inspector UI"); public static Color color; public static void Label(Rect bounds,string label)=>throw new NotSupportedException("Inspector UI");}
 }
 namespace UnityEngine {public class TextAreaAttribute:Attribute {}}
 namespace nadena.dev.ndmf.localization
@@ -80,5 +80,43 @@ namespace UnityEditor
         public static bool EndChangeCheck()=>throw new NotSupportedException("Inspector UI");
         public static string TextField(Rect rect,string text)=>throw new NotSupportedException("Inspector UI");
         public static Enum EnumPopup(Rect rect,Enum value)=>throw new NotSupportedException("Inspector UI");
+    }
+}
+namespace UnityEditor
+{
+    public enum MessageType {None,Info,Warning,Error}
+    public static partial class EditorGUIUtility
+    {
+        public static float standardVerticalSpacing=>2;
+    }
+    public static partial class EditorStyles
+    {
+        public static GUIStyle foldoutHeader=>null;
+    }
+    public static partial class EditorUtility
+    {
+        public static int DisplayDialogComplex(string title,string message,string ok,string cancel,string alt)=>throw new NotSupportedException("Inspector UI");
+    }
+    public static partial class EditorGUILayout
+    {
+        public static void HelpBox(string text,MessageType type)=>throw new NotSupportedException("Inspector UI");
+        public static int IntField(string label,int value)=>throw new NotSupportedException("Inspector UI");
+        public static Object ObjectField(string label,Object obj,Type type,bool scene)=>throw new NotSupportedException("Inspector UI");
+        public static void PropertyField(SerializedProperty property,GUIContent label)=>throw new NotSupportedException("Inspector UI");
+        public static Rect GetControlRect(bool label=true,float height=18)=>throw new NotSupportedException("Inspector UI");
+    }
+    public static partial class EditorGUI
+    {
+        public static bool Foldout(Rect rect,bool value,GUIContent label)=>throw new NotSupportedException("Inspector UI");
+        public static bool Foldout(Rect rect,bool value,string label,GUIStyle style)=>throw new NotSupportedException("Inspector UI");
+        public static void BeginDisabledGroup(bool disabled)=>throw new NotSupportedException("Inspector UI");
+        public static void EndDisabledGroup()=>throw new NotSupportedException("Inspector UI");
+        public static void BeginProperty(Rect rect,GUIContent label,SerializedProperty property)=>throw new NotSupportedException("Inspector UI");
+        public static void EndProperty()=>throw new NotSupportedException("Inspector UI");
+        public static float GetPropertyHeight(SerializedProperty property,GUIContent label,bool children)=>throw new NotSupportedException("Inspector UI");
+        public static bool PropertyField(Rect rect,SerializedProperty property,GUIContent label,bool children=false)=>throw new NotSupportedException("Inspector UI");
+        public static void LabelField(Rect rect,string label,string text)=>throw new NotSupportedException("Inspector UI");
+        public static int Popup(Rect rect,int index,string[] options)=>throw new NotSupportedException("Inspector UI");
+        public static AnimationCurve CurveField(Rect rect,string label,AnimationCurve curve,Color color,Rect range)=>throw new NotSupportedException("Inspector UI");
     }
 }

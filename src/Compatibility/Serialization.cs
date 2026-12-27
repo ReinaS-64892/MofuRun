@@ -144,12 +144,22 @@ namespace UnityEditor
             get=>read!=null ? read() : Get(serializedObject.targetObject);
             set { if(write!=null) write(value); else foreach(var root in serializedObject.targetObjects) Set(root,value); }
         }
-        public bool hasMultipleDifferentValues => serializedObject.targetObjects.Skip(1).Any(o=>!Equals(Get(o),boxedValue));
+        static bool SameValue(object a,object b)
+        {
+            if(a is not IList left || b is not IList right)return Equals(a,b);
+            if(left.Count!=right.Count)return false;
+            for(int i=0;i<left.Count;i++)
+                if(!SameValue(left[i],right[i]))return false;
+            return true;
+        }
+        public bool hasMultipleDifferentValues => serializedObject.targetObjects.Skip(1).Any(o=>!SameValue(Get(o),boxedValue));
         public Object objectReferenceValue {get=>(Object)boxedValue;set=>boxedValue=value;}
         public bool boolValue {get=>(bool)boxedValue;set=>boxedValue=value;}
         public int intValue {get=>Convert.ToInt32(boxedValue);set=>boxedValue=value;}
         public long longValue {get=>Convert.ToInt64(boxedValue);set=>boxedValue=value;}
         public int enumValueIndex {get=>intValue;set=>intValue=value;}
+        public string[] enumDisplayNames=>Enum.GetNames(this.field.FieldType);
+        public bool isExpanded;
         public float floatValue {get=>(float)boxedValue;set=>boxedValue=value;}
         public Vector3 vector3Value {get=>(Vector3)boxedValue;set=>boxedValue=value;}
         public string stringValue {get=>(string)boxedValue ?? "";set=>boxedValue=value;}

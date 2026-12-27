@@ -43,17 +43,8 @@ namespace Anatawa12.AvatarOptimizer
         internal class RemoveMeshInBoxRenderFilter:IRenderFilter { public static readonly RemoveMeshInBoxRenderFilter Instance=new(); }
         internal class RemoveMeshByUVTileRenderFilter:IRenderFilter { public static readonly RemoveMeshByUVTileRenderFilter Instance=new(); }
     }
-    internal static class MergePhysBoneValidator
+    internal abstract class AvatarTagComponentEditorBase:UnityEditor.Editor
     {
-        public static void Validate(MergePhysBone config)
-        {
-            var inputs=config.componentsSet.GetAsList();
-            if(inputs.Count==0) return;
-            var targets=inputs.Select(pb=>pb.GetTarget()).ToArray();
-            if(targets.Any(t=>!t.parent) || targets.Distinct().Count()!=targets.Length)
-                BuildLog.LogError("Invalid PhysBone merge roots",config.name);
-            if(config.makeParent ? config.transform.childCount>0 : targets.Any(t=>t.parent!=targets[0].parent))
-                BuildLog.LogError("Incompatible PhysBone merge parents",config.name);
-        }
+        protected abstract void OnInspectorGUIInner();
     }
 }

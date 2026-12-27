@@ -35,6 +35,7 @@ namespace UnityEngine
     public record struct Color(float r,float g,float b,float a=1)
     {
         public static Color red => new(1,0,0);
+        public static Color cyan=>new(0,1,1,1);
         public static Color clear => default;
         public static Color white => new(1,1,1,1);
         public static implicit operator Color(Vector4 v) => new(v.x,v.y,v.z,v.w);
