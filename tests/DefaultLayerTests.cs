@@ -6,6 +6,7 @@ using MofuRun;
 using Unilacrum;
 using VRC.SDK3.Avatars.Components;
 using static MofuRun.PlaybackFields;
+using static Unilacrum.ComponentValue;
 
 internal static class DefaultLayerTests
 {
@@ -54,8 +55,48 @@ internal static class DefaultLayerTests
                 controller.Fields.Rows("layers")[0].Children.Rows("states")[0].Children.Rows("motions").Count==2 &&
                 root.Snapshots.Values.Count(s=>s.TypeName=="AnimationClip")==1,"Loaded SDK controller round trip");
         }
+        Station(run,check,directory);
         var other=run(Avatar(),true,["--trace-and-optimize"]);
         check(!other.Roots.Single().Snapshots.Values.Any(s=>s.TypeName=="AnimatorController"),
             "A later scene does not inherit the previous SDK default");
+    }
+
+    static void Station(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check,string directory)
+    {
+        const string stationController="ef422d7a81c04e1abde226833bb73b1f";
+        var source=directory;
+        directory=Directory.CreateDirectory(Path.Combine(source,"station")).FullName;
+        foreach(var file in new[]{"Animation.anim","Animation.anim.meta"})
+            File.Copy(Path.Combine(source,file),Path.Combine(directory,file));
+        File.Copy(Path.Combine(source,"locomotion.controller"),Path.Combine(directory,"station.controller"));
+        File.WriteAllText(Path.Combine(directory,"station.controller.meta"),"guid: "+stationController+"\n");
+        var scene=new SceneDocument();
+        var avatar=scene.CreateGameObject("Avatar");
+        var station=avatar.CreateChild("Chair");
+        var entry=station.CreateChild("Seat");
+        var exit=station.CreateChild("Exit");
+        station.AddBoxCollider(System.Numerics.Vector3.One);
+        station.AddMonoBehaviour(ScriptCatalog.Avatars,120943834,("PlayerMobility",Text("2")),
+            ("seated",Text("1")),("stationEnterPlayerLocation",entry.TransformReference),
+            ("stationExitPlayerLocation",exit.TransformReference),("animatorController",Reference(9100000,stationController,2)));
+        var raw=run(scene,true,["--assets",directory,"--trace-and-optimize"]);
+        var seat=raw.Roots.Single().Find("Chair");
+        var data=seat.GetComponent("MonoBehaviour").Properties;
+        var key=data["animatorController"]["$snapshot"].Scalar;
+        check(seat.GetComponent("BoxCollider")!=null && seat.Find("Seat")!=null && seat.Find("Exit")!=null &&
+            raw.Roots.Single().Snapshots[key].TypeName=="AnimatorController","Station dependencies survive AAO");
+        var projected=run(raw,true,["--project-components","--trace-and-optimize"]);
+        for(int pass=0;pass<2;pass++)
+        {
+            if(pass!=0)projected=run(projected,true,["--trace-and-optimize"]);
+            var root=projected.Roots.Single();
+            var snapshot=root.Find("Chair").Snapshots.Values.Single(a=>a.TypeName=="VRCStation");
+            check(snapshot.Fields.IntOf("PlayerMobility")==2 && snapshot.Fields.FlagOf("seated") &&
+                snapshot.Fields.TextOf("stationEnterPlayerLocation")==entry.Id &&
+                snapshot.Fields.TextOf("stationExitPlayerLocation")==exit.Id &&
+                root.Snapshots[snapshot.Fields.TextOf("animatorController")].Fields.TextOf("name")=="TestLocomotion" &&
+                root.Snapshots.Values.Count(x=>x.TypeName=="AnimationClip")==1,"Station playback round trip");
+            PlaybackTests.Bundle(projected);
+        }
     }
 }

@@ -240,6 +240,11 @@ internal sealed partial class SceneBinding
         foreach(var owner in Root.GetComponentsInChildren<Animator>(true))
             if(owner.Source!=null && HasContent(owner.runtimeAnimatorController))
                 owner.Source.SetField("m_Controller",LocalAsset(owner.runtimeAnimatorController));
+        // A station controls its occupant. Keep this controller separate
+        // from the avatar's playable layers and local Animator.
+        foreach(var station in Root.GetComponentsInChildren<VRCStation>(true))
+            if(station.Source!=null && HasContent(station.animatorController))
+                station.Source.SetField("animatorController",LocalAsset(station.animatorController));
         foreach(var legacy in Root.GetComponentsInChildren<Animation>(true))
         {
             if(legacy.Source==null)continue;

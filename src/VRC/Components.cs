@@ -14,6 +14,11 @@ namespace VRC.SDKBase
     }
     public class VRCStation:MonoBehaviour
     {
+        // https://creators.vrchat.com/worlds/components/vrc_station/
+        public enum Mobility { Mobile, Immobilize, ImmobilizeForVehicle }
+        public Mobility PlayerMobility;
+        public bool canUseStationFromStation,disableStationExit,seated;
+        public RuntimeAnimatorController animatorController;
         public Transform stationEnterPlayerLocation,stationExitPlayerLocation;
     }
 }
