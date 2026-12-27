@@ -160,9 +160,27 @@ namespace UnityEngine
             return false;
         }
         SceneNode Node => gameObject.Node;
-        public Vector3 localPosition { get => Node.LocalPosition; set => Node.LocalPosition = value; }
-        public Quaternion localRotation { get => Node.LocalRotation; set => Node.LocalRotation = value; }
-        public Vector3 localScale { get => Node.LocalScale; set => Node.LocalScale = value; }
+        // A parent's write also marks its descendants. Compare the path
+        // against the last explicit clear without scanning entire subtrees
+        // on each pose update.
+        static long sequence;
+        long changed=System.Threading.Interlocked.Increment(ref sequence),cleared;
+        public bool hasChanged
+        {
+            get
+            {
+                for(var t=this;t;t=t.parent)if(t.changed>cleared)return true;
+                return false;
+            }
+            set
+            {
+                if(value)changed=System.Threading.Interlocked.Increment(ref sequence);
+                else cleared=System.Threading.Interlocked.Read(ref sequence);
+            }
+        }
+        public Vector3 localPosition { get=>Node.LocalPosition; set {Node.LocalPosition=value;hasChanged=true;} }
+        public Quaternion localRotation { get=>Node.LocalRotation; set {Node.LocalRotation=value;hasChanged=true;} }
+        public Vector3 localScale { get=>Node.LocalScale; set {Node.LocalScale=value;hasChanged=true;} }
         public Matrix4x4 localToWorldMatrix => (parent?.localToWorldMatrix ?? Matrix4x4.identity)
             * Matrix4x4.TRS(localPosition, localRotation, localScale);
         public Matrix4x4 worldToLocalMatrix
@@ -231,6 +249,7 @@ namespace UnityEngine
             var previous = parent;
             if(!target)gameObject.RootScene=gameObject.scene;
             Node.SetParent(target?.Node);
+            hasChanged=true;
             previous?.gameObject.Children.Remove(gameObject);
             target?.gameObject.Children.Add(gameObject);
             UnityEditor.ObjectChangeEvents.Publish(UnityEditor.ObjectChangeKind.ChangeGameObjectParent,gameObject.InstanceId);

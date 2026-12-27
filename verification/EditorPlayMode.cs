@@ -1,5 +1,5 @@
-// The upstream mapping suite mixes regular NUnit tests with [UnityTest]
-// coroutines. The latter require editor play mode and aren't NUnit cases.
+// Only coroutines using supported headless frame and wait operations
+// are included by the NUnit fixtures below.
 namespace UnityEngine.TestTools
 {
     [System.AttributeUsage(System.AttributeTargets.Method)]
@@ -74,5 +74,12 @@ internal sealed class ReactiveChangeChecks
             finally {(routine as System.IDisposable)?.Dispose();}
         }
         finally {test.Teardown();}
+    }
+}
+namespace UnityEngine
+{
+    internal sealed class WaitUntil(System.Func<bool> predicate)
+    {
+        internal bool keepWaiting=>!predicate();
     }
 }

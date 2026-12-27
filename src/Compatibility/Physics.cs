@@ -29,7 +29,7 @@ namespace UnityEngine
             else rotation=delta*rotation;
         }
     }
-    [Flags] public enum HideFlags { None=0,HideInHierarchy=1,HideInInspector=2,HideAndDontSave=61 }
+    [Flags] public enum HideFlags { None=0,HideInHierarchy=1,HideInInspector=2,DontSaveInEditor=4,NotEditable=8,DontSaveInBuild=16,DontUnloadUnusedAsset=32,DontSave=52,HideAndDontSave=61 }
     public partial class Object {public HideFlags hideFlags;}
     public partial class Component
     {

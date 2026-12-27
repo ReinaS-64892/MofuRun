@@ -57,6 +57,8 @@ public partial record struct Quaternion(float x, float y, float z, float w)
     public static Quaternion Inverse(Quaternion q) => N.Quaternion.Inverse(q);
     public static Vector3 operator *(Quaternion q, Vector3 v) => N.Vector3.Transform(v,(N.Quaternion)q);
     public static Quaternion operator *(Quaternion a,Quaternion b) => N.Quaternion.Multiply(a,b);
+    public static Quaternion AngleAxis(float degrees,Vector3 axis)=>axis.sqrMagnitude==0 ?
+        identity : N.Quaternion.CreateFromAxisAngle(N.Vector3.Normalize(axis),degrees*Mathf.Deg2Rad);
     public static Quaternion Euler(float x,float y,float z) =>
         N.Quaternion.CreateFromYawPitchRoll(y * Mathf.Deg2Rad,x * Mathf.Deg2Rad,z * Mathf.Deg2Rad);
     public static Quaternion Euler(Vector3 v) => Euler(v.x,v.y,v.z);

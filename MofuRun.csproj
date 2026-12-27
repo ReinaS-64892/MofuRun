@@ -37,6 +37,8 @@
     <Compile Include="$(ND)/../Reporting/BuildEvent.cs;$(ND)/../ErrorReporting/*.cs" />
     <Compile Include="$(ND)/../PreviewSystem/ComputeContext.cs;$(ND)/../PreviewSystem/EmptyDisposable.cs;$(ND)/../PreviewSystem/ComputeContext/*.cs" />
     <Compile Include="$(ND)/../ChangeStream/*.cs;$(ND)/../UnityObjectIDHelper.cs;$(ND)/../PreviewSystem/Trace/TraceBuffer.cs;$(ND)/../PreviewSystem/Trace/TraceEvent.cs" />
+    <Compile Include="$(ND)/../PreviewSystem/PreviewContext.cs;$(ND)/../PreviewSystem/Rendering/ShadowBoneManager.cs;$(ND)/../PreviewSystem/Rendering/ShadowBoneTestFixture.cs;$(ND)/../../Runtime/SelfDestructComponent.cs" />
+    <Compile Include="$(MA)/Editor/ScaleAdjuster/ScaleAdjusterPreview.cs;$(MA)/Editor/ReactiveObjects/ReactiveMovePreview.cs" />
     <Compile Include="$(ND)/../PreviewSystem/IRenderFilter.cs;$(MA)/Editor/BlendshapeSyncPreview.cs" />
     <Compile Include="$(ND)/ObjectReference.cs;$(ND)/ObjectRegistry.cs" />
     <Compile Include="$(ND)/IExtensionContext.cs;$(ND)/Attributes/*.cs;$(ND)/Model/*.cs;$(ND)/Fluent/**/*.cs;$(ND)/Solver/*.cs" />

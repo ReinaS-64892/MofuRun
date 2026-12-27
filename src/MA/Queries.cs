@@ -29,12 +29,10 @@ namespace nadena.dev.modular_avatar.core.editor
             internal static readonly PublishedValue<ImmutableDictionary<string,ModularAvatarMenuItem>> MenuItemOverrides=new(null,"ROSimulator.MenuItemOverrides");
         }
     }
-    internal sealed class ScaleAdjusterPreview : DisabledRenderFilter {}
     internal sealed class MeshDeleterPreview : DisabledRenderFilter {}
     internal sealed class ShapeChangerPreview : DisabledRenderFilter {}
     internal sealed class ObjectSwitcherPreview : DisabledRenderFilter {}
     internal sealed class MaterialSetterPreview : DisabledRenderFilter {}
-    internal sealed class ReactiveMovePreview : DisabledRenderFilter {}
     internal sealed class RemoveVertexColorPreview : DisabledRenderFilter {}
     internal static class LogoDisplay {public static Texture2D LOGO_ASSET=>null;}
 }

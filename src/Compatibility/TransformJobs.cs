@@ -8,12 +8,16 @@ namespace UnityEngine.Jobs
     public readonly struct TransformAccess(Transform transform)
     {
         public bool isValid=>transform;
+        public Vector3 localPosition {get=>transform.localPosition;set=>transform.localPosition=value;}
+        public Quaternion localRotation {get=>transform.localRotation;set=>transform.localRotation=value;}
+        public Vector3 localScale {get=>transform.localScale;set=>transform.localScale=value;}
         public Matrix4x4 localToWorldMatrix=>transform.localToWorldMatrix;
     }
     public struct TransformAccessArray : IDisposable
     {
         List<Transform> entries;
         public TransformAccessArray(int capacity)=>entries=new(capacity);
+        public TransformAccessArray(Transform[] transforms)=>entries=new(transforms);
         public readonly bool isCreated=>entries!=null;
         public readonly int length=>entries.Count;
         public int capacity {readonly get=>entries.Capacity;set=>entries.Capacity=value;}
