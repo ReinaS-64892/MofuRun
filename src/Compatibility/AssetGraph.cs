@@ -161,6 +161,36 @@ namespace UnityEditor
     public static partial class EditorUtility
     {
         public static void CopySerialized(Object from,Object to)=>AssetGraph.Copy(from,to);
+
+        public static void CopySerializedIfDifferent(Object from,Object to)
+        {
+            if(from==to)return;
+            if(from.GetType()!=to.GetType())throw new ArgumentException("Mismatched serialized asset types");
+            if(from is not Renderer source || to is not Renderer target)
+            {
+                CopySerialized(from,to);
+                return;
+            }
+
+            // NDMF updates preview renderers every frame. Preserve the proxy
+            // object's identity, name and temporary flags, and share only
+            // asset references. Arrays are owned by the receiving component.
+            foreach(var field in AssetGraph.Fields(source.GetType()))
+            {
+                var value=field.GetValue(source);
+                var current=field.GetValue(target);
+                if(value is Array array)
+                {
+                    if(!ReferenceEquals(array,current) && current is Array previous &&
+                        StructuralComparisons.StructuralEqualityComparer.Equals(array,previous))continue;
+                    value=array.Clone();
+                }
+                if(!Equals(value,current))field.SetValue(target,value);
+            }
+            target.enabled=source.enabled;
+            target.sharedMesh=source.sharedMesh;
+            if(source is SkinnedMeshRenderer skin)((SkinnedMeshRenderer)target).CopyWeightsFrom(skin);
+        }
     }
     public sealed partial class SerializedObject
     {

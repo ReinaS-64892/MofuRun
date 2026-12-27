@@ -61,6 +61,7 @@ namespace UnityEditor.SceneManagement
 
     public static class EditorSceneManager
     {
+        public static Action<Scene,string> sceneSaving;
         public static Action<Scene,NewSceneMode> sceneOpened;
         public static Action<Scene> sceneClosed;
         public static Action<Scene,NewSceneSetup,NewSceneMode> newSceneCreated;

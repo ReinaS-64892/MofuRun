@@ -244,6 +244,12 @@ namespace UnityEngine
         }
         public bool updateWhenOffscreen;
         readonly List<float> weights = new();
+        internal void CopyWeightsFrom(SkinnedMeshRenderer source)
+        {
+            if(weights.SequenceEqual(source.weights))return;
+            weights.Clear();
+            weights.AddRange(source.weights);
+        }
         public float GetBlendShapeWeight(int index) => index >= weights.Count ? 0 : weights[index];
         public void SetBlendShapeWeight(int index,float value)
         {

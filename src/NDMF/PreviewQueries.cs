@@ -4,23 +4,6 @@ using UnityEngine;
 
 namespace UnityEditor.Graphs { }
 
-namespace nadena.dev.ndmf.preview
-{
-    internal delegate bool ExcludeRendererDelegate(Renderer renderer);
-
-    public sealed class TogglablePreviewNode
-    {
-        public bool IsEnabled {get; private init;}
-        public static TogglablePreviewNode Create(Func<string> displayName,string qualifiedName=null,bool initialState=true)=>
-            new(){IsEnabled=initialState};
-    }
-
-    public static class PreviewQueries
-    {
-        public static bool Observe(this ComputeContext context,bool value)=>value;
-    }
-}
-
 namespace UnityEditor
 {
     public sealed class SceneVisibilityManager

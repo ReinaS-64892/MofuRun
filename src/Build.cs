@@ -8,6 +8,7 @@ using Unilacrum;
 using nadena.dev.ndmf;
 using BuildContext = nadena.dev.ndmf.BuildContext;
 using nadena.dev.ndmf.platform;
+using nadena.dev.ndmf.preview;
 using nadena.dev.ndmf.runtime.components;
 using nadena.dev.ndmf.vrchat;
 using nadena.dev.modular_avatar.core;
@@ -33,9 +34,12 @@ internal class Build
             if(shaderInfo.IsAssignableFrom(type) && type.IsDefined(typeof(UnityEditor.InitializeOnLoadAttribute),false))
                 System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(type.TypeHandle);
 
+        // Let NDMF capture our main-thread dispatcher on the first editor tick.
+        _=NDMFSyncContext.Context;
         UpdateLoopController.GetPlaceholderRoot=SceneBinding.ArmaturePlaceholders;
         // Register the upstream relative-path callbacks used during animator virtualization.
         foreach(var type in new[]{typeof(nadena.dev.ndmf.cs.ChangeStreamMonitor),typeof(PlatformRegistry),typeof(VRChatPlatform),typeof(nadena.dev.ndmf.multiplatform.editor.VRChatPlatformExtensions),
+            typeof(AsyncProfiler),typeof(TogglablePreviewNode),typeof(TaskThrottle),typeof(VisibilityMonitor),typeof(ShadowBoneManager),
             typeof(UpdateLoopController),typeof(HeuristicBoneMapper),typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(ConstraintConverterPass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry),
             typeof(Anatawa12.AvatarOptimizer.APIInternal.MeshRemovalProviderImpl),typeof(Anatawa12.AvatarOptimizer.APIInternal.UVUsageCompabilityAPIImpl)})
             foreach(var method in type.GetMethods(System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic))

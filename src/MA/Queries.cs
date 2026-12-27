@@ -3,8 +3,10 @@ using UnityEngine;
 
 namespace UnityEditor
 {
-    public static class SceneView
+    public class SceneView
     {
+        public static SceneView currentDrawingSceneView=>null;
+        public Camera camera=>null;
         public static void RepaintAll() {}
     }
 }
@@ -27,8 +29,4 @@ namespace nadena.dev.modular_avatar.core.editor
         protected abstract void OnInnerInspectorGUI();
     }
     internal static class LogoDisplay {public static Texture2D LOGO_ASSET=>null;}
-}
-namespace nadena.dev.ndmf.preview
-{
-    public static class NDMFPreview {public static GameObject GetOriginalObjectForProxy(GameObject obj)=>obj;}
 }

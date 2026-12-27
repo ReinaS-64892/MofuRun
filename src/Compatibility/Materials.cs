@@ -198,6 +198,7 @@ namespace UnityEngine
     {
         public Material parent;
         public void GetTexturePropertyNames(List<string> target) {target.Clear();target.AddRange(GetTexturePropertyNames());}
+        public int[] GetTexturePropertyNameIDs()=>[..textures.Keys];
         public void GetTexturePropertyNameIDs(List<int> target) {target.Clear(); target.AddRange(textures.Keys);}
     }
 }

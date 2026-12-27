@@ -83,6 +83,21 @@ internal sealed class PreviewCoroutineChecks
         finally {test.Teardown();}
     }
 
+    [TestCase(nameof(NodeControllerTest.SessionRetriesFailedNodeOnlyWhenDependencyChanges))]
+    [TestCase(nameof(NodeControllerTest.PipelineParentsPrimaryMeshProxyToOriginalTransformShadow))]
+    public void PreviewPipeline(string name)
+    {
+        var test=new NodeControllerTest();
+        test.TestBaseSetup();
+        try
+        {
+            test.SetUp();
+            try {Run((IEnumerator)typeof(NodeControllerTest).GetMethod(name).Invoke(test,null));}
+            finally {test.TearDown();}
+        }
+        finally {test.TestBaseTeardown();}
+    }
+
     [TestCase(nameof(ShadowBoneManagerTest.RejectsBoneReplacementAfterAncestorStageDisposes))]
     [TestCase(nameof(ShadowBoneManagerTest.ParallelStagesReplaceTheirOwnProxies))]
     [TestCase(nameof(ShadowBoneManagerTest.ParallelStagesApplyImplicitReplacementsWhenEachRequestsTheShadow))]

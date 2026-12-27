@@ -107,23 +107,44 @@ namespace UnityEditor
     public enum PlayModeStateChange { EnteredEditMode, ExitingEditMode, EnteredPlayMode, ExitingPlayMode }
     public static class EditorApplication
     {
-        [ThreadStatic] public static Action<PlayModeStateChange> playModeStateChanged;
+        // NDMF queues continuations from worker threads onto the context
+        // captured at startup. Only the owning thread may access a scene.
+        sealed class Dispatcher:System.Threading.SynchronizationContext
+        {
+            readonly System.Collections.Concurrent.ConcurrentQueue<(System.Threading.SendOrPostCallback Call,object State)> queue=new();
+            public override void Post(System.Threading.SendOrPostCallback callback,object state)=>queue.Enqueue((callback,state));
+            internal void Tick()
+            {
+                int budget=queue.Count;
+                while(budget-->0 && queue.TryDequeue(out var request))request.Call(request.State);
+            }
+        }
+        static readonly Dispatcher dispatcher=new();
+
+        public static Action<PlayModeStateChange> playModeStateChanged;
         static readonly System.Diagnostics.Stopwatch clock=System.Diagnostics.Stopwatch.StartNew();
         public static double timeSinceStartup=>clock.Elapsed.TotalSeconds;
         public static bool isPlayingOrWillChangePlaymode=>false;
         public delegate void CallbackFunction();
         public static bool isFocused=>true;
-        [ThreadStatic] public static Action<bool> focusChanged;
-        [ThreadStatic] public static CallbackFunction update;
-        [ThreadStatic] public static Action hierarchyChanged,quitting;
-        [ThreadStatic] public static Action delayCall;
+        public static Action<bool> focusChanged;
+        public static CallbackFunction update;
+        public static Action hierarchyChanged,quitting;
+        public static CallbackFunction delayCall;
         internal static void FlushDelayed()
         {
-            var pending=delayCall;
-            delayCall=null;
-            pending?.Invoke();
-            update?.Invoke();
-            UIElements.PropertyTracking.Refresh();
+            var context=System.Threading.SynchronizationContext.Current;
+            System.Threading.SynchronizationContext.SetSynchronizationContext(dispatcher);
+            try
+            {
+                var pending=delayCall;
+                delayCall=null;
+                pending?.Invoke();
+                dispatcher.Tick();
+                update?.Invoke();
+                UIElements.PropertyTracking.Refresh();
+            }
+            finally {System.Threading.SynchronizationContext.SetSynchronizationContext(context);}
         }
     }
     public static partial class AssetDatabase

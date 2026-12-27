@@ -37,6 +37,7 @@ namespace UnityEngine
     public enum SkinQuality {Auto, Bone1=1,Bone2=2,Bone4=4}
     public partial class Renderer
     {
+        public bool forceRenderingOff {get; set;}
         public ShadowCastingMode shadowCastingMode=ShadowCastingMode.On;
         public LightProbeUsage lightProbeUsage=LightProbeUsage.BlendProbes;
         public ReflectionProbeUsage reflectionProbeUsage=ReflectionProbeUsage.BlendProbes;
@@ -96,7 +97,19 @@ namespace UnityEngine
 }
 namespace UnityEditor
 {
-    public class ScriptableSingleton<T>:ScriptableObject where T:ScriptableObject {public static T instance {get;}=CreateInstance<T>();}
+    public sealed class FilePathAttribute(string path,FilePathAttribute.Location location):Attribute
+    {
+        public enum Location { ProjectFolder, PreferencesFolder }
+        public string Path { get; }=path;
+        public Location Base { get; }=location;
+    }
+
+    public class ScriptableSingleton<T>:ScriptableObject where T:ScriptableObject
+    {
+        public static T instance {get;}=CreateInstance<T>();
+        // Editor settings live for the duration of this process.
+        protected void Save(bool saveAsText) {}
+    }
     public class InitializeOnLoadAttribute : Attribute {}
     public static partial class EditorUtility
     {

@@ -56,7 +56,14 @@ namespace UnityEngine
             bool tracing=value is string text && text.StartsWith("[AAO TRACING:",StringComparison.Ordinal);
             if(type==LogType.Log && !Verbose && Listener==null && !tracing)return;
             var message=value?.ToString()??"null";
-            Listener?.Invoke(type,message);
+            // Log assertions see the originating exception. Keep the full
+            // wrapper and stack on stderr for command-line diagnostics.
+            if(value is Exception ex)
+            {
+                var cause=ex.GetBaseException();
+                Listener?.Invoke(type,$"{cause.GetType().Name}: {cause.Message}");
+            }
+            else Listener?.Invoke(type,message);
             if((type!=LogType.Log || Verbose || tracing) && !MofuRun.BuildDiagnostics.Deferred(type,message))
                 Console.Error.WriteLine(message);
         }
@@ -68,22 +75,6 @@ namespace UnityEngine
         }
         public static void LogError(object value,Object context=null)=>Write(LogType.Error,value);
         public static void LogException(Exception e,Object context=null)=>Write(LogType.Exception,e);
-    }
-}
-namespace nadena.dev.ndmf.preview
-{
-    internal class SequencePoint { }
-    internal class PreviewSession
-    {
-        internal void AddMutator(SequencePoint point, IRenderFilter filter) => throw new NotSupportedException();
-    }
-    namespace UI
-    {
-        internal class PreviewPrefs
-        {
-            internal static readonly PreviewPrefs instance = new();
-            internal bool IsPreviewPluginEnabled(string id) => false;
-        }
     }
 }
 namespace nadena.dev.ndmf.platform

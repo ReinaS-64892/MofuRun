@@ -81,3 +81,12 @@ namespace UnityEngine.Profiling
         public void End(){}
     }
 }
+
+namespace nadena.dev.ndmf.ui
+{
+    internal static class Menus
+    {
+        internal const string ENABLE_PREVIEW_MENU_NAME="Tools/NDM Framework/Enable Previews";
+        internal const int ENABLE_PREVIEW_PRIO=0;
+    }
+}

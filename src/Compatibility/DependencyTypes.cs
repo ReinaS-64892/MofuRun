@@ -16,7 +16,11 @@ namespace UnityEngine
         }
     }
     public class Light:Behaviour {}
-    public class Camera:Behaviour {}
+    public class Camera:Behaviour
+    {
+        public RenderTexture targetTexture;
+        public static System.Action<Camera> onPreCull,onPostRender;
+    }
     public class FlareLayer:Behaviour {}
     public class RectTransform:Transform {}
     public class TerrainCollider:Collider {}

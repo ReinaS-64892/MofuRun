@@ -57,6 +57,25 @@ internal static class HeadlessEditingTests
             }
             finally { DeferDestroy.DestroyImmediate(sync); }
 
+            var source=original.gameObject.AddComponent<SkinnedMeshRenderer>();
+            var proxy=outfit.gameObject.AddComponent<SkinnedMeshRenderer>();
+            source.sharedMesh=new Mesh();
+            source.bones=[original];
+            source.sharedMaterials=[new Material(Shader.Find("Standard"))];
+            source.SetBlendShapeWeight(0,25);
+            proxy.SetBlendShapeWeight(1,10);
+            EditorUtility.CopySerializedIfDifferent(source,proxy);
+            var bones=proxy.bones;
+            EditorUtility.CopySerializedIfDifferent(source,proxy);
+            check(proxy.bones==bones && bones!=source.bones && proxy.sharedMaterials!=source.sharedMaterials &&
+                proxy.sharedMesh==source.sharedMesh && proxy.name=="Outfit" && proxy.GetBlendShapeWeight(0)==25 &&
+                proxy.GetBlendShapeWeight(1)==0,"copy preview renderer without replacing equal arrays or the proxy identity");
+            proxy.bones[0]=outfit;
+            proxy.SetBlendShapeWeight(0,80);
+            proxy.sharedMaterials[0]=null;
+            check(source.bones[0]==original && source.GetBlendShapeWeight(0)==25 && source.sharedMaterials[0],
+                "edited preview renderer does not change the original");
+
             var visibility=SceneVisibilityManager.instance;
             visibility.Hide(parent.gameObject,true);
             check(visibility.IsHidden(child.gameObject) && visibility.IsHidden(parent.gameObject,true),"hide hierarchy");
