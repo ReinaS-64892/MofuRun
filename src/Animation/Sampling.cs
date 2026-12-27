@@ -32,6 +32,11 @@ public partial class Animator
             return sampler;
         }
     }
+    public AnimatorControllerParameter[] parameters=>runtimeAnimatorController is AnimatorController c ? c.parameters : [];
+    public void SetInteger(string name,int value)=>SetFloat(name,value);
+    public void SetBool(string name,bool value)=>SetFloat(name,value?1:0);
+    public void SetTrigger(string name)=>SetBool(name,true);
+    public void ResetTrigger(string name)=>SetBool(name,false);
     public void SetFloat(string name,float value)=>Sampler.Parameters[name]=value;
     public float GetFloat(string name)=>Sampler.Parameters.GetValueOrDefault(name);
     public AnimatorStateInfo GetCurrentAnimatorStateInfo(int layerIndex)=>Sampler.State(layerIndex);
@@ -44,6 +49,7 @@ internal sealed class ControllerSampler
     internal readonly Dictionary<string,float> Parameters=new(StringComparer.Ordinal);
     readonly Dictionary<EditorCurveBinding,float> parameterDefaults=new();
     readonly Animator animator;
+    readonly MofuRun.ConstraintSampler constraints;
     readonly AnimatorController controller;
     readonly AnimatorState[] states;
     readonly float[] times;
@@ -52,6 +58,7 @@ internal sealed class ControllerSampler
     internal ControllerSampler(Animator owner,RuntimeAnimatorController source)
     {
         animator=owner;
+        constraints=new(owner.avatarRoot);
         Source=source;
         controller=source as AnimatorController;
         if(!controller && source)throw new NotSupportedException("Sampling controller "+source.GetType().Name);
@@ -152,6 +159,7 @@ internal sealed class ControllerSampler
             }
         }
         foreach(var (binding,value) in frame)Apply(binding,value);
+        constraints.Evaluate(delta);
     }
 
     void Sample(Motion motion,float time,float weight,int depth)

@@ -83,3 +83,11 @@ namespace UnityEngine
         internal bool keepWaiting=>!predicate();
     }
 }
+namespace UnityEngine
+{
+    internal sealed class WaitForFixedUpdate {}
+    internal sealed class WaitForSeconds(float seconds)
+    {
+        internal float Seconds {get;}=seconds;
+    }
+}

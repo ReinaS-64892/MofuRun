@@ -11,6 +11,7 @@ namespace UnityEngine.TestTools;
 
 internal static class LogAssert
 {
+    public static bool ignoreFailingMessages;
     internal static readonly Queue<(LogType Type,Regex Pattern)> Expected=new();
     internal static readonly List<(LogType type,string message)> Entries=new();
     public static void NoUnexpectedReceived()=>Check(true);
@@ -19,7 +20,7 @@ internal static class LogAssert
         foreach(var (type,message) in Entries)
             if(Expected.TryPeek(out var expected) && expected.Type==type && expected.Pattern.IsMatch(message))
                 Expected.Dequeue();
-            else if(rejectUnexpected && type is LogType.Error or LogType.Exception or LogType.Assert)
+            else if(rejectUnexpected && !ignoreFailingMessages && type is LogType.Error or LogType.Exception or LogType.Assert)
                 Assert.Fail($"Unexpected {type} log — {message}");
         Entries.Clear();
         if(Expected.TryPeek(out var item)) Assert.Fail($"Expected {item.Type} matching {item.Pattern}");
@@ -34,6 +35,7 @@ internal class CheckLogsAttribute:Attribute,ITestAction
     public void BeforeTest(ITest test)
     {
         LogAssert.Expected.Clear();
+        LogAssert.ignoreFailingMessages=false;
         LogAssert.Entries.Clear();
         Debug.Listener=(type,message)=>LogAssert.Entries.Add((type,message));
     }

@@ -9,6 +9,7 @@ namespace UnityEngine
 {
     public static class Time
     {
+        public static float captureDeltaTime;
         public static int frameCount=>MofuRun.SceneBinding.Active?.Root.GetInstanceID()??0;
     }
     public class UnityException(string message):Exception(message);

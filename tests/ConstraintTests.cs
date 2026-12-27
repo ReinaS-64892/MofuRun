@@ -1,4 +1,6 @@
 using System;
+using Descriptor=VRC.SDK3.Avatars.Components.VRCAvatarDescriptor;
+using Animator=UnityEngine.Animator;
 using System.Runtime.InteropServices;
 using F=Unilacrum.SnapshotField;
 using System.Linq;
@@ -175,7 +177,11 @@ internal static class ConstraintTests
             var rule=root.CreateChild("Move");
             if(trace)root.AddMonoBehaviour(Trace);
             rule.AddMonoBehaviour("7ef83cb0c23d4d7c9d41021e544a1978");
-            rule.AddMonoBehaviour("3b29d45007c5493d926d2cd45a489529");
+            source.LocalPosition=new(8,4,-2);
+            source.LocalRotation=Quaternion.CreateFromYawPitchRoll(.7f,-.1f,.3f);
+            source.LocalScale=new(2,.75f,3);
+            rule.AddMonoBehaviour("3b29d45007c5493d926d2cd45a489529",("Control",Mapping(("type",Text("102")),
+                ("parameter",Mapping(("name",Text("Follow")))),("value",Text("1")))));
             rule.AddMonoBehaviour(ReactiveMove,
                 ("m_toMove",Mapping(("targetObject",item.GameObjectReference))),
                 ("m_whereTo",Mapping(("targetObject",source.GameObjectReference))),
@@ -189,7 +195,37 @@ internal static class ConstraintTests
             check(constraints.All(c=>curves.Any(f=>f.Children.TextOf("property")=="Sources.source0.Weight" &&
                 f["target"].Children.TextOf("script").EndsWith("."+c.TypeName))),"animated constraint bindings");
             PlaybackTests.Bundle(output);
-            PlaybackTests.Bundle(run(output,true));
+            var again=run(output,true);
+            PlaybackTests.Bundle(again);
+            foreach(var document in new[]{output,again})
+            {
+                var scene=new MofuRun.SceneBinding(document);
+                scene.Enter();
+                try
+                {
+                    var descriptor=scene.Root.GetComponent<Descriptor>();
+                    var animator=scene.Root.GetComponent<Animator>();
+                    animator.runtimeAnimatorController=descriptor.baseAnimationLayers
+                        .Single(l=>l.type==Descriptor.AnimLayerType.FX).animatorController;
+                    check(animator.parameters.Any(p=>p.name=="Follow"),"retained Reactive Move menu parameter");
+                    var target=scene.Root.transform.Find("Item");
+                    var baseline=target.localPosition;
+                    void SetMove(bool value)
+                    {
+                        animator.SetBool("Follow",value);
+                        for(int i=0;i<8;i++)animator.Update(1f/60);
+                    }
+                    SetMove(false);
+                    SetMove(true);
+                    check(Vector3.Distance(target.localPosition,source.LocalPosition)<.001f &&
+                        Math.Abs(Quaternion.Dot(target.localRotation,source.LocalRotation))>.99999f &&
+                        Vector3.Distance(target.localScale,source.LocalScale)<.001f,
+                        $"replay Reactive Move from saved controller (Trace={trace})");
+                    SetMove(false);
+                    check(target.localPosition==baseline,"restore authored position on release");
+                }
+                finally {scene.Exit();}
+            }
         }
     }
 }
