@@ -14,7 +14,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Tests" />
     <InternalsVisibleTo Include="UpstreamTests" />
-    <None Include="$(Uni)/LICENSE" Link="licenses/Unilacrum.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(Uni)/LICENSE" Condition="Exists('$(Uni)/LICENSE')" Link="licenses/Unilacrum.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(Uni)/packaging/ThirdPartyNotices.md" Condition="Exists('$(Uni)/packaging/ThirdPartyNotices.md')" Link="licenses/Unilacrum-ThirdPartyNotices.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ND)/../../COPYING.md" Link="licenses/NDMF.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(MA)/COPYING.md" Link="licenses/MA.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(AA)/LICENSE" Link="licenses/AAO.txt" CopyToOutputDirectory="PreserveNewest" />

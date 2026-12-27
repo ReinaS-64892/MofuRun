@@ -4,7 +4,7 @@ Unilacrum の ScenePackage（`.ulac`）を読み、NDMF のビルドパスを通
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `a2c13e313e673ad1c253cdeaaaac6d496ce02efa` です。別の場所を使う場合は環境変数 `Uni` に絶対パスを設定してください。Unilacrum 側の作業ツリーは変更しません。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `05e37e79816f60985fb8f8550f3bf2d9e8d8a70e` です。別の場所を使う場合は環境変数 `Uni` に絶対パスを設定してください。Unilacrum 側の作業ツリーは変更しません。
 
 ```sh
 ./fetch.sh
@@ -161,4 +161,4 @@ dotnet run -c Release --project verification -- --noheader
 
 ## ライセンス
 
-MofuRun は **AGPL-3.0-or-later**（[GNU Affero General Public License 第 3 版](LICENSE) またはそれ以降の版）で配布します。第三者のソースには各配布元のライセンスが適用されます。上流のライセンス文書をビルド出力の `licenses` にコピーします。
+MofuRun は **AGPL-3.0-or-later**（[GNU Affero General Public License 第 3 版](LICENSE) またはそれ以降の版）で配布します。第三者のソースには各配布元のライセンスが適用されます。上流のライセンス文書をビルド出力の `licenses` にコピーします。Unilacrum の `LICENSE` と `packaging/ThirdPartyNotices.md` は指定したソースに存在するものをコピーします。Unilacrum 本体の利用・配布条件は参照する版で別途確認してください。
