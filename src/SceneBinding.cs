@@ -1,0 +1,116 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using Unilacrum;
+using Anatawa12.AvatarOptimizer;
+using nadena.dev.modular_avatar.core;
+using Object = UnityEngine.Object;
+using Kind = Unilacrum.Yaml.Wire.Node.KindOneofCase;
+
+namespace MofuRun;
+
+internal sealed partial class SceneBinding
+{
+    internal readonly SceneDocument Scene;
+    internal readonly Dictionary<string,GameObject> Objects = new();
+    internal readonly Dictionary<long,Object> Local = new();
+    internal readonly GameObject Root;
+    internal SceneBinding(SceneDocument scene)
+    {
+        Scene = scene;
+        if (scene.PrefabInstances.Count != 0 || scene.Roots.Count() != 1)
+            throw new InvalidDataException("Expected one flattened avatar root");
+        foreach (var node in scene.Nodes)
+        {
+            var obj = new GameObject(node, Objects);
+            Objects.Add(node.Id,obj);
+            if (node.UnityIds() is {} ids)
+            {
+                Local.Add(ids.GameObject,obj);
+                Local.Add(ids.Transform,obj.transform);
+            }
+        }
+        Root = Objects[scene.Roots.Single().Id];
+        foreach (var obj in Objects.Values)
+            obj.transform.parent?.gameObject.Children.Add(obj);
+        Mesh.Bind(scene, Objects.Values);
+        var schemas = scene.MonoBehaviours.Where(b => b.Resolved).ToDictionary(b => b.Component,b => b.TypeName);
+        // Allocate the complete hierarchy and all components before following references.
+        foreach (var obj in Objects.Values)
+        {
+            var node = obj.Node;
+            if (node.Data.MeshRendererFileId != 0 && obj.GetComponent<Renderer>() is {} renderer)
+            {
+                Local.Add(node.Data.MeshRendererFileId, renderer);
+                if (obj.GetComponent<MeshFilter>() is {} filter) Local.Add(node.Data.MeshFilterFileId,filter);
+            }
+            foreach (var source in node.Components)
+            {
+                try
+                {
+                    var type = ScriptCatalog.Resolve(source,schemas.GetValueOrDefault(source));
+                    var component = obj.AddComponent(type);
+                    Local.Add(source.FileId,component);
+                    component.Source = source;
+                }
+                catch (NotSupportedException e) { throw new NotSupportedException($"{node.Name}: {e.Message}"); }
+            }
+        }
+        foreach (var obj in Objects.Values)
+            foreach (var component in obj.Components)
+            {
+                if (component.Source == null || component is StoredComponent) continue;
+                try { Bind(component,component.Source.Properties); }
+                catch (Exception e) { throw new InvalidDataException($"{obj.name} / {component.GetType().Name}: {e.Message}",e); }
+            }
+    }
+
+    private void Bind(Component component,ComponentValue fields)
+    {
+        if (component is Behaviour behaviour) behaviour.enabled = Flag(fields,"m_Enabled",true);
+        if (component is TraceAndOptimize && (component.gameObject != Root || Root.GetComponents<TraceAndOptimize>().Length != 1))
+            throw new InvalidDataException("Trace and Optimize must appear once on the avatar root");
+        if (component is RemoveZeroSizedPolygon && !component.GetComponent<SkinnedMeshRenderer>())
+            throw new InvalidDataException("Expected skinned mesh");
+        if (component is MakeChildren && Field(fields,"children") == null)
+            throw new InvalidDataException("Missing children set");
+        Populate(component,fields);
+        if (component is ModularAvatarMoveTo move && !move.target.Get(move))
+            throw new InvalidDataException("Unresolved Move To target");
+    }
+
+    internal static ComponentValue Field(ComponentValue value,string name) =>
+        value?.Kind == Kind.Mapping ? value.Values(name).SingleOrDefault() : null;
+
+    internal static bool Flag(ComponentValue value,string name,bool fallback = false) =>
+        Field(value,name) is {} f ? ReadBool(f) : fallback;
+
+    internal static long LocalId(ComponentValue value)
+    {
+        if (Field(value,"guid") is {} guid && guid.Scalar != new string('0',32))
+            throw new NotSupportedException("External object reference");
+        return value == null ? 0 : long.Parse(value["fileID"].Scalar,System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    internal static IEnumerable<long> LocalReferences(ComponentValue value)
+    {
+        if (value.Kind == Kind.Mapping)
+        {
+            if (Field(value,"fileID") is {} ptr && (Field(value,"guid")?.Scalar is null or "00000000000000000000000000000000"))
+            {
+                if (long.TryParse(ptr.Scalar, out long id) && id != 0) yield return id;
+                yield break;
+            }
+            foreach (var (key,child) in value.Entries)
+            {
+                if (key.Scalar is "m_Script" or "m_GameObject") continue;
+                foreach (var id in LocalReferences(child)) yield return id;
+            }
+        }
+        else if (value.Kind == Kind.Sequence)
+            foreach (var item in value.Items)
+                foreach (var id in LocalReferences(item)) yield return id;
+    }
+}

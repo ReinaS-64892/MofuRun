@@ -1,0 +1,122 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Anatawa12.AvatarOptimizer.PrefabSafeMap;
+using Anatawa12.AvatarOptimizer.PrefabSafeSet;
+using nadena.dev.modular_avatar.core;
+using Unilacrum;
+using UnityEngine;
+using UnityEngine.Serialization;
+using Object = UnityEngine.Object;
+using Kind = Unilacrum.Yaml.Wire.Node.KindOneofCase;
+
+namespace MofuRun;
+
+internal sealed partial class SceneBinding
+{
+    static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
+    static bool ReadBool(ComponentValue value) => value.Scalar switch
+    {
+        "0" or "false" or "False" => false,
+        "1" or "true" or "True" => true,
+        _ => throw new InvalidDataException($"Expected a boolean, got '{value.Scalar}'")
+    };
+    static float Number(ComponentValue v,string key,float fallback = 0) =>
+        Field(v,key) is {} item ? float.Parse(item.Scalar, Invariant) : fallback;
+    static IEnumerable<ComponentValue> Items(ComponentValue value)
+    {
+        if (value == null || (value.Kind == Kind.Scalar && value.Scalar == "")) return [];
+        if (value.Kind != Kind.Sequence) throw new InvalidDataException("Expected a sequence");
+        return value.Items;
+    }
+
+    // Fields and types are selected by the compiled component, never by a serialized type name.
+    private void Populate(object instance,ComponentValue data)
+    {
+        if (data.Kind != Kind.Mapping) throw new InvalidDataException($"Expected {instance.GetType().Name} fields");
+        for (var type = instance.GetType(); type != null && type != typeof(Component) && type != typeof(Object); type = type.BaseType)
+        {
+            foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly))
+            {
+                if (field.IsInitOnly || field.IsDefined(typeof(NonSerializedAttribute))
+                    || !(field.IsPublic || field.IsDefined(typeof(SerializeField)))) continue;
+                var value = Field(data,field.Name);
+                foreach (var alias in field.GetCustomAttributes<FormerlySerializedAsAttribute>())
+                    value ??= Field(data,alias.oldName);
+                if (value == null) continue;
+                try { field.SetValue(instance, Read(field.FieldType,value,field.GetValue(instance))); }
+                catch (Exception e) { throw new InvalidDataException($"{field.Name}: {e.Message}", e); }
+            }
+        }
+    }
+
+    private object Read(Type type,ComponentValue value,object existing = null)
+    {
+        if (type == typeof(bool)) return ReadBool(value);
+        if (type == typeof(string)) return value.Scalar;
+        if (type.IsEnum) return Enum.Parse(type,value.Scalar);
+        if (type.IsPrimitive) return Convert.ChangeType(value.Scalar,type,Invariant);
+        if (type == typeof(Vector3)) return new Vector3(Number(value,"x"),Number(value,"y"),Number(value,"z"));
+        if (type == typeof(Quaternion)) return new Quaternion(Number(value,"x"),Number(value,"y"),Number(value,"z"),Number(value,"w",1));
+        if (type == typeof(Vector2Int)) return new Vector2Int((int)Number(value,"x"),(int)Number(value,"y"));
+        if (type == typeof(Rect)) return new Rect(Number(value,"x"),Number(value,"y"),Number(value,"width"),Number(value,"height"));
+        if (type == typeof(AvatarObjectReference))
+        {
+            var reference = new AvatarObjectReference();
+            Populate(reference,value);
+            if (reference.targetObject && string.IsNullOrEmpty(reference.referencePath)) reference.Set(reference.targetObject);
+            return reference;
+        }
+        if (typeof(Object).IsAssignableFrom(type))
+        {
+            long id = LocalId(value);
+            if (id == 0) return null;
+            if (Local.TryGetValue(id,out var target) && type.IsInstanceOfType(target)) return target;
+            throw new InvalidDataException($"Unresolved {type.Name} reference {id}");
+        }
+        if (type.IsArray || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>)))
+        {
+            var element = type.IsArray ? type.GetElementType() : type.GenericTypeArguments[0];
+            if (type == typeof(int[]) && value.Kind == Kind.Scalar)
+            {
+                var bytes = Convert.FromHexString(value.Scalar);
+                if (bytes.Length % 4 != 0) throw new InvalidDataException("Invalid packed int array");
+                return Enumerable.Range(0,bytes.Length/4).Select(i =>
+                    System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(4*i))).ToArray();
+            }
+            var values = Items(value).Select(item => Read(element,item)).ToArray();
+            var list = type.IsArray ? (IList)Array.CreateInstance(element,values.Length) : (IList)Activator.CreateInstance(type);
+            for (int i=0;i<values.Length;i++)
+                if (type.IsArray) list[i] = values[i]; else list.Add(values[i]);
+            return list;
+        }
+        if (existing is IFlatCollection set)
+        {
+            void Apply(ComponentValue list,bool remove = false)
+            {
+                foreach (var item in Items(list)) set.Apply(item,remove,(t,v) => Read(t,v));
+            }
+            void Layer(ComponentValue layer)
+            {
+                Apply(Field(layer,"removes"),true);
+                Apply(Field(layer,"additions"));
+            }
+            Apply(Field(value,"mainSet"));
+            foreach (var layer in Items(Field(value,"prefabLayers"))) Layer(layer);
+            if (Flag(value,"usingOnSceneLayer")) Layer(value["onSceneLayer"]);
+            return existing;
+        }
+        if (type == typeof(AnimationCurve)) return new AnimationCurve { Data = value };
+        var obj = existing ?? Activator.CreateInstance(type,true);
+        Populate(obj,value);
+        return obj;
+    }
+}
+internal interface IFlatCollection
+{
+    void Apply(ComponentValue entry,bool remove,Func<Type,ComponentValue,object> read);
+}

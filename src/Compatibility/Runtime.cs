@@ -58,7 +58,7 @@ namespace UnityEngine
         public T GetComponentInChildren<T>(bool includeInactive = false) where T : Component =>
             GetComponentsInChildren<T>(includeInactive).FirstOrDefault();
     }
-    public partial class AnimationCurve { }
+    public partial class AnimationCurve { internal Unilacrum.ComponentValue Data; }
     public record struct Vector2Int(int x, int y);
     public record struct Rect(float x,float y,float width,float height);
     public enum TextureFormat

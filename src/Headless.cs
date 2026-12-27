@@ -80,6 +80,7 @@ namespace nadena.dev.ndmf
     }
     public class BuildContext
     {
+        internal MofuRun.SceneBinding Scene { get; init; }
         public Transform AvatarRootTransform => AvatarRootObject.transform;
         public bool IsTemporaryAsset(Mesh mesh) => mesh.Temporary;
         public GameObject AvatarRootObject { get; init; }

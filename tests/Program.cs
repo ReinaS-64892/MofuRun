@@ -1,10 +1,12 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Diagnostics;
 using Unilacrum;
 using static Unilacrum.ComponentValue;
 
+const string trace = "8ad67726f6714ccbbb27913837ce7b15";
 const string filter = "8c8a67d5c01849629fa90c3b2eded93f";
 const string move = "4e6bb6a99e499d2489ccf296662fa3cd";
 const string children = "e669ae62d2734783847b8ab34e452617";
@@ -71,10 +73,22 @@ try
     body.SetDeformation(new[] { new SceneBone(rig.Id,Matrix4x4.Identity),new SceneBone(bone.Id,Matrix4x4.Identity) },
         new SceneInfluence[] { new(0,0,1),new(1,0,1),new(2,0,1),new(3,1,1),new(4,0,1) },
         new[] { new SceneBlendFrame("Open",100,new[] { Vector3.Zero,Vector3.Zero,Vector3.Zero,Vector3.Zero,Vector3.UnitX }) });
-    body.AddMonoBehaviour("b87714a042f7485184e185edd88fec6c");
+    var untouched = rig.CreateChild("ExcludedBody");
+    untouched.MeshId = body.MeshId;
+    untouched.MaterialId = body.MaterialId;
+    untouched.SetDeformation(body.Deformation.Bones,body.Deformation.Influences,body.Deformation.Frames);
+    rig.AddMonoBehaviour(trace,("removeZeroSizedPolygons",Text("1")),("removeUnusedObjects",Text("0")),
+        ("optimizeBlendShape",Text("0")),("mergeSkinnedMesh",Text("0")),
+        ("debugOptions",Mapping(("exclusions",Sequence(untouched.GameObjectReference)))));
     var optimized = Run(skin,true);
+    Check(optimized.Nodes[0].Components.Count == 0,"Trace and Optimize configuration consumed");
+    Check(optimized.Nodes[0].Find("ExcludedBody").MeshId == "faces" && optimized.Meshes["faces"].Triangles.Count == 12,"exclusions");
     var faces = optimized.Meshes[optimized.Nodes[0].Find("Body").MeshId];
     Check(System.Linq.Enumerable.SequenceEqual(faces.Triangles,new[] { 0,1,2,0,0,3,0,0,4 }),"animated polygons");
+    var manual = Run(optimized,true);
+    manual.Roots.Single().Find("ExcludedBody").AddMonoBehaviour("b87714a042f7485184e185edd88fec6c");
+    var explicitOutput = Run(manual,true);
+    Check(explicitOutput.Meshes[explicitOutput.Roots.Single().Find("ExcludedBody").MeshId].Triangles.Count == 9,"manual polygon removal");
     var bad = new SceneDocument();
     bad.CreateGameObject("Unsupported").AddMonoBehaviour("2df373bf91cf30b4bbd495e11cb1a2ec");
     Run(bad,false);

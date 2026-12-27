@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Anatawa12.AvatarOptimizer;
+using nadena.dev.modular_avatar.core;
+using UnityEngine;
+using Unilacrum;
+using VRC.SDK3.Avatars.Components;
+using VRC.SDK3.Dynamics.PhysBone.Components;
+using VRC.SDK3.Dynamics.Contact.Components;
+
+namespace MofuRun;
+
+// Only concrete types explicitly enabled here can be instantiated from a scene.
+internal static class ScriptCatalog
+{
+    internal const string PhysBones = "2a2c05204084d904aa4945ccff20d8e5";
+    internal const string Avatars = "67cc4cb7839cd3741b63733d5adf0442";
+    internal const string Trace = "8ad67726f6714ccbbb27913837ce7b15";
+    private static readonly Type[] Supported =
+    [
+        typeof(ModularAvatarPlatformFilter), typeof(ModularAvatarMoveTo), typeof(ModularAvatarRemoveVertexColor),
+        typeof(MakeChildren), typeof(RemoveZeroSizedPolygon), typeof(TraceAndOptimize)
+    ];
+    private static readonly Type[] SDK =
+    [
+        typeof(VRCAvatarDescriptor),typeof(VRCPhysBone),typeof(VRCPhysBoneCollider),
+        typeof(VRCContactReceiver),typeof(VRCContactSender)
+    ];
+    private static readonly Dictionary<string,(string Name, Type Type)> Scripts = ReadMetadata();
+
+    private static Dictionary<string,(string,Type)> ReadMetadata()
+    {
+        var assembly = typeof(ScriptCatalog).Assembly;
+        var scripts = new Dictionary<string,(string,Type)>(StringComparer.OrdinalIgnoreCase);
+        foreach (string name in assembly.GetManifestResourceNames().Where(n => n.EndsWith(".cs.meta", StringComparison.Ordinal)))
+        {
+            using var reader = new StreamReader(assembly.GetManifestResourceStream(name));
+            string file = name.Split('.')[^3];
+            var type = Supported.SingleOrDefault(t => (t.Name == file || t.Name == "ModularAvatar" + file) &&
+                name.Contains(t.Namespace.StartsWith("Anatawa12") ? "AvatarOptimizer.Runtime." : "modular_avatar.Runtime."));
+            while (reader.ReadLine() is string line)
+                if (line.StartsWith("guid: ")) { scripts.Add(line[6..].Trim(), (file,type)); break; }
+        }
+        foreach (var type in Supported)
+            if (!scripts.Values.Any(item => item.Item2 == type)) throw new InvalidDataException($"Missing metadata for {type.Name}");
+        return scripts;
+    }
+
+    internal static Type SdkType(string name) => SDK.FirstOrDefault(t => t.Name == name || t.FullName == name);
+
+    internal static Type Resolve(SceneComponent source,string schema)
+    {
+        if (source.ClassId != 114) return typeof(StoredComponent);
+        var script = SceneBinding.Field(source.ScriptReference,"guid")?.Scalar.ToLowerInvariant();
+        if (script != null && Scripts.TryGetValue(script,out var entry))
+            return entry.Type ?? throw new NotSupportedException($"Unsupported script {entry.Name}");
+        var identifier = SceneBinding.Field(source.Properties,"m_EditorClassIdentifier")?.Scalar;
+        var name = schema ?? identifier?.Split("::").Last();
+        var id = SceneBinding.Field(source.ScriptReference,"fileID")?.Scalar;
+        return (script,id) switch
+        {
+            (PhysBones,"1661641543") => typeof(VRCPhysBone),
+            (PhysBones,"-1631200402") => typeof(VRCPhysBoneCollider),
+            (Avatars,"542108242") => typeof(VRCAvatarDescriptor),
+            _ => SdkType(name) ?? typeof(StoredComponent)
+        };
+    }
+}
+
+// An opaque component remains serialized and participates in dependency tracing.
+internal sealed class StoredComponent : Component {}

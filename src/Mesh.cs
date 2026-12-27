@@ -60,7 +60,9 @@ namespace UnityEngine
             {
                 var node = go.Node;
                 if (node.MeshId.Length == 0) continue;
-                MeshComponent renderer = node.Deformation == null ? new MeshFilter() : new SkinnedMeshRenderer();
+                bool skinned = node.Deformation != null && node.Deformation.StaticMeshBounds == null;
+                if (!skinned) go.AddComponent<MeshFilter>().Asset = assets[node.MeshId];
+                Renderer renderer = skinned ? new SkinnedMeshRenderer() : new MeshRenderer();
                 renderer.gameObject = go;
                 renderer.Asset = assets[node.MeshId];
                 go.Components.Add(renderer);
