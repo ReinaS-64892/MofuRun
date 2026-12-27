@@ -261,6 +261,25 @@ static class ReactiveTests
                 result.Textures.Single().MaterialUVTransform==new Matrix3x2(4,0,0,2,-1,1),"Unilacrum external material UV and color");
             PlaybackTests.Bundle(second);
 
+            {
+                const string texture="717b841adff4cde4f94463acb139e54f";
+                var image=Path.Combine(UpstreamTests.Source,"ndmf/UnitTests~/MipStreamingChecks/mip-streaming-on.png");
+                var dest=Path.Combine(dir.FullName,"stream.png");
+                File.Copy(image,dest);
+                File.WriteAllText(dest+".meta",File.ReadAllText(image+".meta")
+                    .Replace("mipBias: 0","mipBias: -0.5").Replace("streamingMipmapsPriority: 0","streamingMipmapsPriority: 5"));
+                string original=File.ReadAllText(path);
+                File.WriteAllText(path,original.Replace(MaskId,texture));
+                var converted=run(scene,true,["--assets",dir.FullName]);
+                var again=run(converted,true,[]);
+                var settings=again.Roots.Single().Snapshots["AvatarTexture."+texture].Fields;
+                check(again.Textures[texture].MipCount==5 && again.Textures[texture].MipBias==-.5f &&
+                    !settings.FlagOf("m_IsReadable",true) && settings.FlagOf("m_StreamingMipmaps") &&
+                    settings.IntOf("m_StreamingMipmapsPriority")==5,"Mipmap settings from NDMF image meta survive rebuild");
+                PlaybackTests.Bundle(again);
+                File.WriteAllText(path,original);
+            }
+
             const string sdkShader="affc81f3d164d734d8f13053effb1c5c";
             File.WriteAllText(path,File.ReadAllText(path)
                 .Replace("46, guid: 0000000000000000f000000000000000, type: 0","4800000, guid: "+sdkShader+", type: 3")

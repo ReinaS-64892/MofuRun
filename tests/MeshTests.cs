@@ -183,6 +183,8 @@ static class MeshTests
             Array.Fill(source,(byte)42,0,4*128*128);
             Array.Fill(source,(byte)82,4*128*128,4*64*64);
             root.Scene.AddTexture("mips","base",128,128,source,2,true,TextureWrap.Mirror,TextureWrap.Clamp,TextureFilter.Point,2,.125f);
+            root.AddSnapshot(new("AvatarTexture.mips","Texture2D",[
+                B("m_StreamingMipmaps",true),I("m_StreamingMipmapsPriority",-3)]));
             root.Scene.AddMaterial("textured",Vector3.One,[new SceneTextureBinding("mips","DiffuseColor","","",Matrix3x2.Identity,embedded:true)]);
             Skin(root,"Clothes").MaterialId="textured";
             root.AddMonoBehaviour("acf2b2f991ee840d2a8ef37261ff8291",("maxTextureSize",Text("64")));
@@ -190,6 +192,12 @@ static class MeshTests
             var output=result.Textures[result.Materials["textured"].Textures.Single().Id];
             check(result.Textures.Count==1 && output.Width==64 && output.Height==64 && output.MipCount==1 && output.Linear &&
                 output.Rgba32[4]==82 && output.WrapU==TextureWrap.Mirror && output.MipBias==.125f,"mip extraction");
+            var settings=result.Roots.Single().Snapshots;
+            var stream=settings["AvatarTexture."+output.Id].Fields;
+            check(!settings.ContainsKey("AvatarTexture.mips") && stream.FlagOf("m_StreamingMipmaps") &&
+                stream.IntOf("m_StreamingMipmapsPriority")==-3,"AAO max texture size preserves streaming settings");
+            PlaybackTests.Bundle(result);
+            PlaybackTests.Bundle(run(result,true));
         }
         {
             var root=Model();

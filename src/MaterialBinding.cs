@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using UnityEngine;
 using Unilacrum;
 using N = System.Numerics;
+using static MofuRun.PlaybackFields;
 
 namespace MofuRun;
 
@@ -22,6 +23,11 @@ internal sealed partial class SceneBinding
             name=input.Name,Id=id,wrapModeU=(TextureWrapMode)input.WrapU,wrapModeV=(TextureWrapMode)input.WrapV,
             filterMode=(FilterMode)input.Filter, anisoLevel=input.Aniso, mipMapBias=input.MipBias
         };
+        if(Root.Node.Snapshots.TryGetValue("AvatarTexture."+id,out var settings) && settings.TypeName=="Texture2D")
+        {
+            tex.streamingMipmaps=settings.Fields.FlagOf("m_StreamingMipmaps");
+            tex.streamingMipmapsPriority=settings.Fields.IntOf("m_StreamingMipmapsPriority");
+        }
         input.Rgba32.CopyTo(MemoryMarshal.AsBytes(tex.pixels.AsSpan()));
         return textures[id]=tex;
     }
@@ -119,6 +125,10 @@ internal sealed partial class SceneBinding
             mipCount:(texture as Texture2D)?.mipmapCount ?? 1,linear:!texture.isDataSRGB,
             wrapU:(TextureWrap)texture.wrapModeU,wrapV:(TextureWrap)texture.wrapModeV,filter:(TextureFilter)texture.filterMode,
             aniso:texture.anisoLevel,mipBias:texture.mipMapBias);
+        if(texture is Texture2D image && (image.streamingMipmaps || image.streamingMipmapsPriority!=0))
+            Store(new("AvatarTexture."+id,"Texture2D",[
+                B("m_StreamingMipmaps",image.streamingMipmaps),
+                I("m_StreamingMipmapsPriority",image.streamingMipmapsPriority)]));
         return outputTextures[texture]=id;
     }
 
