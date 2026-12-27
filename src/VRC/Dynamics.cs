@@ -135,7 +135,11 @@ namespace VRC.Dynamics
     }
     public abstract class ContactBase : MonoBehaviour
     {
+        public enum ShapeType { Sphere,Capsule,Box }
+        public ShapeType shapeType;
+        public DynamicsUsageFlags contentTypes;
         public Transform rootTransform;
+        public Transform GetRootTransform()=>rootTransform ? rootTransform : transform;
         public float radius, height;
         public Vector3 position, size;
         public Quaternion rotation = Quaternion.identity;
@@ -148,7 +152,8 @@ namespace VRC.Dynamics
         public enum ReceiverType {Constant,OnEnter,Proximity}
         public ReceiverType receiverType;
         public string parameter = "";
-        public bool allowSelf, allowOthers;
+        public bool allowSelf, allowOthers,useFaceProximity,writeToMaterialsContactTags;
+        public float minVelocity;
     }
 }
 namespace VRC.SDK3.Dynamics.PhysBone.Components

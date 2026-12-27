@@ -16,6 +16,7 @@ internal static class ProjectionTests
     {
         Raycast(run,check);
         Lines(run,check);
+        MaterialContact(run,check);
         foreach(bool trace in new[]{false,true})
         {
             var scene=new SceneDocument();
@@ -150,6 +151,42 @@ internal static class ProjectionTests
             fixture.Roots.Single().AddMonoBehaviour(Trace);
             var projected=run(fixture,true,["--assets",folder,"--project-components"]);
             PlaybackTests.Bundle(run(projected,true,[]));
+        }
+    }
+
+    static void MaterialContact(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        var input=new SceneDocument();
+        var root=input.CreateGameObject("Avatar");
+        input.AddMaterial("mat",Vector3.One);
+        input.AddMesh("mesh",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]);
+        var screen=root.CreateChild("Screen");
+        screen.MeshId="mesh";
+        screen.MaterialId="mat";
+        var origin=root.CreateChild("Origin");
+        foreach(bool linked in new[]{false,true})
+        {
+            root.CreateChild(linked?"Sensor":"Unused").AddMonoBehaviour(Contacts,-1450912254,
+                ("rootTransform",origin.TransformReference),("shapeType",Text("2")),("receiverType",Text("2")),
+                ("size",Mapping(("x",Text("1")),("y",Text("1.5")),("z",Text(".1")))),
+                ("contentTypes",Text("-1")),("minVelocity",Text(".75")),("allowSelf",Text("1")),
+                ("useFaceProximity",Text("1")),("writeToMaterialsContactTags",Text("1")),
+                ("writeToMaterials",Text("1")),("separateShaderParameter",Text("ScreenData")),
+                ("collisionTags",Sequence(Text("Finger"))),
+                ("shaderTargetRenderers",linked?Sequence(Mapping(("$snapshot",Text(screen.Id)))):Sequence()));
+        }
+        var projected=run(input,true,["--trace-and-optimize","--project-components"]);
+        foreach(var scene in new[]{projected,run(projected,true,["--trace-and-optimize"])})
+        {
+            var binding=new MofuRun.SceneBinding(scene);
+            var receiver=binding.Root.GetComponentsInChildren<VRC.Dynamics.ContactReceiver>(true).Single();
+            check(receiver.name=="Sensor" && receiver.GetRootTransform().name=="Origin" &&
+                receiver.shapeType==VRC.Dynamics.ContactBase.ShapeType.Box && receiver.size.y==1.5f &&
+                receiver.contentTypes==VRC.Dynamics.DynamicsUsageFlags.Everything && receiver.minVelocity==.75f &&
+                receiver.useFaceProximity && receiver.allowSelf && !receiver.allowOthers &&
+                receiver.writeToMaterialsContactTags && receiver.shaderTargetRenderers.Single().name=="Screen" &&
+                receiver.ShaderPropertyNameData=="_VRChatContact_Data_ScreenData","AAO tracks a material-only contact");
+            PlaybackTests.Bundle(scene);
         }
     }
 
