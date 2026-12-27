@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using Unilacrum;
+using Unilacrum.Yaml;
+using static MofuRun.PlaybackFields;
+using static Unilacrum.ComponentValue;
+
+internal static class PrefabTests
+{
+    internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run, Action<bool,string> check)
+    {
+        var folder=Directory.CreateTempSubdirectory();
+        try
+        {
+            string Save(string name, SceneDocument document)
+            {
+                var asset=SceneYaml.Export(document,name+".prefab").Single();
+                string path=Path.Combine(folder.FullName,asset.Path);
+                File.WriteAllText(path,asset.Content.Source);
+                File.WriteAllText(path+".meta",asset.Metadata.Source);
+                return asset.Guid;
+            }
+
+            var template=new SceneDocument();
+            var parent=template.CreateGameObject("Prefab");
+            var child=parent.CreateChild("Child");
+            var leaf=child.CreateChild("Leaf");
+            var collider=parent.AddBoxCollider(Vector3.One);
+            var extra=leaf.AddBoxCollider(Vector3.UnitX);
+            parent.AddMonoBehaviour("ec63d6267eea44079dcba13e919cc40b",
+                ("target",leaf.TransformReference),("other",Reference(extra.FileId)),
+                ("values",Sequence(Text("first"),Text("second"))));
+            string guid=Save("part",template);
+            var owner=parent.UnityIds().Value;
+            var outer=new SceneDocument();
+            var avatar=outer.CreateGameObject("Avatar");
+            ComponentValue Change(long id,string name,string value)=>Mapping(
+                ("target",Reference(id,guid)),("propertyPath",Text(name)),("value",Text(value)),("objectReference",Reference(0)));
+            var nested=outer.AddNestedPrefab(1234,guid,owner.Transform,3456,avatar.UnityIds().Value.Transform,0,
+                Change(owner.GameObject,"m_Name","Instance"),Change(owner.Transform,"m_LocalPosition.y","3.5"),
+                Change(parent.Components.Last().FileId,"values.Array.data[1]","edited"));
+            var removed=nested.Modification;
+            removed.SetEntry("m_RemovedGameObjects",removed["m_RemovedGameObjects"],Sequence(Reference(child.UnityIds().Value.GameObject,guid)));
+            // Access the field again after modifying the serialized tree.
+            removed=new ScenePrefabInstance(nested.Data).Modification;
+            removed.SetEntry("m_RemovedComponents",removed["m_RemovedComponents"],Sequence(Reference(collider.FileId,guid)));
+            outer.AddNestedPrefab(5678,guid,owner.Transform,7654,avatar.UnityIds().Value.Transform,1);
+            string container=Save("container",new SceneDocument(outer.Manifest,outer.Data));
+            var input=new SceneDocument();
+            input.AddPrefabInstance(9012,container);
+            run(input,false,[]);
+            var built=run(input,true,["--assets",folder.FullName]);
+            var root=built.Roots.Single();
+            var changed=root.Find("Instance");
+            var unmodified=root.Find("Prefab");
+            var script=changed.Components.Single().Properties;
+            check(!built.PrefabInstances.Any() && !changed.Children.Any() && changed.LocalPosition.Y==3.5f &&
+                script["target"]["fileID"].Scalar=="0" && script["other"]["fileID"].Scalar=="0" &&
+                script["values"].Items.Last().Scalar=="edited","nested prefab removals, overrides and null references");
+            check(unmodified.Find("Child/Leaf").TransformReference["fileID"].Scalar==
+                unmodified.Components.Last().Properties["target"]["fileID"].Scalar &&
+                unmodified.Components.Count==2 && unmodified.Components.Last().Properties["values"].Items.Last().Scalar=="second",
+                "nested prefab instance isolation");
+
+            var cyclic=new SceneDocument();
+            cyclic.AddPrefabInstance(82345,container);
+            var replacement=SceneYaml.Export(cyclic,"container.prefab").Single();
+            File.WriteAllText(Path.Combine(folder.FullName,"container.prefab"),replacement.Content.Source);
+            run(input,false,["--assets",folder.FullName]);
+        }
+        finally { folder.Delete(true); }
+    }
+
+    // Validate values in the serialized result, independently of the
+    // in-memory passes and independently of whether re-import succeeds.
+    internal static void CheckModel(string name,SceneDocument output,bool trace)
+    {
+        var root=output.Roots.Single();
+        void Require(bool ok)
+        {
+            if(!ok)throw new InvalidDataException("Unexpected result for "+name);
+        }
+        IEnumerable<(string path,string property,float value)> Curves()=>
+            root.Snapshots.Values.Where(s=>s.TypeName=="AnimationClip").SelectMany(s=>s.Fields.Rows("curves"))
+                .Where(c=>c.Children.Any(f=>f.Name=="keys"))
+                .Select(c=>(c.Children.TextOf("path"),c.Children.TextOf("property"),BitConverter.ToSingle(c["keys"].GetValue<ReadOnlyMemory<byte>>().Span[4..])));
+        switch(name)
+        {
+            case "ScaleAdjuster_FixesHumanAvatarDescription":
+                var avatar=root.HumanoidAvatar;
+                var head=avatar.Human.Single(b=>b.HumanName=="Head").BoneName;
+                var position=output.Nodes.First(n=>n.Name==head).LocalPosition;
+                Require(Vector3.Distance(position,avatar.Skeleton.First(b=>b.Name==head).Position)<.001f);
+                break;
+            case "BlendshapeSyncIntegrationTest" or "BlendshapeSyncReplaceObjectTest" when !trace:
+                var values=Curves().ToHashSet();
+                Require(values.Contains(("SyncedMesh","blendShape.shape_0_local",.1f)) &&
+                    values.Contains(("SyncedMesh","blendShape.shape_1",.2f)) &&
+                    values.Contains(("BaseMesh","blendShape.shape_0_local",.3f)));
+                break;
+            case "StaticOverrideTest" when !trace:
+                Require(Curves().Contains(("mesh","blendShape.bottom",50f)));
+                break;
+            case "DeletionTest" or "DeletionTest_WithAnimation" or "DeletionTest_UnderParent":
+                var vertices=output.Meshes.Values.SelectMany(m=>m.Vertices).ToArray();
+                Require(vertices.Length>0 && vertices.All(v=>v.Z>=0));
+                break;
+            case "NaNimationTest" or "NaNimationTest_no_bones" or "PreventMergingNaNimationBuffers":
+                // AAO may merge the identity buffer into the generated bone
+                // and rewrite both the mesh and the animation to the new path.
+                var bones=output.Nodes.Where(n=>n.Name.Contains("NaNimatedBone for ",StringComparison.Ordinal)).ToArray();
+                var skin=output.Nodes.Where(n=>n.Deformation!=null).SelectMany(n=>n.Deformation.Bones).Select(b=>b.NodeId).ToHashSet();
+                var targets=Curves().Where(c=>c.property=="m_LocalScale.x").Select(c=>root.Find(c.path)?.Id).ToHashSet();
+                Require(bones.Length>0 && bones.All(b=>b.LocalScale==Vector3.One && skin.Contains(b.Id) && targets.Contains(b.Id) &&
+                    (trace || b.Parent.Name.StartsWith("NaNimatedBuffer",StringComparison.Ordinal))));
+                break;
+        }
+    }
+}

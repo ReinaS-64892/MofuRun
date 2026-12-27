@@ -34,8 +34,15 @@ internal sealed partial class SceneBinding
             {
                 try
                 {
-                    if(!path.EndsWith(".asset",StringComparison.OrdinalIgnoreCase))continue;
-                    mesh=ReadMeshAsset(path,link.FileId);
+                    if(path.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))
+                    {
+                        var model=LoadModel(link.Guid);
+                        if(!model.Meshes.TryGetValue(link.FileId,out var source))
+                            throw new InvalidDataException("Missing FBX mesh subasset");
+                        mesh=ImportMesh(model.Scene.Meshes[source.MeshId],source.Deformation);
+                    }
+                    else if(path.EndsWith(".asset",StringComparison.OrdinalIgnoreCase))mesh=ReadMeshAsset(path,link.FileId);
+                    else continue;
                 }
                 catch(Exception e)
                 {

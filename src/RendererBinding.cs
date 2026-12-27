@@ -59,7 +59,7 @@ internal sealed partial class SceneBinding
         {
             string value=slots.Length==0?"":slots[Math.Min(i,slots.Length-1)];
             if(value=="")value=node.MaterialIds.ElementAtOrDefault(i)??slots.FirstOrDefault(s=>s!="")??
-                node.MaterialIds.FirstOrDefault()??throw new InvalidDataException($"No material for {node.Name}");
+                node.MaterialIds.FirstOrDefault()??LinkedMaterial(V.Reference(10303,BuiltinExtra,0)).Id;
             primary[i]=value;
         }
         if(!node.MaterialIds.SequenceEqual(primary))node.SetMaterials(primary);

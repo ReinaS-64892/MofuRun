@@ -1,0 +1,161 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Unilacrum;
+using Unilacrum.Prefabs;
+using V=Unilacrum.ComponentValue;
+using YamlDotNet.RepresentationModel;
+using UnityEngine;
+using Wire=Unilacrum.Wire;
+
+namespace MofuRun;
+
+internal sealed partial class SceneBinding
+{
+    sealed record ModelAsset(SceneDocument Scene,SceneDocument Template,Dictionary<long,SceneNode> Meshes);
+    readonly Dictionary<string,ModelAsset> models=new(StringComparer.OrdinalIgnoreCase);
+
+    // Older importers assign names to file IDs in the sidecar. Newer ones
+    // use the path-based identity convention already supported by Unilacrum.
+    static Dictionary<(int,string),long> NamedIds(string path)
+    {
+        var yaml=new YamlStream();
+        using var reader=File.OpenText(path+".meta");
+        yaml.Load(reader);
+        var entries=new Dictionary<(int,string),long>();
+        var root=(YamlMappingNode)yaml.Documents.Single().RootNode;
+        var importer=(YamlMappingNode)root["ModelImporter"];
+        if(importer.Children.TryGetValue("internalIDToNameTable",out var table))
+            foreach(var row in (YamlSequenceNode)table)
+            {
+                var pair=((YamlMappingNode)row["first"]).Children.Single();
+                int type=int.Parse(pair.Key.ToString(),Invariant);
+                var name=((YamlScalarNode)row["second"]).Value;
+                if(!entries.TryAdd((type,name),long.Parse(pair.Value.ToString(),Invariant)))
+                    throw new InvalidDataException($"Ambiguous model identity {type}/{name} in {path}");
+            }
+        return entries;
+    }
+
+    ModelAsset LoadModel(string guid)
+    {
+        if(models.TryGetValue(guid,out var loaded))return loaded;
+        var path=resourceFiles[guid];
+        SceneDocument model;
+        try { model=new UfbxBackend().Import(path); }
+        catch(NotSupportedException e) when(e.InnerException is DllNotFoundException or EntryPointNotFoundException)
+        {
+            throw new NotSupportedException("FBX import requires the Unilacrum ufbx bridge. Run ./build-ufbx.sh and rebuild MofuRun.",e);
+        }
+        var named=NamedIds(path);
+        var template=new SceneDocument();
+        var meshes=new Dictionary<long,SceneNode>();
+        var objects=new Dictionary<string,(SceneNode Node,string Path,string Name)>();
+        var root=model.Roots.Single();
+        long Id(int type,string name,long fallback)=>named.GetValueOrDefault((type,name),fallback);
+        foreach(var source in model.Validate())
+        {
+            var parent=source.ParentId==null?default:objects[source.ParentId];
+            string relative=source==root?"":parent.Path+"/"+source.Name;
+            string name=source==root?"//RootNode":source.Name;
+            long go=Id(1,name,ModelIds.GameObject(relative));
+            long tr=Id(4,name,ModelIds.Component(relative,"Transform"));
+            var n=template.AddNode(NodeId(go,tr),source.Name,parent.Node?.Id);
+            n.LocalPosition=source.LocalPosition;
+            n.LocalRotation=source.LocalRotation;
+            n.LocalScale=source.LocalScale;
+            n.Active=source.Active;
+            n.Data.Camera=source.Data.Camera?.Clone();
+            n.Data.Light=source.Data.Light?.Clone();
+            objects.Add(source.Id,(n,relative,name));
+        }
+
+        foreach(var source in model.Nodes)
+        {
+            var (n,relative,name)=objects[source.Id];
+            long Component(int type,string label)=>Id(type,name,ModelIds.Component(relative,label));
+            if(source.HumanoidAvatar!=null || source.GenericAvatar!=null)
+            {
+                n.AddComponent(95,Component(95,"Animator"),"Animator",
+                    ("m_Enabled",V.Text("1")),("m_Avatar",V.Reference(9000000,guid)),("m_Controller",V.Reference(0)));
+            }
+            if(source.MeshId=="")continue;
+            var geometry=model.Meshes[source.MeshId];
+            long meshId=Id(43,geometry.Name,ModelIds.Mesh(geometry.Name));
+            if(meshes.TryGetValue(meshId,out var existing) && existing.MeshId!=source.MeshId)
+                throw new InvalidDataException($"Ambiguous model mesh {geometry.Name} in {path}");
+            meshes.TryAdd(meshId,source);
+            var mesh=V.Reference(meshId,guid);
+            var fields=new List<(string,V)>
+            {
+                ("m_Enabled",V.Text(source.RendererEnabled?"1":"0")),
+                ("m_Materials",V.Sequence(source.MaterialIds.Select(id=>V.Mapping(("$snapshot",V.Text(guid+"-"+id)))).ToArray()))
+            };
+            if(source.Deformation is {StaticMeshBounds:null} skin)
+            {
+                V Bone(string id)=>V.Reference(id==null?0:objects[id].Node.UnityIds().Value.Transform);
+                fields.Add(("m_Mesh",mesh));
+                fields.Add(("m_Bones",V.Sequence(skin.Bones.Select(b=>Bone(b.NodeId)).ToArray())));
+                fields.Add(("m_RootBone",Bone(skin.RootBoneId)));
+                fields.Add(("m_BlendShapeWeights",V.Sequence(skin.Frames.GroupBy(f=>(f.Name,f.NameOccurrence))
+                    .Select(f=>V.Text(f.First().Weight.ToString("R",Invariant))).ToArray())));
+                if(skin.Renderer is {} settings)
+                {
+                    fields.Add(("m_AABB",V.Mapping(("m_Center",Position(settings.LocalBounds.Center)),
+                        ("m_Extent",Position(settings.LocalBounds.Extents)))));
+                    fields.Add(("m_Quality",V.Text(((int)settings.Quality).ToString(Invariant))));
+                    fields.Add(("m_SkinnedMotionVectors",V.Text(settings.SkinnedMotionVectors?"1":"0")));
+                    fields.Add(("m_UpdateWhenOffscreen",V.Text(settings.UpdateWhenOffscreen?"1":"0")));
+                }
+                n.AddComponent(137,Component(137,"SkinnedMeshRenderer"),"SkinnedMeshRenderer",fields.ToArray());
+            }
+            else
+            {
+                n.AddComponent(33,Component(33,"MeshFilter"),"MeshFilter",("m_Mesh",mesh));
+                n.AddComponent(23,Component(23,"MeshRenderer"),"MeshRenderer",fields.ToArray());
+            }
+        }
+        return models[guid]=new(model,template,meshes);
+    }
+
+    void BindModelRigs(SceneDocument scene)
+    {
+        foreach(var node in scene.Nodes)
+        {
+            var animator=node.Components.FirstOrDefault(c=>c.ClassId==95);
+            if(node.GenericAvatar!=null || node.HumanoidAvatar!=null ||
+                Field(animator?.Properties,"m_Avatar") is not {} pointer || Field(pointer,"guid") is not {} guid ||
+                !resourceFiles.TryGetValue(guid.Scalar,out var file) || !file.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))
+                continue;
+            var model=LoadModel(guid.Scalar).Scene.Roots.Single();
+            node.HumanoidAvatar=model.HumanoidAvatar;
+            node.GenericAvatar=model.GenericAvatar;
+        }
+    }
+
+    void AddModelMaterials(Wire.Scene data)
+    {
+        var materials=data.Materials.Select(m=>m.Id).ToHashSet();
+        var textures=data.Textures.Select(t=>t.Id).ToHashSet();
+        foreach(var (guid,model) in models)
+        {
+            foreach(var source in model.Scene.Data.Textures)
+            {
+                var copy=source.Clone();
+                copy.Id=guid+"-"+source.Id;
+                if(textures.Add(copy.Id))data.Textures.Add(copy);
+                inputTextures.Add(copy.Id);
+            }
+            foreach(var source in model.Scene.Data.Materials)
+            {
+                var copy=source.Clone();
+                copy.Id=guid+"-"+source.Id;
+                foreach(var slot in copy.Textures)
+                    if(slot.Embedded)slot.Id=guid+"-"+slot.Id;
+                if(materials.Add(copy.Id))data.Materials.Add(copy);
+                inputMaterials.Add(copy.Id);
+            }
+        }
+    }
+}

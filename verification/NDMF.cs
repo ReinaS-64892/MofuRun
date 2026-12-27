@@ -30,6 +30,9 @@ public class TestBase
         document.CreateGameObject("Test");
         binding=new SceneBinding(document);
         binding.Enter();
+        const string shapell="_CommonAssets/ShapellAvatar.prefab";
+        binding.assetFactories["Packages/nadena.dev.ndmf/UnitTests/AnimationServices/"+shapell]=()=>
+            new SceneBinding(Fixtures.Prefab(Path.Combine(DirectoryName,shapell)),DirectoryName).Root;
         binding.RegisterAssetPath("proxy-marker","Packages/com.vrchat.avatars/Samples/AV3 Demo Assets/Animation/ProxyAnim/proxy_afk.anim",proxy);
     }
 

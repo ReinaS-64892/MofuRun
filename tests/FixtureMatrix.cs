@@ -19,6 +19,7 @@ internal static class FixtureMatrix
         ["RIS-Test"]="41bb6b2c6d143428e9d37199e4eb0e72",
         ["HaolanLike"]="mask: External object reference",
         ["TempAvatar"]="mask: External object reference",
+        ["WithAnimatedObject"]="f81e8172c337a714894d6fdbd0900d8d",
         ["ClapSample"]="5acca5d9b1a37724880f1a1dc1bc54d3"
     };
 
@@ -30,20 +31,18 @@ internal static class FixtureMatrix
             .OrderBy(f=>f,StringComparer.Ordinal).ToArray();
         foreach(bool trace in new[]{false,true})
         {
-            int built=0,invalid=0,missing=0,excluded=0;
+            int built=0,invalid=0,missing=0;
             foreach(var path in files)
             {
                 var scene=UpstreamTests.Read(path);
-                if(scene.PrefabInstances.Count>0 || scene.Roots.Count()!=1){excluded++;continue;}
                 string name=Path.GetFileNameWithoutExtension(path);
-                if(trace)scene.Roots.Single().AddMonoBehaviour("8ad67726f6714ccbbb27913837ce7b15");
                 var stderr=Console.Error;
                 using var log=new StringWriter();
                 try
                 {
                     Console.SetError(log);
                     bool rejected=Invalid.TryGetValue(name,out var expected) || Missing.TryGetValue(name,out expected);
-                    var output=run(scene,!rejected,["--assets",root]);
+                    var output=run(scene,!rejected,trace?["--assets",root,"--trace-and-optimize"]:["--assets",root]);
                     if(rejected)
                     {
                         if(!log.ToString().Contains(expected,StringComparison.Ordinal))
@@ -54,6 +53,7 @@ internal static class FixtureMatrix
                     }
                     if(output.Nodes.SelectMany(n=>n.Components).Any(c=>MofuRun.ScriptCatalog.IsBuildScript(c)))
                         throw new InvalidOperationException("Build-only components survived");
+                    PrefabTests.CheckModel(name,output,trace);
                     run(output,true,[]);
                     built++;
                 }
@@ -63,8 +63,8 @@ internal static class FixtureMatrix
                 }
                 finally { Console.SetError(stderr); }
             }
-            Console.WriteLine($"Trace={trace}  rebuilt={built}  invalid={invalid}  missing assets={missing}  outside input format={excluded}");
-            if(invalid!=Invalid.Count || missing!=Missing.Count || built!=87)
+            Console.WriteLine($"Trace={trace}  rebuilt={built}  invalid={invalid}  missing assets={missing}");
+            if(invalid!=Invalid.Count || missing!=Missing.Count || built!=114)
                 throw new InvalidOperationException("The upstream fixture set has changed");
         }
     }

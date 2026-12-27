@@ -177,6 +177,7 @@ try
     Check(restored.Components.Single().Properties["endpointPosition"]["y"].Scalar=="1" &&
         restored.Components.Single().Properties["ignoreTransforms"].Items.Count()==1,"endpoint replacement");
     UpstreamTests.Verify(RunOptions,Check);
+    PrefabTests.Verify(RunOptions,Check);
     MeshTests.Verify(Run,Check);
     ModularAvatarTests.Verify(Run,Check);
     ReactiveTests.Verify(Run,Check);

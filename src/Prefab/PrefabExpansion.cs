@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Unilacrum;
+using Unilacrum.Prefabs;
+using Unilacrum.Yaml;
+using V=Unilacrum.ComponentValue;
+using Wire=Unilacrum.Wire;
+using Kind=Unilacrum.Yaml.Wire.Node.KindOneofCase;
+
+namespace MofuRun;
+
+internal sealed partial class SceneBinding
+{
+    static string NodeId(long go,long transform)=>FormattableString.Invariant($"unity:{go}:{transform}");
+    readonly Dictionary<string,SceneDocument> templates=new(StringComparer.OrdinalIgnoreCase);
+    readonly HashSet<string> resolving=new(StringComparer.OrdinalIgnoreCase);
+
+    SceneDocument ResolvePrefab(string guid)
+    {
+        if(templates.TryGetValue(guid,out var cached))return cached;
+        if(resolving.Count>=128 || !resolving.Add(guid))
+            throw new InvalidDataException("Circular or excessively deep prefab dependency "+guid);
+        try
+        {
+            if(!resourceFiles.TryGetValue(guid,out var file))
+                throw new InvalidDataException("Missing prefab dependency "+guid);
+            if(file.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))
+                return templates[guid]=LoadModel(guid).Template;
+            if(!file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Expected a prefab or FBX dependency "+guid);
+            using var input=File.OpenRead(file);
+            var doc=SceneYaml.Import(UnityYamlFile.Read(input)).Document;
+            return templates[guid]=ExpandPrefabs(doc);
+        }
+        finally {resolving.Remove(guid);}
+    }
+
+    // Work on Unilacrum nodes, keeping any embedded data in the outer
+    // document intact. Each dependency gets its own local file ID space.
+    SceneDocument ExpandPrefabs(SceneDocument source)
+    {
+        if(source.PrefabInstances.Count==0)return source;
+        var data=source.Data.Clone();
+        data.PrefabInstances.Clear();
+        var aliases=new Dictionary<long,long>();
+        var order=new Dictionary<long,int>();
+        var parents=new Dictionary<long,long>();
+        foreach(var instance in source.PrefabInstances)
+        {
+            try { InstantiatePrefab(ResolvePrefab(instance.SourceGuid),instance,data,aliases,order,parents); }
+            catch(Exception error)
+            {
+                throw new InvalidDataException($"Prefab {instance.SourceGuid}:{instance.FileId}: {error.Message}",error);
+            }
+        }
+
+        var result=new SceneDocument(source.Manifest,data);
+        var nodes=result.Nodes.Where(n=>n.UnityIds()!=null).ToDictionary(n=>n.UnityIds().Value.Transform);
+        foreach(var node in result.Nodes)
+        {
+            foreach(var component in node.Components)RemapPointers(component.Properties,aliases);
+            long parent=node.Data.PrefabParentFileId;
+            if(node.UnityIds() is {} ids && parents.TryGetValue(ids.Transform,out var target))parent=target;
+            if(parent==0)continue;
+            parent=aliases.GetValueOrDefault(parent,parent);
+            if(!nodes.TryGetValue(parent,out var obj))throw new InvalidDataException("Missing prefab parent "+parent);
+            node.Data.ParentId=obj.Id;
+            node.Data.PrefabParentFileId=0;
+        }
+        foreach(var group in result.Nodes.GroupBy(n=>n.ParentId).ToArray())
+        {
+            var siblings=group.ToList();
+            int Index(SceneNode n)=>n.UnityIds() is {} ids ? order.GetValueOrDefault(ids.Transform,-1) : -1;
+            var placed=siblings.Where(n=>Index(n)>=0).OrderBy(Index).ToArray();
+            if(placed.Length==0)continue;
+            siblings.RemoveAll(n=>Index(n)>=0);
+            foreach(var item in placed)siblings.Insert(Math.Min(Index(item),siblings.Count),item);
+            result.OrderSiblings(siblings);
+        }
+        return result;
+    }
+
+    static void RemapPointers(V value,IReadOnlyDictionary<long,long> ids)
+    {
+        if(value.Kind==Kind.Sequence)
+        {
+            foreach(var item in value.Items)RemapPointers(item,ids);
+        }
+        if(value.Kind!=Kind.Mapping)return;
+        if(Field(value,"fileID") is {} id)
+        {
+            if(Field(value,"guid")?.Scalar is null or "00000000000000000000000000000000" &&
+                long.TryParse(id.Scalar,out long old) && ids.TryGetValue(old,out long replacement))
+                id.Scalar=replacement.ToString(Invariant);
+            return;
+        }
+        foreach(var (_,item) in value.Entries)RemapPointers(item,ids);
+    }
+
+    static void InstantiatePrefab(SceneDocument template,ScenePrefabInstance instance,Wire.Scene data,
+        Dictionary<long,long> aliases,Dictionary<long,int> order,Dictionary<long,long> parents)
+    {
+        var copy=new SceneDocument(template.Manifest,template.Data.Clone());
+        var root=copy.Roots.Single();
+        var objects=new Dictionary<long,SceneNode>();
+        var transforms=new Dictionary<long,SceneNode>();
+        var components=new Dictionary<long,(SceneNode owner,SceneComponent component)>();
+        var ids=new Dictionary<long,long>();
+        var nodeIds=new Dictionary<string,string>();
+        long Map(long id)=>ids[id]=ModelIds.Instance(id,instance.FileId);
+        foreach(var node in copy.Nodes)
+        {
+            var identity=node.UnityIds()??throw new InvalidDataException("A prefab source lacks file IDs");
+            objects.Add(identity.GameObject,node);
+            transforms.Add(identity.Transform,node);
+            nodeIds.Add(node.Id,NodeId(Map(identity.GameObject),Map(identity.Transform)));
+            foreach(var item in node.Components)
+            {
+                Map(item.FileId);
+                components.Add(item.FileId,(node,item));
+            }
+        }
+        long Target(V ptr)
+        {
+            var link=new ResourceReference(ptr);
+            if(!string.Equals(link.Guid,instance.SourceGuid,StringComparison.OrdinalIgnoreCase) || !ids.ContainsKey(link.FileId))
+                throw new InvalidDataException($"Unresolved source object {link.Guid}:{link.FileId}");
+            return link.FileId;
+        }
+        var removed=new HashSet<string>();
+        var children=copy.Nodes.ToLookup(n=>n.ParentId);
+        var pending=new Stack<SceneNode>(instance.RemovedGameObjects.Select(ptr=>objects[Target(ptr)]));
+        while(pending.TryPop(out var node))
+        {
+            if(node==root)throw new InvalidDataException("Cannot remove the root of a prefab instance");
+            if(!removed.Add(node.Id))continue;
+            var identity=node.UnityIds().Value;
+            ids[identity.GameObject]=ids[identity.Transform]=0;
+            foreach(var c in node.Components)ids[c.FileId]=0;
+            foreach(var child in children[node.Id])pending.Push(child);
+        }
+        foreach(var ptr in instance.RemovedComponents)
+        {
+            long id=Target(ptr);
+            var (owner,c)=components[id];
+            owner.Remove(c);
+            ids[id]=0;
+        }
+        foreach(var stripped in instance.Stripped)
+        {
+            var body=V.FromDocument(stripped).Entries.Single().Value;
+            long target=Target(body["m_CorrespondingSourceObject"]);
+            int type=objects.ContainsKey(target)?1:transforms.ContainsKey(target)?4:components[target].component.ClassId;
+            if(type!=stripped.ClassId)throw new InvalidDataException($"Stripped object type {stripped.ClassId} does not match {type}");
+            aliases.Add(stripped.FileId,ids[target]);
+        }
+        // Remap the template's pointers first. Overrides and additions already
+        // use the containing file's object IDs and must not be remapped twice.
+        foreach(var (owner,component) in components.Values)RemapPointers(component.Properties,ids);
+        foreach(var mod in instance.Overrides)
+        {
+            long target=Target(mod["target"]);
+            if(ids[target]==0)continue;
+            string path=mod["propertyPath"].Scalar;
+            try
+            {
+                if(objects.TryGetValue(target,out var go))OverrideObject(go,path,mod["value"].Scalar);
+                else if(transforms.TryGetValue(target,out var tr))
+                {
+                    if(path=="m_RootOrder")order[ids[target]]=int.Parse(mod["value"].Scalar,Invariant);
+                    else OverrideTransform(tr,path,mod["value"].Scalar);
+                }
+                else if(components.TryGetValue(target,out var c))OverrideComponent(c.component,path,mod);
+            }
+            catch(Exception e){throw new InvalidDataException($"Override {target}.{path}: {e.Message}",e);}
+        }
+        long rootTransform=ids[root.UnityIds().Value.Transform];
+        root.Data.PrefabParentFileId=instance.ParentFileId;
+        if(instance.SiblingIndex is {} sibling)order[rootTransform]=checked((int)sibling);
+        foreach(var entry in instance.AddedGameObjects)
+        {
+            var target=Target(entry["targetCorrespondingSourceObject"]);
+            if(ids[target]==0)throw new InvalidDataException("Cannot add a child to a removed prefab object");
+            long child=LocalId(entry["addedObject"]);
+            parents[child]=ids[target];
+            order[child]=(int)Number(entry,"insertIndex",-1);
+        }
+        foreach(var node in copy.Nodes)
+        {
+            if(removed.Contains(node.Id))continue;
+            if(node.ParentId!=null)node.Data.ParentId=nodeIds[node.ParentId];
+            node.Data.Id=nodeIds[node.Id];
+            for(int j=0;j<node.Data.ComponentOrder.Count;j++)
+                node.Data.ComponentOrder[j]=ids[node.Data.ComponentOrder[j]];
+            foreach(var doc in node.Data.Components)doc.FileId=ids[doc.FileId];
+            data.Nodes.Add(node.Data);
+        }
+        var additions=instance.AddedComponents.ToDictionary(entry=>LocalId(entry["addedObject"]));
+        foreach(var item in instance.ComponentDocuments)
+        {
+            var document=item.ToDocument();
+            if(!additions.TryGetValue(item.FileId,out var entry))throw new InvalidDataException("Missing component addition");
+            var id=Target(entry["targetCorrespondingSourceObject"]);
+            if(ids[id]==0)throw new InvalidDataException("Cannot add a component to a removed prefab object");
+            var owner=objects[id];
+            var component=new SceneComponent(document);
+            component.Owner().Scalar=owner.UnityIds().Value.GameObject.ToString(Invariant);
+            int index=(int)Number(entry,"insertIndex",-1);
+            if(index<0 || index>=owner.Data.Components.Count)owner.Data.Components.Add(document);
+            else owner.Data.Components.Insert(index,document);
+            if(owner.Data.ComponentOrder.Count!=0)
+            {
+                int where=index<0?owner.Data.ComponentOrder.Count:Math.Min(index,owner.Data.ComponentOrder.Count);
+                owner.Data.ComponentOrder.Insert(where,item.FileId);
+            }
+        }
+    }
+}

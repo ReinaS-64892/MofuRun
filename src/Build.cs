@@ -30,8 +30,10 @@ internal class Build
     }
     internal static void EnsureInitialized() { }
     internal Build(SceneDocument scene,string assets=null) => binding = new SceneBinding(scene,assets);
-    internal void Run(string platform,bool projectComponents=false)
+    internal SceneDocument Output=>binding.Scene;
+    internal void Run(string platform,bool projectComponents=false,bool trace=false)
     {
+        if(trace && !binding.Root.GetComponent<TraceAndOptimize>())binding.Root.AddComponent<TraceAndOptimize>();
         if (platform==null)
             platform = binding.Root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
                 || c is NDMFViewpoint or PortableBlendshapeVisemes or ModularAvatarRenameVRChatCollisionTags or ModularAvatarMergeAnimator or ModularAvatarMergeBlendTree
@@ -100,6 +102,8 @@ internal class Build
 
     public static int Main(string[] args)
     {
+        int trace=Array.IndexOf(args,"--trace-and-optimize");
+        if(trace>=0)args=[..args[..trace],..args[(trace+1)..]];
         int projection=Array.IndexOf(args,"--project-components");
         if(projection>=0)args=[..args[..projection],..args[(projection+1)..]];
         string assets=null;
@@ -111,14 +115,16 @@ internal class Build
         }
         if (args.Length is < 2 or > 3 || args.Any(s=>s.StartsWith("--",StringComparison.Ordinal)))
         {
-            Console.Error.WriteLine("MofuRun INPUT OUTPUT [PLATFORM] [--assets DIRECTORY] [--project-components]");
+            Console.Error.WriteLine("MofuRun INPUT OUTPUT [PLATFORM] [--assets DIRECTORY] [--project-components] [--trace-and-optimize]");
             return 2;
         }
         try
         {
             SceneDocument scene;
             using (var input = File.OpenRead(args[0])) scene = ScenePackage.Read(input, ScenePackage.AvatarSceneLimit);
-            new Build(scene,assets).Run(args.Length == 3 ? args[2] : null,projection>=0);
+            var build=new Build(scene,assets);
+            build.Run(args.Length == 3 ? args[2] : null,projection>=0,trace>=0);
+            scene=build.Output;
             using var buffer = new MemoryStream();
             ScenePackage.Write(buffer, new SceneDocument(scene.Manifest,scene.Data), ScenePackage.AvatarSceneLimit);
             using var output = new FileStream(args[1], FileMode.CreateNew);

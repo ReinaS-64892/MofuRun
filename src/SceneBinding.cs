@@ -71,12 +71,25 @@ internal sealed partial class SceneBinding
         extraBehaviours=behaviours??new Dictionary<string,Type>();
         if(extraBehaviours.Values.Any(t=>!typeof(StateMachineBehaviour).IsAssignableFrom(t) || t.IsAbstract))
             throw new ArgumentException("Expected concrete StateMachineBehaviour bindings");
+        if(assets!=null)
+        {
+            IndexAssetDirectory(assets);
+            scene=ExpandPrefabs(scene);
+            BindModelRigs(scene);
+            if(models.Count!=0)
+            {
+                AddModelMaterials(scene.Data);
+                scene=new SceneDocument(scene.Manifest,scene.Data);
+            }
+        }
         Scene = scene;
         // Capture the ID set before any build pass removes objects. Never recycle
         // an input reference for a generated object during the same build.
         _ = scene.AllocateId();
-        if (scene.PrefabInstances.Count != 0 || scene.Roots.Count() != 1)
-            throw new InvalidDataException("Expected one flattened avatar root");
+        if(scene.PrefabInstances.Count!=0)
+            throw new InvalidDataException("Use --assets DIRECTORY to resolve prefab instances");
+        if(scene.Roots.Count()!=1)
+            throw new InvalidDataException("Expected one avatar root");
         foreach (var node in scene.Nodes)
         {
             var obj = new GameObject(node, Objects);
@@ -86,7 +99,6 @@ internal sealed partial class SceneBinding
         Root = Objects[scene.Roots.Single().Id];
         foreach (var obj in Objects.Values)
             obj.transform.parent?.gameObject.Children.Add(obj);
-        if(assets!=null)IndexAssetDirectory(assets);
         CaptureRenderResources();
         BindMeshes();
         var schemas = scene.MonoBehaviours.Where(b => b.Resolved).ToDictionary(b => b.Component,b => b.TypeName);
@@ -134,7 +146,12 @@ internal sealed partial class SceneBinding
                 try { Bind(component,component.Source.Properties); }
                 catch (Exception e) { throw new InvalidDataException($"{obj.name} / {component.GetType().Name}: {e.Message}",e); }
             }
-        if(assets!=null)BindLinkedGeometry();
+        if(assets!=null)
+        {
+            BindLinkedGeometry();
+            templates.Clear();
+            models.Clear();
+        }
     }
 
     internal readonly Dictionary<(Type,string,string),Object> Assets = new();
