@@ -13,6 +13,43 @@ internal static class ProjectionTests
     const string Trace="8ad67726f6714ccbbb27913837ce7b15";
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
+        foreach(bool trace in new[]{false,true})
+        {
+            var scene=new SceneDocument();
+            var root=scene.CreateGameObject("Avatar");
+            scene.AddMaterial("mat",Vector3.One);
+            scene.AddMesh("mesh",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]);
+            var target=root.CreateChild("Target");
+            target.MeshId="mesh";
+            target.MaterialId="mat";
+            var source=root.CreateChild("Source");
+            var reference=root.CreateChild("Reference");
+            var sources=Mapping(("totalLength",Text("1")),("source0",Mapping(
+                ("SourceTransform",source.TransformReference),("Weight",Text(".625")))));
+            foreach(int id in new[]{1116338486,1788371120,41250163,575728033,-926596935,-372946275})
+                target.AddMonoBehaviour("58e2f01a24261a14cb82e6d3399e8b16",id,("Sources",sources),
+                    ("GlobalWeight",Text(".75")),("IsActive",Text("1")),("WorldUpTransform",reference.TransformReference));
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",-1888410255,("globalScaleFactor",Text(".3")),
+                ("targetBones",Sequence(Mapping(("transform",target.TransformReference),("scaleFactor",Text(".5"))))));
+            if(trace)root.AddMonoBehaviour(Trace);
+            var result=run(scene,true,["--project-components"]);
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass!=0)result=run(result,true,[]);
+                var avatar=result.Roots.Single();
+                var constraints=avatar.Find("Target").Snapshots.Values.Where(s=>s.TypeName.EndsWith("Constraint")).ToArray();
+                check(constraints.Select(s=>s.TypeName).Order().SequenceEqual(
+                    new[]{"VRCAimConstraint","VRCLookAtConstraint","VRCParentConstraint","VRCPositionConstraint","VRCRotationConstraint","VRCScaleConstraint"}) &&
+                    constraints.All(c=>c.Fields.FloatOf("GlobalWeight")==.75f && c["Sources"]["source0"].Children.FloatOf("Weight")==.625f &&
+                        c["Sources"]["source0"].Children.TextOf("SourceTransform")==source.Id) &&
+                    constraints.Single(c=>c.TypeName=="VRCAimConstraint").Fields.TextOf("WorldUpTransform")==reference.Id,
+                    $"Raw constraint script IDs, trace={trace}");
+                var chop=avatar.Snapshots.Values.Single(s=>s.TypeName=="VRCHeadChop");
+                check(chop.Fields.FloatOf("globalScaleFactor")==.3f &&
+                    chop.Fields.Rows("targetBones").Single().Children.TextOf("transform")==target.Id,"Raw head chop ID");
+                PlaybackTests.Bundle(result);
+            }
+        }
         foreach(bool trace in new[]{true,false})
         {
             var scene=new SceneDocument();

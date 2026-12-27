@@ -50,14 +50,34 @@ internal static class ScriptCatalog
         typeof(MergeSkinnedMesh), typeof(MaxTextureSize), typeof(MergeMaterial), typeof(MergeToonLitMaterial),
         typeof(MergeBone), typeof(MakeChildren), typeof(RemoveZeroSizedPolygon), typeof(TraceAndOptimize)
     ];
-    private static readonly Type[] SDK =
-    [
-        typeof(VRCAvatarDescriptor),typeof(VRCPhysBone),typeof(VRCPhysBoneCollider),
-        typeof(VRCContactReceiver),typeof(VRCContactSender),
-        typeof(VRCPositionConstraint),typeof(VRCRotationConstraint),typeof(VRCScaleConstraint),
-        typeof(VRCParentConstraint),typeof(VRCAimConstraint),typeof(VRCLookAtConstraint),
-        typeof(VRC.Core.PipelineManager),typeof(VRC.SDK3.VRCSpatialAudioSource),typeof(VRCStation),typeof(VRCHeadChop),typeof(VRCRaycast),typeof(VRCImpostorSettings),typeof(VRCImpostorEnvironment)
-    ];
+    // Use the same identity for scene components and animation bindings.
+    // IDs are the public MonoScript identifiers for the declared type names.
+    // https://discussions.unity.com/t/yaml-fileid-hash-function-for-dll-scripts/541112
+    // Constraint references also appear in VRLabs/Contact-Tracker.
+    internal const string Constraints="58e2f01a24261a14cb82e6d3399e8b16";
+    internal const string Contacts="80f1b8067b0760e4bb45023bc2e9de66";
+    static readonly Dictionary<(string Guid,long Id),Type> sdkScripts=new()
+    {
+        [(PhysBones,1661641543)]=typeof(VRCPhysBone),
+        [(PhysBones,-1631200402)]=typeof(VRCPhysBoneCollider),
+        [(Contacts,-802764141)]=typeof(VRCContactSender),
+        [(Contacts,-1450912254)]=typeof(VRCContactReceiver),
+        [(Constraints,1116338486)]=typeof(VRCPositionConstraint),
+        [(Constraints,1788371120)]=typeof(VRCRotationConstraint),
+        [(Constraints,41250163)]=typeof(VRCScaleConstraint),
+        [(Constraints,575728033)]=typeof(VRCParentConstraint),
+        [(Constraints,-926596935)]=typeof(VRCAimConstraint),
+        [(Constraints,-372946275)]=typeof(VRCLookAtConstraint),
+        [("4ecd63eff847044b68db9453ce219299",-1427037861)]=typeof(VRC.Core.PipelineManager),
+        [(Avatars,1610797297)]=typeof(VRCSpatialAudioSource),
+        [(Avatars,542108242)]=typeof(VRCAvatarDescriptor),
+        [(Avatars,120943834)]=typeof(VRCStation),
+        [(Avatars,1472509199)]=typeof(VRCRaycast),
+        [(Avatars,-1888410255)]=typeof(VRCHeadChop),
+        [(Avatars,798808286)]=typeof(VRCImpostorSettings),
+        [(Avatars,306702890)]=typeof(VRCImpostorEnvironment)
+    };
+    internal static Type SdkScript(string guid,long local)=>sdkScripts.GetValueOrDefault((guid,local));
     private static readonly Dictionary<string,(string Name, Type Type)> Scripts = ReadMetadata();
 
     internal static IEnumerable<(string Guid,string Name)> BuildScripts=>Scripts.Where(pair=>pair.Value.Type!=null)
@@ -99,7 +119,7 @@ internal static class ScriptCatalog
         [135]=typeof(SphereCollider),[136]=typeof(CapsuleCollider),[198]=typeof(ParticleSystem),[199]=typeof(ParticleSystemRenderer)
     };
     internal static Type SnapshotType(string name)=>NativeComponents.Values.FirstOrDefault(t=>t.Name==name) ?? SdkType(name) ?? NativeConstraints.Values.FirstOrDefault(t=>t.Name==name);
-    internal static Type SdkType(string name) => SDK.FirstOrDefault(t => t.Name == name || t.FullName == name);
+    internal static Type SdkType(string name) => sdkScripts.Values.FirstOrDefault(t => t.Name == name || t.FullName == name);
 
     internal static bool IsBuildScript(SceneComponent source) =>
         source.ClassId==114 && SceneBinding.Field(source.ScriptReference,"guid") is {} guid &&
@@ -119,19 +139,9 @@ internal static class ScriptCatalog
         var identifier = SceneBinding.Field(source.Properties,"m_EditorClassIdentifier")?.Scalar;
         var name = schema ?? identifier?.Split("::").Last();
         var id = SceneBinding.Field(source.ScriptReference,"fileID")?.Scalar;
-        return (script,id) switch
-        {
-            (PhysBones,"1661641543") => typeof(VRCPhysBone),
-            (PhysBones,"-1631200402") => typeof(VRCPhysBoneCollider),
-            ("80f1b8067b0760e4bb45023bc2e9de66","-802764141") => typeof(VRCContactSender),
-            ("80f1b8067b0760e4bb45023bc2e9de66","-1450912254") => typeof(VRCContactReceiver),
-            ("4ecd63eff847044b68db9453ce219299","-1427037861")=>typeof(VRC.Core.PipelineManager),
-            (Avatars,"1610797297")=>typeof(VRC.SDK3.VRCSpatialAudioSource),
-            (Avatars,"542108242") => typeof(VRCAvatarDescriptor),
-            (Avatars,"120943834") => typeof(VRCStation),
-            (Avatars,"1472509199") => typeof(VRCRaycast),
-            _ => SdkType(name) ?? typeof(StoredComponent)
-        };
+        if(long.TryParse(id,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out var local)
+            && SdkScript(script,local) is {} sdkType)return sdkType;
+        return SdkType(name) ?? typeof(StoredComponent);
     }
 }
 

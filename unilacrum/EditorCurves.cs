@@ -5,6 +5,7 @@ namespace Unilacrum.Prefabs;
 
 internal sealed partial class AvatarPlayback
 {
+    internal Func<string,long,Type?>? ResolveScript {get;init;}
     // Some editor curves reference components which aren't in Unilacrum's
     // default player subset. Use the regular sampler and retain their typed
     // bindings so MA can convert or retarget them during the build.
@@ -22,15 +23,7 @@ internal sealed partial class AvatarPlayback
             if(type==114)
             {
                 var identity=Pointer(Field(curve,"script"));
-                script=(identity.Guid,identity.Local) switch
-                {
-                    ("4ecd63eff847044b68db9453ce219299",-1427037861)=>"VRC.Core.PipelineManager",
-                    ("67cc4cb7839cd3741b63733d5adf0442",542108242)=>"VRC.SDK3.Avatars.Components.VRCAvatarDescriptor",
-                    ("67cc4cb7839cd3741b63733d5adf0442",1472509199)=>"VRC.SDK3.Avatars.Components.VRCRaycast",
-                    ("80f1b8067b0760e4bb45023bc2e9de66",-802764141)=>"VRC.SDK3.Dynamics.Contact.Components.VRCContactSender",
-                    ("80f1b8067b0760e4bb45023bc2e9de66",-1450912254)=>"VRC.SDK3.Dynamics.Contact.Components.VRCContactReceiver",
-                    _=>""
-                };
+                script=ResolveScript?.Invoke(identity.Guid,identity.Local)?.FullName??"";
             }
             if(type==95 || type==1 && property=="m_IsActive" || type==137 && (property=="m_Enabled" || property.StartsWith("blendShape.",StringComparison.Ordinal))
                || type==114 && script=="")

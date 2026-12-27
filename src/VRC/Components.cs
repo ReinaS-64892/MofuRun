@@ -15,7 +15,6 @@ namespace VRC.SDKBase
 }
 namespace VRC.SDK3
 {
-    public class VRCSpatialAudioSource:SDKBase.VRC_SpatialAudioSource {}
     public class VRCTestMarker:MonoBehaviour {}
 }
 namespace VRC.SDK3.Avatars.Components
@@ -39,6 +38,7 @@ public class ONSPAudioSource:MonoBehaviour {}
 namespace VRC.SDK3.Avatars.Components
 {
     public class VRCStation:SDKBase.VRCStation {}
+    public class VRCSpatialAudioSource:SDKBase.VRC_SpatialAudioSource {}
     public class VRCImpostorSettings:MonoBehaviour
     {
         public Transform[] transformsToIgnore=[],reparentHere=[],extraChildTransforms=[];
