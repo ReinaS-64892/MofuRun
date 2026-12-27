@@ -17,6 +17,8 @@ internal sealed partial class SceneBinding
         {
             inputMeshes.Add(node.MeshId);
             inputMaterials.UnionWith(node.MaterialIds);
+            if(node.Snapshots.TryGetValue("Renderer.materials",out var slots))
+                inputMaterials.UnionWith(slots["m_Materials"].Children.Select(f=>f.GetValue<string>()));
         }
         foreach(var material in Scene.Materials.Values.Where(m=>inputMaterials.Contains(m.Id)))
             inputTextures.UnionWith(material.Textures.Select(t=>t.Id));

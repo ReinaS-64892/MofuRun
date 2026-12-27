@@ -31,8 +31,8 @@ namespace UnityEngine
     public partial class Renderer
     {
         public ShadowCastingMode shadowCastingMode=ShadowCastingMode.On;
-        public LightProbeUsage lightProbeUsage;
-        public ReflectionProbeUsage reflectionProbeUsage;
+        public LightProbeUsage lightProbeUsage=LightProbeUsage.BlendProbes;
+        public ReflectionProbeUsage reflectionProbeUsage=ReflectionProbeUsage.BlendProbes;
         public bool receiveShadows=true, allowOcclusionWhenDynamic=true;
         public GameObject lightProbeProxyVolumeOverride;
         public Transform probeAnchor;

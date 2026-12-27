@@ -133,7 +133,7 @@ internal sealed partial class SceneBinding
         if(component is Renderer renderer)
         {
             renderer.enabled=Flag(fields,"m_Enabled",renderer.enabled);
-            if(Field(fields,"m_ProbeAnchor") is {} anchor) renderer.probeAnchor=(Transform)Read(typeof(Transform),anchor);
+            BindRenderer(renderer,fields);
             return;
         }
         if (component is Collider collider) collider.enabled=Flag(fields,"m_Enabled",true);

@@ -3,6 +3,7 @@ using System.Linq;
 using System.Numerics;
 using Unilacrum;
 using static Unilacrum.ComponentValue;
+using static MofuRun.PlaybackFields;
 
 static class ModularAvatarTests
 {
@@ -27,6 +28,27 @@ static class ModularAvatarTests
 
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
+        {
+            var root=new SceneDocument().CreateGameObject("Avatar");
+            var probe=root.CreateChild("Anchor");
+            var skin=Skin(root,root);
+            root.Scene.AddMaterial("second",Vector3.One);
+            skin.AddSnapshot(new("Renderer.materials","SkinnedMeshRenderer",[
+                Vec("m_Materials","PPtr<Material>",[Link("data","Material","base"),Link("data","Material","second")])]));
+            root.AddMonoBehaviour(Settings,("InheritProbeAnchor",Text("1")),("ProbeAnchor",ReferenceTo(probe)));
+            var result=run(root.Scene,true);
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass>0)result=run(result,true);
+                var output=result.Roots.Single().Find("Clothes");
+                var settings=output.Snapshots["Renderer.settings"].Fields;
+                check(settings.TextOf("m_ProbeAnchor")==probe.Id && settings.FlagOf("m_ReceiveShadows") &&
+                    result.Roots.Single().Find("Anchor")!=null,"MA mesh probe anchor");
+                check(output.MaterialId=="base" && output.Snapshots["Renderer.materials"]["m_Materials"].Children.Last().GetValue<string>()=="second",
+                    "Captured extra material pass");
+                PlaybackTests.Bundle(result);
+            }
+        }
         foreach(bool keepWorld in new[]{false,true})
         {
             var root=new SceneDocument().CreateGameObject("Avatar");

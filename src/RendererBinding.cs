@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Unilacrum;
+using Unilacrum.AssetBundle;
+using F=Unilacrum.SnapshotField;
+using V=Unilacrum.ComponentValue;
+using static MofuRun.PlaybackFields;
+using PlayerField=Unilacrum.AssetBundle.TypeTree.PlayerField;
+
+namespace MofuRun;
+
+internal sealed partial class SceneBinding
+{
+    static void SaveSettings(SceneNode node,string key,string type,IEnumerable<F> fields)
+    {
+        if(node.Snapshots.TryGetValue(key,out var prior))node.RemoveSnapshot(prior);
+        node.AddSnapshot(new(key,type,fields,prior?.TypeNamespace??"",prior?.AssemblyName??"",prior?.MonoScriptAssemblyName??""));
+    }
+
+    void BindRenderer(Renderer renderer,V data)
+    {
+        if(Field(data,"m_ProbeAnchor") is {} anchor)renderer.probeAnchor=(Transform)Read(typeof(Transform),anchor);
+        if(Field(data,"m_LightProbeVolumeOverride") is {} probe)renderer.lightProbeProxyVolumeOverride=(GameObject)Read(typeof(GameObject),probe);
+        renderer.shadowCastingMode=(ShadowCastingMode)Number(data,"m_CastShadows",(int)renderer.shadowCastingMode);
+        renderer.receiveShadows=Flag(data,"m_ReceiveShadows",renderer.receiveShadows);
+        renderer.allowOcclusionWhenDynamic=Flag(data,"m_DynamicOccludee",renderer.allowOcclusionWhenDynamic);
+        renderer.lightProbeUsage=(LightProbeUsage)Number(data,"m_LightProbeUsage",(int)renderer.lightProbeUsage);
+        renderer.reflectionProbeUsage=(ReflectionProbeUsage)Number(data,"m_ReflectionProbeUsage",(int)renderer.reflectionProbeUsage);
+    }
+
+    void ReadRendererSettings(SceneNode node,Renderer renderer)
+    {
+        if(node.Snapshots.TryGetValue("Renderer.settings",out var settings))
+            BindRenderer(renderer,V.Mapping(settings.Fields.Select(f=>(f.Name,SnapshotValue(f))).ToArray()));
+        if(renderer is SkinnedMeshRenderer skin && node.Snapshots.TryGetValue("SkinnedMeshRenderer.settings",out var stored))
+        {
+            if(stored.Fields.Find("m_AABB") is {} box)skin.localBounds=(Bounds)Read(typeof(Bounds),SnapshotValue(box));
+            if(skin.bones.Length==0 && stored.Fields.Find("m_RootBone") is {} root)
+                skin.rootBone=(Transform)Read(typeof(Transform),SnapshotValue(root));
+        }
+        var slots=node.Snapshots.TryGetValue("Renderer.materials",out var materials)
+            ? materials["m_Materials"].Children.Select(f=>f.GetValue<string>()).ToArray() : node.MaterialIds;
+        inputMaterials.UnionWith(slots);
+        renderer.sharedMaterials=slots.Select(id=>id==""?null:Materials[id]).ToArray();
+    }
+
+    // SceneNode has one non-null material per submesh. The player's slot
+    // list can be shorter, longer (extra passes) or have explicit nulls.
+    void WriteMaterialSlots(SceneNode node,Renderer renderer,Mesh mesh)
+    {
+        var slots=renderer.sharedMaterials.Select(m=>m?ExportMaterial(m):"").ToArray();
+        int count=Math.Max(1,mesh.subMeshCount);
+        var primary=new string[count];
+        for(int i=0;i<count;i++)
+        {
+            string value=slots.Length==0?"":slots[Math.Min(i,slots.Length-1)];
+            if(value=="")value=node.MaterialIds.ElementAtOrDefault(i)??slots.FirstOrDefault(s=>s!="")??
+                node.MaterialIds.FirstOrDefault()??throw new InvalidDataException($"No material for {node.Name}");
+            primary[i]=value;
+        }
+        if(!node.MaterialIds.SequenceEqual(primary))node.SetMaterials(primary);
+        if(slots.SequenceEqual(primary))
+        {
+            if(node.Snapshots.TryGetValue("Renderer.materials",out var stale))node.RemoveSnapshot(stale);
+            return;
+        }
+        SaveSettings(node,"Renderer.materials",renderer.GetType().Name,[
+            Vec("m_Materials","PPtr<Material>",slots.Select(id=>Link("data","Material",id)))]);
+    }
+
+    void WriteRendererSettings(SceneNode node,Renderer renderer)
+    {
+        const string key="Renderer.settings";
+        var existing=node.Snapshots.GetValueOrDefault(key);
+        if(existing!=null || renderer.probeAnchor || renderer.lightProbeProxyVolumeOverride ||
+            renderer.lightProbeUsage!=LightProbeUsage.BlendProbes || renderer.reflectionProbeUsage!=ReflectionProbeUsage.BlendProbes ||
+            renderer.shadowCastingMode!=ShadowCastingMode.On || !renderer.receiveShadows || !renderer.allowOcclusionWhenDynamic)
+        {
+            var fields=TypeTree.RendererFields.Where(s=>s.Name is not ("m_Enabled" or "m_Materials"))
+                .Select(s=>RendererField(s,renderer,existing?.Fields.Find(s.Name))).ToArray();
+            SaveSettings(node,key,renderer.GetType().Name,fields);
+        }
+        if(renderer is not SkinnedMeshRenderer skin)return;
+        const string skinKey="SkinnedMeshRenderer.settings";
+        var captured=node.Snapshots.GetValueOrDefault(skinKey);
+        var fieldsByName=captured?.Fields.ToDictionary(f=>f.Name)??new();
+        if(skin.bones.Length==0 && (skin.rootBone || fieldsByName.ContainsKey("m_RootBone")))
+            fieldsByName["m_RootBone"]=Link("m_RootBone","Transform",AssetKey(skin.rootBone));
+        if(fieldsByName.TryGetValue("m_AABB",out var aabb))
+            fieldsByName["m_AABB"]=F.Group("m_AABB",aabb.TypeName,[
+                PositionField("m_Center",skin.localBounds.center),PositionField("m_Extent",skin.localBounds.extents)]);
+        if(fieldsByName.ContainsKey("m_BlendShapeWeights"))
+            fieldsByName["m_BlendShapeWeights"]=Vec("m_BlendShapeWeights","float",Enumerable.Range(0,skin.sharedMesh.blendShapeCount)
+                .Select(i=>N("data",skin.GetBlendShapeWeight(i))));
+        if(fieldsByName.Count>0)SaveSettings(node,skinKey,skin.GetType().Name,fieldsByName.Values);
+    }
+
+    // Match the fallback settings in Unilacrum.RenderingWriter, preserving
+    // all captured player fields outside the subset editable by build passes.
+    F RendererField(PlayerField spec,Renderer renderer,F prior)
+    {
+        string name=spec.Name;
+        switch(name)
+        {
+            case "m_ProbeAnchor":return F.Reference(name,spec.Source,AssetKey(renderer.probeAnchor));
+            case "m_LightProbeVolumeOverride":return F.Reference(name,spec.Source,AssetKey(renderer.lightProbeProxyVolumeOverride));
+            case "m_CastShadows":return F.Scalar(name,spec.Source,(int)renderer.shadowCastingMode);
+            case "m_LightProbeUsage":return F.Scalar(name,spec.Source,(uint)renderer.lightProbeUsage);
+            case "m_ReflectionProbeUsage":return F.Scalar(name,spec.Source,(uint)renderer.reflectionProbeUsage);
+            case "m_ReceiveShadows":return B(name,renderer.receiveShadows);
+            case "m_DynamicOccludee":return B(name,renderer.allowOcclusionWhenDynamic);
+        }
+        if(prior!=null)return prior;
+        if(spec.Source.StartsWith("PPtr<",StringComparison.Ordinal))return F.Reference(name,spec.Source,"");
+        if(spec.Members.Length!=0)return F.Group(name,spec.Source,spec.Members.Select(m=>RendererField(m,renderer,null)));
+        return spec.Source switch
+        {
+            "bool"=>B(name,name=="m_SmallMeshCulling"),
+            "float"=>N(name,name is "x" or "y"?1:0),
+            "byte" or "ushort" or "uint"=>F.Scalar(name,spec.Source,name switch
+            {
+                "m_RenderingLayerMask" or "m_RayTracingAccelStructBuildFlags"=>1u,
+                "m_RayTracingMode"=>2u,"m_LightmapIndex" or "m_LightmapIndexDynamic"=>65535u,_=>0u
+            }),
+            "int" or "short" or "Enum"=>F.Scalar(name,spec.Source,name=="m_MotionVectors"?1:0),
+            _=>throw new InvalidDataException($"Unknown renderer field {name}")
+        };
+    }
+}

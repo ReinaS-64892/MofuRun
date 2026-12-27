@@ -35,6 +35,8 @@ namespace UnityEngine
                     var node = component.gameObject.Node;
                     if(node.MeshCollider || node.RetainedMeshFilterId!="")
                         throw new InvalidOperationException($"Cannot remove renderer sharing mesh data on {node.Name}");
+                    foreach(string key in new[]{"Renderer.settings","Renderer.materials","SkinnedMeshRenderer.settings"})
+                        if(node.Snapshots.TryGetValue(key,out var settings))node.RemoveSnapshot(settings);
                     node.MeshId="";
                     node.MaterialId="";
                     node.RendererEnabled=true;

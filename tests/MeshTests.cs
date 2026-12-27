@@ -210,7 +210,15 @@ static class MeshTests
             var root=Model();
             var a=Skin(root,"A");
             var b=Skin(root,"B");
-            if(auto) root.AddMonoBehaviour(Trace);
+            if(auto)
+            {
+                root.AddMonoBehaviour(Trace);
+                // With light probes enabled AAO requires a common, explicit anchor.
+                var unanchored=run(root.Scene,true);
+                check(unanchored.Nodes.Count(n=>n.MeshId!="")==2,"T&O keeps unanchored probe centers distinct");
+                root.AddMonoBehaviour("560fdafd46c74b2db6422fdf0e7f2363",("InheritProbeAnchor",Text("1")),
+                    ("ProbeAnchor",Mapping(("targetObject",root.GameObjectReference))));
+            }
             else
             {
                 var refs=new[]{a,b}.Select(n=>n.AddComponent(137,"SkinnedMeshRenderer").Reference).ToArray();
@@ -219,6 +227,8 @@ static class MeshTests
             var result=run(root.Scene,true);
             var node=result.Nodes.Single(n=>n.MeshId!="");
             check(result.Meshes[node.MeshId].Triangles.Count==12 && node.Deformation.Influences.Count==12,"merge skinned meshes");
+            if(auto)check(node.Snapshots["Renderer.settings"]["m_ProbeAnchor"].GetValue<string>()==root.Id,"Preserve merged probe anchor");
+            PlaybackTests.Bundle(result);
         }
     }
 }

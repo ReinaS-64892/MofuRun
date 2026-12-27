@@ -63,7 +63,7 @@ internal sealed partial class SceneBinding
                 renderer=go.AddComponent<MeshRenderer>();
             }
             renderer.sharedMesh=mesh;
-            renderer.sharedMaterials=n.MaterialIds.Select(id=>Materials[id]).ToArray();
+            ReadRendererSettings(n,renderer);
         }
     }
 
@@ -122,9 +122,8 @@ internal sealed partial class SceneBinding
             var node=renderer.gameObject.Node;
             var mesh=renderer is MeshRenderer ? renderer.GetComponent<MeshFilter>()?.sharedMesh : renderer.sharedMesh;
             if (!mesh) continue;
-            var slots=renderer.sharedMaterials.Select(ExportMaterial).ToList();
-            if (mesh.subMeshCount==0 && slots.Count==0 && node.MaterialIds.Count!=0) slots.Add(node.MaterialIds[0]);
-            if (!node.MaterialIds.SequenceEqual(slots)) node.SetMaterials(slots);
+            WriteMaterialSlots(node,renderer,mesh);
+            WriteRendererSettings(node,renderer);
             if (!mesh.Temporary)
             {
                 if(renderer is SkinnedMeshRenderer skin && SkinChanged(node,skin,mesh)) ExportSkin(node,skin,mesh);
@@ -208,7 +207,9 @@ internal sealed partial class SceneBinding
            !renderer.bones.Select(b=>b.gameObject.Node.Id).SequenceEqual(old.Bones.Select(b=>b.NodeId))) return true;
         var bounds=old.Renderer?.LocalBounds;
         var original=bounds is {} b?new Bounds(b.Center,b.Extents*2):mesh.bounds;
-        if(renderer.localBounds!=original) return true;
+        if(renderer.localBounds!=original || renderer.updateWhenOffscreen!=(old.Renderer?.UpdateWhenOffscreen??false) ||
+            renderer.skinnedMotionVectors!=(old.Renderer?.SkinnedMotionVectors??true) ||
+            (SceneSkinQuality)renderer.quality!=(old.Renderer?.Quality??SceneSkinQuality.Auto)) return true;
         int i=0;
         foreach(var shape in old.Frames.GroupBy(f=>(f.Name,f.NameOccurrence)))
             if(shape.First().Weight!=renderer.GetBlendShapeWeight(i++)) return true;
@@ -237,7 +238,7 @@ internal sealed partial class SceneBinding
                 }
         }
         var render=old?.Renderer;
-        if (render!=null || weights.Count==0 || renderer.localBounds!=mesh.bounds)
+        if (render!=null || weights.Count==0 || renderer.localBounds!=mesh.bounds || renderer.updateWhenOffscreen || !renderer.skinnedMotionVectors || renderer.quality!=SkinQuality.Auto)
             render=new SceneSkinnedRenderer(new(mesh.bounds.center,mesh.bounds.extents),
                 new(renderer.localBounds.center,renderer.localBounds.extents),renderer.updateWhenOffscreen,
                 renderer.skinnedMotionVectors,(SceneSkinQuality)renderer.quality);
