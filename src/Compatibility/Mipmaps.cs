@@ -1,4 +1,5 @@
 using System;
+using Unity.Collections;
 using System.Runtime.InteropServices;
 using UnityEngine;
 using MofuRun;
@@ -119,14 +120,16 @@ namespace UnityEngine
             return offset;
         }
 
-        public T[] GetRawTextureData<T>() where T:struct
+        public NativeArray<T> GetRawTextureData<T>() where T:struct
         {
-            if(format==TextureFormat.RGBA32)return MemoryMarshal.Cast<Color32,T>(pixels.AsSpan()).ToArray();
-            if(GraphicsFormatUtility.IsCrunchFormat(format))return [];
+            if(format==TextureFormat.RGBA32)return NativeArray<T>.Wrap(pixels);
+            if(GraphicsFormatUtility.IsCrunchFormat(format))return default;
             encoded??=TexturePixels.Encode(width,height,mipmapCount,format,pixels);
-            return MemoryMarshal.Cast<byte,T>(encoded.AsSpan()).ToArray();
+            return NativeArray<T>.Wrap(encoded);
         }
 
+        public void LoadRawTextureData<T>(NativeArray<T> data) where T:struct =>
+            LoadRawTextureData(MemoryMarshal.AsBytes(data.AsReadOnlySpan()));
         public void LoadRawTextureData(ReadOnlySpan<byte> data)
         {
             if(format==TextureFormat.RGBA32)

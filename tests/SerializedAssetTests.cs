@@ -434,6 +434,12 @@ internal static class SerializedAssetTests
         destination.SetPixel(0,0,new(0,0,0,1));
         check(destination.format==TextureFormat.RGBA32 && destination.GetRawTextureData<byte>()[0]==0,
             "pixel edits invalidate encoded blocks");
+        var raw=destination.GetRawTextureData<byte>();
+        var view=raw.GetSubArray(4,8).Reinterpret<UnityEngine.Color32>(1);
+        view[1]=new(1,2,3,4);
+        check(raw[10]==3 && destination.GetPixels32()[2].a==4,"native readback updates the texture through a slice");
+        raw[4]=37;
+        check(view[0].r==37,"native slice observes shared texture storage");
         foreach(var format in new[]{TextureFormat.DXT1,TextureFormat.DXT5,TextureFormat.BC7,
             TextureFormat.ASTC_4x4,TextureFormat.ASTC_6x6,TextureFormat.ASTC_12x12,TextureFormat.BC6H,
             TextureFormat.ASTC_HDR_4x4,TextureFormat.ASTC_HDR_5x5,TextureFormat.ASTC_HDR_6x6,
@@ -445,7 +451,7 @@ internal static class SerializedAssetTests
             tex.Apply(false);
             UnityEditor.EditorUtility.CompressTexture(tex,format,UnityEditor.TextureCompressionQuality.Normal);
             var packed=tex.GetRawTextureData<byte>();
-            var decoded=MofuRun.TexturePixels.Decode(11,9,2,format,packed);
+            var decoded=MofuRun.TexturePixels.Decode(11,9,2,format,packed.ToArray());
             check(tex.format==format && decoded[0]>=248 && decoded[1]<=7 && decoded[2]<=7 &&
                 decoded[^2]>=248 && decoded[^4]<=7 && decoded[^1]>=248,"Encode authored mips "+format);
         }

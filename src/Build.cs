@@ -41,7 +41,7 @@ internal class Build
         // Register the upstream relative-path callbacks used during animator virtualization.
         foreach(var type in new[]{typeof(nadena.dev.ndmf.cs.ChangeStreamMonitor),typeof(PlatformRegistry),typeof(VRChatPlatform),typeof(nadena.dev.ndmf.multiplatform.editor.VRChatPlatformExtensions),
             typeof(AsyncProfiler),typeof(TogglablePreviewNode),typeof(TaskThrottle),typeof(VisibilityMonitor),typeof(ShadowBoneManager),
-            typeof(UpdateLoopController),typeof(HeuristicBoneMapper),typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(ConstraintConverterPass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry),
+            typeof(UpdateLoopController),typeof(net.rs64.TexTransTool.TTTLog),typeof(HeuristicBoneMapper),typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(ConstraintConverterPass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry),
             typeof(Anatawa12.AvatarOptimizer.APIInternal.MeshRemovalProviderImpl),typeof(Anatawa12.AvatarOptimizer.APIInternal.UVUsageCompabilityAPIImpl)})
             foreach(var method in type.GetMethods(System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic))
                 if(method.IsDefined(typeof(UnityEditor.InitializeOnLoadMethodAttribute),false)) method.Invoke(null,null);
@@ -71,16 +71,29 @@ internal class Build
         if(PlatformRegistry.GetPrimaryPlatformForAvatar(binding.Root)==null)binding.Root.AddComponent<NDMFAvatarRoot>();
         var provider=PlatformRegistry.PlatformProviders.GetValueOrDefault(platform)??new Platform(platform);
         using var scope=new AmbientPlatform.Scope(provider);
-        try { binding.Enter(); Execute(provider,projectComponents,syncFrom); }
-        finally { binding.Exit(); }
+        bool ttt=binding.Root.GetComponentsInChildren<net.rs64.TexTransTool.ITexTransToolTag>(true).Length!=0;
+        try
+        {
+            binding.Enter();
+            if(ttt)TexTrans.BeginBuild();
+            Execute(provider,projectComponents,syncFrom,ttt);
+        }
+        finally
+        {
+            try { if(ttt)TexTrans.EndBuild(); }
+            finally { binding.Exit(); }
+        }
     }
-    private void Execute(INDMFPlatformProvider platform,bool projectComponents,ObjectSnapshot syncFrom)
+    private void Execute(INDMFPlatformProvider platform,bool projectComponents,ObjectSnapshot syncFrom,bool ttt)
     {
         binding.PrepareShapeChannels();
         bool syncApplied=false;
         var ctx = new BuildContext(binding.Root,"Assets/MofuRun",platform,false);
         using var diagnostics=new BuildDiagnostics(ctx.ErrorReport);
-        var resolver = new PluginResolver(ctx.PlatformProvider);
+        // TTT creates a native device even for an empty session. Load its
+        // plugin only for avatars that contain its authoring components.
+        var plugins=PluginResolver.FindPluginTypes().Where(t=>ttt || t!=typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin));
+        var resolver = new PluginResolver(plugins,ctx.PlatformProvider);
         foreach (var step in new BuildStepPlan(resolver).Steps)
         {
             if (step.Kind == BuildStepKind.Complete) break;

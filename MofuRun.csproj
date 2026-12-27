@@ -9,6 +9,8 @@
     <Uni Condition="'$(Uni)' == ''">$(HOME)/Unilacrum</Uni>
     <ND>upstream/ndmf/Editor/API</ND>
     <MA>upstream/modular-avatar</MA>
+    <TT>upstream/TexTransTool</TT>
+    <DefineConstants>$(DefineConstants);UNITY_2019_3_OR_NEWER;CONTAINS_TTCE_WGPU;CONTAINS_NDMF;NDMF_1_8_0_OR_NEWER;CONTAINS_MA;CONTAINS_AAO;VRC_BASE</DefineConstants>
     <AA>upstream/AvatarOptimizer</AA>
   </PropertyGroup>
   <ItemGroup>
@@ -32,6 +34,7 @@
     <ProjectReference Include="ttce/MofuRun.TTCE.csproj" />
     <ProjectReference Include="unilacrum/MofuRun.Unilacrum.csproj" />
     <Compile Include="src/**/*.cs" />
+    <None Update="src/TTT/MofuReadback.ttcomp" Link="TexTransCore/MofuReadback.ttcomp" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="BCnEncoder.Net" Version="2.3.0" />
     <PackageReference Include="AstcSharp" Version="3.1.0" />
@@ -112,5 +115,16 @@
     <Compile Include="$(AA)/Internal/Utils/Tracing.cs;$(AA)/Internal/Utils/CachedGuidLoader.cs;$(AA)/Internal/Utils/RoundError.cs;$(AA)/Internal/Utils/ReferenceCount.cs;$(AA)/Internal/Utils/Matrix*.cs" />
     <Compile Include="$(AA)/Internal/Utils/UnityObjectIDHelper.cs;$(AA)/Internal/Utils/UnionFind.cs;$(AA)/Internal/Utils/EqualsHashSet.cs" />
     <Compile Include="$(AA)/Internal/Utils/Utils*.cs" Exclude="$(AA)/Internal/Utils/Utils.Gui.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(TT)/LICENSE.md" Link="licenses/TexTransTool.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(TT)/Third-Party-Notices.md" Link="licenses/TexTransTool-Third-Party-Notices.md" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(TT)/Runtime/**/*.cs.meta" WithCulture="false" />
+    <EmbeddedResource Include="$(TT)/Editor/Localize/*.po" LogicalName="TTT.%(Filename).po" WithCulture="false" />
+    <Compile Include="$(TT)/Runtime/**/*.cs" Exclude="$(TT)/Runtime/Utils/TextureUtility.cs;$(TT)/Runtime/Utils/DecalGizmoUtility.cs;$(TT)/Runtime/TTCE4Unity/TTCEUnityWithTTT4Unity.cs;$(TT)/Runtime/InternalsVisible.cs" />
+    <Compile Include="$(TT)/TTCE-Unity/TexTransCoreRuntime.cs" />
+    <Compile Include="$(TT)/Editor/Utils/TexTransBehaivorUtility.cs;$(TT)/Editor/Build/AvatarBuildUtils.cs;$(TT)/Editor/Config/*.cs;$(TT)/Editor/Domain/*.cs" Exclude="$(TT)/Editor/Domain/TTCEWgpuDeviceWithTTT4UnityHolder.cs" />
+    <Compile Include="$(TT)/Editor/EditorProcessor/*.cs;$(TT)/Editor/ErrorReporting/TTTLog.cs;$(TT)/Editor/Localize/Localize.cs;$(TT)/Editor/PublicAPI/*.cs" />
+    <Compile Include="$(TT)/Editor/NDMF/NDMFDomain.cs;$(TT)/Editor/NDMF/NDMFPlugin.cs;$(TT)/Editor/NDMF/TTTPass.cs;$(TT)/Editor/NDMF/NegotiateAAOPass.cs;$(TT)/Editor/NDMF/AdditionalMaterialsProvider/*.cs" />
   </ItemGroup>
 </Project>

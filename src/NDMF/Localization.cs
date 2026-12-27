@@ -66,6 +66,8 @@ namespace UnityEngine
                 "87c99a0330751d842a030f1385973541"=>"NDMF.ja-JP.po",
                 "6916b2591b094f87a5d0fff8ae0b2186"=>"NDMF.zh-Hans.po",
                 "b1fe4225ad3686e46bb3257770364b6e"=>"NDMF.zh-Hant.po",
+                "42db3dbd5755c844984648836a49629f"=>"TTT.ja_JP.po",
+                "b6008be0d5fa3d242ba93f9a930df3c3"=>"TTT.en_US.po",
                 _ when path.StartsWith(folder,StringComparison.Ordinal)=>"AAO."+path[folder.Length..],
                 _=>null
             };

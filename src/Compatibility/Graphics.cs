@@ -38,7 +38,7 @@ namespace UnityEngine
         public int stride=>vertexStride;
         public void GetData(byte[] dest)=>data.CopyTo(dest,0);
     }
-    public record struct Color(float r,float g,float b,float a=1)
+    public partial record struct Color(float r,float g,float b,float a=1)
     {
         public static Color red => new(1,0,0);
         public static Color cyan=>new(0,1,1,1);

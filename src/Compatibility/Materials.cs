@@ -144,6 +144,9 @@ namespace UnityEngine
             matrices=new(source.matrices);
             keywords=new(source.keywords);
             tags=new(source.tags);
+            renderQueue=source.renderQueue;
+            Modified=source.Modified;
+            overrides.UnionWith(source.overrides);
         }
         internal readonly Dictionary<string,string> tags=new();
         public string GetTag(string name,bool searchFallbacks,string defaultValue="")=>tags.GetValueOrDefault(name,defaultValue);

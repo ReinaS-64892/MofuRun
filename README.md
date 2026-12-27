@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `42ed261936b96d5f17a20a1641fc3e7ca1a4da7f` です。別の場所を使う場合は環境変数 `Uni` に絶対パスを設定してください。Unilacrum 側の作業ツリーは変更しません。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `7bd7fe9aad10d333b590cbf894e59d309d870f42` です。別の場所を使う場合は環境変数 `Uni` に絶対パスを設定してください。Unilacrum 側の作業ツリーは変更しません。
 
 ```sh
 ./fetch.sh
@@ -17,7 +17,7 @@ dotnet run -c Release --no-build -- avatar.ulac built.ulac
 
 FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。このスクリプトは C コンパイラと curl を使い、Unilacrum が指定する ufbx と MikkTSpace のソースをハッシュで検証して `obj/ufbx` にビルドします。
 
-### TexTransCore と TTCE-Wgpu
+### TexTransTool、TexTransCore と TTCE-Wgpu
 
 Linux x86_64 では [TexTransCore](https://github.com/ReinaS-64892/TexTransCore) の計算を [TTCE-Wgpu](https://github.com/ReinaS-64892/TTCE-Wgpu) と Mesa Lavapipe を使って CPU 上で実行できます。Rust、Cargo、Python 3、curl、Vulkan ローダー、Mesa の CPU ドライバー（Arch Linux の `vulkan-swrast`、Debian 系の `mesa-vulkan-drivers`）を用意します。Arch Linux で依存ライブラリと `vulkaninfo` が揃っていれば、`./setup-lavapipe.sh` で pacman のパッケージをハッシュ検証し、システムにインストールせず `obj/lavapipe` に展開できます。
 
@@ -25,9 +25,17 @@ Linux x86_64 では [TexTransCore](https://github.com/ReinaS-64892/TexTransCore)
 ./build-ttce.sh
 dotnet build -c Release
 ./with-lavapipe.sh dotnet run -c Release --project tests -- --ttce
+./with-lavapipe.sh dotnet run -c Release --project tests -- --ttt
+./with-lavapipe.sh ./bin/Release/net11.0/MofuRun avatar.ulac built.ulac --project ./Project
 ```
 
 `build-ttce.sh` は固定した Cargo.lock で Rust コアをビルドし、生成した C# バインディングが同梱版と一致することを確認します。Microsoft の Linux 版 DXC をハッシュ検証して取得します。ネイティブライブラリを追加・更新したら .NET プロジェクトを再ビルドしてください。ドライバーの JSON を直接指定する場合は環境変数 `LAVAPIPE_ICD` を使えます。`--ttce` テストはアダプター情報を標準エラーに出し、シェーダーによるアルファ値の変更と読み戻しを全画素で検査します。
+
+[TexTransTool](https://github.com/ReinaS-64892/TexTransTool)（TTT）のビルド用コンポーネントがあるときだけ NDMF のプラグインを有効にし、TTCE-Wgpu を使います。通常の MA・AAO のみのビルドには Vulkan や Rust は不要です。TTT のコンポーネントは上流の探索規則に従い、アバタールートの子以下に配置してください。
+
+`--ttt` は合成データを使って NDMF の各パスを実行し、出力を再読込して画素値や参照を検査します。小画像と行のバイト数が 256 の倍数でない画像は、読み戻し時だけ領域を広げてから元の範囲を切り出します。グラデーションは色と透明度を別々に評価し、[Fixed](https://docs.unity3d.com/ja/6000.0/ScriptReference/GradientMode.Fixed.html) と [PerceptualBlend](https://docs.unity3d.com/ja/2023.1/ScriptReference/GradientMode.PerceptualBlend.html) にも対応します。
+
+TTT の Inspector、プレビュー、Unity 用の描画バックエンド、PSD インポーターは対象外です。`--list-components` は GUID から識別できる型の一覧です。各コンポーネントで使える設定と検証範囲は異なります。
 
 ### Trace and Optimize
 
@@ -185,12 +193,13 @@ dotnet run -c Legacy --no-build -- android.ulac built-android.ulac --build-targe
 
 ## 実装範囲
 
-[fetch.sh](fetch.sh) で NDMF 1.15.4、Modular Avatar 1.20.1、Avatar Optimizer 1.9.27-beta.0 の各コミットを固定し、チェックアウトに差分があれば停止します。[MofuRun.csproj](MofuRun.csproj) に列挙した上流のビルド関連ソースを無改変でコンパイルします。[BuildProfile.props](BuildProfile.props) が有効にする VRCSDK 向け分岐も含みます。
+[fetch.sh](fetch.sh) で NDMF 1.15.4、Modular Avatar 1.20.1、Avatar Optimizer 1.9.27-beta.0、TexTransTool 1.0.2、TexTransCore 0.2.0、TTCE-Wgpu 0.2.0 の各コミットを固定し、チェックアウトに差分があれば停止します。[MofuRun.csproj](MofuRun.csproj) に列挙した上流のビルド関連ソースを無改変でコンパイルします。[BuildProfile.props](BuildProfile.props) が有効にする VRCSDK 向け分岐も含みます。
 
 | 対象 | 主な処理 |
 | --- | --- |
 | NDMF | プラグイン解決、BuildStepPlan、BuildContext、拡張コンテキストの有効化と終了、オブジェクト追跡、Animator Services、エラー報告 |
 | MA | Merge Armature、Bone Proxy、Scale Adjuster、Replace Object、Mesh Settings、Visible Head Accessory、移動・床・ワールド固定、制約変換、PB 関連、メニュー、パラメーター、Merge Animator、Merge Blend Tree、BlendShape Sync、リアクティブコンポーネント、Mesh Cutter、Native FT |
+| TTT | TextureBlender、TextureConfigurator、SimpleDecal、SingleGradationDecal、MultiLayerImageCanvas、SolidColorLayer |
 | AAO | Trace and Optimize、Merge Skinned Mesh、Merge Bone、Merge PhysBone、各種メッシュ除去、BlendShape 固定・改名、マテリアル統合、テクスチャ制限、Make Children |
 | VRCSDK スタブ | Avatar Descriptor、表情とパラメーター、Animator の振る舞い、PhysBone、Contact、Constraint、[Station](https://creators.vrchat.com/worlds/components/vrc_station/) の乗降位置と専用コントローラー、Head Chop、Raycast、Face Tracking などのビルド時データと参照 |
 

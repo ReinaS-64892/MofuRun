@@ -119,6 +119,7 @@ internal sealed partial class SceneBinding
         }
         if (type == typeof(Vector2)) return new Vector2(Number(value,"x"),Number(value,"y"));
         if (type == typeof(Vector4)) return new Vector4(Number(value,"x"),Number(value,"y"),Number(value,"z"),Number(value,"w"));
+        if (type == typeof(Gradient)) return ReadGradient(value);
         if (type == typeof(Color)) return new Color(Number(value,"r"),Number(value,"g"),Number(value,"b"),Number(value,"a",1));
         if (type == typeof(Vector3)) return new Vector3(Number(value,"x"),Number(value,"y"),Number(value,"z"));
         if (type == typeof(Quaternion)) return new Quaternion(Number(value,"x"),Number(value,"y"),Number(value,"z"),Number(value,"w",1));

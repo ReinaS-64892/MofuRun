@@ -41,7 +41,7 @@ namespace UnityEditor
 }
 namespace UnityEngine
 {
-    public static class Gizmos
+    public static partial class Gizmos
     {
         public static Color color;
         public static void DrawLineStrip(ReadOnlySpan<Vector3> points,bool loop){}

@@ -15,10 +15,12 @@ namespace Unity.Collections
 {
     public class DeallocateOnJobCompletionAttribute:Attribute {}
     public class NativeDisableParallelForRestrictionAttribute:Attribute {}
-    public struct NativeSlice<T>
+    public struct NativeSlice<T> where T:struct
     {
         NativeArray<T> source;
         public readonly int Length=>source.Length;
+        public readonly T[] ToArray()=>source.ToArray();
+        public readonly NativeSlice<T> Slice(int start,int length)=>new(source,start,length);
         public NativeSlice(NativeArray<T> source,int start,int length)=>this.source=source.GetSubArray(start,length);
         public readonly ReadOnlySpan<T>.Enumerator GetEnumerator()=>source.AsReadOnlySpan().GetEnumerator();
         public static implicit operator NativeSlice<T>(NativeArray<T> source)=>new(source,0,source.Length);
@@ -33,20 +35,22 @@ namespace Unity.Collections
             public ReadOnlySpan<T>.Enumerator GetEnumerator()=>source.AsReadOnlySpan().GetEnumerator();
             public NativeArray<U>.ReadOnly Reinterpret<U>() where U:unmanaged
             {
-                if(source.segment.Array is not int[] ids || System.Runtime.CompilerServices.Unsafe.SizeOf<U>()!=4)
-                    throw new NotSupportedException(typeof(T).Name);
-                return new(new NativeArray<U>(MemoryMarshal.Cast<int,U>(ids.AsSpan(source.segment.Offset,Length)).ToArray(),Allocator.Temp));
+                return new(source.Reinterpret<U>(System.Runtime.CompilerServices.Unsafe.SizeOf<T>()));
             }
         }
         public readonly ReadOnly AsReadOnly()=>new(this);
         public static void Copy(NativeArray<T> src,NativeArray<T> dst,int length)=>Copy(src,0,dst,0,length);
         public static void Copy(NativeArray<T> src,int start,NativeArray<T> dst,int offset,int length)=>src.AsReadOnlySpan().Slice(start,length).CopyTo(dst.AsSpan().Slice(offset,length));
         public U ReinterpretLoad<U>(int offset) where U : unmanaged =>
-            MemoryMarshal.Read<U>(((byte[])(object)segment.Array).AsSpan(segment.Offset,Length)[offset..]);
-        public NativeArray<U> Reinterpret<U>(int size) where U : unmanaged
+            MemoryMarshal.Read<U>(MemoryMarshal.AsBytes(AsReadOnlySpan()[offset..]));
+        public readonly NativeArray<U> Reinterpret<U>(int size) where U : unmanaged
         {
-            if(size!=4 || segment.Array is not float[] values) throw new NotSupportedException(typeof(T).Name);
-            return new(MemoryMarshal.Cast<float,U>(values.AsSpan(segment.Offset,Length)).ToArray(),Allocator.TempJob);
+            if(size!=System.Runtime.CompilerServices.Unsafe.SizeOf<T>() ||
+                checked(size*Length)%System.Runtime.CompilerServices.Unsafe.SizeOf<U>()!=0)
+                throw new ArgumentException("Mismatched NativeArray element size");
+            var source=this;
+            Span<U> View()=>MemoryMarshal.Cast<T,U>(source.AsSpan());
+            return new NativeArray<U>(View,0,View().Length);
         }
     }
 }
@@ -107,6 +111,11 @@ namespace UnityEngine
         public readonly struct MeshData(Mesh mesh)
         {
             public int vertexCount=>mesh.vertexCount;
+            public void GetIndices(NativeArray<int> result,int index,bool applyBaseVertex=true) =>
+                mesh.GetIndices(index,applyBaseVertex).AsSpan().CopyTo(result.AsSpan());
+            public void GetUVs(int channel,NativeArray<Vector2> result) =>
+                mesh.UV2(channel).ToArray().AsSpan().CopyTo(result.AsSpan());
+            public void GetVertices(NativeArray<Vector3> result) => mesh.vertices.AsSpan().CopyTo(result.AsSpan());
             public int subMeshCount=>mesh.subMeshCount;
             public IndexFormat indexFormat=>mesh.indexFormat;
             public SubMeshDescriptor GetSubMesh(int submesh)=>mesh.GetSubMesh(submesh);

@@ -69,9 +69,9 @@ namespace UnityEngine
         }
         public static void Log(object value,Object context=null)=>Write(LogType.Log,value);
         public static void LogWarning(object value,Object context=null)=>Write(LogType.Warning,value);
-        public static void Assert(bool condition)
+        public static void Assert(bool condition, string message="Assertion failed")
         {
-            if(!condition)throw new InvalidOperationException("Assertion failed");
+            if(!condition)throw new InvalidOperationException(message);
         }
         public static void LogError(object value,Object context=null)=>Write(LogType.Error,value);
         public static void LogException(Exception e,Object context=null)=>Write(LogType.Exception,e);

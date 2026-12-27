@@ -16,6 +16,10 @@ try
     Environment.CurrentDirectory=project.FullName;
     Directory.CreateDirectory("Assets");
     Directory.CreateDirectory("Library");
+    // Upstream tests invoke AvatarProcessor directly, bypassing the host's
+    // per-avatar plugin selection. These suites load only MA, AAO and NDMF
+    // fixtures. Keep the optional native TexTransTool device out of them.
+    nadena.dev.ndmf.PluginDisablePrefs.SetPluginDisabled("net.rs64.tex-trans-tool",true);
     return new AutoRun().Execute(["--workers=0","--noresult",..args]);
 }
 finally

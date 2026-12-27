@@ -1,0 +1,20 @@
+/*
+BEGIN__TT_COMPUTE_SHADER_HEADER
+
+Language HLSL
+LanguageVersion 2018
+
+TTComputeType General
+
+END__TT_COMPUTE_SHADER_HEADER
+*/
+
+RWTexture2D<float4> Source;
+RWTexture2D<float4> Destination;
+cbuffer Region { uint2 Size; };
+
+[numthreads(16,16,1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    if (all(id.xy < Size)) Destination[id.xy] = Source[id.xy];
+}

@@ -25,6 +25,11 @@ internal static class ScriptCatalog
     internal const string Trace = "8ad67726f6714ccbbb27913837ce7b15";
     private static readonly Type[] Supported =
     [
+        // Only concrete, compiled TTT build tags with a matching Runtime
+        // MonoScript GUID can be instantiated. No input-supplied type lookup.
+        ..typeof(net.rs64.TexTransTool.ITexTransToolTag).Assembly.GetTypes().Where(t =>
+            !t.IsAbstract && typeof(MonoBehaviour).IsAssignableFrom(t) &&
+            typeof(net.rs64.TexTransTool.ITexTransToolTag).IsAssignableFrom(t)),
         typeof(NDMFAvatarRoot),typeof(NDMFViewpoint),typeof(PortableBlendshapeVisemes),
         typeof(PortableDynamicBone),typeof(PortableDynamicBoneCollider),
         typeof(ModularAvatarPlatformFilter), typeof(ModularAvatarMoveTo), typeof(ModularAvatarRemoveVertexColor),
@@ -94,9 +99,11 @@ internal static class ScriptCatalog
             string file = name.Split('.')[^3];
             var type = Supported.SingleOrDefault(t =>
             {
-                string prefix=t.Namespace.StartsWith("Anatawa12")?"AvatarOptimizer.Runtime.":
+                string prefix=t.Namespace.StartsWith("net.rs64.TexTransTool")?"TexTransTool.Runtime.":
+                    t.Namespace.StartsWith("Anatawa12")?"AvatarOptimizer.Runtime.":
                     t.Namespace.StartsWith("nadena.dev.ndmf")?"ndmf.Runtime.":"modular_avatar.Runtime.";
                 return name.Contains(prefix) && (t.Name==file || t.Name=="ModularAvatar"+file ||
+                    file=="SelectiveColorAdjustmentLayer" && t==typeof(net.rs64.TexTransTool.MultiLayerImage.SelectiveColoringAdjustmentLayer) ||
                     file=="PortableVisemes" && t==typeof(PortableBlendshapeVisemes) ||
                     file=="PortableDynamicCollider" && t==typeof(PortableDynamicBoneCollider));
             });

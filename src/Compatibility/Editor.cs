@@ -203,5 +203,5 @@ namespace UnityEditor
         public static AssetImporter GetAtPath(string path) => null;
         public void SaveAndReimport() => throw new NotSupportedException("Asset import");
     }
-    public class TextureImporter : AssetImporter { public bool isReadable, streamingMipmaps; }
+    public partial class TextureImporter : AssetImporter { public bool isReadable, streamingMipmaps; }
 }

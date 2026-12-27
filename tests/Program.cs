@@ -17,6 +17,13 @@ bool cliSmoke = true;
 var dir = Directory.CreateTempSubdirectory();
 try
 {
+    if (args is ["--ttt"])
+    {
+        cliSmoke=false;
+        TexTransTests.Verify(RunOptions,Check);
+        Console.WriteLine("PASS TexTransTool");
+        return;
+    }
     var stdout=Console.Out;
     var stderr=Console.Error;
     try
