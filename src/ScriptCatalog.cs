@@ -133,4 +133,8 @@ internal static class ScriptCatalog
 }
 
 // An opaque component remains serialized and participates in dependency tracing.
-internal sealed class StoredComponent : Component { [SerializeField] internal UnityEngine.Object[] references=[]; }
+internal sealed class StoredComponent : Component
+{
+    [SerializeField] internal UnityEngine.Object[] references=[];
+    [SerializeField] internal bool MissingScript;
+}

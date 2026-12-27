@@ -10,6 +10,7 @@ internal static class FixtureMatrix
     // assets outside the three pinned repositories. Check the actual cause.
     static readonly Dictionary<string,string> Invalid=new()
     {
+        ["DuplicatePBStripping_HumanoidInner"]="error.merge_armature.physbone_on_humanoid_bone",
         ["doublereplace"]="error.merge_animator.multiple_replacements",
         ["ParameterConflicts"]="error.rename_params.type_conflict"
     };
@@ -64,7 +65,7 @@ internal static class FixtureMatrix
                 finally { Console.SetError(stderr); }
             }
             Console.WriteLine($"Trace={trace}  rebuilt={built}  invalid={invalid}  missing assets={missing}");
-            if(invalid!=Invalid.Count || missing!=Missing.Count || built!=114)
+            if(invalid!=Invalid.Count || missing!=Missing.Count || built!=113)
                 throw new InvalidOperationException("The upstream fixture set has changed");
         }
     }

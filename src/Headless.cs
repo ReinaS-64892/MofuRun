@@ -56,6 +56,10 @@ namespace UnityEngine
         }
         public static void Log(object value,Object context=null)=>Write(LogType.Log,value);
         public static void LogWarning(object value,Object context=null)=>Write(LogType.Warning,value);
+        public static void Assert(bool condition)
+        {
+            if(!condition)throw new InvalidOperationException("Assertion failed");
+        }
         public static void LogError(object value,Object context=null)=>Write(LogType.Error,value);
         public static void LogException(Exception e,Object context=null)=>Write(LogType.Exception,e);
     }
@@ -103,9 +107,14 @@ namespace nadena.dev.modular_avatar.editor.ErrorReporting
         public static T ReportingObject<T>(UnityEngine.Object component, Func<T> action) => action();
     }
 }
-namespace nadena.dev.modular_avatar.core
+namespace nadena.dev.modular_avatar.core.editor
 {
-    internal static class Localization { public static nadena.dev.ndmf.localization.Localizer L => nadena.dev.ndmf.localization.NDMFLocales.L; }
+    internal static class Localization
+    {
+        public static nadena.dev.ndmf.localization.Localizer L => nadena.dev.ndmf.localization.NDMFLocales.L;
+        public static string S(string key)=>key;
+        public static string S_f(string key,params object[] args)=>key+" "+string.Join(", ",args);
+    }
 
 }
 namespace Anatawa12.AvatarOptimizer
@@ -127,12 +136,13 @@ namespace UnityEditor
 {
     public static class GameObjectUtility
     {
+        public static int GetMonoBehavioursWithMissingScriptCount(GameObject go)=>
+            go.GetComponents<MofuRun.StoredComponent>().Count(c=>c.MissingScript);
         public static int RemoveMonoBehavioursWithMissingScript(GameObject go)
         {
             int count=0;
             foreach(var placeholder in go.GetComponents<MofuRun.StoredComponent>())
-                if(placeholder.Source is {ClassId:114} source &&
-                    MofuRun.SceneBinding.Field(source.ScriptReference,"fileID")?.Scalar is null or "0")
+                if(placeholder.MissingScript)
                 {
                     UnityEngine.Object.DestroyImmediate(placeholder);
                     count++;

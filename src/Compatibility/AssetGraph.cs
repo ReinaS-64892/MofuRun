@@ -63,9 +63,10 @@ namespace UnityEditor
                     foreach(DictionaryEntry item in map) output.Add(item.Key,Clone(item.Value));
                     return output;
                 }
-                if(type.IsValueType && type.Namespace!="UnityEditor.Animations" && type!=typeof(ObjectReferenceKeyframe)
-                    && !Fields(type).Any(f=>typeof(Object).IsAssignableFrom(f.FieldType))) return value;
-                var obj=System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(type);
+                // Serializable structs such as BlendshapeBinding can contain
+                // nested classes whose object references also need remapping.
+                var obj=type.IsValueType ? System.Runtime.CompilerServices.RuntimeHelpers.GetObjectValue(value) :
+                    System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(type);
                 seen.Add(value,obj);
                 foreach(var f in Fields(type)) f.SetValue(obj,Clone(f.GetValue(value)));
                 return obj;

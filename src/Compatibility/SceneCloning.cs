@@ -39,8 +39,13 @@ public partial class Object
             if(before is SkinnedMeshRenderer skin && skin.sharedMesh)
                 for(int i=0;i<skin.sharedMesh.blendShapeCount;i++)
                     ((SkinnedMeshRenderer)after).SetBlendShapeWeight(i,skin.GetBlendShapeWeight(i));
-            if(before is Animator animator && animator.gameObject.Node.HumanoidAvatar is {} description)
-                ((Animator)after).BindSkeleton(description);
+            if(before is Animator animator)
+            {
+                var clone=(Animator)after;
+                clone.gameObject.Node.HumanoidAvatar=animator.gameObject.Node.HumanoidAvatar;
+                clone.gameObject.Node.GenericAvatar=animator.gameObject.Node.GenericAvatar;
+                clone.avatar=animator.avatar;
+            }
         }
         copies[root].name=root.name+"(Clone)";
         return copies[source];

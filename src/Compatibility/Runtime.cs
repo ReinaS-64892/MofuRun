@@ -64,7 +64,7 @@ namespace UnityEngine
     }
     public partial class AnimationCurve { internal Unilacrum.ComponentValue Data; }
     public record struct Vector2Int(int x, int y);
-    public record struct Rect(float x,float y,float width,float height) { public float xMax=>x+width; public float xMin=>x; public float yMin=>y; }
+    public record struct Rect(float x,float y,float width,float height) { public Vector2 position=>new(x,y); public float xMax=>x+width; public float xMin=>x; public float yMin=>y; }
     public enum TextureFormat
     {
         Alpha8=1, ARGB4444=2, RGB24=3, RGBA32=4, ARGB32=5, RGB565=7, R16=9, DXT1=10, DXT5=12, RGBA4444=13,
@@ -76,6 +76,12 @@ namespace UnityEditor
 {
     public readonly record struct GUID(Guid Value)
     {
+        public static bool TryParse(string text,out GUID result)
+        {
+            bool ok=Guid.TryParse(text,out var guid);
+            result=new(guid);
+            return ok;
+        }
         public static GUID Generate() => new(Guid.NewGuid());
         public override string ToString() => Value.ToString("N");
     }

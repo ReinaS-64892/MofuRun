@@ -122,6 +122,8 @@ internal sealed partial class SceneBinding
                         : obj.AddComponent(type);
                     Local.Add(source.FileId,component);
                     component.Source = source;
+                    if(component is StoredComponent placeholder && source.ClassId==114)
+                        placeholder.MissingScript=Field(source.ScriptReference,"fileID")?.Scalar is null or "0";
                 }
                 catch (NotSupportedException e) { throw new NotSupportedException($"{node.Name}: {e.Message}"); }
             }
@@ -146,6 +148,12 @@ internal sealed partial class SceneBinding
                 try { Bind(component,component.Source.Properties); }
                 catch (Exception e) { throw new InvalidDataException($"{obj.name} / {component.GetType().Name}: {e.Message}",e); }
             }
+        // MA's editor normally resolves legacy paths into stable object
+        // references before build-time Bone Proxy and armature moves.
+        foreach(var component in Root.GetComponentsInChildren<IHaveObjReferences>(true))
+            foreach(var reference in component.GetObjectReferences())
+                if(reference!=null && !reference.targetObject)
+                    reference.targetObject=reference.Get((Component)component);
         if(assets!=null)
         {
             BindLinkedGeometry();
@@ -161,7 +169,9 @@ internal sealed partial class SceneBinding
         {
             animator.runtimeAnimatorController=(RuntimeAnimatorController)Read(typeof(RuntimeAnimatorController),ac);
             if(animator.runtimeAnimatorController && animator.runtimeAnimatorController.Origin==null) AnimationIndex.OpaqueController=true;
-            if(!animator.runtimeAnimatorController && animator.gameObject==Root) animator.runtimeAnimatorController=new UnityEditor.Animations.AnimatorController();
+            if(!animator.runtimeAnimatorController && animator.gameObject==Root &&
+                !Root.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>())
+                animator.runtimeAnimatorController=new UnityEditor.Animations.AnimatorController();
         }
         if(component is Renderer renderer)
         {

@@ -33,7 +33,12 @@ namespace UnityEditor
 namespace UnityEngine
 {
     public class GUIContent {public GUIContent(string text=""){} public static GUIContent none=new();}
-    public static class GUILayout { public static bool Button(string label)=>throw new NotSupportedException("Inspector UI");}
+    public static class GUILayout
+    {
+        public static bool Button(string label,GUIStyle style=null)=>throw new NotSupportedException("Inspector UI");
+        public static void FlexibleSpace()=>throw new NotSupportedException("Inspector UI");
+        public static GUILayoutOption ExpandWidth(bool expand)=>throw new NotSupportedException("Inspector UI");
+    }
     public static class GUIUtility { public static string systemCopyBuffer; }
     public static class GUI { public static bool Button(Rect bounds,string text)=>throw new NotSupportedException("Inspector UI"); public static Color color; public static void Label(Rect bounds,string label)=>throw new NotSupportedException("Inspector UI");}
 }
@@ -119,5 +124,20 @@ namespace UnityEditor
         public static void LabelField(Rect rect,string label,string text)=>throw new NotSupportedException("Inspector UI");
         public static int Popup(Rect rect,int index,string[] options)=>throw new NotSupportedException("Inspector UI");
         public static AnimationCurve CurveField(Rect rect,string label,AnimationCurve curve,Color color,Rect range)=>throw new NotSupportedException("Inspector UI");
+    }
+}
+
+namespace UnityEditor
+{
+    public static partial class EditorStyles
+    {
+        public static GUIStyle label=>GUIStyle.none;
+        public static GUIStyle miniButtonRight=>GUIStyle.none;
+        public static GUIStyle helpBox=>GUIStyle.none;
+    }
+    public static partial class EditorGUILayout
+    {
+        public static void BeginHorizontal()=>throw new NotSupportedException("Inspector UI");
+        public static void EndHorizontal()=>throw new NotSupportedException("Inspector UI");
     }
 }

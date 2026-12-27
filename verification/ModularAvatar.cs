@@ -29,6 +29,13 @@ internal sealed class ModularAvatarSupport:ITestSupport
         ErrorReport.Clear();
         scene=new SceneBinding(Fixtures.Prefab(Path.Combine(Common,"MinimalAvatarVRC.prefab")));
         scene.Enter();
+        UnitTests.TestBase.RegisterSample(scene);
+        foreach(var path in Directory.GetFiles(Common,"*.fbx"))
+        {
+            var key=Package+"_CommonAssets/"+Path.GetFileName(path);
+            scene.RegisterAssetPath(Fixtures.Guid(path),key);
+            scene.assetFactories[key]=()=>Model(path);
+        }
         foreach(var path in Directory.GetFiles(Common,"*.prefab"))
             scene.assetFactories[Package+"_CommonAssets/"+Path.GetFileName(path)]=()=>Prefab(path);
     }
@@ -36,7 +43,27 @@ internal sealed class ModularAvatarSupport:ITestSupport
     public void Teardown()=>scene.Exit();
     public GameObject CreateTestAvatar(string name)=>Object.Instantiate(scene.Root);
 
-    static GameObject Prefab(string file)=>new SceneBinding(Fixtures.Prefab(file),Tests).Root;
+    // AssetDatabase returns the same template until re-import. TestBase
+    // instantiates a new hierarchy from it for every CreatePrefab call.
+    static readonly Dictionary<string,GameObject> prefabs=new();
+    static GameObject Prefab(string file)
+    {
+        if(!prefabs.TryGetValue(file,out var template))
+        {
+            try {prefabs.Add(file,template=new SceneBinding(Fixtures.Prefab(file),Tests).Root);}
+            catch(InvalidDataException e) when(e.GetBaseException().Message=="Missing prefab dependency f81e8172c337a714894d6fdbd0900d8d")
+            {
+                NUnit.Framework.Assert.Ignore(e.Message);
+            }
+        }
+        return template;
+    }
+    static GameObject Model(string file)
+    {
+        if(!prefabs.TryGetValue(file,out var template))
+            prefabs.Add(file,template=new SceneBinding(new Unilacrum.Prefabs.UfbxBackend().Import(file)).Root);
+        return template;
+    }
     public T LoadAsset<T>(Type relativeType,string path) where T:Object
     {
         var file=directories[relativeType.Name].Select(d=>Path.GetFullPath(Path.Combine(d,path))).SingleOrDefault(File.Exists)
@@ -46,7 +73,7 @@ internal sealed class ModularAvatarSupport:ITestSupport
         Object asset=Path.GetExtension(file).ToLowerInvariant() switch
         {
             ".prefab"=>Prefab(file),
-            ".fbx"=>new SceneBinding(new Unilacrum.Prefabs.UfbxBackend().Import(file)).Root,
+            ".fbx"=>Model(file),
             _=>throw new NotSupportedException("Unrecognized MA test asset "+file)
         };
         scene.RegisterAssetPath(Fixtures.Guid(file),file,asset);

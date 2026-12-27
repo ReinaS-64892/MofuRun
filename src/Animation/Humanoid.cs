@@ -30,10 +30,6 @@ namespace UnityEngine
                 human=description.Human.Select(h=>new HumanBone{boneName=h.BoneName,humanName=h.HumanName}).ToArray(),
                 skeleton=description.Skeleton.Select(s=>new SkeletonBone{name=s.Name,parentName=s.ParentName,position=s.Position,rotation=s.Rotation,scale=s.Scale}).ToArray()
             }};
-            var nodes=GetComponentsInChildren<Transform>(true).ToLookup(t=>t.name);
-            foreach(var human in description.Human)
-                if(Enum.TryParse<HumanBodyBones>(human.HumanName.Replace(" ",""),true,out var id) &&
-                    nodes[human.BoneName].FirstOrDefault() is {} node) boneMap[id]=node;
         }
     }
     public static partial class Mathf { public static int RoundToInt(float value)=>(int)MathF.Round(value); }
@@ -140,7 +136,37 @@ namespace UnityEngine
     }
     public partial class Animator
     {
-        public Avatar avatar;
+        Avatar boundAvatar;
+        public Avatar avatar
+        {
+            get=>boundAvatar;
+            set
+            {
+                boundAvatar=value;
+                boneMap.Clear();
+                if(!value || !value.isHuman || !gameObject)return;
+                // MA unbinds and reassigns the avatar after replacing bones.
+                // Resolve the new hierarchy each time, including renamed nodes.
+                var nodes=GetComponentsInChildren<Transform>(true).ToLookup(t=>t.name);
+                var mapped=new Dictionary<string,Transform>(StringComparer.Ordinal);
+                var skeleton=value.humanDescription.skeleton;
+                for(int i=0;i<skeleton.Length;i++)
+                {
+                    var bone=skeleton[i];
+                    // An outfit may contain another Hips/Spine/... subtree.
+                    // Use the parent recorded in the model whenever possible.
+                    Transform resolved;
+                    if(i==0)resolved=transform;
+                    else if(!string.IsNullOrEmpty(bone.parentName) && mapped.TryGetValue(bone.parentName,out var parent))
+                        resolved=parent?.gameObject.Children.FirstOrDefault(c=>c.name==bone.name)?.transform;
+                    else resolved=nodes[bone.name].FirstOrDefault();
+                    mapped.TryAdd(bone.name,resolved);
+                }
+                foreach(var human in value.humanDescription.human)
+                    if(Enum.TryParse<HumanBodyBones>(human.humanName.Replace(" ",""),true,out var id) &&
+                        mapped.GetValueOrDefault(human.boneName,nodes[human.boneName].FirstOrDefault()) is {} node)boneMap[id]=node;
+            }
+        }
         internal void WriteSkeleton()
         {
             if(!avatar) return;

@@ -197,6 +197,17 @@ namespace UnityEngine
         public Transform[] bones = [];
         public Transform rootBone;
         public Bounds localBounds;
+        public Bounds bounds
+        {
+            get
+            {
+                var matrix=(rootBone?rootBone:transform).localToWorldMatrix;
+                var e=localBounds.extents;
+                Vector3 Abs(Vector3 v)=>new(Math.Abs(v.x),Math.Abs(v.y),Math.Abs(v.z));
+                var extent=Abs(matrix.MultiplyVector(new(e.x,0,0)))+Abs(matrix.MultiplyVector(new(0,e.y,0)))+Abs(matrix.MultiplyVector(new(0,0,e.z)));
+                return new(matrix.MultiplyPoint3x4(localBounds.center),extent*2);
+            }
+        }
         public bool updateWhenOffscreen;
         readonly List<float> weights = new();
         public float GetBlendShapeWeight(int index) => index >= weights.Count ? 0 : weights[index];

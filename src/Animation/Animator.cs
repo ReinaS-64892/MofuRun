@@ -205,6 +205,12 @@ namespace UnityEditor
         }
         public partial class AnimatorState
         {
+            public T AddStateMachineBehaviour<T>() where T:StateMachineBehaviour
+            {
+                var value=(T)Activator.CreateInstance(typeof(T),true);
+                ArrayUtility.Add(ref behaviours,value);
+                return value;
+            }
             Motion m_Motion;
             public Motion motion
             {

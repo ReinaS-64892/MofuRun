@@ -20,6 +20,10 @@
     <Compile Include="$(MA)/_SharedInterfaces/ITestSupport.cs;$(MA)/TestBase.cs" />
     <Compile Include="$(MG)/ReactiveComponentIL/*.cs" Exclude="$(MG)/ReactiveComponentIL/ILBuildIntegrationTests.cs;$(MG)/ReactiveComponentIL/EffectLayerRuntimeTests.cs;$(MG)/ReactiveComponentIL/ILBuildPortableTests.cs;$(MG)/ReactiveComponentIL/ReactiveComponentILTestSharedBaseTests.cs" />
     <Compile Include="$(MG)/CubicSolverTest.cs;$(MG)/ReactionRuleTest.cs;$(MG)/MoveToTest.cs;$(MG)/BoneProxyTest.cs;$(MG)/ModularAvatarPlatformFilterTests.cs;$(MG)/NaNimationFilterTest.cs;$(MG)/RemoveVerticesFromMeshTest.cs" />
+    <Compile Include="$(MG)/AvatarObjectReferenceTest.cs;$(MG)/DuplicateObjectNameTest.cs;$(MG)/MeshRetargeterBoundsTest.cs;$(MG)/RetargetMeshesTest.cs" />
+    <Compile Include="$(MG)/FloorAdjuster/*.cs;$(MG)/GameObjectGC/*.cs;$(MG)/MergeArmatureTests/*.cs;$(MG)/MeshSettingsTests/*.cs;$(MG)/ReactiveComponent/*.cs;$(MG)/ReplaceObject/*.cs" />
+    <Compile Include="$(MG)/ShapeChanger/**/*.cs;$(MG)/SimpleArmatureToggle/*.cs;$(MG)/TransformMappingThroughSwitchedObject/*.cs" />
+    <Compile Include="$(MV)/BlendshapeSyncTests/*.cs;$(MV)/DuplicatePBStripping/*.cs;$(MV)/RenameCollisionTags/*.cs;$(MV)/VRChatGlobalCollider/*.cs;$(MV)/WorldScaleObject/*.cs;$(MV)/WorldFixedObjectTest/*.cs" />
     <Compile Include="$(AA)/MeshInfo2/MeshInfo2Test.cs" />
     <Compile Include="$(AA)/Basic/EnumValues.cs;$(AA)/Basic/AutoMergeSkinnedMeshTest.cs;$(AA)/Basic/RemoveMeshByMaskAPITest.cs" />
     <Compile Include="$(AA)/Utils/AnimatorControllerGenerator.cs;$(AA)/Utils/TestUtils.cs;$(AA)/Utils/LogTest.cs" />

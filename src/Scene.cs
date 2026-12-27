@@ -147,8 +147,21 @@ namespace UnityEngine
         public Vector3 localScale { get => Node.LocalScale; set => Node.LocalScale = value; }
         public Matrix4x4 localToWorldMatrix => (parent?.localToWorldMatrix ?? Matrix4x4.identity)
             * Matrix4x4.TRS(localPosition, localRotation, localScale);
-        public Matrix4x4 worldToLocalMatrix => N.Matrix4x4.Invert(localToWorldMatrix.Value, out var result)
-            ? new(result) : throw new InvalidOperationException("Singular transform: " + Node.Id);
+        public Matrix4x4 worldToLocalMatrix
+        {
+            get
+            {
+                if(N.Matrix4x4.Invert(localToWorldMatrix.Value,out var result))return new(result);
+                // A zero-scale axis has no inverse. Project it to the local
+                // origin and invert the other axes normally for mesh bounds.
+                static float Reciprocal(float v)=>v==0?0:1/v;
+                var s=localScale;
+                var local=N.Matrix4x4.CreateTranslation(-localPosition)*
+                    N.Matrix4x4.CreateFromQuaternion(Quaternion.Inverse(localRotation))*
+                    N.Matrix4x4.CreateScale(Reciprocal(s.x),Reciprocal(s.y),Reciprocal(s.z));
+                return new((parent?.worldToLocalMatrix.Value??N.Matrix4x4.Identity)*local);
+            }
+        }
         public Vector3 position
         {
             get => localToWorldMatrix.Value.Translation;
@@ -168,6 +181,11 @@ namespace UnityEngine
         public void SetParent(Transform value,bool worldPositionStays=true)
         {
                 if (parent == value) return;
+                if(value==this)
+                {
+                    Debug.LogWarning("Cannot parent a transform to itself");
+                    return;
+                }
                 if (gameObject == MofuRun.SceneBinding.Current.Root) throw new InvalidOperationException("Cannot reparent avatar root");
                 if (!worldPositionStays)
                 {

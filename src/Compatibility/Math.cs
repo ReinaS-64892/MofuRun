@@ -167,3 +167,26 @@ public partial record struct Vector2
     public static Vector2 operator -(Vector2 a,Vector2 b)=>N.Vector2.Subtract(a,b);
     public static Vector2 operator /(Vector2 a,Vector2 b)=>N.Vector2.Divide(a,b);
 }
+
+public static partial class Mathf { public const float Epsilon=float.Epsilon; }
+public partial record struct Vector2
+{
+    public static float Distance(Vector2 a,Vector2 b)=>N.Vector2.Distance(a,b);
+}
+public partial record struct Quaternion
+{
+    public static Quaternion FromToRotation(Vector3 from,Vector3 to)
+    {
+        var a=from.normalized;
+        var b=to.normalized;
+        if(a==Vector3.zero || b==Vector3.zero)return identity;
+        var axis=Vector3.Cross(a,b);
+        float dot=Vector3.Dot(a,b);
+        if(dot<0 && axis.sqrMagnitude<1e-12f)
+        {
+            axis=Vector3.Cross(a,MathF.Abs(a.x)<.9f?Vector3.right:Vector3.up).normalized;
+            return new(axis.x,axis.y,axis.z,0);
+        }
+        return N.Quaternion.Normalize(new(axis.x,axis.y,axis.z,1+dot));
+    }
+}

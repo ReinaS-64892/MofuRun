@@ -37,7 +37,7 @@ internal sealed partial class SceneBinding
     // MA's FixedPrefab asset is an unparented identity transform. Its
     // reference must stay outside of the avatar when the prefab is cloned.
     internal GameObject FixedPrefab => (anchors.GetValueOrDefault(WorldAnchorKey) ??
-        NewAnchor(WorldAnchorKey,"GameObject")).gameObject;
+        NewAnchor(WorldAnchorKey,"FixedPrefab")).gameObject;
 
     void ReadAnchors()
     {
