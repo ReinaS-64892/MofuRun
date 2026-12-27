@@ -30,7 +30,7 @@ dotnet run -c Release --no-build -- avatar.ulac optimized.ulac \
 
 圧縮メッシュはテキストの `m_CompressedMesh` から位置、法線、接線、頂点色、UV、ウェイト、インデックスを展開します。[AssetStudio のメッシュ処理](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/Mesh.cs) と [ビット列の形式](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/AnimationClip.cs) を参照し、合成データで検証しています。
 
-画像は PNG、JPEG、TGA、BMP と、[StbImageSharp](https://github.com/StbSharp/StbImageSharp) が読み取れる PSD の合成画像に対応します。PSD のレイヤーは展開しません。`.meta` にあるミップマップやフィルター、ストリーミングなどの設定を SceneTexture と `AvatarTexture.*` に格納します。画像はビルド中に RGBA32 として読み取ります。
+画像は PNG、JPEG、TGA、BMP と、[StbImageSharp](https://github.com/StbSharp/StbImageSharp) が読み取れる PSD の合成画像に対応します。PSD のレイヤーは展開しません。`.meta` にあるミップマップやフィルター、ストリーミングなどの設定を SceneTexture と `AvatarTexture.*` に格納します。画像はビルド中に RGBA32 として読み取ります。 ミップを生成するときは画素の重なり面積で重み付けし、[sRGB の色成分](https://www.w3.org/TR/css-color-4/#predefined-sRGB) を線形に変換してから平均します。
 
 [マテリアルバリアント](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Material-parent.html) は `.mat` の親子関係をたどり、保存されたシェーダープロパティーの上書きを反映します。親が見つからない場合や `m_ModifiedSerializedProperties` が 0 以外の場合は外部参照として残します。循環参照はエラーにします。
 

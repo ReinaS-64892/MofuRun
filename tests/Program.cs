@@ -261,6 +261,7 @@ try
     finally {Console.SetOut(stdout); Console.SetError(stderr);}
     PrefabTests.Verify(RunOptions,Check);
     MeshTests.Verify(Run,Check);
+    TextureSamplingTests.Verify(Check);
     ExtendedUvTests.Verify(RunOptions,Check,dir.CreateSubdirectory("extended-uv").FullName);
     WeightTests.Verify(RunOptions,Check,dir.CreateSubdirectory("weights").FullName);
     PackedMeshTests.Verify(RunOptions,Check,dir.CreateSubdirectory("packed").FullName);

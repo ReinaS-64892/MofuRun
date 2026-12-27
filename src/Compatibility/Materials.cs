@@ -15,12 +15,13 @@ namespace UnityEngine
     {
         private bool discarded;
         public bool isReadable => pixels != null && !discarded;
-        public void SetPixels32(Color32[] values)
+        public void SetPixels32(Color32[] values,int level=0)
         {
-            if(!isReadable || values.Length!=width*height)throw new ArgumentException("Invalid texture data");
-            values.CopyTo(pixels,0);
+            var target=Level(level);
+            if(!isReadable || values.Length!=target.Length)throw new ArgumentException("Invalid texture data");
+            values.AsSpan().CopyTo(target);
         }
-        public Color32[] GetPixels32() => pixels.AsSpan(0,width*height).ToArray();
+        public Color32[] GetPixels32(int level=0)=>Level(level).ToArray();
     }
     public partial class Shader : Object
     {

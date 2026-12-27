@@ -66,7 +66,19 @@ namespace UnityEngine
     {
 
         public void SetPixel(int x,int y,Color c)=>pixels[y*width+x]=c;
-        public Color[] GetPixels()=>Array.ConvertAll(GetPixels32(),p=>(Color)p);
+        public Color[] GetPixels(int level=0)=>Array.ConvertAll(GetPixels32(level),p=>(Color)p);
+        Span<Color32> Level(int level)
+        {
+            if((uint)level>=mipmapCount)throw new ArgumentOutOfRangeException(nameof(level));
+            int offset=0,w=width,h=height;
+            while(level-->0)
+            {
+                offset+=w*h;
+                w=Math.Max(1,w/2);
+                h=Math.Max(1,h/2);
+            }
+            return pixels.AsSpan(offset,w*h);
+        }
         public T[] GetRawTextureData<T>() where T:struct => MemoryMarshal.Cast<Color32,T>(pixels.AsSpan()).ToArray();
         public void LoadRawTextureData(ReadOnlySpan<byte> data)
         {
@@ -75,8 +87,8 @@ namespace UnityEngine
         }
         public void SetPixelData(byte[] data,int level)
         {
-            if(level!=0) throw new NotSupportedException("Nonzero mip offset");
-            data.AsSpan().CopyTo(MemoryMarshal.AsBytes(pixels.AsSpan()));
+            var destination=MemoryMarshal.AsBytes(Level(level));
+            data.AsSpan(0,destination.Length).CopyTo(destination);
         }
         public void Apply(bool updateMipmaps=true,bool makeNoLongerReadable=false)
         {
@@ -86,18 +98,33 @@ namespace UnityEngine
             for(int i=1;i<mipmapCount;i++)
             {
                 int dest=offset+w*h, dw=Math.Max(1,w/2),dh=Math.Max(1,h/2);
+                // Compute overlap in integer units (dw horizontally and
+                // dh vertically per input texel). An odd edge contributes
+                // to the last pixel instead of being truncated.
+                double area=(double)w*h;
                 for(int y=0;y<dh;y++)
-                for(int x=0;x<dw;x++)
                 {
-                    int start=offset+2*y*w+2*x;
-                    int dx=w>1 ? 1:0,dy=h>1 ? w:0;
-                    var a=pixels[start];
-                    var b=pixels[start+dx];
-                    var c=pixels[start+dy];
-                    var d=pixels[start+dx+dy];
-                    static byte Avg(int sum)=>(byte)((sum+2)/4);
-                    pixels[dest+y*dw+x]=new(Avg(a.r+b.r+c.r+d.r),Avg(a.g+b.g+c.g+d.g),
-                        Avg(a.b+b.b+c.b+d.b),Avg(a.a+b.a+c.a+d.a));
+                    long top=(long)y*h, bottom=top+h;
+                    for(int x=0;x<dw;x++)
+                    {
+                        long left=(long)x*w, right=left+w;
+                        double r=0,g=0,b=0,a=0;
+                        for(int sy=(int)(top/dh);(long)sy*dh<bottom;sy++)
+                        {
+                            long wy=Math.Min(bottom,(long)(sy+1)*dh)-Math.Max(top,(long)sy*dh);
+                            for(int sx=(int)(left/dw);(long)sx*dw<right;sx++)
+                            {
+                                long wx=Math.Min(right,(long)(sx+1)*dw)-Math.Max(left,(long)sx*dw);
+                                double weight=wx*wy;
+                                var color=pixels[offset+sy*w+sx];
+                                r+=weight*Decode(color.r);
+                                g+=weight*Decode(color.g);
+                                b+=weight*Decode(color.b);
+                                a+=weight*color.a;
+                            }
+                        }
+                        pixels[dest+y*dw+x]=new(Encode(r/area),Encode(g/area),Encode(b/area),(byte)(a/area+0.5));
+                    }
                 }
                 offset=dest;
                 w=dw;

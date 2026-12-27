@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 
@@ -40,7 +41,7 @@ namespace UnityEngine.Experimental.Rendering
     public static partial class GraphicsFormatUtility
     {
         public static GraphicsFormat GetGraphicsFormat(RenderTextureFormat format,RenderTextureReadWrite mode)=>
-            GetGraphicsFormat(TextureFormat.RGBA32,mode==RenderTextureReadWrite.sRGB);
+            GetGraphicsFormat(TextureFormat.RGBA32,mode!=RenderTextureReadWrite.Linear);
         // All readable scene textures use a decoded RGBA8 backing buffer.
         public static GraphicsFormat GetGraphicsFormat(TextureFormat format,bool isSRGB)=>format switch
         {
@@ -91,6 +92,20 @@ namespace UnityEngine
             }
             pixels=new Color32[count];
         }
+        // Decode before filtering, encode only at the destination. Alpha
+        // and data textures stay linear. See https://www.w3.org/TR/css-color-4/#predefined-sRGB
+        static readonly double[] linearLight=Enumerable.Range(0,256).Select(i=>
+            {
+                double c=i/255d;
+                return c<=0.04045 ? c/12.92 : Math.Pow((c+0.055)/1.055,2.4);
+            }).ToArray();
+        internal double Decode(byte value)=>isDataSRGB ? linearLight[value] : value/255d;
+        internal byte Encode(double value)
+        {
+            if(isDataSRGB)value=value<=0.0031308 ? 12.92*value : 1.055*Math.Pow(value,1/2.4)-0.055;
+            return (byte)Math.Clamp(value*255+0.5,0,255);
+        }
+        internal Color32 Encode(Color c)=>new(Encode(c.r),Encode(c.g),Encode(c.b),(byte)Math.Clamp(c.a*255+0.5f,0,255));
         internal Color Sample(float u,float v)
         {
             static int Wrap(int i,int size,TextureWrapMode mode)
@@ -101,7 +116,11 @@ namespace UnityEngine
                 int j=((i%period)+period)%period;
                 return j<size? j:period-1-j;
             }
-            Color Pixel(int x,int y) => pixels[width*Wrap(y,height,wrapModeV)+Wrap(x,width,wrapModeU)];
+            Color Pixel(int x,int y)
+            {
+                var p=pixels[width*Wrap(y,height,wrapModeV)+Wrap(x,width,wrapModeU)];
+                return new Color((float)Decode(p.r),(float)Decode(p.g),(float)Decode(p.b),p.a/255f);
+            }
             if(filterMode==FilterMode.Point) return Pixel(Mathf.FloorToInt(u*width),Mathf.FloorToInt(v*height));
             u=u*width-.5f;
             v=v*height-.5f;
@@ -165,7 +184,7 @@ namespace UnityEngine
                 float u=((x+.5f)/target.width-r.x)/r.z, v=((y+.5f)/target.height-r.y)/r.w;
                 var uv=v2 ? matrix.MultiplyVector(new(u,v,1)) : new Vector3(src.z*u+src.x,src.w*v+src.y,0);
                 var color=source ? source.Sample(uv.x,uv.y) : Color.white;
-                if(!clip || color.a>=.0001f) target.pixels[y*target.width+x]=color;
+                if(!clip || color.a>=.0001f) target.pixels[y*target.width+x]=target.Encode(color);
             }
         }
     }
@@ -193,7 +212,7 @@ namespace UnityEngine
         {
             for(int y=0;y<target.height;y++)
                 for(int x=0;x<target.width;x++)
-                    target.pixels[y*target.width+x]=source.Sample((x+.5f)/target.width,(y+.5f)/target.height);
+                    target.pixels[y*target.width+x]=target.Encode(source.Sample((x+.5f)/target.width,(y+.5f)/target.height));
         }
     }
 }
