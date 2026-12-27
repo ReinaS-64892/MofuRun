@@ -20,6 +20,8 @@ namespace UnityEngine.SceneManagement
     }
     public static class SceneManager
     {
+        public static int sceneCount=>MofuRun.SceneBinding.Active==null?0:1;
+        public static Scene GetSceneAt(int index)=>index==0 && sceneCount==1 ? GetActiveScene() : throw new System.ArgumentOutOfRangeException(nameof(index));
         public static Scene GetActiveScene()=>new(MofuRun.SceneBinding.Active?.Scene);
     }
 }

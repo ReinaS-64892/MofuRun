@@ -42,7 +42,12 @@ internal sealed class ModularAvatarSupport:ITestSupport
     }
 
     public void Teardown()=>scene.Exit();
-    public GameObject CreateTestAvatar(string name)=>Object.Instantiate(scene.Root);
+    public GameObject CreateTestAvatar(string name)
+    {
+        var avatar=Object.Instantiate(scene.Root);
+        avatar.name=name;
+        return avatar;
+    }
 
     // AssetDatabase returns the same template until re-import. TestBase
     // instantiates a new hierarchy from it for every CreatePrefab call.

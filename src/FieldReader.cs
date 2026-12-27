@@ -123,7 +123,11 @@ internal sealed partial class SceneBinding
         {
             var reference = new AvatarObjectReference();
             Populate(reference,value);
-            if (reference.targetObject && string.IsNullOrEmpty(reference.referencePath)) reference.Set(reference.targetObject);
+            // The platform marker may only be added after all components
+            // have been read. The document root is already unambiguous.
+            if(reference.targetObject && string.IsNullOrEmpty(reference.referencePath))
+                reference.referencePath=reference.targetObject==Root ? AvatarObjectReference.AVATAR_ROOT :
+                    nadena.dev.ndmf.runtime.RuntimeUtil.RelativePath(Root,reference.targetObject);
             return reference;
         }
         if (typeof(Object).IsAssignableFrom(type))

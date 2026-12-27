@@ -8,33 +8,6 @@ namespace UnityEngine
     public class MultilineAttribute : Attribute { public MultilineAttribute(int lines=3) {} }
     public class SerializeReference : Attribute {}
 }
-namespace nadena.dev.ndmf.runtime
-{
-    public static class RuntimeUtil
-    {
-        internal static readonly HashSet<Type> AllRootTypes = new();
-        public static bool IsPlaying => false;
-        public static bool IsAvatarRoot(Transform t) => t && !t.parent;
-        public static Transform FindAvatarInParents(Transform t)
-        {
-            while (t && t.parent) t = t.parent;
-            return t;
-        }
-        public static string AvatarRootPath(GameObject child) => child ? RelativePath(FindAvatarInParents(child.transform).gameObject,child) : null;
-        public static string RelativePath(GameObject root,GameObject child) => RelativePath(root?.transform,child?.transform);
-        public static string RelativePath(Transform root, Transform child)
-        {
-            var path = new Stack<string>();
-            for (; child != root; child=child.parent)
-            {
-                if (!child) return null;
-                path.Push(child.name);
-            }
-            return string.Join("/",path);
-        }
-    }
-}
-
 namespace nadena.dev.modular_avatar.core.armature_lock
 {
     // Edit-time constraints are never activated by the build.
@@ -55,13 +28,6 @@ namespace nadena.dev.modular_avatar.core.armature_lock
 }
 namespace UnityEditor
 {
-    public static class PrefabUtility
-    {
-        public static bool IsPartOfAnyPrefab(UnityEngine.Object obj)=>false;
-        public static bool IsPartOfPrefabAsset(UnityEngine.Object obj)=>false;
-        public static bool IsPartOfPrefabInstance(UnityEngine.Object obj)=>false;
-        public static void RecordPrefabInstancePropertyModifications(UnityEngine.Object obj){}
-    }
     public static class AnimationMode
     {
         public static bool InAnimationMode()=>false;

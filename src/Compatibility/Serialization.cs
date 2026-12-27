@@ -20,9 +20,21 @@ namespace UnityEditor
         {
             var field=SerializedProperty.Field(this,null,name);
             if(field!=null || !name.Contains('.')) return field;
-            var it=GetIterator();
-            while(it.Next(true)) if(it.propertyPath==name) return it;
-            return null;
+            var path=name.Split('.');
+            field=SerializedProperty.Field(this,null,path[0]);
+            for(int i=1;field!=null && i<path.Length;i++)
+            {
+                if(path[i]!="Array" || i+1>=path.Length)
+                {
+                    field=field.FindPropertyRelative(path[i]);
+                    continue;
+                }
+                var item=path[++i];
+                if(!field.isArray || !item.StartsWith("data[",StringComparison.Ordinal) || !item.EndsWith(']') ||
+                    !int.TryParse(item.AsSpan(5,item.Length-6),out int index) || (uint)index>=field.arraySize)return null;
+                field=field.GetArrayElementAtIndex(index);
+            }
+            return field;
         }
         public bool ApplyModifiedPropertiesWithoutUndo() => true;
         public bool ApplyModifiedProperties() => true;
@@ -139,11 +151,17 @@ namespace UnityEditor
             return copy;
         }
         public bool NextVisible(bool enterChildren)=>++index<arraySize;
-        public void MoveArrayElement(int from,int to)
+        public bool MoveArrayElement(int from,int to)
         {
-            int value=properties[from];
-            properties.RemoveAt(from);
-            properties.Insert(to,value);
+            if((uint)from>=arraySize || (uint)to>=arraySize)return false;
+            IList entries=properties ?? (IList)boxedValue;
+            object item=entries[from];
+            int step=Math.Sign(to-from);
+            for(int i=from;i!=to;i+=step)entries[i]=entries[i+step];
+            entries[to]=item;
+            if(field?.IsDefined(typeof(SerializeReference))==true)
+                PrefabUtility.TrackReorder(serializedObject.targetObject,propertyPath,from,to);
+            return true;
         }
         public void DeleteArrayElementAtIndex(int i)
         {
@@ -162,7 +180,12 @@ namespace UnityEditor
         public object boxedValue
         {
             get=>read!=null ? read() : Get(serializedObject.targetObject);
-            set { if(write!=null) write(value); else foreach(var root in serializedObject.targetObjects) Set(root,value); }
+            set
+            {
+                if(write!=null)write(value);
+                else foreach(var root in serializedObject.targetObjects)Set(root,value);
+                foreach(var root in serializedObject.targetObjects)PrefabUtility.TrackOverride(root,propertyPath);
+            }
         }
         static bool SameValue(object a,object b)
         {

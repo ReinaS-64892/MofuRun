@@ -25,7 +25,7 @@ namespace UnityEditor
             for(var t=type;t!=null && t!=typeof(Object) && t!=typeof(Component);t=t.BaseType)
                 foreach(var f in t.GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly))
                     if(!f.IsDefined(typeof(NonSerializedAttribute)) &&
-                        (f.IsPublic || f.IsDefined(typeof(SerializeField)) ||
+                        (f.IsPublic || f.IsDefined(typeof(SerializeField)) || f.IsDefined(typeof(SerializeReference)) ||
                          t.Namespace=="UnityEditor.Animations" || t==typeof(AnimationClip) || t==typeof(AnimatorOverrideController)))
                         all.Add(f);
             return fields[type]=all.ToArray();

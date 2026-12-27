@@ -89,6 +89,8 @@ namespace UnityEngine
             transform = new Transform { gameObject = this };
             Components.Add(transform);
         }
+        public Component[] GetComponentsInChildren(Type type,bool includeInactive=false) =>
+            GetComponentsInChildren<Component>(includeInactive).Where(type.IsInstanceOfType).ToArray();
         public T[] GetComponentsInChildren<T>(bool includeInactive = false)
         {
             var result = new List<T>();
@@ -214,7 +216,9 @@ namespace UnityEngine
             Node.SetParent(target?.Node);
             previous?.gameObject.Children.Remove(gameObject);
             target?.gameObject.Children.Add(gameObject);
-            nadena.dev.modular_avatar.core.AvatarObjectReference.InvalidateAll();
+            // Keep references captured in MA's Resolving phase stable until
+            // the synchronous build completes. Editor change notifications
+            // occur between builds, not on each individual hierarchy edit.
         }
     }
 }

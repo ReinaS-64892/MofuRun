@@ -23,6 +23,15 @@ internal sealed partial class SceneBinding
         previous=current;
         current = this;
         registry=new(new SceneRegistry(Root.transform));
+        AvatarObjectReference.InvalidateAll();
+        // MA's editor normally resolves legacy paths into stable object
+        // references before build-time Bone Proxy and armature moves.
+        foreach(var component in Root.GetComponentsInChildren<IHaveObjReferences>(true))
+            foreach(var reference in component.GetObjectReferences())
+                if(reference!=null && !reference.targetObject)
+                    reference.targetObject=reference.Get((Component)component);
+        foreach(var move in Root.GetComponentsInChildren<ModularAvatarMoveTo>(true))
+            if(!move.target.Get(move))throw new InvalidDataException("Unresolved Move To target");
         CaptureNetworkOwners();
         TrackDescriptor();
         CapturePlaybackInputs();
@@ -148,12 +157,6 @@ internal sealed partial class SceneBinding
                 try { Bind(component,component.Source.Properties); }
                 catch (Exception e) { throw new InvalidDataException($"{obj.name} / {component.GetType().Name}: {e.Message}",e); }
             }
-        // MA's editor normally resolves legacy paths into stable object
-        // references before build-time Bone Proxy and armature moves.
-        foreach(var component in Root.GetComponentsInChildren<IHaveObjReferences>(true))
-            foreach(var reference in component.GetObjectReferences())
-                if(reference!=null && !reference.targetObject)
-                    reference.targetObject=reference.Get((Component)component);
         if(assets!=null)
         {
             BindLinkedGeometry();
@@ -199,8 +202,6 @@ internal sealed partial class SceneBinding
             descriptor.customizeAnimationLayers && descriptor.specialAnimationLayers.Concat(descriptor.baseAnimationLayers)
                 .Any(layer=>!layer.isDefault && layer.animatorController && layer.animatorController.Origin==null)) AnimationIndex.OpaqueController=true;
         TrackSdkFields(component);
-        if (component is ModularAvatarMoveTo move && !move.target.Get(move))
-            throw new InvalidDataException("Unresolved Move To target");
     }
 
     internal static ComponentValue Field(ComponentValue value,string name) =>
