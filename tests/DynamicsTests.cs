@@ -76,6 +76,7 @@ static class DynamicsTests
             check(merged["rootTransform"].GetValue<string>()==ears.Id && merged["spring"].GetValue<float>()==.8f &&
                 result.Roots.Single().Snapshots["AvatarDescriptor"]["networkIDs"].Children.Single()["gameObject"].GetValue<string>()==owner.Id,
                 "merged snapshot and network ID");
+            PlaybackTests.Bundle(result);
             run(result,true);
         }
     }

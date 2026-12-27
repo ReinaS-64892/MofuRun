@@ -31,7 +31,7 @@ namespace VRC.SDKBase.Validation.Performance
             stats.boneCount=renderers.OfType<SkinnedMeshRenderer>().SelectMany(r=>r.bones).Distinct().Count();
             stats.animatorCount=Count<Animator>();
             stats.contactCount=Count<ContactBase>();
-            stats.raycastCount=Count<VRC.SDK3.VRCRaycast>();
+            stats.raycastCount=Count<VRC.SDK3.Avatars.Components.VRCRaycast>();
             stats.lightCount=transforms.Count(t=>t.gameObject.Node.Light!=null);
             stats.constraintsCount=transforms.Sum(t=>t.gameObject.Node.Constraints.Count);
             stats.physBone.componentCount=bones.Length;

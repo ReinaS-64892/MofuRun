@@ -34,6 +34,45 @@ internal sealed partial class SceneBinding
         return value.Items;
     }
 
+    // Read Unity YAML managed-reference tables as data for the concrete
+    // type declared by MA. Never resolve a CLR type from the supplied name.
+    readonly Dictionary<string,ComponentValue> managedData=new(StringComparer.Ordinal);
+    readonly Dictionary<(Type,string),object> managedInstances=new();
+    void BeginManagedReferences(ComponentValue data)
+    {
+        managedData.Clear();
+        managedInstances.Clear();
+        foreach(var entry in Items(Field(Field(data,"references"),"RefIds")))
+        {
+            string id=entry["rid"].Scalar;
+            if(id is "-1" or "-2")continue;
+            managedData.Add(id,entry["data"]);
+        }
+    }
+
+    object ReadManagedList(Type type,ComponentValue value)
+    {
+        if(!type.IsGenericType || type.GetGenericTypeDefinition()!=typeof(List<>))
+            throw new NotSupportedException("Expected a typed SerializeReference list");
+        var list=(IList)System.Activator.CreateInstance(type);
+        var element=type.GenericTypeArguments.Single();
+        foreach(var item in Items(value))
+        {
+            if(Field(item,"rid") is not {} id){list.Add(Read(element,item));continue;}
+            if(id.Scalar is "-2" or "-1"){list.Add(null);continue;}
+            if(!managedInstances.TryGetValue((element,id.Scalar),out var obj))
+            {
+                if(!managedData.TryGetValue(id.Scalar,out var fields))
+                    throw new InvalidDataException($"Missing managed reference {id.Scalar}");
+                obj=System.Activator.CreateInstance(element,true);
+                managedInstances.Add((element,id.Scalar),obj);
+                Populate(obj,fields);
+            }
+            list.Add(obj);
+        }
+        return list;
+    }
+
     // Fields and types are selected by the compiled component, never by a serialized type name.
     private void Populate(object instance,ComponentValue data)
     {
@@ -42,13 +81,14 @@ internal sealed partial class SceneBinding
         {
             foreach (var field in type.GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly))
             {
+                bool managed=field.IsDefined(typeof(SerializeReference));
                 if (field.IsInitOnly || field.IsDefined(typeof(NonSerializedAttribute))
-                    || !(field.IsPublic || field.IsDefined(typeof(SerializeField)))) continue;
+                    || !(managed || field.IsPublic || field.IsDefined(typeof(SerializeField)))) continue;
                 var value = Field(data,field.Name);
                 foreach (var alias in field.GetCustomAttributes<FormerlySerializedAsAttribute>())
                     value ??= Field(data,alias.oldName);
                 if (value == null) continue;
-                try { field.SetValue(instance, Read(field.FieldType,value,field.GetValue(instance))); }
+                try { field.SetValue(instance,managed ? ReadManagedList(field.FieldType,value) : Read(field.FieldType,value,field.GetValue(instance))); }
                 catch (Exception e) { throw new InvalidDataException($"{field.Name}: {e.Message}", e); }
             }
         }

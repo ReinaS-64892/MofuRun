@@ -133,10 +133,10 @@ namespace VRC.Dynamics
         public bool writeToMaterials;
         public string separateShaderParameter="";
         public Renderer[] shaderTargetRenderers=[];
-        // Include every assigned renderer when tracing material dependencies.
-        public const int SHADER_MAX_UPDATED_RENDERERS=int.MaxValue;
+        // https://creators.vrchat.com/common-components/contacts/
+        public const int SHADER_MAX_UPDATED_RENDERERS=4;
         string ShaderProperty=>string.IsNullOrEmpty(separateShaderParameter)?parameter:separateShaderParameter;
-        public string ShaderPropertyNameTransforms=>ShaderProperty+"_Transforms";
-        public string ShaderPropertyNameData=>ShaderProperty+"_Data";
+        public string ShaderPropertyNameTransforms=>"_VRChatContact_Transforms_"+ShaderProperty;
+        public string ShaderPropertyNameData=>"_VRChatContact_Data_"+ShaderProperty;
     }
 }

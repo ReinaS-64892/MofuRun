@@ -141,6 +141,7 @@ internal sealed partial class SceneBinding
             throw new InvalidDataException("Expected skinned mesh");
         if (component is MakeChildren && Field(fields,"children") == null)
             throw new InvalidDataException("Missing children set");
+        if(component is ModularAvatarNativeFT)BeginManagedReferences(fields);
         Populate(component,fields);
         if(component is ModularAvatarMergeAnimator ma && ma.animator && ma.animator.Origin==null)
             throw new InvalidDataException("Merge Animator requires an embedded AnimatorController snapshot");

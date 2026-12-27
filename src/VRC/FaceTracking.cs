@@ -28,10 +28,10 @@ public partial class VRCAvatarDescriptor
         TongueFlat,TongueTwistRight,TongueTwistLeft,SoftPalateClose,ThroatSwallow,
         NeckFlexRight,NeckFlexLeft,Max,
     }
-    // Conservatively preserve all configured keys during dependency analysis.
-    public static bool IsBasicFaceTrackingKey(FaceTrackingKey key)=>key>=0 && key<FaceTrackingKey.Max;
-    public enum ParameterBehaviorCombineMode { Add, Multiply, Max, Min, Custom }
-    public enum ParameterBehaviorTargetMode { ForwardToAnimator, ApplyToBlendshape, ApplyBlendSetWeight, LimitBlendshapeMin, LimitBlendshapeMax }
+    // https://creators.vrchat.com/avatars/face-tracking/
+    public static bool IsBasicFaceTrackingKey(FaceTrackingKey key)=>key>=0 && key<=FaceTrackingKey.EyeClosedLeft;
+    public enum ParameterBehaviorCombineMode { Max, Min, Add, Multiply, Custom }
+    public enum ParameterBehaviorTargetMode { ForwardToAnimator, ApplyBlendSetWeight, ApplyToBlendshape, LimitBlendshapeMax, LimitBlendshapeMin }
     public enum VisemeDampenMode { None,DampenVisemes,DampenTracking }
     public class FaceTrackingBlendshapesSet
     {
@@ -52,8 +52,8 @@ public partial class VRCAvatarDescriptor
     }
     public bool useAllTrackingKeys;
     public bool enableFaceTracking;
-    public const int FaceTrackingVisemeInputStart=(int)FaceTrackingKey.Max;
-    public static string GetFaceTrackingVisemeInputName(Viseme index)=>((Viseme)index).ToString();
+    public const int FaceTrackingVisemeInputStart=(int)FaceTrackingKey.Max+1;
+    public static string GetFaceTrackingVisemeInputName(Viseme index)=>"Viseme_"+index.ToString().ToLowerInvariant();
     public VisemeDampenMode visemeDampenMode;
     public float visemeDampenAmount;
     public List<SkinnedMeshRenderer> faceTrackingMeshes=new();

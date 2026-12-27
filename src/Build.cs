@@ -32,7 +32,8 @@ internal class Build
             platform = binding.Root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
                 || c is ModularAvatarRenameVRChatCollisionTags or ModularAvatarMergeAnimator or ModularAvatarMergeBlendTree
                 or ModularAvatarMenuItem or ModularAvatarMenuInstaller or ModularAvatarMenuGroup or ModularAvatarParameters
-                or ModularAvatarVRChatSettings or ModularAvatarBlendshapeSync or ModularAvatarReactiveMove)
+                or ModularAvatarVRChatSettings or ModularAvatarBlendshapeSync or ModularAvatarReactiveMove
+                or ModularAvatarNativeFT or ModularAvatarGlobalCollider)
                 ? WellKnownPlatforms.VRChatAvatar30 : WellKnownPlatforms.Generic;
         if(platform==WellKnownPlatforms.VRChatAvatar30)
         {

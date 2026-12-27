@@ -29,6 +29,7 @@ internal static class ScriptCatalog
         typeof(ModularAvatarMenuItem),typeof(ModularAvatarMenuInstaller),typeof(ModularAvatarMenuGroup),
         typeof(ModularAvatarMenuInstallTarget),typeof(ModularAvatarMergeAnimator),typeof(ModularAvatarMergeBlendTree),
         typeof(ModularAvatarParameters),typeof(ModularAvatarVRChatSettings),typeof(ModularAvatarBlendshapeSync),
+        typeof(ModularAvatarNativeFT),typeof(ModularAvatarGlobalCollider),
         typeof(ModularAvatarObjectToggle),typeof(ModularAvatarShapeChanger),typeof(ModularAvatarMeshCutter),
         typeof(ModularAvatarMaterialSetter),typeof(ModularAvatarMaterialSwap),typeof(ModularAvatarReactiveMove),
         typeof(VertexFilterByAxisComponent),typeof(VertexFilterByBoneComponent),typeof(VertexFilterByMaskComponent),
@@ -46,6 +47,7 @@ internal static class ScriptCatalog
     [
         typeof(VRCAvatarDescriptor),typeof(VRCPhysBone),typeof(VRCPhysBoneCollider),
         typeof(VRCContactReceiver),typeof(VRCContactSender)
+        ,typeof(VRCStation),typeof(VRCHeadChop),typeof(VRCRaycast),typeof(VRCImpostorSettings),typeof(VRCImpostorEnvironment)
     ];
     private static readonly Dictionary<string,(string Name, Type Type)> Scripts = ReadMetadata();
 

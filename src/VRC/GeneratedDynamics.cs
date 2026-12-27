@@ -91,34 +91,56 @@ internal sealed partial class SceneBinding
         return V.Mapping(f.Children.Select(child=>(child.Name,RawValue(child))).ToArray());
     }
 
+    string NextComponentKey()
+    {
+        string key;
+        do key=$"AvatarComponent.{nextComponentKey++}"; while(snapshotTargets.ContainsKey(key));
+        return key;
+    }
+    int nextComponentKey;
+
+    void WriteGeneratedColliders()
+    {
+        foreach(var collider in Root.GetComponentsInChildren<VRCPhysBoneCollider>(true))
+        {
+            if(collider.Source!=null || snapshots.ContainsKey(collider))continue;
+            var snapshot=ScriptData(NextComponentKey(),nameof(VRCPhysBoneCollider),
+                ScriptMembers(collider).Append(("m_Enabled",ScriptValue(collider.enabled))));
+            collider.gameObject.Node.AddSnapshot(snapshot);
+            snapshots.Add(collider,snapshot);
+            snapshotTargets.Add(snapshot.Key,collider);
+        }
+    }
+
     void WriteGeneratedPhysBones()
     {
-        int next=0;
         foreach(var (output,sources) in mergedBones)
         {
             if(!output) continue;
             bool useSnapshot=sources.Any(snapshots.ContainsKey);
             if(useSnapshot && !sources.All(snapshots.ContainsKey))
                 throw new InvalidDataException("Cannot merge snapshot and file-ID PhysBones in one component.");
-            var fields=typeof(VRCPhysBoneBase).GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.DeclaredOnly)
-                .Select(f=>SdkField(f.Name,f.FieldType,f.GetValue(output),useSnapshot)).ToList();
             var node=output.gameObject.Node;
             if(useSnapshot)
             {
-                string key;
-                do key=$"AvatarComponent.{next++}"; while(snapshotTargets.ContainsKey(key));
                 var template=snapshots[sources[0]];
-                fields.Add(F.Scalar("m_Enabled","bool",output.enabled));
-                foreach(var extra in template.Fields.Where(f=>fields.All(x=>x.Name!=f.Name) && f.Name!="m_GameObject"))
-                    fields.Add(extra);
-                var snapshot=new ObjectSnapshot(key,template.TypeName,fields,template.TypeNamespace,
-                    template.AssemblyName,template.MonoScriptAssemblyName);
+                var data=ScriptData(NextComponentKey(),nameof(VRCPhysBone),
+                    ScriptMembers(output).Append(("m_Enabled",ScriptValue(output.enabled))));
+                var fields=data.Fields.ToDictionary(f=>f.Name);
+                foreach(var extra in template.Fields)
+                    if(extra.Name.StartsWith("foldout_") || extra.Name is "showGizmos" or "boneOpacity" or "limitOpacity")
+                        fields[extra.Name]=extra;
+                    else if(extra.Name!="m_GameObject")fields.TryAdd(extra.Name,extra);
+                var snapshot=new ObjectSnapshot(data.Key,data.TypeName,fields.Values,data.TypeNamespace,
+                    data.AssemblyName,template.MonoScriptAssemblyName);
                 node.AddSnapshot(snapshot);
-                snapshotTargets.Add(key,output);
+                snapshotTargets.Add(snapshot.Key,output);
                 snapshots.Add(output,snapshot);
             }
             else
             {
+                var fields=typeof(VRCPhysBoneBase).GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.DeclaredOnly)
+                    .Select(f=>SdkField(f.Name,f.FieldType,f.GetValue(output),false)).ToList();
                 var data=fields.Select(f=>(f.Name,RawValue(f))).ToList();
                 if(sources.FirstOrDefault()?.Source is {} template)
                     foreach(var (key,value) in template.Properties.Entries)

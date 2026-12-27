@@ -17,6 +17,9 @@ namespace VRC.SDK3
 {
     public class VRCSpatialAudioSource:SDKBase.VRC_SpatialAudioSource {}
     public class VRCTestMarker:MonoBehaviour {}
+}
+namespace VRC.SDK3.Avatars.Components
+{
     public class VRCRaycast:MonoBehaviour
     {
         public enum RaycastComponentVersion { Version_1_0,Version_1_1 }
@@ -36,4 +39,12 @@ namespace VRC.SDK3.Avatars.Components
         public Transform[] transformsToIgnore=[],reparentHere=[],extraChildTransforms=[];
     }
     public class VRCImpostorEnvironment:MonoBehaviour {}
+}
+namespace VRC.SDKBase.Validation
+{
+    public static class AvatarValidation
+    {
+        // https://creators.vrchat.com/common-components/physbones/
+        public const int MAX_AVD_GLOBAL_COLLIDERS_PER_AVATAR=4;
+    }
 }

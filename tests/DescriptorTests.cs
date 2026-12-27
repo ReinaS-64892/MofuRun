@@ -30,6 +30,57 @@ internal static class DescriptorTests
 
     public static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
+        foreach(bool manual in new[]{true,false})
+        {
+            var scene=new SceneDocument();
+            var root=scene.CreateGameObject("Avatar");
+            var obj=root.CreateChild("Collide");
+            obj.AddMonoBehaviour("49bb23f95a7baca4186efa68bc5891b6",
+                ("m_manualRemap",Text(manual?"1":"0")),("m_colliderToHijack",Text("0")),
+                ("m_radius",Text(".12")),("m_height",Text(".32")));
+            root.AddMonoBehaviour(Trace);
+            var output=run(scene,true);
+            var collider=manual?output.Roots.Single().Snapshots["AvatarDescriptor"]["collider_head"].Children:
+                output.Nodes.SelectMany(n=>n.Snapshots.Values).Single(s=>s.TypeName=="VRCPhysBoneCollider").Fields;
+            check(collider.TextOf(manual?"transform":"rootTransform")==obj.Id && collider.FloatOf("radius")==.12f &&
+                collider.FloatOf("height")==.32f && collider.IntOf(manual?"state":"globalCollision")==1,"MA Global Collider");
+            PlaybackTests.Bundle(output);
+            PlaybackTests.Bundle(run(output,true));
+        }
+        {
+            var root=Model();
+            var face=root.Find("Face");
+            static ComponentValue Id(string id)=>Mapping(("rid",Text(id)));
+            static ComponentValue Entry(string id,params (string,ComponentValue)[] members)=>
+                Mapping(("rid",Text(id)),("data",Mapping(members)));
+            var set=Entry("21",("m_name",Text("Face")),("m_defaultWeight",Text("0.5")),("m_mappings",Sequence(
+                Mapping(("m_inputName",Text("JawOpen")),("m_blendshapeName",Text("Lips")),("m_multiplier",Text("2"))),
+                Mapping(("m_inputName",Text("Viseme_aa")),("m_blendshapeName",Text("Lips"))))));
+            var driver=Entry("22",("m_target",Text("0")),("m_animatorParameter",Text("Signal")),
+                ("m_inputs",Sequence(Id("23"),Id("24"))));
+            var voice=Entry("23",("m_inputName",Text("Voice")));
+            var viseme=Entry("24",("m_inputName",Text("Viseme_aa")),("m_invert",Text("1")));
+            root.AddMonoBehaviour("cd2b9ca1994e4dfcb0745960305b0b5f",
+                ("m_useAllTrackingKeys",Text("1")),("m_moveLipSyncToViseme",Text("1")),
+                ("m_faceTrackingMeshes",Sequence(Mapping(("targetObject",face.GameObjectReference)))),
+                ("m_blendshapeSets",Sequence(Id("21"))),("m_parameterBehaviors",Sequence(Id("22"))),
+                ("references",Mapping(("version",Text("2")),("RefIds",Sequence(driver,voice,viseme,set)))));
+            var output=run(root.Scene,true);
+            var descriptor=output.Roots.Single().Snapshots["AvatarDescriptor"];
+            check(descriptor.Fields.FlagOf("enableFaceTracking") && descriptor.Fields.FlagOf("useAllTrackingKeys") &&
+                descriptor.Fields.Rows("faceTrackingMeshes").Single().GetValue<string>()==face.Id,"MA Native FT renderer");
+            var nativeSet=descriptor.Fields.Rows("faceTrackingBlendshapesSetList").Single().Children;
+            var behavior=descriptor.Fields.Rows("faceTrackingParameterBehaviors").Single().Children;
+            check(nativeSet.FloatOf("setWeight")==.5f && nativeSet.Rows("faceTrackingBlendshapeNames")[36].GetValue<string>()=="Lips"
+                && nativeSet.Rows("faceTrackingBlendshapeMultipliers")[36].GetValue<float>()==2 &&
+                nativeSet.Rows("visemeBlendshapeNames")[10].GetValue<string>()=="Lips" &&
+                output.Roots.Single().Find("Face").Deformation.Frames.Single().Name=="Lips","T&O face tracking retention");
+            check(behavior.TextOf("outputParameterName")=="Signal" &&
+                behavior.Rows("inputTrackingKeyNames").Select(f=>f.GetValue<string>()).SequenceEqual(["Voice","Viseme_aa"]) &&
+                behavior.Rows("inputInverted").Last().GetValue<bool>(),"Face tracking input references");
+            PlaybackTests.Bundle(output);
+            PlaybackTests.Bundle(run(output,true));
+        }
         foreach(bool raw in new[]{true,false})
         {
             var root=Model();

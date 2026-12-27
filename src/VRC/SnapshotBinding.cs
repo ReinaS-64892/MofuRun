@@ -118,6 +118,7 @@ namespace MofuRun
 
         internal void FlushSdkFields()
         {
+            WriteGeneratedColliders();
             WriteGeneratedPhysBones();
             foreach (var save in saveSdkChanges) save();
             foreach (var (c,snapshot) in snapshots)
