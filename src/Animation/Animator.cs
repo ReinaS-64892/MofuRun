@@ -38,7 +38,7 @@ namespace UnityEngine
         public override AnimationClip[] animationClips=>runtimeAnimatorController.animationClips
             .Select(c=>overrides.GetValueOrDefault(c) ?? c).ToArray();
     }
-    public class StateMachineBehaviour : ScriptableObject {}
+    public class StateMachineBehaviour : ScriptableObject {public string debugString="";}
     public partial class AvatarMask : Object {}
     public enum AnimatorControllerParameterType { Float=1,Int=3,Bool=4,Trigger=9 }
     [Serializable]

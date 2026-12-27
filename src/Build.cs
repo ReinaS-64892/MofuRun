@@ -18,12 +18,21 @@ namespace MofuRun;
 internal class Build
 {
     readonly SceneBinding binding;
+    static Build()
+    {
+        // Register the upstream relative-path callbacks used during animator virtualization.
+        foreach(var type in new[]{typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass)})
+            foreach(var method in type.GetMethods(System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic))
+                if(method.IsDefined(typeof(UnityEditor.InitializeOnLoadMethodAttribute),false)) method.Invoke(null,null);
+    }
     internal Build(SceneDocument scene) => binding = new SceneBinding(scene);
     internal void Run(string platform)
     {
         if (platform==null)
             platform = binding.Root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
-                || c is ModularAvatarRenameVRChatCollisionTags)
+                || c is ModularAvatarRenameVRChatCollisionTags or ModularAvatarMergeAnimator or ModularAvatarMergeBlendTree
+                or ModularAvatarMenuItem or ModularAvatarMenuInstaller or ModularAvatarMenuGroup or ModularAvatarParameters
+                or ModularAvatarVRChatSettings or ModularAvatarBlendshapeSync or ModularAvatarReactiveMove)
                 ? WellKnownPlatforms.VRChatAvatar30 : WellKnownPlatforms.Generic;
         if(platform==WellKnownPlatforms.VRChatAvatar30)
         {
@@ -57,6 +66,7 @@ internal class Build
             UnityEngine.Object.DestroyImmediate(c);
         binding.FlushSdkFields();
         binding.RemapBindings();
+        binding.WritePlayback();
         binding.PruneReplacedResources();
     }
 

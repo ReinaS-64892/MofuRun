@@ -1,0 +1,102 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEditor;
+using Unilacrum;
+using F=Unilacrum.SnapshotField;
+using static MofuRun.PlaybackFields;
+
+namespace MofuRun;
+
+internal sealed partial class SceneBinding
+{
+    static ObjectSnapshot WriteMask(AvatarMask mask,string key)=>new(key,"AvatarMask",[
+        S("name",mask.name),Vec("body","bool",mask.body.Select(value=>B("data",value))),
+        Vec("transforms","TransformMask",mask.m_Elements.Select(e=>Row("TransformMask",S("path",e.m_Path),B("active",e.m_Weight>0))))]);
+
+    static F BindingTarget(EditorCurveBinding binding,F source=null)
+    {
+        var property=binding.propertyName;
+        if(source!=null && source.Children.TextOf("property")==property)return source["target"];
+        int type=binding.type==typeof(GameObject)?1:binding.type==typeof(Transform)?4:
+            binding.type==typeof(MeshRenderer)?23:binding.type==typeof(Renderer)?25:
+            binding.type==typeof(Animator)?95:binding.type==typeof(SkinnedMeshRenderer)?137:
+            binding.type==typeof(AudioSource)?82:typeof(MonoBehaviour).IsAssignableFrom(binding.type)?114:
+            throw new NotSupportedException($"Cannot save animation on {binding.type.Name}");
+        int attribute=Animator.StringToHash(property);
+        int custom=0;
+        if(type==4)
+        {
+            attribute=property.Split('.')[0] switch
+            {
+                "m_LocalPosition"=>1,"m_LocalRotation"=>2,"m_LocalScale"=>3,
+                "localEulerAnglesRaw" or "localEulerAngles" or "localEulerAnglesBaked"=>4,
+                _=>throw new NotSupportedException($"Unknown transform property '{property}'")
+            };
+            if(attribute==4)custom=4;
+        }
+        else if(type==137 && property.StartsWith("blendShape.",StringComparison.Ordinal))
+        {
+            attribute=Animator.StringToHash(property["blendShape.".Length..]);
+            custom=20;
+        }
+        else if(binding.isPPtrCurve && TrySlot(property,out var slot))
+        {
+            attribute=slot;
+            custom=21;
+        }
+        else if(type==114 && property=="m_Enabled")custom=24;
+        return F.Group("target","Property",[I("class",type),I("attribute",attribute),I("custom",custom),
+            S("script",type==114?binding.type.FullName:"")]);
+    }
+
+    F WriteFloatCurve(EditorCurveBinding binding,AnimationCurve curve)
+    {
+        using var stream=new MemoryStream();
+        using var writer=new BinaryWriter(stream);
+        foreach(var key in curve.keys)
+        {
+            writer.Write(key.time);
+            writer.Write(key.value);
+            writer.Write(key.inTangent);
+            writer.Write(key.outTangent);
+        }
+        var result=new List<F>{S("path",binding.path),S("property",binding.propertyName),BindingTarget(binding,curve.Track),
+            F.Scalar("keys","float4[]",stream.ToArray())};
+        if(curve.Track!=null)result.AddRange(curve.Track.Children.Where(f=>result.All(x=>x.Name!=f.Name)));
+        return Row("Curve",result.ToArray());
+    }
+
+    F WriteObjectCurve(EditorCurveBinding binding,ObjectReferenceKeyframe[] curve)
+    {
+        if(!TrySlot(binding.propertyName,out _))throw new NotSupportedException("Expected material animation at "+binding.propertyName);
+        var frames=curve.Select(frame=>Row("MaterialKey",N("time",frame.time),
+            Link("material","Material",frame.value ? ExportMaterial((Material)frame.value) : "")));
+        return Row("MaterialCurve",S("path",binding.path),S("property",binding.propertyName),BindingTarget(binding),Vec("frames","MaterialKey",frames));
+    }
+
+    ObjectSnapshot WriteClip(AnimationClip clip,string key)
+    {
+        var source=clip.Origin?.Fields ?? [];
+        var b=clip.localBounds;
+        var bounds=new[]{b.center.x,b.center.y,b.center.z,b.extents.x,b.extents.y,b.extents.z};
+        var fields=new List<F>
+        {
+            S("name",clip.name),S("assetPath",source.TextOf("assetPath")),N("rate",clip.frameRate),I("wrap",(int)clip.wrapMode),
+            N("start",source.FloatOf("start")),N("stop",source.FloatOf("stop",clip.length)),B("loop",clip.settings.loopTime),
+            Vec("bounds","float",bounds.Select(v=>N("data",v))),
+            Vec("curves","Curve",clip.curves.Where(p=>p.Value.length>0).Select(p=>WriteFloatCurve(p.Key,p.Value))),
+            Vec("materialCurves","MaterialCurve",clip.objectCurves.Where(p=>p.Value.Length>0).Select(p=>WriteObjectCurve(p.Key,p.Value))),
+            B("m_UseHighQualityCurve",clip.m_UseHighQualityCurve)
+        };
+        fields.AddRange(source.Where(f=>fields.All(x=>x.Name!=f.Name)));
+        foreach(var name in new[]{"orientation","level","cycle"})
+            if(fields.Find(f=>f.Name==name)==null)fields.Add(N(name,0));
+        foreach(var name in new[]{"mirror","blend","blendOrientation","blendY","blendXZ","keepOrientation","keepY","keepXZ",
+            "feet","generic","motion","humanMotion"})
+            if(fields.Find(f=>f.Name==name)==null)fields.Add(B(name,name=="keepY"));
+        return new(key,"AnimationClip",fields);
+    }
+}

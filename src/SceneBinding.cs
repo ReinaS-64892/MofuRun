@@ -19,6 +19,7 @@ internal sealed partial class SceneBinding
     internal void Enter()
     {
         current = this;
+        CapturePlaybackInputs();
         BindSceneReferences();
         foreach(var obj in Objects.Values)
         {
@@ -31,9 +32,10 @@ internal sealed partial class SceneBinding
     internal readonly SceneDocument Scene;
     internal readonly AnimationIndex AnimationIndex=new();
     readonly Dictionary<int,Object> entities=new();
+    internal bool RegisterIdentity(Object obj)=>entities.TryAdd(obj.InstanceId,obj);
     internal void RegisterEntity(Object obj)
     {
-        if(entities.TryAdd(obj.GetInstanceID(),obj) && obj is VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone bone && bone.Source==null && !snapshots.ContainsKey(bone))
+        if(RegisterIdentity(obj) && obj is VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone bone && bone.Source==null && !snapshots.ContainsKey(bone))
             ObserveGeneratedPhysBone(bone);
     }
     internal Object FindEntity(int id)=>entities.TryGetValue(id,out var obj) && obj ? obj : null;
@@ -117,6 +119,12 @@ internal sealed partial class SceneBinding
     internal readonly Dictionary<(Type,string,string),Object> Assets = new();
     private void Bind(Component component,ComponentValue fields)
     {
+        if(component is Animator animator && Field(fields,"m_Controller") is {} ac)
+        {
+            animator.runtimeAnimatorController=(RuntimeAnimatorController)Read(typeof(RuntimeAnimatorController),ac);
+            if(animator.runtimeAnimatorController && animator.runtimeAnimatorController.Origin==null) AnimationIndex.OpaqueController=true;
+            if(!animator.runtimeAnimatorController && animator.gameObject==Root) animator.runtimeAnimatorController=new UnityEditor.Animations.AnimatorController();
+        }
         if(component is Renderer renderer)
         {
             renderer.enabled=Flag(fields,"m_Enabled",renderer.enabled);
@@ -133,9 +141,11 @@ internal sealed partial class SceneBinding
         if (component is MakeChildren && Field(fields,"children") == null)
             throw new InvalidDataException("Missing children set");
         Populate(component,fields);
+        if(component is ModularAvatarMergeAnimator ma && ma.animator && ma.animator.Origin==null)
+            throw new InvalidDataException("Merge Animator requires an embedded AnimatorController snapshot");
         if(component is VRC.SDK3.Avatars.Components.VRCAvatarDescriptor descriptor &&
             descriptor.customizeAnimationLayers && descriptor.specialAnimationLayers.Concat(descriptor.baseAnimationLayers)
-                .Any(layer=>!layer.isDefault && layer.animatorController)) AnimationIndex.OpaqueController=true;
+                .Any(layer=>!layer.isDefault && layer.animatorController && layer.animatorController.Origin==null)) AnimationIndex.OpaqueController=true;
         TrackSdkFields(component);
         if (component is ModularAvatarMoveTo move && !move.target.Get(move))
             throw new InvalidDataException("Unresolved Move To target");

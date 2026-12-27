@@ -157,6 +157,7 @@ namespace UnityEngine
             get => parent ? parent.rotation * localRotation : localRotation;
             set => localRotation = parent ? Quaternion.Inverse(parent.rotation) * value : value;
         }
+        public Transform root { get { var node=this; while(node.parent)node=node.parent; return node; } }
         public Transform parent
         {
             get => Node.ParentId is string id ? gameObject.Objects[id].transform : null;

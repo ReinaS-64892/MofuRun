@@ -26,6 +26,9 @@ internal static class ScriptCatalog
         typeof(ModularAvatarMergeArmature),typeof(ModularAvatarBoneProxy),typeof(ModularAvatarScaleAdjuster),
         typeof(ModularAvatarMeshSettings),typeof(ModularAvatarReplaceObject),typeof(ModularAvatarFloorAdjuster),
         typeof(ModularAvatarOutfitRoot),typeof(MAMoveIndependently),
+        typeof(ModularAvatarMenuItem),typeof(ModularAvatarMenuInstaller),typeof(ModularAvatarMenuGroup),
+        typeof(ModularAvatarMenuInstallTarget),typeof(ModularAvatarMergeAnimator),typeof(ModularAvatarMergeBlendTree),
+        typeof(ModularAvatarParameters),typeof(ModularAvatarVRChatSettings),typeof(ModularAvatarBlendshapeSync),
         typeof(ModularAvatarObjectToggle),typeof(ModularAvatarShapeChanger),typeof(ModularAvatarMeshCutter),
         typeof(ModularAvatarMaterialSetter),typeof(ModularAvatarMaterialSwap),typeof(ModularAvatarReactiveMove),
         typeof(VertexFilterByAxisComponent),typeof(VertexFilterByBoneComponent),typeof(VertexFilterByMaskComponent),
@@ -68,6 +71,7 @@ internal static class ScriptCatalog
 
     internal static Type Resolve(SceneComponent source,string schema)
     {
+        if (source.ClassId==95) return typeof(Animator);
         if (source.ClassId != 114) return typeof(StoredComponent);
         var script = SceneBinding.Field(source.ScriptReference,"guid")?.Scalar.ToLowerInvariant();
         if (script != null && Scripts.TryGetValue(script,out var entry))

@@ -8,14 +8,15 @@ namespace VRC.SDK3.Avatars.ScriptableObjects
     public class VRCExpressionsMenu : ScriptableObject
     {
         public const int MAX_CONTROLS = 8;
+        public VRCExpressionParameters Parameters;
         public class Control
         {
-            public enum ControlType { Button, Toggle, SubMenu, TwoAxisPuppet, FourAxisPuppet, RadialPuppet }
+            public enum ControlType { Button=101, Toggle=102, SubMenu=103, TwoAxisPuppet=201, FourAxisPuppet=202, RadialPuppet=203 }
             public class Parameter { public string name = ""; }
             public class Label { public string name = ""; public Texture2D icon; }
             public string name = "";
             public Texture2D icon;
-            public ControlType type;
+            public ControlType type=ControlType.Toggle;
             public int style;
             public Parameter parameter = new();
             public float value = 1;
@@ -44,6 +45,7 @@ namespace VRC.SDK3.Avatars.ScriptableObjects
             public ValueRepresentation GetRepresentationByType()=>(valueType==ValueType.Float)^flippedRepresentation ? ValueRepresentation.Signed : ValueRepresentation.Unsigned;
         }
         public const int MAX_PARAMETER_COST = 256;
+        public bool isEmpty;
         public Parameter[] parameters = [];
         public Parameter FindParameter(string name) => parameters.FirstOrDefault(p=>p.name==name);
         public static int TypeCost(ValueType type) => type == ValueType.Bool ? 1 : 8;

@@ -19,10 +19,6 @@ namespace UnityEngine
 }
 namespace UnityEditor
 {
-    public partial record struct EditorCurveBinding
-    {
-        public bool isDiscreteCurve, isSerializeReferenceCurve;
-    }
     public static partial class AnimationUtility
     {
         public static void SetAnimationClipSettings(AnimationClip clip,AnimationClipSettings settings)=>clip.settings=settings;

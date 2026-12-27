@@ -72,7 +72,7 @@ namespace VRC.SDKBase
             public string destParam,sourceParam;
             public float value,valueMin,valueMax,chance,sourceMin,sourceMax,destMin,destMax;
             public ChangeType type;
-            public bool convertRange;
+            public bool preventRepeats,convertRange;
         }
         public System.Collections.Generic.List<Parameter> parameters=new();
         public bool localOnly;
@@ -98,4 +98,15 @@ namespace VRC.SDK3.Avatars.Components
         public float globalScaleFactor;
         public HeadChopBone[] targetBones=[];
     }
+}
+namespace VRC.SDK3.Avatars.Components
+{
+    public class VRCAnimatorTrackingControl : StateMachineBehaviour
+    {
+        public enum TrackingType { NoChange, Tracking, Animation }
+        public TrackingType trackingHead,trackingLeftHand,trackingRightHand,trackingHip,trackingLeftFoot,trackingRightFoot,
+            trackingLeftFingers,trackingRightFingers,trackingEyes,trackingMouth;
+    }
+    public class VRCAnimatorLocomotionControl : StateMachineBehaviour {public bool disableLocomotion;}
+    public class VRCAnimatorTemporaryPoseSpace : StateMachineBehaviour {public bool enterPoseSpace,fixedDelay;public float delayTime;}
 }

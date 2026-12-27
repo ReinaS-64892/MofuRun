@@ -1,0 +1,146 @@
+using System;
+using System.Linq;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEditor.Animations;
+using F=Unilacrum.SnapshotField;
+
+namespace MofuRun;
+
+internal sealed partial class SceneBinding
+{
+    void ReadController(AnimatorController controller,IReadOnlyList<F> data)
+    {
+        controller.parameters=data.Rows("parameters").Select(p=>new AnimatorControllerParameter
+        {
+            name=p.Children.TextOf("name"),type=(AnimatorControllerParameterType)p.Children.IntOf("type"),
+            defaultBool=p.Children.FlagOf("bool"),defaultFloat=p.Children.FloatOf("float"),defaultInt=p.Children.IntOf("int")
+        }).ToArray();
+        controller.layers=data.Rows("layers").Select(row=>ReadLayer(row.Children)).ToArray();
+    }
+
+    AnimatorControllerLayer ReadLayer(IReadOnlyList<F> data)
+    {
+        var layer=new AnimatorControllerLayer
+        {
+            name=data.TextOf("name"),defaultWeight=data.FloatOf("weight"),iKPass=data.FlagOf("ik"),
+            blendingMode=(AnimatorLayerBlendingMode)data.IntOf("mode"),avatarMask=PlaybackAsset<AvatarMask>(data.TextOf("mask"))
+        };
+        StateMachineBehaviour[] Behaviours(IReadOnlyList<F> row) => row.Rows("behaviours")
+            .Select(f=>PlaybackAsset<StateMachineBehaviour>(f.GetValue<string>()) ?? throw new InvalidDataException("Null state behaviour")).ToArray();
+        var groups=data.Rows("machines");
+        var states=data.Rows("states");
+        var machines=new AnimatorStateMachine[groups.Count];
+        var nodes=new AnimatorState[states.Count];
+        var depths=new int[groups.Count];
+        for(int i=0;i<machines.Length;i++)
+        {
+            var entry=groups[i].Children;
+            int parent=entry.IntOf("parent",-1);
+            var path=entry.TextOf("path");
+            if(i==0 ? parent!=-1 : parent<0 || parent>=i) throw new InvalidDataException("Invalid state machine hierarchy");
+            if(i>0)
+            {
+                if((depths[i]=depths[parent]+1)>128) throw new InvalidDataException("State machine nesting exceeds 128");
+                var prefix=groups[parent].Children.TextOf("path")+".";
+                if(path.StartsWith(prefix,StringComparison.Ordinal)) path=path[prefix.Length..];
+            }
+            var m=machines[i]=new(){name=path,behaviours=Behaviours(entry)};
+            if(i==0) layer.stateMachine=m;
+            else UnityEditor.ArrayUtility.Add(ref machines[parent].stateMachines,new(m,default));
+        }
+        layer.stateMachine??=new(){name=layer.name};
+        for(int i=0;i<states.Count;i++)
+        {
+            var entry=states[i].Children;
+            var state=nodes[i]=new()
+            {
+                name=entry.TextOf("name"),tag=entry.TextOf("tag"),
+                speed=entry.FloatOf("speed",1),cycleOffset=entry.FloatOf("cycle"),
+                mirror=entry.FlagOf("mirror"),iKOnFeet=entry.FlagOf("ik"),writeDefaultValues=entry.FlagOf("writeDefault",true),
+                speedParameter=entry.TextOf("speedParam"),timeParameter=entry.TextOf("timeParam"),
+                mirrorParameter=entry.TextOf("mirrorParam"),cycleOffsetParameter=entry.TextOf("cycleParam"),
+                motion=ReadMotion(entry.Rows("motions")),behaviours=Behaviours(entry)
+            };
+            state.speedParameterActive=state.speedParameter.Length>0;
+            state.timeParameterActive=state.timeParameter.Length>0;
+            state.mirrorParameterActive=state.mirrorParameter.Length>0;
+            state.cycleOffsetParameterActive=state.cycleOffsetParameter.Length>0;
+            machines.At(entry.IntOf("machine"),"machine").AddState(state,default);
+        }
+        T[] Transitions<T>(IReadOnlyList<F> rows) where T:AnimatorTransitionBase,new() => rows.Select(item=>
+        {
+            var t=item.Children;
+            var result=new T {name=t.TextOf("name")};
+            int index=t.IntOf("target",-1);
+            switch(t.TextOf("kind"))
+            {
+                case "state":result.destinationState=nodes.At(index,"state");break;
+                case "entry":result.destinationStateMachine=machines.At(index,"machine");break;
+                case "exit":result.isExit=true;break;
+                default:throw new InvalidDataException("Unknown animator transition kind");
+            }
+            result.conditions=t.Rows("conditions").Select(c=>new AnimatorCondition(
+                (AnimatorConditionMode)c.Children.IntOf("mode"),c.Children.TextOf("parameter"),c.Children.FloatOf("threshold"))).ToArray();
+            if(result is AnimatorStateTransition s)
+            {
+                s.duration=t.FloatOf("duration");s.offset=t.FloatOf("offset");s.exitTime=t.FloatOf("exitTime");
+                s.hasExitTime=t.FlagOf("hasExitTime");s.hasFixedDuration=t.FlagOf("fixedDuration");
+                s.interruptionSource=(TransitionInterruptionSource)t.IntOf("interruption");
+                s.orderedInterruption=t.FlagOf("ordered");s.canTransitionToSelf=t.FlagOf("self");
+            }
+            return result;
+        }).ToArray();
+        for(int i=0;i<machines.Length;i++)
+        {
+            var m=machines[i];
+            var entry=groups[i].Children;
+            int initial=entry.IntOf("default",-1);
+            m.defaultState=initial<0?null:nodes.At(initial,"default state");
+            m.entryTransitions=Transitions<AnimatorTransition>(entry.Rows("entry"));
+            m.anyStateTransitions=Transitions<AnimatorStateTransition>(entry.Rows("any"));
+            if(i!=0)
+                machines[entry.IntOf("parent")].SetStateMachineTransitions(m,Transitions<AnimatorTransition>(entry.Rows("exit")));
+        }
+        for(int i=0;i<nodes.Length;i++) nodes[i].transitions=Transitions<AnimatorStateTransition>(states[i].Children.Rows("transitions"));
+        return layer;
+    }
+
+    Motion ReadMotion(IReadOnlyList<F> rows)
+    {
+        if(rows.Count==0)return null;
+        var seen=new HashSet<int>();
+        Motion Visit(int index,int depth)
+        {
+            if(depth>128 || !seen.Add(index))throw new InvalidDataException("Invalid blend tree");
+            var row=rows.At(index,"motion").Children;
+            int type=row.IntOf("type",-1);
+            if(type<0) return PlaybackAsset<AnimationClip>(row.TextOf("clip"));
+            var tree=new BlendTree
+            {
+                name=row.TextOf("name","Blend Tree"),blendType=(BlendTreeType)type,
+                blendParameter=row.TextOf("x"),blendParameterY=row.TextOf("y"),m_NormalizedBlendValues=row.FlagOf("normalized")
+            };
+            tree.children=row.Rows("children").Select(child=>
+            {
+                var c=child.Children;
+                int n=c.IntOf("index",-1);
+                var m=n<0?Array.Empty<F>():rows.At(n,"child motion").Children;
+                return new ChildMotion
+                {
+                    motion=n<0 ? null : Visit(n,depth+1),
+                    threshold=c.FloatOf("threshold"),timeScale=m.FloatOf("speed",1),cycleOffset=m.FloatOf("cycle"),mirror=m.FlagOf("mirror"),
+                    directBlendParameter=c.TextOf("parameter"),position=new(c.FloatOf("x"),c.FloatOf("y"))
+                };
+            }).ToArray();
+            if(tree.children.Length>0)
+            {
+                tree.minThreshold=tree.children.Min(c=>c.threshold);
+                tree.maxThreshold=tree.children.Max(c=>c.threshold);
+            }
+            return tree;
+        }
+        return Visit(0,0);
+    }
+}

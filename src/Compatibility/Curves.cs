@@ -44,6 +44,7 @@ namespace UnityEngine
             return index;
         }
         public void RemoveKey(int index) { Array.Copy(keys,index+1,keys,index,keys.Length-index-1); Array.Resize(ref keys,keys.Length-1); }
+        internal AnimationCurve Copy()=>new((Keyframe[])keys.Clone()){preWrapMode=preWrapMode,postWrapMode=postWrapMode,Track=Track,Data=Data};
         public int length => keys.Length;
         public Keyframe this[int index] => keys[index];
 
@@ -84,7 +85,7 @@ namespace UnityEditor
     public static partial class AnimationUtility
     {
         public static AnimationCurve GetEditorCurve(AnimationClip clip,EditorCurveBinding binding) =>
-            clip.curves.TryGetValue(binding,out var curve) ? new AnimationCurve((Keyframe[])curve.keys.Clone()) : null;
+            clip.curves.TryGetValue(binding,out var curve) ? curve.Copy() : null;
         // Keys are held as independent numerical tangents throughout the build.
         public enum TangentMode {Free,Linear}
         public static void SetKeyBroken(AnimationCurve curve,int index,bool broken)

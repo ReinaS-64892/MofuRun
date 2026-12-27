@@ -39,7 +39,7 @@ namespace UnityEditor
                 if(value==null || value is Object or string or Type or Delegate) return value;
                 var type=value.GetType();
                 if(type.IsEnum || type.IsPrimitive || value is EditorCurveBinding || value is decimal) return value;
-                if(value is AnimationCurve curve) return new AnimationCurve((Keyframe[])curve.keys.Clone()) { Data=curve.Data };
+                if(value is AnimationCurve curve) return curve.Copy();
                 if(seen.TryGetValue(value,out var old)) return old;
                 if(value is Array array)
                 {
@@ -71,6 +71,7 @@ namespace UnityEditor
             }
             if(from.GetType()!=to.GetType()) throw new ArgumentException("Mismatched serialized asset types");
             to.name=from.name;
+            to.Origin=from.Origin;
             to.hideFlags=from.hideFlags;
             foreach(var field in Fields(from.GetType())) field.SetValue(to,Clone(field.GetValue(from)));
         }

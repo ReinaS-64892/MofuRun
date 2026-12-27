@@ -20,7 +20,15 @@ namespace nadena.dev.ndmf.preview
     }
     public sealed class PropCache<TKey,TValue>(string name, Func<ComputeContext,TKey,TValue> compute)
     {
-        public TValue Get(ComputeContext context,TKey key)=>compute(context,key);
+        // Parameter introspection also observes dependencies while computing the
+        // parameter table itself. That nested observation needs no second read.
+        readonly System.Collections.Generic.HashSet<TKey> evaluating=new();
+        public TValue Get(ComputeContext context,TKey key)
+        {
+            if(!evaluating.Add(key))return default;
+            try{return compute(context,key);}
+            finally{evaluating.Remove(key);}
+        }
         public override string ToString()=>name;
     }
 }

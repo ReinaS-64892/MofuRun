@@ -69,14 +69,16 @@ internal sealed class AnimationIndex
         foreach (var go in objects.Values.Where(g=>g))
         {
             foreach (var snapshot in go.Node.Snapshots.Values)
+                if(!binding.IsPlaybackInput(snapshot.Key))
                 foreach (var field in snapshot.Fields) Scan(field);
             if (go.Node.Constraints.Count != 0 || go.Node.LookAt != null) Motion(go.Node.Id);
-            foreach (var component in go.Node.Components)
-            {
-                if (component.ClassId == 95 && SceneBinding.Field(component.Properties,"m_Controller") is {} controller &&
-                    SceneBinding.Field(controller,"fileID")?.Scalar != "0") OpaqueController = true;
-            }
         }
+        // AAO uses the SDK playable layers in place of the root Animator on
+        // VRChat. Unilacrum can retain a separate controller for local playback.
+        if(root.GetComponent<VRCAvatarDescriptor>() && root.GetComponent<Animator>()?.runtimeAnimatorController is {} local)
+            foreach(var clip in local.animationClips)
+                foreach(var key in clip.curves.Keys.Concat(clip.objectCurves.Keys))
+                    Add(key.path==""?root:root.transform.Find(key.path)?.gameObject,key.propertyName);
         foreach (var descriptor in root.GetComponentsInChildren<VRCAvatarDescriptor>(true))
         {
             if (descriptor.VisemeSkinnedMesh)

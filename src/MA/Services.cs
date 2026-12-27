@@ -32,7 +32,7 @@ namespace nadena.dev.ndmf
     {
         readonly HashSet<Object> assets=new();
         public void SaveAsset(Object asset)=>assets.Add(asset);
-        public bool IsTemporaryAsset(Object asset)=>assets.Contains(asset);
+        public bool IsTemporaryAsset(Object asset)=>assets.Contains(asset) || asset && !UnityEditor.EditorUtility.IsPersistent(asset);
     }
     public partial class BuildContext
     {

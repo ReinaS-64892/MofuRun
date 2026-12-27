@@ -27,6 +27,7 @@ namespace MofuRun
                 snapshots.Add(component,snapshot);
                 snapshotTargets.Add(snapshot.Key,component);
             }
+            ReadPlayback();
             foreach (var (component,snapshot) in snapshots)
                 Bind(component,V.Mapping(snapshot.Fields.Select(f => (f.Name,SnapshotValue(f))).ToArray()));
         }
@@ -42,13 +43,16 @@ namespace MofuRun
         Object SnapshotTarget(string key,Type type)
         {
             if (key.Length==0) return null;
+            if(playbackAssets.TryGetValue(key,out var assetRef) && type.IsInstanceOfType(assetRef)) return assetRef;
+            if(typeof(Texture).IsAssignableFrom(type) && Scene.Textures.ContainsKey(key)) return TextureAsset(key);
+            if(type==typeof(Material) && Materials.TryGetValue(key,out var material))return material;
             if (Objects.TryGetValue(key,out var go))
             {
                 if (type==typeof(GameObject)) return go;
                 if (go.GetComponents(type).FirstOrDefault() is {} target) return target;
             }
             if (snapshotTargets.TryGetValue(key,out var component) && type.IsInstanceOfType(component)) return component;
-            if (type==typeof(RuntimeAnimatorController))
+            if (type==typeof(RuntimeAnimatorController) && !key.StartsWith("AvatarController.",StringComparison.Ordinal))
             {
                 var asset = (type,key,"snapshot");
                 if (!Assets.ContainsKey(asset)) Assets[asset]=new UnityEditor.Animations.AnimatorController { name=key };

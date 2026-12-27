@@ -62,7 +62,13 @@ namespace UnityEngine
         private static int nextId;
         private int id = System.Threading.Interlocked.Increment(ref nextId);
         internal void RenewId()=>id=System.Threading.Interlocked.Increment(ref nextId);
-        public int GetInstanceID() => id;
+        internal int InstanceId => id;
+        public int GetInstanceID()
+        {
+            // AAO uses EditorUtility.InstanceIDToObject for scene objects and assets alike.
+            MofuRun.SceneBinding.Active?.RegisterIdentity(this);
+            return id;
+        }
         public static T[] FindObjectsByType<T>(FindObjectsSortMode sort) where T:Object => Resources.FindObjectsOfTypeAll<T>();
     }
     public class Animation : Behaviour {public bool playAutomatically; public AnimationClip clip;}
@@ -85,7 +91,7 @@ namespace UnityEditor
     public static partial class EditorUtility
     {
         public static Object InstanceIDToObject(int id) => MofuRun.SceneBinding.Current.FindEntity(id);
-        public static bool IsPersistent(Object obj) => false;
+        public static bool IsPersistent(Object obj) => obj && (obj.Imported || obj is Mesh {Temporary:false} or Material {Id:not null} or Texture {Id:not null});
     }
     public partial class SerializedProperty
     {
@@ -93,6 +99,7 @@ namespace UnityEditor
     }
     public partial record struct EditorCurveBinding(string path,Type type,string propertyName)
     {
+        public bool isDiscreteCurve, isSerializeReferenceCurve;
         public bool isPPtrCurve {get;internal set;}
         public static EditorCurveBinding FloatCurve(string path,Type type,string property)=>new(path,type,property);
         public static EditorCurveBinding PPtrCurve(string path,Type type,string property)=>new(path,type,property){isPPtrCurve=true};

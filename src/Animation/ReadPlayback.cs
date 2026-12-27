@@ -1,0 +1,150 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+using Unilacrum;
+using VRC.SDK3.Avatars.Components;
+using VRC.SDK3.Avatars.ScriptableObjects;
+using Object=UnityEngine.Object;
+using V=Unilacrum.ComponentValue;
+using F=Unilacrum.SnapshotField;
+
+namespace MofuRun
+{
+    internal sealed partial class SceneBinding
+    {
+        readonly Dictionary<string,Object> playbackAssets=new(StringComparer.Ordinal);
+        readonly Dictionary<string,Object> assetAliases=new(StringComparer.OrdinalIgnoreCase);
+
+        T PlaybackAsset<T>(string key) where T:Object
+        {
+            if(string.IsNullOrEmpty(key))return null;
+            if(playbackAssets.TryGetValue(key,out var found) && found is T result) return result;
+            throw new InvalidDataException($"Unknown playback {typeof(T).Name} '{key}'");
+        }
+
+        void ReadPlayback()
+        {
+            // Create all objects before binding fields. Menus may point back to a parent.
+            foreach(var source in Root.Node.Snapshots.Values)
+            {
+                Object asset=source.TypeName switch
+                {
+                    "AnimatorController"=>new AnimatorController(),
+                    "AvatarMask"=>new AvatarMask(),
+                    "AnimationClip"=>new AnimationClip(),
+                    "VRCExpressionParameters"=>new VRCExpressionParameters(),
+                    "VRCExpressionsMenu"=>new VRCExpressionsMenu(),
+                    "VRCAvatarParameterDriver"=>new VRCAvatarParameterDriver(),
+                    "VRCAnimatorLayerControl"=>new VRCAnimatorLayerControl(),
+                    "VRCPlayableLayerControl"=>new VRCPlayableLayerControl(),
+                    "VRCAnimatorTrackingControl"=>new VRCAnimatorTrackingControl(),
+                    "VRCAnimatorLocomotionControl"=>new VRCAnimatorLocomotionControl(),
+                    "VRCAnimatorTemporaryPoseSpace"=>new VRCAnimatorTemporaryPoseSpace(),
+                    "VRCAnimatorPlayAudio"=>new VRCAnimatorPlayAudio(),
+                    "ModularAvatarMMDLayerControl"=>new nadena.dev.modular_avatar.core.ModularAvatarMMDLayerControl(),
+                    _=>null
+                };
+                if(!asset)continue;
+                asset.Imported=true;
+                asset.Origin=source;
+                asset.name=source.Fields.TextOf("name",source.Fields.TextOf("m_Name"));
+                playbackAssets.Add(source.Key,asset);
+                // Optional identity for GUID/fileID references in raw MonoBehaviours.
+                var guid=source.Fields.TextOf("guid");
+                if(guid.Length!=0)
+                {
+                    var file=source.Fields.Find("fileID");
+                    assetAliases.Add(file==null ? guid : guid+":"+Convert.ToString(file.Value,Invariant),asset);
+                }
+                var dot=source.Key.IndexOf('.');
+                if(dot>=0 && source.Key.Length-dot>=33) assetAliases.TryAdd(source.Key[(dot+1)..],asset);
+            }
+            foreach(var asset in playbackAssets.Values)
+            {
+                var f=asset.Origin.Fields;
+                switch(asset)
+                {
+                    case AnimationClip clip: ReadClip(clip,f);break;
+                    case AvatarMask mask:
+                        mask.body=f.Rows("body").Select(x=>x.GetValue<bool>()).ToArray();
+                        if(mask.body.Length!=13)throw new InvalidDataException("Expected 13 avatar mask body parts");
+                        mask.m_Elements=f.Rows("transforms").Select(r=>new AvatarMask.Element
+                            {m_Path=r.Children.TextOf("path"),m_Weight=r.Children.FlagOf("active")?1:0}).ToArray();
+                        break;
+                    case AnimatorController controller: ReadController(controller,f);break;
+                    default: Populate(asset,V.Mapping(f.Select(v=>(v.Name,SnapshotValue(v))).ToArray()));break;
+                }
+            }
+            foreach(var source in Root.Node.Snapshots.Values.Where(s=>s.TypeName=="BlendTree"))
+            {
+                var tree=ReadMotion(source.Fields.Rows("motions")) as BlendTree ?? throw new InvalidDataException("Expected a blend tree");
+                tree.Imported=true;
+                tree.Origin=source;
+                playbackAssets.Add(source.Key,tree);
+            }
+            if(Root.Node.Snapshots.TryGetValue("AvatarPlayback",out var playback))
+            {
+                var controller=PlaybackAsset<AnimatorController>(playback.Fields.TextOf("controller"));
+                if(controller) (Root.GetComponent<Animator>() ?? Root.AddComponent<Animator>()).runtimeAnimatorController=controller;
+            }
+        }
+
+        static Type AnimationType(IReadOnlyList<F> fields)
+        {
+            return fields.IntOf("class") switch
+            {
+                1=>typeof(GameObject), 4=>typeof(Transform), 23=>typeof(MeshRenderer),25=>typeof(Renderer),
+                95=>typeof(Animator), 137=>typeof(SkinnedMeshRenderer), 82=>typeof(AudioSource),
+                114=>ScriptCatalog.SdkType(fields.TextOf("script")) ??
+                    throw new NotSupportedException("Unsupported animation script "+fields.TextOf("script")),
+                var type=>throw new NotSupportedException($"Unsupported animation class {type}")
+            };
+        }
+
+        void ReadClip(AnimationClip clip,IReadOnlyList<F> data)
+        {
+            clip.frameRate=data.FloatOf("rate",60);
+            if(clip.frameRate<=0 || !float.IsFinite(clip.frameRate))throw new InvalidDataException("Invalid clip frame rate");
+            clip.wrapMode=(WrapMode)data.IntOf("wrap");
+            clip.m_UseHighQualityCurve=data.FlagOf("m_UseHighQualityCurve",true);
+            clip.settings.loopTime=data.FlagOf("loop");
+            var bounds=data.Rows("bounds").Select(f=>f.GetValue<float>()).ToArray();
+            if(bounds.Length==6)clip.localBounds=new(new(bounds[0],bounds[1],bounds[2]),new Vector3(bounds[3],bounds[4],bounds[5])*2);
+            foreach(var row in data.Rows("curves"))
+            {
+                var path=row.Children.TextOf("path");
+                var property=row.Children.TextOf("property");
+                var key=EditorCurveBinding.FloatCurve(path,AnimationType(row["target"].Children),property);
+                var bytes=row["keys"].GetValue<ReadOnlyMemory<byte>>();
+                if(bytes.Length==0 || bytes.Length%16!=0) throw new InvalidDataException($"Invalid {path}.{property} keys");
+                using var reader=new BinaryReader(new MemoryStream(bytes.ToArray()));
+                var keys=new Keyframe[bytes.Length/16];
+                for(int i=0;i<keys.Length;i++)
+                {
+                    var k=keys[i]=new(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
+                    if(!float.IsFinite(k.time) || i>0 && k.time<keys[i-1].time)
+                        throw new InvalidDataException($"Invalid key time for {path}.{property}");
+                }
+                clip.curves.Add(key,new AnimationCurve(keys){Track=row});
+            }
+            foreach(var row in data.Rows("materialCurves"))
+            {
+                var key=EditorCurveBinding.PPtrCurve(row.Children.TextOf("path"),AnimationType(row["target"].Children),row.Children.TextOf("property"));
+                clip.objectCurves.Add(key,row.Children.Rows("frames").Select(frame=>
+                {
+                    string id=frame.Children.TextOf("material");
+                    return new ObjectReferenceKeyframe{time=frame.Children.FloatOf("time"),value=id.Length==0?null:Materials[id]};
+                }).ToArray());
+            }
+        }
+    }
+}
+namespace UnityEngine
+{
+    public partial class Object { internal ObjectSnapshot Origin; internal bool Imported; }
+    public partial class AnimationCurve {internal F Track;}
+}

@@ -1,0 +1,137 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using System.Runtime.InteropServices;
+using Unilacrum;
+using Unilacrum.AssetBundle;
+using static Unilacrum.ComponentValue;
+using F=Unilacrum.SnapshotField;
+using static MofuRun.PlaybackFields;
+
+static class PlaybackTests
+{
+    const string Trace="8ad67726f6714ccbbb27913837ce7b15";
+    const string Settings="89c938d7d8a741df99f2eda501b3a6fe";
+    const string Installer="7ef83cb0c23d4d7c9d41021e544a1978";
+    const string Item="3b29d45007c5493d926d2cd45a489529";
+    const string Parameters="71a96d4ea0c344f39e277d82035bf9bd";
+    const string Toggle="a162bb8ec7e24a5abcf457887f1df3fa";
+
+    internal static void Bundle(SceneDocument scene)
+    {
+        using var output=new MemoryStream();
+        PrefabBundleWriter.Write(output,scene,"playback.prefab.unity3d",BundleTarget.StandaloneWindows64,
+            BundleCompression.None,new AvatarProfile(new("VRCSDK3A.dll","VRC.SDK3.Avatars.Components","VRCAvatarDescriptor"),
+                new("Test.dll","Test","Pipeline"),Vector3.Zero));
+        if(output.Length==0) throw new Exception("Expected Unilacrum prefab bundle");
+    }
+    static SceneNode Fixture()
+    {
+        var scene=new SceneDocument();
+        var root=scene.CreateGameObject("Avatar");
+        scene.AddMaterial("mat",Vector3.One);
+        scene.AddMesh("mesh",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]);
+        root.AddMonoBehaviour(Settings,("m_mmdWorldSupport",Text("0")));
+        return root;
+    }
+    internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
+    {
+        foreach(bool trace in new[]{false,true})
+        {
+            var root=Fixture();
+            var hat=root.CreateChild("Hat");
+            hat.Active=false;
+            hat.MeshId="mesh";
+            hat.MaterialId="mat";
+            var item=root.CreateChild("HatSwitch");
+            item.AddMonoBehaviour(Installer);
+            item.AddMonoBehaviour(Item,("Control",Mapping(("type",Text("102")),("parameter",Mapping(("name",Text("HatParam")))),("value",Text("1")))),("label",Text("Hat")));
+            item.AddMonoBehaviour(Toggle,("m_objects",Sequence(Mapping(("Object",Mapping(("targetObject",hat.GameObjectReference))),("Active",Text("1"))))));
+            root.AddMonoBehaviour(Parameters,("parameters",Sequence(Mapping(("nameOrPrefix",Text("HatParam")),("remapTo",Text("ShowHat")),("syncType",Text("3")),("saved",Text("1"))))));
+            if(trace)root.AddMonoBehaviour(Trace);
+            var output=run(root.Scene,true);
+            for(int i=0;i<2;i++)
+            {
+                if(i>0)output=run(output,true);
+                var avatar=output.Roots.Single();
+                var assets=avatar.Snapshots;
+                var descriptor=assets["AvatarDescriptor"];
+                var menu=assets[descriptor.Fields.TextOf("expressionsMenu")];
+                var control=menu.Fields.Rows("controls").Single().Children;
+                check(control.TextOf("name")=="Hat" && control.IntOf("type")==102 && control.Rows("parameter").TextOf("name")=="ShowHat","MA menu");
+                var param=assets[descriptor.Fields.TextOf("expressionParameters")].Fields.Rows("parameters").Single().Children;
+                check(param.TextOf("name")=="ShowHat" && param.FlagOf("saved") && param.IntOf("valueType")==2,"MA parameters");
+                var fx=descriptor.Fields.Rows("baseAnimationLayers").Single(r=>r.Children.IntOf("type")==5);
+                check(assets[fx.Children.TextOf("animatorController")].Fields.Rows("layers").Count>0,"MA FX");
+                check(avatar.Find("Hat")!=null && assets.Values.Where(s=>s.TypeName=="AnimationClip")
+                    .SelectMany(s=>s.Fields.Rows("curves")).Any(c=>c.Children.TextOf("path")=="Hat" && c.Children.TextOf("property")=="m_IsActive"),"MA animated toggle");
+                Bundle(output);
+            }
+        }
+
+        foreach(bool trace in new[]{false,true})
+        foreach(var target in new[]{"merge","tree","root"})
+        {
+            var root=Fixture();
+            var mount=root.CreateChild("Mount");
+            var face=Skin(mount,"Face","Smile");
+            var accessory=Skin(mount,"Accessory","Smile2");
+            accessory.AddMonoBehaviour("6fd7cab7d93b403280f2f9da978d8a4f",
+                ("Bindings",Sequence(Mapping(("ReferenceMesh",Mapping(("targetObject",face.GameObjectReference))),
+                    ("Blendshape",Text("Smile")),("LocalBlendshape",Text("Smile2"))))));
+            root.AddSnapshot(Clip(target=="root"?"Mount/Face":"Face"));
+            if(target=="tree")
+                mount.AddMonoBehaviour("229dd561ca024a6588e388160921a70f",("BlendTree",Mapping(("$snapshot",Text("AvatarClip.0")))));
+            else
+            {
+                root.AddSnapshot(Controller());
+                if(target=="merge")mount.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
+                else root.AddSnapshot(new("AvatarPlayback","PlayableLayers",[Link("controller","RuntimeAnimatorController","AvatarController.1")]));
+            }
+            if(trace)root.AddMonoBehaviour(Trace,("mergeSkinnedMesh",Text("0")));
+            var output=run(root.Scene,true);
+            var avatar=output.Roots.Single();
+            var assets=avatar.Snapshots;
+            var controller=target=="root" ? assets["AvatarPlayback"].Fields.TextOf("controller") :
+                assets["AvatarDescriptor"].Fields.Rows("baseAnimationLayers").Single(l=>l.Children.IntOf("type")==5).Children.TextOf("animatorController");
+            var curves=assets[controller].Fields.Rows("clips")
+                .SelectMany(link=>assets[link.GetValue<string>()].Fields.Rows("curves")).ToArray();
+            foreach(var (id,name) in new[]{(face.Id,"Smile"),(accessory.Id,"Smile2")})
+            {
+                var node=output.Nodes.Single(n=>n.Id==id);
+                check(node.Deformation.Frames.Any(f=>f.Name==name),"Animated shape retained "+target+" "+name);
+                if(trace)check(!node.Deformation.Frames.Any(f=>f.Name=="Unused"),"T&O unused shape removed");
+                check(curves.Any(c=>c.Children.TextOf("property")=="blendShape."+name &&
+                    avatar.Find(c.Children.TextOf("path"))?.Id==id),"Retargeted "+target+" curve "+name);
+            }
+            Bundle(output);
+            Bundle(run(output,true));
+        }
+    }
+
+    internal static SceneNode Skin(SceneNode parent,string name,string animated)
+    {
+        var node=parent.CreateChild(name);
+        node.MeshId="mesh";
+        node.MaterialId="mat";
+        node.SetDeformation([new(parent.Id,Matrix4x4.Identity)],[new(0,0,1),new(1,0,1),new(2,0,1)],
+            [new(animated,100,[Vector3.UnitX,Vector3.Zero,Vector3.UnitY]),
+             new("Unused",100,[Vector3.Zero,Vector3.Zero,Vector3.UnitZ])],parent.Id);
+        return node;
+    }
+
+    static ObjectSnapshot Clip(string path)=>new("AvatarClip.0","AnimationClip",[
+        S("name","Smile"),N("rate",60),N("stop",1),Vec("curves","Curve",[
+            Row("Curve",S("path",path),S("property","blendShape.Smile"),
+                F.Group("target","Property",[I("class",137),I("attribute",UnityEngine.Animator.StringToHash("Smile")),I("custom",20),S("script","")]),
+                F.Scalar("keys","float4[]",MemoryMarshal.AsBytes(new float[]{0,0,0,0,1,100,0,0}.AsSpan()).ToArray()))
+        ])
+    ]);
+    static ObjectSnapshot Controller()=>new("AvatarController.1","AnimatorController",[
+        S("name","Test"),Vec("layers","Layer",[Row("Layer",S("name","Layer"),N("weight",1),
+            Vec("machines","Machine",[Row("Machine",I("parent",-1),I("default",0),S("path","Layer"))]),
+            Vec("states","State",[Row("State",S("name","A"),I("machine",0),
+                Vec("motions","Motion",[Row("Motion",I("type",-1),Link("clip","AnimationClip","AvatarClip.0"))]))]))])
+    ]);
+}
