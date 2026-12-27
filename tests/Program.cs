@@ -178,6 +178,7 @@ try
         restored.Components.Single().Properties["ignoreTransforms"].Items.Count()==1,"endpoint replacement");
     MeshTests.Verify(Run,Check);
     ModularAvatarTests.Verify(Run,Check);
+    ReactiveTests.Verify(Run,Check);
     DynamicsTests.Verify(Run,Check);
     var bad = new SceneDocument();
     bad.CreateGameObject("Unsupported").AddMonoBehaviour("88db121b9ca3f4245a63b3de7c28fa18");

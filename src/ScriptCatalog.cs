@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Anatawa12.AvatarOptimizer;
 using nadena.dev.modular_avatar.core;
+using nadena.dev.modular_avatar.core.vertex_filters;
 using UnityEngine;
 using Unilacrum;
 using VRC.SDK3.Avatars.Components;
@@ -25,6 +26,10 @@ internal static class ScriptCatalog
         typeof(ModularAvatarMergeArmature),typeof(ModularAvatarBoneProxy),typeof(ModularAvatarScaleAdjuster),
         typeof(ModularAvatarMeshSettings),typeof(ModularAvatarReplaceObject),typeof(ModularAvatarFloorAdjuster),
         typeof(ModularAvatarOutfitRoot),typeof(MAMoveIndependently),
+        typeof(ModularAvatarObjectToggle),typeof(ModularAvatarShapeChanger),typeof(ModularAvatarMeshCutter),
+        typeof(ModularAvatarMaterialSetter),typeof(ModularAvatarMaterialSwap),typeof(ModularAvatarReactiveMove),
+        typeof(VertexFilterByAxisComponent),typeof(VertexFilterByBoneComponent),typeof(VertexFilterByMaskComponent),
+        typeof(VertexFilterByShapeComponent),typeof(VertexFilterByUVTileComponent),
 #pragma warning disable CS0618
         typeof(UnusedBonesByReferencesTool), typeof(MergePhysBone),
 #pragma warning restore CS0618

@@ -16,7 +16,7 @@ namespace nadena.dev.ndmf.preview
         public Component[] GetComponents(GameObject obj,Type type)=>obj.GetComponents(type);
         public void ObservePath(Transform obj){}
         public T[] GetComponents<T>(GameObject obj)=>obj.GetComponents<T>();
-        public T GetComponent<T>(GameObject obj)=>obj.GetComponent<T>();
+        public T GetComponent<T>(GameObject obj)=>obj ? obj.GetComponent<T>() : default;
     }
     public sealed class PropCache<TKey,TValue>(string name, Func<ComputeContext,TKey,TValue> compute)
     {
