@@ -1,5 +1,6 @@
 using System;
-using System.Collections.Generic;
+using UnityEngine.SceneManagement;
+using nadena.dev.ndmf.preview;
 using UnityEngine;
 
 namespace UnityEngine
@@ -8,22 +9,24 @@ namespace UnityEngine
     public class MultilineAttribute : Attribute { public MultilineAttribute(int lines=3) {} }
     public class SerializeReference : Attribute {}
 }
-namespace nadena.dev.modular_avatar.core.armature_lock
+namespace MofuRun
 {
-    // Edit-time constraints are never activated by the build.
-    internal class MaMoveIndependentlyManager
+    internal partial class SceneBinding
     {
-        public static readonly MaMoveIndependentlyManager Instance = new();
-        public void Activate(MAMoveIndependently obj) {}
-        public void Deactivate(MAMoveIndependently obj) {}
-    }
-    internal class ArmatureLockController : IDisposable
-    {
-        public static ArmatureLockController ForMerge(ModularAvatarMergeArmature merge,Func<List<(Transform,Transform)>> mapping) => new();
-        public Action WhenUnstable;
-        public ArmatureLockMode Mode { get; set; }
-        public bool Enabled { get; set; }
-        public void Dispose() {}
+        // Each editor scene owns the hidden bones used by MA's job arrays.
+        // The placeholder hierarchy must never enter the avatar itself.
+        Transform armaturePlaceholders;
+        internal static Transform ArmaturePlaceholders()
+        {
+            var binding=Current;
+            var preview=NDMFPreviewSceneManager.GetPreviewScene();
+            if(!binding.armaturePlaceholders)
+                binding.armaturePlaceholders=new GameObject("Armature Lock Placeholders")
+                    { hideFlags=HideFlags.HideAndDontSave }.transform;
+            var root=binding.armaturePlaceholders.gameObject;
+            if(root.scene!=preview) SceneManager.MoveGameObjectToScene(root,preview);
+            return root.transform;
+        }
     }
 }
 namespace UnityEditor

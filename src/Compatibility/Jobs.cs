@@ -25,10 +25,12 @@ namespace Unity.Collections
         public readonly T[] ToArray() => AsReadOnlySpan().ToArray();
         public readonly NativeArray<T> GetSubArray(int start,int length)=>new(segment.Slice(start,length));
         public readonly NativeSlice<T> Slice(int start,int length)=>new(this,start,length);
-        public readonly void CopyFrom(T[] source)
+        public readonly void CopyFrom(T[] source)=>CopyFrom(source.AsSpan());
+        public readonly void CopyFrom(NativeArray<T> source)=>CopyFrom(source.AsReadOnlySpan());
+        readonly void CopyFrom(ReadOnlySpan<T> source)
         {
             if(source.Length!=Length)throw new ArgumentException("Array lengths do not match");
-            source.AsSpan().CopyTo(AsSpan());
+            source.CopyTo(AsSpan());
         }
         public readonly IEnumerator<T> GetEnumerator() => segment.GetEnumerator();
         readonly IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
@@ -46,6 +48,7 @@ namespace Unity.Jobs
     public interface IJob { void Execute(); }
     public readonly struct JobHandle
     {
+        public bool IsCompleted=>true;
         public void Complete() {}
         public static JobHandle CombineDependencies(JobHandle first,JobHandle second,JobHandle third)=>default;
         public static JobHandle CombineDependencies(JobHandle first,JobHandle second) => default;

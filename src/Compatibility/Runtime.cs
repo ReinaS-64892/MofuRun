@@ -104,8 +104,10 @@ namespace UnityEditor
         public override string ToString() => Value.ToString("N");
     }
     public class InitializeOnLoadMethodAttribute : Attribute { }
+    public enum PlayModeStateChange { EnteredEditMode, ExitingEditMode, EnteredPlayMode, ExitingPlayMode }
     public static class EditorApplication
     {
+        [ThreadStatic] public static Action<PlayModeStateChange> playModeStateChanged;
         static readonly System.Diagnostics.Stopwatch clock=System.Diagnostics.Stopwatch.StartNew();
         public static double timeSinceStartup=>clock.Elapsed.TotalSeconds;
         public static bool isPlayingOrWillChangePlaymode=>false;

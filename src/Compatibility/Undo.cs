@@ -10,14 +10,17 @@ public sealed class MenuCommand { public Object context; }
 public static class Undo
 {
     [ThreadStatic] static int group;
+    [ThreadStatic] static string groupName;
     [ThreadStatic] static Dictionary<Object,Action> changes,redo;
 
-    public static void ClearAll(){changes=redo=null;group=0;}
+    public static void ClearAll(){changes=redo=null;group=0;groupName=null;}
     public static int GetCurrentGroup()=>group;
-    public static void SetCurrentGroupName(string name){}
+    public static void SetCurrentGroupName(string name)=>groupName=name;
+    public static string GetCurrentGroupName()=>groupName??"";
     public static void IncrementCurrentGroup()
     {
         group++;
+        groupName=null;
         changes=new();
         redo=null;
     }

@@ -11,6 +11,7 @@ using nadena.dev.ndmf.platform;
 using nadena.dev.ndmf.runtime.components;
 using nadena.dev.ndmf.vrchat;
 using nadena.dev.modular_avatar.core;
+using nadena.dev.modular_avatar.core.armature_lock;
 using nadena.dev.modular_avatar.core.editor;
 using Anatawa12.AvatarOptimizer;
 using Anatawa12.AvatarOptimizer.Processors;
@@ -32,9 +33,10 @@ internal class Build
             if(shaderInfo.IsAssignableFrom(type) && type.IsDefined(typeof(UnityEditor.InitializeOnLoadAttribute),false))
                 System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(type.TypeHandle);
 
+        UpdateLoopController.GetPlaceholderRoot=SceneBinding.ArmaturePlaceholders;
         // Register the upstream relative-path callbacks used during animator virtualization.
         foreach(var type in new[]{typeof(nadena.dev.ndmf.cs.ChangeStreamMonitor),typeof(PlatformRegistry),typeof(VRChatPlatform),typeof(nadena.dev.ndmf.multiplatform.editor.VRChatPlatformExtensions),
-            typeof(HeuristicBoneMapper),typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(ConstraintConverterPass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry),
+            typeof(UpdateLoopController),typeof(HeuristicBoneMapper),typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(ConstraintConverterPass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry),
             typeof(Anatawa12.AvatarOptimizer.APIInternal.MeshRemovalProviderImpl),typeof(Anatawa12.AvatarOptimizer.APIInternal.UVUsageCompabilityAPIImpl)})
             foreach(var method in type.GetMethods(System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic))
                 if(method.IsDefined(typeof(UnityEditor.InitializeOnLoadMethodAttribute),false)) method.Invoke(null,null);

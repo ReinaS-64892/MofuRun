@@ -22,12 +22,19 @@ namespace UnityEngine.Jobs
         public readonly int length=>entries.Count;
         public int capacity {readonly get=>entries.Capacity;set=>entries.Capacity=value;}
         public Transform this[int index]{readonly get=>entries[index];set=>entries[index]=value;}
+        public void SetTransforms(Transform[] transforms)
+        {
+            entries.Clear();
+            entries.AddRange(transforms);
+        }
         public void Add(Transform t)=>entries.Add(t);
         public void Dispose()=>entries=null;
     }
     public interface IJobParallelForTransform {void Execute(int index,TransformAccess transform);}
     public static class TransformJobs
     {
+        public static JobHandle ScheduleReadOnly<T>(this T job,TransformAccessArray transforms,int batchCount,JobHandle dependsOn=default)
+            where T:struct,IJobParallelForTransform => Schedule(job,transforms,dependsOn);
         public static JobHandle Schedule<T>(this T job,TransformAccessArray transforms,JobHandle dependency=default)
             where T:struct,IJobParallelForTransform
         {

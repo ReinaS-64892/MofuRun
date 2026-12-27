@@ -49,7 +49,7 @@
     <Compile Include="$(ND)/ObjectReference.cs;$(ND)/ObjectRegistry.cs" />
     <Compile Include="$(ND)/IExtensionContext.cs;$(ND)/Attributes/*.cs;$(ND)/Model/*.cs;$(ND)/Fluent/**/*.cs;$(ND)/Solver/*.cs" />
     <Compile Include="$(ND)/../../Runtime/API/*.cs;$(ND)/../../Runtime/Attributes/NDMFExperimental.cs" />
-    <Compile Include="$(MA)/Runtime/**/*.cs" Exclude="$(MA)/Runtime/ArmatureAwase/**/*.cs;$(MA)/Runtime/Internal/**/*.cs;$(MA)/Runtime/Util/NativeIntPtr.cs;$(MA)/Runtime/assembly-info.cs;$(MA)/Runtime/TestComponent.cs" />
+    <Compile Include="$(MA)/Runtime/**/*.cs" Exclude="$(MA)/Runtime/Internal/**/*.cs;$(MA)/Runtime/Util/NativeIntPtr.cs;$(MA)/Runtime/assembly-info.cs;$(MA)/Runtime/TestComponent.cs" />
     <Compile Include="$(MA)/Editor/Animation/GameObjectDisableDelayPass.cs" />
     <Compile Include="$(MA)/Editor/Inspector/Menu/MenuItemGUI.cs;$(MA)/Editor/Inspector/EnumDrawer.cs;$(MA)/Editor/Inspector/ShowMixedValueScope.cs;$(MA)/Editor/Inspector/Menu/ParameterField.cs;$(MA)/Editor/Inspector/Menu/MenuPreviewGUI.cs;$(MA)/Editor/Menu/MenuExtractor.cs" />
     <Compile Include="$(MA)/Editor/SetupOutfit.cs;$(MA)/Editor/HeuristicBoneMapper.cs;$(MA)/Editor/Inspector/MergeArmatureInspectorTools.cs;$(MA)/Editor/Inspector/MergeBlendTreeEditor.cs" />

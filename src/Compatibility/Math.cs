@@ -82,6 +82,28 @@ public partial record struct Matrix4x4
     public override string ToString()=>Value.ToString();
     public Matrix4x4(Vector4 a,Vector4 b,Vector4 c,Vector4 d)
         :this(new N.Matrix4x4(a.x,a.y,a.z,a.w,b.x,b.y,b.z,b.w,c.x,c.y,c.z,c.w,d.x,d.y,d.z,d.w)) {}
+    public Vector4 GetColumn(int index)=>index switch
+    {
+        0=>new(m00,m10,m20,m30),
+        1=>new(m01,m11,m21,m31),
+        2=>new(m02,m12,m22,m32),
+        3=>new(m03,m13,m23,m33),
+        _=>throw new IndexOutOfRangeException()
+    };
+    public Quaternion rotation
+    {
+        get
+        {
+            // Normalize the forward and up directions, keeping reflection
+            // on the X scale as in lossyScale. Parents can introduce shear.
+            var forward=((Vector3)GetColumn(2)).normalized;
+            var right=Vector3.Cross(GetColumn(1),forward).normalized;
+            if(right==Vector3.zero)return Quaternion.identity;
+            var up=Vector3.Cross(forward,right);
+            var basis=new Matrix4x4(right,up,forward,new(0,0,0,1));
+            return N.Quaternion.Normalize(N.Quaternion.CreateFromRotationMatrix(basis.Value));
+        }
+    }
     public static Matrix4x4 zero => default;
     public Matrix4x4 inverse => N.Matrix4x4.Invert(Value,out var value) ? new(value) : zero;
     public Matrix4x4 transpose => new(N.Matrix4x4.Transpose(Value));
@@ -128,6 +150,8 @@ public partial record struct Vector4(float x,float y,float z = 0,float w = 0)
     public static implicit operator Vector2(Vector4 v) => new(v.x,v.y);
     public static implicit operator Vector3(Vector4 v) => new(v.x,v.y,v.z);
     public static implicit operator Vector4(Vector3 v) => new(v.x,v.y,v.z,0);
+    public float sqrMagnitude=>((N.Vector4)this).LengthSquared();
+    public static Vector4 operator -(Vector4 a,Vector4 b)=>N.Vector4.Subtract(a,b);
     public static Vector4 operator +(Vector4 a,Vector4 b) => N.Vector4.Add(a,b);
     public static Vector4 operator *(Vector4 a,float b) => N.Vector4.Multiply(a,b);
 }

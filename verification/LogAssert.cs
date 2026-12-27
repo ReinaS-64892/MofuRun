@@ -12,26 +12,34 @@ namespace UnityEngine.TestTools;
 internal static class LogAssert
 {
     internal static readonly Queue<(LogType Type,Regex Pattern)> Expected=new();
+    internal static readonly List<(LogType type,string message)> Entries=new();
+    public static void NoUnexpectedReceived()=>Check(true);
+    internal static void Check(bool rejectUnexpected)
+    {
+        foreach(var (type,message) in Entries)
+            if(Expected.TryPeek(out var expected) && expected.Type==type && expected.Pattern.IsMatch(message))
+                Expected.Dequeue();
+            else if(rejectUnexpected && type is LogType.Error or LogType.Exception or LogType.Assert)
+                Assert.Fail($"Unexpected {type} log — {message}");
+        Entries.Clear();
+        if(Expected.TryPeek(out var item)) Assert.Fail($"Expected {item.Type} matching {item.Pattern}");
+    }
     public static void Expect(LogType type,string text)=>Expect(type,new Regex("^"+Regex.Escape(text)+"$"));
     public static void Expect(LogType type,Regex pattern)=>Expected.Enqueue((type,pattern));
 }
 
 internal class CheckLogsAttribute:Attribute,ITestAction
 {
-    readonly List<(LogType type,string message)> entries=new();
     public ActionTargets Targets=>ActionTargets.Test;
     public void BeforeTest(ITest test)
     {
         LogAssert.Expected.Clear();
-        entries.Clear();
-        Debug.Listener=(type,message)=>entries.Add((type,message));
+        LogAssert.Entries.Clear();
+        Debug.Listener=(type,message)=>LogAssert.Entries.Add((type,message));
     }
     public void AfterTest(ITest test)
     {
         Debug.Listener=null;
-        foreach(var (type,message) in entries)
-            if(LogAssert.Expected.TryPeek(out var expected) && expected.Type==type && expected.Pattern.IsMatch(message))
-                LogAssert.Expected.Dequeue();
-        if(LogAssert.Expected.TryPeek(out var item))Assert.Fail($"Expected {item.Type} matching {item.Pattern}");
+        LogAssert.Check(false);
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using MofuRun;
 using nadena.dev.modular_avatar.core;
+using nadena.dev.modular_avatar.core.armature_lock;
 using UnityEditor;
 using UnityEngine;
 using Unilacrum;
@@ -31,6 +32,30 @@ internal static class HeadlessEditingTests
             child.SetParent(parent,true);
             check((child.position-position).sqrMagnitude<1e-9f && Mathf.Abs(Quaternion.Dot(rotation,child.rotation))>0.999999f
                 && (child.lossyScale-scale).sqrMagnitude<1e-9f,"preserve pose under rotated nonuniform scale");
+
+            var matrix=Matrix4x4.TRS(position,rotation,new Vector3(-2f,3f,1.5f));
+            check((Vector3)matrix.GetColumn(3)==position && Mathf.Abs(Quaternion.Dot(rotation,matrix.rotation))>0.999999f,
+                "matrix rotation with nonuniform and reflected axes");
+
+            var original=new GameObject("Original").transform;
+            var outfit=new GameObject("Outfit").transform;
+            original.SetParent(binding.Root.transform,false);
+            outfit.SetParent(binding.Root.transform,false);
+            var sync=new BidirectionalArmatureLockOperator();
+            try
+            {
+                using var job=sync.RegisterLock(new[] { (original,outfit) });
+                outfit.localPosition=Vector3.up;
+                outfit.localRotation=rotation;
+                job.UpdateNow();
+                check(original.localPosition==Vector3.up && original.localRotation==rotation,
+                    "sync outfit bone edits to avatar");
+                original.localScale=scale;
+                job.UpdateNow();
+                check(outfit.localScale==scale && outfit.localRotation==rotation && job.IsValid,
+                    "sync avatar bone edits to outfit");
+            }
+            finally { DeferDestroy.DestroyImmediate(sync); }
 
             var visibility=SceneVisibilityManager.instance;
             visibility.Hide(parent.gameObject,true);

@@ -4,6 +4,9 @@ namespace nadena.dev.ndmf.preview
     {
         internal const string PreviewSceneName="___NDMF Preview___";
 
+        public static bool IsPreviewScene(UnityEngine.SceneManagement.Scene scene)=>
+            scene.isLoaded && scene==MofuRun.SceneBinding.Current.PreviewScene;
+
         public static UnityEngine.SceneManagement.Scene GetPreviewScene()
         {
             if(MofuRun.SceneBinding.Active is not {} binding)return default;
