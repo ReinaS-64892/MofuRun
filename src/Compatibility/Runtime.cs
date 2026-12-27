@@ -64,7 +64,7 @@ namespace UnityEngine
     }
     public partial class AnimationCurve { internal Unilacrum.ComponentValue Data; }
     public record struct Vector2Int(int x, int y);
-    public record struct Rect(float x,float y,float width,float height) { public float xMin=>x; public float yMin=>y; }
+    public record struct Rect(float x,float y,float width,float height) { public float xMax=>x+width; public float xMin=>x; public float yMin=>y; }
     public enum TextureFormat
     {
         Alpha8=1, ARGB4444=2, RGB24=3, RGBA32=4, ARGB32=5, RGB565=7, R16=9, DXT1=10, DXT5=12, RGBA4444=13,
@@ -91,13 +91,16 @@ namespace UnityEditor
     }
     public static partial class AssetDatabase
     {
-        // There is no asset database outside the scene package.
-        public static string[] FindAssets(string filter) => Array.Empty<string>();
+        public static string[] FindAssets(string filter) =>
+            filter=="t:AssetDescription" && MofuRun.SceneBinding.Active is {} scene ?
+                System.Linq.Enumerable.ToArray(scene.AssetDescriptions.Keys) : [];
         public static string GUIDToAssetPath(string guid) => guid;
         public static string GetAssetPath(Object obj) => obj is Shader shader ? shader.Guid : "";
         public static string AssetPathToGUID(string path) => path;
         public static T LoadAssetAtPath<T>(string path) where T : Object
         {
+            if(typeof(T)==typeof(Anatawa12.AvatarOptimizer.AssetDescription) && MofuRun.SceneBinding.Active is {} scene)
+                return scene.AssetDescriptions.TryGetValue(path,out var description) ? description as T : null;
             if(typeof(T)==typeof(GameObject) && path is "78828bfbcb4cb4ce3b00de044eb2d927" or "Packages/nadena.dev.modular-avatar/Assets/FixedPrefab.prefab")
                 return MofuRun.SceneBinding.Current.FixedPrefab as T;
             if(path=="024fb8ef5b3988c46b446863c92f4522") return new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu() as T;

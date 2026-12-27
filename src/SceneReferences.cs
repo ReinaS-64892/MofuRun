@@ -41,6 +41,7 @@ internal sealed partial class SceneBinding
     {
         protected override void CollectDependency(StoredComponent component,ComponentDependencyCollector collector)
         {
+            if(Current.IsMeaningless(component.Source))return;
             collector.MarkEntrypoint();
             foreach(var reference in component.references)
                 if(Current.Replacement(reference) is {} target)

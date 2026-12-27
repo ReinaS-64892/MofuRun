@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.IO;
 using Unilacrum;
 using Unilacrum.AssetBundle;
 using static Unilacrum.ComponentValue;
@@ -10,6 +11,47 @@ static class DynamicsTests
     const string Trace="8ad67726f6714ccbbb27913837ce7b15";
     const string Merge="2650884bd6834672915418cf56ffbfde";
     const string Physics="2a2c05204084d904aa4945ccff20d8e5";
+    public static void ExternalInputs(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        var dir=Directory.CreateTempSubdirectory();
+        try
+        {
+            var path=Path.Combine(dir.FullName,"osc.asset");
+            File.WriteAllText(path+".meta","guid: 11223344556677881122334455667788\n");
+            File.WriteAllText(path,"""
+                %YAML 1.1
+                %TAG !u! tag:unity3d.com,2011:
+                --- !u!114 &11400000
+                MonoBehaviour:
+                  m_Script: {fileID: 11500000, guid: 672cf279ebc041f5b87addc7c6c980bb, type: 3}
+                  m_Name: External
+                  parametersReadByExternalTools:
+                  - name: MyAccessory
+                    matchMode: 0
+                  - name: Custom[0-9]+
+                    matchMode: 1
+                """);
+            foreach(bool external in new[]{false,true,false})
+            {
+                var input=new SceneDocument();
+                var root=input.CreateGameObject("Avatar");
+                root.AddMonoBehaviour(Trace);
+                foreach(var name in new[]{"Custom01","MyAccessory","CustomXY","Unused","bOSC_v1_Signal","output01"})
+                    root.CreateChild(name).AddMonoBehaviour("80f1b8067b0760e4bb45023bc2e9de66",-1450912254,("parameter",Text(name)));
+                root.CreateChild("BuildHelper").AddMonoBehaviour("2efed2fd1a16dec49b4612e16363e973");
+                root.CreateChild("UserScript").AddMonoBehaviour("2efed2fd1a16dec49b4612e16363e974");
+                var result=run(input,true,external?["--assets",dir.FullName]:[]).Roots.Single();
+                check(result.Find("Unused")==null && result.Find("CustomXY")==null &&
+                    (result.Find("MyAccessory")!=null)==external && (result.Find("Custom01")!=null)==external,
+                    "T&O project OSC parameter rules and build isolation");
+                check(result.Find("bOSC_v1_Signal")!=null && result.Find("output01")!=null,
+                    "T&O bundled regex and exact OSC rules");
+                check(result.Find("BuildHelper")==null && result.Find("UserScript")!=null,
+                    "AAO meaningless components are scoped to a single GUID");
+            }
+        }
+        finally {dir.Delete(true);}
+    }
     public static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
         {

@@ -13,8 +13,7 @@ using VRC.Dynamics;
 namespace Anatawa12.AvatarOptimizer
 {
     static class OptimizationMetricsSettings { public static bool EnableOptimizationMetrics=>true; }
-    static class AAOL10N {public static string Tr(string key)=>key; public static string TryTr(string key)=>null; }
-    static class AssetDescription { public static (string[] ExactMatch,System.Text.RegularExpressions.Regex[] RegexMatch) GetParametersReadByExternalTools()=>([],[]);public static Type[] GetMeaninglessComponents()=>[]; public static void Reload() {} }
+    static class AAOL10N {public static void DrawLanguagePicker()=>throw new NotSupportedException("Inspector UI");public static string Tr(string key)=>key; public static string TryTr(string key)=>null; }
     namespace CheckForUpdate
     {
         static class Checker
@@ -22,6 +21,7 @@ namespace Anatawa12.AvatarOptimizer
             public static string CurrentVersionName=>"1.9.27-beta.0";
             public static string LatestVersionName=>CurrentVersionName;
             public static bool OutOfDate=>false;
+            public static bool IsBeta=>CurrentVersionName.Contains("-beta");
         }
         static class MenuItems {public static bool CheckForUpdateEnabled=>false;}
     }

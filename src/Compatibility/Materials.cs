@@ -119,6 +119,11 @@ namespace UnityEditor
 {
     public record struct GlobalObjectId(string id)
     {
+        public static GlobalObjectId GetGlobalObjectIdSlow(UnityEngine.Object obj)=>throw new NotSupportedException("Editor asset creation");
+        public string assetGUID=>id.Split('-')[2];
+        public int identifierType=>int.Parse(id.Split('-')[1]);
+        public ulong targetObjectId=>ulong.Parse(id.Split('-')[3]);
+        public ulong targetPrefabId=>ulong.Parse(id.Split('-')[4]);
         public static bool TryParse(string text,out GlobalObjectId id)
         {
             id=new(text);

@@ -184,6 +184,7 @@ try
     PlaybackTests.Verify(Run,Check);
     ControllerTests.Verify(Run,Check);
     DynamicsTests.Verify(Run,Check);
+    DynamicsTests.ExternalInputs(RunOptions,Check);
     DescriptorTests.Verify(Run,Check);
     ProjectionTests.Verify(RunOptions,Check);
     ConstraintTests.Verify(Run,Check);

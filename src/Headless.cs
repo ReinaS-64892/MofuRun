@@ -46,7 +46,7 @@ namespace UnityEngine
         public static void Log(object value, Object context = null) => Console.Error.WriteLine(value);
         public static void LogWarning(object value, Object context = null) => Log(value);
         public static void LogError(object value,Object context=null)=>Console.Error.WriteLine(value);
-        public static void LogException(Exception e) => Log(e);
+        public static void LogException(Exception e,Object context=null) => LogError(e,context);
     }
 }
 namespace nadena.dev.ndmf.preview

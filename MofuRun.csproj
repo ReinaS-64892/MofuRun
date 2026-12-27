@@ -43,7 +43,8 @@
     <Compile Include="$(AA)/Internal/Localization/Runtime/Runtime.cs;$(AA)/Internal/TraceAndOptimizeBase/TraceAndOptimizeProcessor.cs" />
     <Compile Include="$(AA)/API-Editor/ComponentInformation.cs;$(AA)/API-Editor/ShaderInformation.cs;$(AA)/API-Editor/Internal/InternalParts.cs" />
     <Compile Include="$(AA)/Editor/APIInternal/ShaderInformation.Builtin.cs;$(AA)/Editor/APIInternal/ShaderInformation.VRC*.cs;$(AA)/Editor/APIInternal/VRCFallbackShaderInformations.cs" />
-    <Compile Include="$(AA)/Editor/OptimizerPlugin.cs;$(AA)/Editor/ComponentValidation.cs;$(AA)/Editor/BlendShapeGroup.cs;$(AA)/Editor/ShaderKnowledge.cs" />
+    <EmbeddedResource Include="$(AA)/ExternalDescriptions/*.asset" WithCulture="false" />
+    <Compile Include="$(AA)/Editor/AssetDescription.cs;$(AA)/Editor/OptimizerPlugin.cs;$(AA)/Editor/ComponentValidation.cs;$(AA)/Editor/BlendShapeGroup.cs;$(AA)/Editor/ShaderKnowledge.cs" />
     <Compile Include="$(AA)/Editor/ContextExtensions.cs;$(AA)/Editor/InternalComponents.cs;$(AA)/Editor/EditSkinnedMeshComponentUtil.cs;$(AA)/Editor/MergePhysBoneEditorModificationUtils*.cs" />
     <Compile Include="$(AA)/Editor/APIInternal/ComponentInfos.cs;$(AA)/Editor/APIInternal/ComponentInfos.Externals.cs;$(AA)/Editor/APIInternal/ComponentInfos.VRCSDK.cs;$(AA)/Editor/APIInternal/ComponentInformationWithGUIDAttribute.cs;$(AA)/Editor/APIInternal/ComponentInfoRegistry.cs" />
     <Compile Include="$(AA)/Editor/GCComponentInfo/ComponentDependencyRetriever.cs;$(AA)/Internal/Utils/AssemblyCollector.cs" />

@@ -148,6 +148,7 @@ namespace UnityEditor
         public Object objectReferenceValue {get=>(Object)boxedValue;set=>boxedValue=value;}
         public bool boolValue {get=>(bool)boxedValue;set=>boxedValue=value;}
         public int intValue {get=>Convert.ToInt32(boxedValue);set=>boxedValue=value;}
+        public long longValue {get=>Convert.ToInt64(boxedValue);set=>boxedValue=value;}
         public int enumValueIndex {get=>intValue;set=>intValue=value;}
         public float floatValue {get=>(float)boxedValue;set=>boxedValue=value;}
         public Vector3 vector3Value {get=>(Vector3)boxedValue;set=>boxedValue=value;}
