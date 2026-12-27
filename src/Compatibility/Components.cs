@@ -10,6 +10,17 @@ namespace UnityEngine
         public void SetMinMax(Vector3 min,Vector3 max) => (center,size) = ((max+min)*.5f,max-min);
         public Vector3 min => center - extents;
         public Vector3 max => center + extents;
+        public void Encapsulate(Bounds other) =>
+            SetMinMax(N.Vector3.Min(min,other.min),N.Vector3.Max(max,other.max));
+        internal Bounds Transform(Matrix4x4 matrix)
+        {
+            static Vector3 Abs(Vector3 v)=>new(Math.Abs(v.x),Math.Abs(v.y),Math.Abs(v.z));
+            var e=extents;
+            var extent=Abs(matrix.MultiplyVector(new(e.x,0,0)))+Abs(matrix.MultiplyVector(new(0,e.y,0)))+
+                Abs(matrix.MultiplyVector(new(0,0,e.z)));
+            return new(matrix.MultiplyPoint3x4(center),extent*2);
+        }
+        public override string ToString()=>$"Center: {center}, Extents: {extents}";
     }
     public partial record struct Vector3
     {

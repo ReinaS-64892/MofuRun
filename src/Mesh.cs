@@ -202,6 +202,8 @@ namespace UnityEngine
         bool auxiliaryEnabled=true;
         bool Embedded => this is MeshRenderer or SkinnedMeshRenderer && gameObject.Node.MeshId.Length!=0;
         internal bool OutputEnabled=>auxiliaryEnabled;
+        public virtual Bounds bounds=>this is MeshRenderer && GetComponent<MeshFilter>()?.sharedMesh is {} mesh
+            ? mesh.bounds.Transform(transform.localToWorldMatrix) : new Bounds(transform.position,Vector3.zero);
         public bool enabled
         {
             get => Embedded ? gameObject.Node.RendererEnabled : auxiliaryEnabled;
@@ -231,17 +233,7 @@ namespace UnityEngine
         public Transform[] bones = [];
         public Transform rootBone;
         public Bounds localBounds;
-        public Bounds bounds
-        {
-            get
-            {
-                var matrix=(rootBone?rootBone:transform).localToWorldMatrix;
-                var e=localBounds.extents;
-                Vector3 Abs(Vector3 v)=>new(Math.Abs(v.x),Math.Abs(v.y),Math.Abs(v.z));
-                var extent=Abs(matrix.MultiplyVector(new(e.x,0,0)))+Abs(matrix.MultiplyVector(new(0,e.y,0)))+Abs(matrix.MultiplyVector(new(0,0,e.z)));
-                return new(matrix.MultiplyPoint3x4(localBounds.center),extent*2);
-            }
-        }
+        public override Bounds bounds=>localBounds.Transform((rootBone?rootBone:transform).localToWorldMatrix);
         public bool updateWhenOffscreen;
         readonly List<float> weights = new();
         internal void CopyWeightsFrom(SkinnedMeshRenderer source)

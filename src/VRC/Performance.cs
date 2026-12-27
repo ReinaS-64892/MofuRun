@@ -33,11 +33,21 @@ namespace VRC.SDKBase.Validation.Performance
             var transforms=All<Transform>();
             var cloth=All<Cloth>();
             var skinned=renderers.OfType<SkinnedMeshRenderer>().ToArray();
-            var meshes=renderers.Select(r=>r is MeshRenderer ? r.GetComponent<MeshFilter>()?.sharedMesh : r.sharedMesh);
-            stats.polyCount=meshes.Where(m=>m).Sum(m=>m.parts.Sum(p=>p.topology switch
+            var geometry=renderers.Where(r=>r is MeshRenderer or SkinnedMeshRenderer)
+                .Select(r=>(renderer:r,mesh:r is MeshRenderer?r.GetComponent<MeshFilter>()?.sharedMesh:r.sharedMesh))
+                .Where(pair=>pair.mesh).ToArray();
+            stats.polyCount=geometry.Sum(pair=>Triangles(pair.mesh));
+            stats.aabb=null;
+            foreach(var (renderer,_) in geometry)
             {
-                MeshTopology.Quads=>p.indices.Length/2,MeshTopology.Triangles=>p.indices.Length/3,_=>0
-            }));
+                var box=renderer.bounds;
+                if(stats.aabb is {} total)
+                {
+                    total.Encapsulate(box);
+                    box=total;
+                }
+                stats.aabb=box;
+            }
             stats.meshCount=renderers.OfType<MeshRenderer>().Count();
             stats.skinnedMeshCount=skinned.Length;
             stats.materialCount=renderers.Sum(r=>r.sharedMaterials.Length);
@@ -49,6 +59,7 @@ namespace VRC.SDKBase.Validation.Performance
             stats.audioSourceCount=All<AudioSource>().Length;
             stats.particleSystemCount=particles.Length;
             stats.particleTotalCount=particles.Sum(p=>p.main.maxParticles);
+            stats.particleMaxMeshPolyCount=ParticleTriangles(particles);
             stats.particleTrailsEnabled=particles.Any(p=>p.trails.enabled);
             stats.particleCollisionEnabled=particles.Any(p=>p.collision.enabled);
             stats.lineRendererCount=renderers.OfType<LineRenderer>().Count();
@@ -68,6 +79,28 @@ namespace VRC.SDKBase.Validation.Performance
             stats.constraintDepth=native==0?ConstraintDepth(constraints):null;
             CountPhysBones(All<VRCPhysBoneBase>(),All<VRCPhysBoneColliderBase>(),stats.physBone);
             CountFacialTracking(root.GetComponent<VRCAvatarDescriptor>(),stats);
+        }
+
+        static int Triangles(Mesh mesh)=>mesh.parts.Sum(p=>p.topology switch
+        {
+            MeshTopology.Quads=>p.indices.Length/2,MeshTopology.Triangles=>p.indices.Length/3,_=>0
+        });
+
+        // Estimate the upper bound over mesh selection slots. An unknown
+        // external mesh cannot be assigned a reliable triangle count.
+        static int? ParticleTriangles(ParticleSystem[] systems)
+        {
+            long total=0;
+            foreach(var system in systems)
+            {
+                var renderer=system.GetComponent<ParticleSystemRenderer>();
+                if(!renderer || renderer.renderMode!=ParticleSystemRenderMode.Mesh)continue;
+                if(renderer.unresolvedMeshes)return null;
+                int largest=renderer.particleMeshes.Where(m=>m).Select(Triangles).DefaultIfEmpty().Max();
+                total+=(long)largest*system.main.maxParticles;
+                if(total is <0 or >int.MaxValue)return null;
+            }
+            return (int)total;
         }
 
         static void CountPhysBones(VRCPhysBoneBase[] bones,VRCPhysBoneColliderBase[] colliders,

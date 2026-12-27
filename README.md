@@ -92,6 +92,8 @@ AAO の最適化ログでは、メッシュ、PhysBone、パーティクル、�
 - `--dump-aao` で AAO の診断結果を JSON として標準出力に送ります。`--dump-reactive` とどちらか一方を指定します。`configuration` に適用されたフラグと除外対象、`metrics` に AAO が集計した最適化前後の値（`before` と `after`）、`animation` に AAO が検出したプロパティの変化とその発生源、`stages` に AAO 処理中の依存関係、Animator の基点、レンダラーとマテリアルの情報を記録します。AAO 無効時は `enabled` が `false` になり、`stages` は空です。`textures.before` と `textures.after` ではレンダラーのマテリアルに使われる画像を重複なく列挙し、参照元のプロパティーを記録します。`bytes` はビルド時の画像形式でミップを含めて計算した値、`rgbaBytes` は RGBA32 に展開した画素の合計です。診断結果はローカルで生成し、外部へ送信しません。
 - `--dump-reactive` はビルド成功時に上流の MA が生成した JSON を標準出力に送ります。入力の構成、処理段階や記録できなかった項目の情報を含みます。MA の診断用データで、アバター全体の保存には `.ulac` を使います。
 
+`metrics` の `AABB` は静的メッシュとスキンメッシュを囲むワールド座標の境界です。`ParticleMaxMeshPolyCount` は各パーティクルシステムのメッシュ候補で最大の三角形数に最大粒子数を掛けて合計した上限推定値です。参照先が不明な場合、この項目は省略します。[VRChat の統計項目](https://creators.vrchat.com/avatars/avatar-performance-ranking-system/) に合わせた互換 API による集計です。パーティクルの放出形状と描画に使うメッシュも `--assets` から取得して出力に収録できます。
+
 次の例では未使用コンポーネントの削除前後に残ったレンダラーを比較できます。各段階の `dependencies` には AAO が記録したエントリーポイントと参照先が含まれます。
 
 ```sh

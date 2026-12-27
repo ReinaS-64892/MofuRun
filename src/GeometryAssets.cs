@@ -19,7 +19,6 @@ internal sealed partial class SceneBinding
     // MeshInfo2. Keep the renderer fileID usable by all other raw components.
     void BindLinkedGeometry()
     {
-        var cache=new Dictionary<(string,long),Mesh>();
         foreach(var go in Objects.Values)
         {
             var node=go.Node;
@@ -29,31 +28,8 @@ internal sealed partial class SceneBinding
             var data=renderer.Source?.Properties;
             var pointer=Field(filter?.Source?.Properties??data,"m_Mesh");
             if(pointer==null || data==null)continue;
-            var link=new ResourceReference(pointer);
-            if(link.IsNull || link.IsLocal || !resourceFiles.TryGetValue(link.Guid,out var path))continue;
-            if(!cache.TryGetValue((link.Guid,link.FileId),out var mesh))
-            {
-                try
-                {
-                    if(path.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))
-                    {
-                        var model=LoadModel(link.Guid);
-                        if(!model.Meshes.TryGetValue(link.FileId,out var source))
-                            throw new InvalidDataException("Missing FBX mesh subasset");
-                        mesh=ImportMesh(model.Scene.Meshes[source.MeshId],source.Deformation);
-                    }
-                    else if(path.EndsWith(".asset",StringComparison.OrdinalIgnoreCase))mesh=ReadMeshAsset(path,link.FileId);
-                    else continue;
-                }
-                catch(Exception e)
-                {
-                    throw new InvalidDataException($"Mesh {path}:{link.FileId} on {node.Name}: {e.Message}",e);
-                }
-                mesh.Id=ExportMesh(node,mesh);
-                mesh.Temporary=false;
-                inputMeshes.Add(mesh.Id);
-                cache.Add((link.Guid,link.FileId),mesh);
-            }
+            var mesh=LinkedMesh(node,pointer);
+            if(!mesh)continue;
             renderer.sharedMesh=mesh;
             if(filter)filter.sharedMesh=mesh;
             node.MeshId=mesh.Id;
@@ -78,6 +54,85 @@ internal sealed partial class SceneBinding
                 filter.Source=null;
             }
         }
+    }
+
+    readonly Dictionary<(string,long),Mesh> externalMeshes=new();
+    readonly Dictionary<string,Mesh> particleMeshes=new();
+
+    Mesh LinkedMesh(SceneNode node,V pointer)
+    {
+        var link=new ResourceReference(pointer);
+        if(link.IsNull || link.IsLocal || !resourceFiles.TryGetValue(link.Guid,out var path))return null;
+        if(!externalMeshes.TryGetValue((link.Guid,link.FileId),out var mesh))
+        {
+            try
+            {
+                if(path.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))
+                {
+                    var model=LoadModel(link.Guid);
+                    if(!model.Meshes.TryGetValue(link.FileId,out var source))
+                        throw new InvalidDataException("Missing FBX mesh subasset");
+                    mesh=ImportMesh(model.Scene.Meshes[source.MeshId],source.Deformation);
+                }
+                else if(path.EndsWith(".asset",StringComparison.OrdinalIgnoreCase))mesh=ReadMeshAsset(path,link.FileId);
+                else return null;
+            }
+            catch(Exception e)
+            {
+                throw new InvalidDataException($"Mesh {path}:{link.FileId} on {node.Name}: {e.Message}",e);
+            }
+            mesh.Id=ExportMesh(node,mesh);
+            mesh.Temporary=false;
+            inputMeshes.Add(mesh.Id);
+            externalMeshes.Add((link.Guid,link.FileId),mesh);
+        }
+        return mesh;
+    }
+
+    // Particle emitters and their renderers can share a mesh with each
+    // other and with an ordinary renderer, without owning a node mesh.
+    Mesh ParticleMesh(Component owner,V pointer,out bool unresolved)
+    {
+        unresolved=false;
+        if(pointer==null)return null;
+        if(Field(pointer,"$snapshot") is {} key)
+        {
+            string id=key.Scalar;
+            if(id=="")return null;
+            if(!particleMeshes.TryGetValue(id,out var local))
+            {
+                if(!Scene.Meshes.TryGetValue(id,out var mesh))
+                    throw new InvalidDataException("Missing particle mesh "+id);
+                local=ImportMesh(mesh,null);
+                ReadExtendedUV(local,Root.Node.Snapshots.GetValueOrDefault(MeshUvPrefix+id));
+                particleMeshes.Add(id,local);
+                inputMeshes.Add(id);
+            }
+            return local;
+        }
+        if(new ResourceReference(pointer).IsNull)return null;
+        var linked=LinkedMesh(owner.gameObject.Node,pointer);
+        unresolved=!linked;
+        return linked;
+    }
+
+    void BindParticleMeshes(ParticleSystemRenderer renderer,V data)
+    {
+        renderer.renderMode=(ParticleSystemRenderMode)Number(data,"m_RenderMode");
+        var meshes=new List<Mesh>();
+        foreach(string name in new[]{"m_Mesh","m_Mesh1","m_Mesh2","m_Mesh3"})
+        {
+            var pointer=Field(data,name);
+            var mesh=ParticleMesh(renderer,pointer,out bool missing);
+            renderer.unresolvedMeshes|=missing;
+            if(!mesh)continue;
+            meshes.Add(mesh);
+            if(renderer.Source==null || Field(pointer,"$snapshot")!=null)continue;
+            renderer.Source.SetField(name,V.Mapping(("$snapshot",V.Text(mesh.Id))));
+            // SetField rebuilds the wire document. Reacquire the next slot.
+            data=renderer.Source.Properties;
+        }
+        renderer.particleMeshes=meshes.ToArray();
     }
 
     // The channel and shape fields correspond to Unilacrum's RenderingTree.

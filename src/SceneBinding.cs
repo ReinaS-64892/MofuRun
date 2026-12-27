@@ -219,6 +219,7 @@ internal sealed partial class SceneBinding
             BindRenderer(renderer,fields);
             if(renderer.Source!=null)TrackRawRenderer(renderer,fields);
             else if(snapshots.TryGetValue(renderer,out var snapshot))TrackProjectedRenderer(renderer,snapshot,fields);
+            if(renderer is ParticleSystemRenderer particles)BindParticleMeshes(particles,fields);
             return;
         }
         if (component is Collider collider) collider.enabled=Flag(fields,"m_Enabled",true);

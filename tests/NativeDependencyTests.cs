@@ -131,7 +131,20 @@ internal static class NativeDependencyTests
             combineMode = VRCAvatarDescriptor.ParameterBehaviorCombineMode.Custom,
             outputParameterName = "Blink", customExpression = "max(EyeClosedLeft, EyeClosedRight) * 0.5" });
         var stats = new AvatarPerformanceStats(false);
+        var mesh=new Mesh {vertices=[Vector3.zero,Vector3.one,Vector3.up],subMeshCount=1};
+        mesh.SetTriangles(new[]{0,1,2},0);
+        first.gameObject.AddComponent<MeshRenderer>();
+        first.gameObject.AddComponent<MeshFilter>().sharedMesh=mesh;
+        first.transform.localPosition=new Vector3(-2,1,0);
+        first.transform.localScale=new Vector3(-2,1,1);
+        var skin=last.gameObject.AddComponent<SkinnedMeshRenderer>();
+        skin.sharedMesh=mesh;
+        skin.rootBone=second.transform;
+        skin.localBounds=new Bounds(Vector3.zero,new Vector3(2,2,2));
+        second.transform.localPosition=new Vector3(1,0,2);
         AvatarPerformance.CalculatePerformanceStats("Root",model,stats,false);
+        check(stats.aabb is {} bounds && bounds.min==new Vector3(-4,-1,0) && bounds.max==new Vector3(2,2,3) &&
+            stats.polyCount==2,"Bounds use negative renderer scale and the skin root");
         check(stats.constraintsCount==3 && stats.constraintDepth==3 &&
             stats.faceTrackingOperations==4 && stats.forwardedParametersCount==1,"VRChat dependency and expression counts");
         first.Sources.Add(new(last.transform,1,default,default));

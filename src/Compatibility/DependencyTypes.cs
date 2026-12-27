@@ -53,7 +53,25 @@ namespace UnityEngine
         public float time=5,minVertexDistance=.1f;
         public bool emitting=true,autodestruct;
     }
-    public class ParticleSystemRenderer:Renderer {}
+    public enum ParticleSystemRenderMode {Billboard,Stretch,HorizontalBillboard,VerticalBillboard,Mesh,None}
+    public class ParticleSystemRenderer:Renderer
+    {
+        internal Mesh[] particleMeshes=[];
+        internal bool unresolvedMeshes;
+        public ParticleSystemRenderMode renderMode;
+        public Mesh mesh
+        {
+            get=>particleMeshes.FirstOrDefault();
+            set {particleMeshes=value?[value]:[];unresolvedMeshes=false;}
+        }
+        public int meshCount=>particleMeshes.Length;
+        public int GetMeshes(Mesh[] meshes)
+        {
+            int count=Math.Min(meshCount,meshes.Length);
+            Array.Copy(particleMeshes,meshes,count);
+            return count;
+        }
+    }
     public class SpriteRenderer:Renderer {}
     public enum ParticleSystemSimulationSpace {Local,World,Custom}
     public enum ParticleSystemCollisionType {Planes,World}
@@ -75,6 +93,7 @@ namespace UnityEngine
         {
             public bool enabled;
             public ParticleSystemShapeType shapeType;
+            public Mesh mesh;
             public MeshRenderer meshRenderer;
             public SkinnedMeshRenderer skinnedMeshRenderer;
             public SpriteRenderer spriteRenderer;

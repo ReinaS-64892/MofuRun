@@ -100,6 +100,7 @@ internal static class SerializedAssetTests
         {
             var bytes=Build(common);
             File.WriteAllBytes(path,bytes);
+            if(common)ParticleMeshes(run,check,directory);
             var source=WeightTests.Model();
             var avatar=source.Roots.Single();
             avatar.Components.Single().SetField("optimizeBlendShape",Text("0"));
@@ -129,6 +130,41 @@ internal static class SerializedAssetTests
             Reject(bytes[..^1],4300000);
             WriteInt32BigEndian(bytes.AsSpan(20),4);
             Reject(bytes,4300000);
+        }
+    }
+    static void ParticleMeshes(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check,string directory)
+    {
+        var source=UpstreamTests.Read(Path.Combine(UpstreamTests.Source,"ndmf/UnitTests~/MipStreamingChecks/BuiltinResourceTest.prefab"));
+        source.AddMaterial("particle",Vector3.One);
+        var components=source.Nodes.SelectMany(n=>n.Components).ToArray();
+        var emitter=components.Single(c=>c.ClassId==198);
+        var renderer=components.Single(c=>c.ClassId==199);
+        renderer.SetField("m_Materials",Sequence(Mapping(("$snapshot",Text("particle")))));
+        renderer.SetField("m_RenderMode",Text("4"));
+        var reference=Reference(4300000,WeightTests.Guid,2);
+        renderer.SetField("m_Mesh",reference);
+        renderer.SetField("m_Mesh2",reference);
+        emitter.SetField("ShapeModule",Mapping(emitter.Properties["ShapeModule"].Entries
+            .Select(p=>(p.Key.Scalar,p.Key.Scalar=="m_Mesh"?reference:p.Value)).ToArray()));
+        var unresolved=new MofuRun.SceneBinding(source).Root;
+        var counts=new VRC.SDKBase.Validation.Performance.Stats.AvatarPerformanceStats(false);
+        VRC.SDKBase.Validation.Performance.AvatarPerformance.CalculatePerformanceStats("Test",unresolved,counts,false);
+        check(counts.particleMaxMeshPolyCount==null,"Unresolved particle meshes have unknown triangle counts");
+        var raw=run(source,true,["--assets",directory,"--trace-and-optimize"]);
+        var projected=run(raw,true,["--project-components"]);
+        foreach(var scene in new[]{raw,projected,run(projected,true,["--trace-and-optimize"])})
+        {
+            var go=new MofuRun.SceneBinding(scene).Root;
+            var ps=go.GetComponentInChildren<UnityEngine.ParticleSystem>(true);
+            var drawing=ps.GetComponent<UnityEngine.ParticleSystemRenderer>();
+            var slots=new UnityEngine.Mesh[4];
+            check(scene.Meshes.Count==1 && drawing.meshCount==2 && drawing.GetMeshes(slots)==2 &&
+                slots[0]==slots[1] && ps.shape.mesh==slots[0] && slots[0].vertexCount==3,
+                "Mesh particle and shape resources survive AAO, projection and a rebuild without --assets");
+            var stats=new VRC.SDKBase.Validation.Performance.Stats.AvatarPerformanceStats(false);
+            VRC.SDKBase.Validation.Performance.AvatarPerformance.CalculatePerformanceStats("Test",go,stats,false);
+            check(stats.particleMaxMeshPolyCount==1000 && stats.polyCount==0,"Mesh particle upper bound");
+            if(scene!=raw)PlaybackTests.Bundle(scene);
         }
     }
     // Fixture for the Material layout described by Unilacrum RenderingTree.

@@ -108,5 +108,15 @@ internal sealed partial class SceneBinding
         }
         if (Field(fields,"TrailModule") is {} trails)
             particles.trails.enabled = Flag(trails,"enabled");
+        if (Field(fields,"ShapeModule") is {} module && Field(module,"m_Mesh") is {} meshField)
+        {
+            particles.shape.mesh=ParticleMesh(particles,meshField,out _);
+            if(particles.Source!=null && particles.shape.mesh && Field(meshField,"$snapshot")==null)
+            {
+                var replacement=V.Mapping(("$snapshot",V.Text(particles.shape.mesh.Id)));
+                particles.Source.SetField("ShapeModule",V.Mapping(module.Entries.Select(pair=>
+                    (pair.Key.Scalar,pair.Key.Scalar=="m_Mesh"?replacement:pair.Value)).ToArray()));
+            }
+        }
     }
 }
