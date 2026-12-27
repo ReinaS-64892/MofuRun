@@ -39,7 +39,7 @@ internal static class TraceSettingsTests
         try
         {
             Console.SetOut(report);
-            check(MofuRun.Build.Main(["--print-trace-settings"])==0,"Print Trace and Optimize component");
+            check(MofuRun.CommandLine.Main(["--print-trace-settings"])==0,"Print Trace and Optimize component");
             defaults=report.ToString();
         }
         finally {Console.SetOut(output);}

@@ -14,7 +14,7 @@
     <!-- NUnit invokes parameterized cases through reflection. Generated
          InvokeStub methods have no DeclaringType for NDMF's stack walker. -->
     <RuntimeHostConfigurationOption Include="Switch.System.Reflection.ForceInterpretedInvoke" Value="true" />
-    <ProjectReference Include="../MofuRun.csproj" />
+    <ProjectReference Include="../src/Core/MofuRun.Core.csproj" />
     <ProjectReference Include="../unilacrum/MofuRun.Unilacrum.csproj" />
     <ProjectReference Include="Runtime/AAOTestRuntime.csproj" />
     <Compile Remove="Runtime/**/*.cs" />

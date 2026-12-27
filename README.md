@@ -11,11 +11,28 @@ Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。
 ```sh
 ./fetch.sh
 ./build-ufbx.sh
-dotnet build -c Release
+dotnet build MofuRun.slnx -c Release
 dotnet run -c Release --no-build -- avatar.ulac built.ulac
 ```
 
 FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。このスクリプトは C コンパイラと curl を使い、Unilacrum が指定する ufbx と MikkTSpace のソースをハッシュで検証して `obj/ufbx` にビルドします。
+
+### ソリューションと Core の呼び出し
+
+[MofuRun.slnx](MofuRun.slnx) には CLI、ライブラリ、検証用プロジェクトが含まれます。CLI とその依存先だけをビルドするには `dotnet build MofuRun.csproj -c Release` を使います。既定の実行ファイルは `bin/Release/net11.0/MofuRun` です。
+
+.NET からは [MofuRun.Core](src/Core/MofuRun.Core.csproj) を参照し、次のようにビルドできます。CLI と同じく出力には新しいパスを指定します。エディターの状態をプロセス内で共有するため、ビルドは順番に実行してください。
+
+```cs
+var report = MofuRun.AvatarBuilder.Build("avatar.ulac", "built.ulac",
+    new MofuRun.AvatarBuildOptions
+    {
+        TraceAndOptimize = true,
+        Dump = MofuRun.AvatarBuildDump.AvatarOptimizer
+    });
+```
+
+`report` には指定した診断情報が JSON で返ります。診断を指定しなければ `null` です。失敗時は例外が送出されます。CLI での引数解釈、標準出力、終了コードへの変換は [CommandLine.cs](cli/CommandLine.cs) が担当します。
 
 ### TexTransTool、TexTransCore と TTCE-Wgpu
 
@@ -41,7 +58,7 @@ TTT の Inspector、プレビュー、Unity 用の描画バックエンドは対
 
 `--project` または `--assets` で原本と `.meta` を参照できる状態にします。PrefabInstance の参照先が `.psd` または `.psb` の場合、MofuRun は固定した TTT-PSDImporter の `OnImportAsset` を呼び出します。生成したキャンバスにインスタンスごとの上書きを適用し、TTT のパスが必要な画像とマスクを読み込みます。通常の Texture2D 参照には PSD の合成画像を使います。
 
-Unilacrum をホストにする場合は [接続テスト](integration/Program.cs) のように `Unilacrum.Prefabs` と `MofuRun` を参照し、利用するインポーターを明示します。
+Unilacrum をホストにする場合は [接続テスト](integration/Program.cs) のように `Unilacrum.Prefabs` と `MofuRun.Core` を参照し、利用するインポーターを明示します。
 
 ```cs
 var resolver = new Unilacrum.Prefabs.PrefabResolver(
@@ -247,7 +264,7 @@ dotnet run -c Legacy --no-build -- android.ulac built-android.ulac --build-targe
 
 ## 実装範囲
 
-[fetch.sh](fetch.sh) で NDMF 1.15.4、Modular Avatar 1.20.1、Avatar Optimizer 1.9.27-beta.0、TexTransTool 1.0.2、TexTransCore 0.2.0、TTCE-Wgpu 0.2.0 の各コミットを固定し、チェックアウトに差分があれば停止します。[MofuRun.csproj](MofuRun.csproj) に列挙した上流のビルド関連ソースを無改変でコンパイルします。[BuildProfile.props](BuildProfile.props) が有効にする VRCSDK 向け分岐も含みます。
+[fetch.sh](fetch.sh) で NDMF 1.15.4、Modular Avatar 1.20.1、Avatar Optimizer 1.9.27-beta.0、TexTransTool 1.0.2、TexTransCore 0.2.0、TTCE-Wgpu 0.2.0 の各コミットを固定し、チェックアウトに差分があれば停止します。[ソリューション](MofuRun.slnx) 内の各ライブラリに列挙した上流のビルド関連ソースを無改変でコンパイルします。[BuildProfile.props](BuildProfile.props) が有効にする VRCSDK 向け分岐も含みます。
 
 | 対象 | 主な処理 |
 | --- | --- |

@@ -10,6 +10,27 @@ using static PsdFixture;
 var project=Directory.CreateTempSubdirectory();
 try
 {
+    // This process references the public Unilacrum assemblies and Core only.
+    // Pass files across that boundary, keeping Core's scene types private.
+    var source = Path.Combine(project.FullName, "source.ulac");
+    var output = Path.Combine(project.FullName, "built.ulac");
+    var avatar = new SceneDocument();
+    var rootNode = avatar.CreateGameObject("Avatar");
+    rootNode.CreateChild("Authoring").Tag = "EditorOnly";
+    using (var file = File.Create(source)) ScenePackage.Write(file, avatar);
+    var dump = MofuRun.AvatarBuilder.Build(source, output, new MofuRun.AvatarBuildOptions
+    {
+        TraceAndOptimize = true,
+        Dump = MofuRun.AvatarBuildDump.AvatarOptimizer
+    });
+    using (var file = File.OpenRead(output))
+    {
+        var built = ScenePackage.Read(file);
+        if (built.Roots.Single().Name != "Avatar" || built.Nodes.Count != 1 || string.IsNullOrEmpty(dump))
+            throw new InvalidDataException("Core did not return a built avatar and AAO report.");
+    }
+    Console.WriteLine("PASS MofuRun Core host");
+
     var assets=project.CreateSubdirectory("Assets");
     var psd=Path.Combine(assets.FullName,"Paint.psd");
     File.WriteAllBytes(psd,Layers(packed:true));

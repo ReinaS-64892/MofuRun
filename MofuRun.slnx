@@ -1,0 +1,20 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="Release" />
+    <BuildType Name="Legacy" />
+  </Configurations>
+  <Project Path="MofuRun.csproj" />
+  <Project Path="src/Core/MofuRun.Core.csproj" />
+  <Folder Name="/Adapters/">
+    <Project Path="ttce/MofuRun.TTCE.csproj" />
+    <Project Path="unilacrum/MofuRun.Unilacrum.csproj" />
+  </Folder>
+  <Folder Name="/Verification/">
+    <Project Path="tests/Tests.csproj" />
+    <Project Path="verification/UpstreamTests.csproj" />
+    <Project Path="verification/Runtime/AAOTestRuntime.csproj" />
+    <Project Path="integration/ImporterHost.csproj" />
+  </Folder>
+</Solution>

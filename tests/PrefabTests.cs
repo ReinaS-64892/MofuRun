@@ -101,12 +101,12 @@ internal static class PrefabTests
                 check(fromPackage.Roots.Single().Find("Instance")?.LocalPosition.Y==3.5f,"project cross-directory dependencies");
                 var prefab=Path.Combine(assets.FullName,"container.prefab");
                 var output=Path.Combine(folder.FullName,"result.ulac");
-                check(MofuRun.Build.Main([prefab,output,"--project",project.FullName])==0,"prefab CLI");
+                check(MofuRun.CommandLine.Main([prefab,output,"--project",project.FullName])==0,"prefab CLI");
                 using var file=File.OpenRead(output);
                 var package=ScenePackage.Read(file,ScenePackage.AvatarSceneLimit);
                 check(!package.PrefabInstances.Any() && package.Roots.Single().Find("Instance")?.LocalPosition.Y==3.5f,
                     "prefab CLI roundtrip");
-                check(MofuRun.Build.Main([prefab,output,"--project",project.FullName,"--assets",folder.FullName])==2,
+                check(MofuRun.CommandLine.Main([prefab,output,"--project",project.FullName,"--assets",folder.FullName])==2,
                     "project and assets are mutually exclusive");
             }
             finally { project.Delete(true); }

@@ -38,23 +38,23 @@ try
         using var text=new StringWriter();
         Console.SetOut(text);
         Console.SetError(text);
-        Check(MofuRun.Build.Main(["--help"])==0 && text.ToString().Contains("--trace-and-optimize"),"CLI help");
+        Check(MofuRun.CommandLine.Main(["--help"])==0 && text.ToString().Contains("--trace-and-optimize"),"CLI help");
         text.GetStringBuilder().Clear();
-        Check(MofuRun.Build.Main(["--list-components"])==0 && text.ToString().Contains(trace+"\tAnatawa12.AvatarOptimizer.TraceAndOptimize") &&
+        Check(MofuRun.CommandLine.Main(["--list-components"])==0 && text.ToString().Contains(trace+"\tAnatawa12.AvatarOptimizer.TraceAndOptimize") &&
             text.ToString().Contains("ModularAvatarMergeArmature"),"CLI script catalog");
-        Check(MofuRun.Build.Main(["in","out","--assets","--project-components"])==2 &&
-            MofuRun.Build.Main(["in","out","--local-test"])==2 &&
-            MofuRun.Build.Main(["in","out","--preview-shaders"])==2 &&
-            MofuRun.Build.Main(["in","out","--local-test","--project",".","--build-target","android"])==2 &&
-            MofuRun.Build.Main(["in","out","--build-target","quest"])==2 &&
-            MofuRun.Build.Main(["in","out","--sync-from"])==2 &&
-            MofuRun.Build.Main(["in","out","--trace-settings","--dump-aao"])==2 &&
-            MofuRun.Build.Main(["in","out","--aao-trace","TraceAndOptimizeDecision,noSuchArea"])==2 &&
-            MofuRun.Build.Main(["in","out","--aao-trace","1"])==2 &&
-            MofuRun.Build.Main(["in","out","--dump-aao","--dump-reactive"])==2 &&
-            MofuRun.Build.Main(["in","out","--dump-aao","--dump-aao"])==2 &&
-            MofuRun.Build.Main(["in","out","--dump-reactive","--dump-reactive"])==2 &&
-            MofuRun.Build.Main(["in","out","--trace-and-optimize","--trace-and-optimize"])==2,"CLI invalid options");
+        Check(MofuRun.CommandLine.Main(["in","out","--assets","--project-components"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--local-test"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--preview-shaders"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--local-test","--project",".","--build-target","android"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--build-target","quest"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--sync-from"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--trace-settings","--dump-aao"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--aao-trace","TraceAndOptimizeDecision,noSuchArea"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--aao-trace","1"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--dump-aao","--dump-reactive"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--dump-aao","--dump-aao"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--dump-reactive","--dump-reactive"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--trace-and-optimize","--trace-and-optimize"])==2,"CLI invalid options");
     }
     finally {Console.SetOut(stdout); Console.SetError(stderr);}
     var language=LanguagePrefs.Language;
@@ -366,9 +366,9 @@ SceneDocument RunOptions(SceneDocument scene,bool success,params string[] option
     if(cliSmoke)File.WriteAllText(input+notices,"テスト用の表記\r\n");
     int Execute()
     {
-        if (!cliSmoke) return MofuRun.Build.Main([input,output,..options]);
+        if (!cliSmoke) return MofuRun.CommandLine.Main([input,output,..options]);
         using var p = Process.Start(new ProcessStartInfo("dotnet") {
-            ArgumentList = { typeof(UnityEngine.GameObject).Assembly.Location,input,output }
+            ArgumentList = { typeof(MofuRun.CommandLine).Assembly.Location,input,output }
         });
         p.WaitForExit();
         return p.ExitCode;

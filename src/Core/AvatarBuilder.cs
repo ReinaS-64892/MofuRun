@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Anatawa12.AvatarOptimizer;
+using nadena.dev.ndmf;
+using Unilacrum;
+using BuildTarget = UnityEditor.BuildTarget;
+
+namespace MofuRun;
+
+public enum AvatarBuildTarget { PC, Android, IOS }
+public enum AvatarBuildDump { None, AvatarOptimizer, ReactiveObjects }
+
+/// <summary>Options for a single build. All file and directory names are local paths.</summary>
+public sealed record AvatarBuildOptions
+{
+    public string? Platform { get; init; }
+    public AvatarBuildTarget Target { get; init; }
+    public string? ProjectDirectory { get; init; }
+    public string? AssetDirectory { get; init; }
+    public string? SyncFrom { get; init; }
+    public bool TraceAndOptimize { get; init; }
+    public string? TraceSettings { get; init; }
+    public string? OptimizerSettings { get; init; }
+    public string? TraceAreas { get; init; }
+    public bool ProjectComponents { get; init; }
+    public bool LocalTest { get; init; }
+    public bool PreviewShaders { get; init; }
+    public AvatarBuildDump Dump { get; init; }
+
+    internal TracingArea Tracing
+    {
+        get
+        {
+            if (TraceAreas == null) return TracingArea.None;
+            if (BuildLogging.Areas(TraceAreas, out var areas)) return areas;
+            throw new ArgumentException("Unknown AAO tracing area.", nameof(TraceAreas));
+        }
+    }
+
+    /// <summary>Checks option combinations without opening the input or starting a build.</summary>
+    public void Validate()
+    {
+        if (!Enum.IsDefined(Target)) throw new ArgumentOutOfRangeException(nameof(Target));
+        if (!Enum.IsDefined(Dump)) throw new ArgumentOutOfRangeException(nameof(Dump));
+        if (ProjectDirectory != null && AssetDirectory != null)
+            throw new ArgumentException("Specify only one of ProjectDirectory and AssetDirectory.");
+        if (PreviewShaders && !LocalTest)
+            throw new ArgumentException("Preview shaders require Local Test.");
+        if (LocalTest && (ProjectDirectory == null || Target != AvatarBuildTarget.PC ||
+            Platform != null && Platform != WellKnownPlatforms.VRChatAvatar30))
+            throw new ArgumentException("Local Test requires a project directory and the PC VRChat avatar platform.");
+        _ = Tracing;
+    }
+}
+
+/// <summary>Builds avatars using the bundled NDMF tools. Run builds sequentially in a process.</summary>
+public static class AvatarBuilder
+{
+    public static IEnumerable<(string Guid, string Name)> BuildScripts => ScriptCatalog.BuildScripts;
+    public static string DefaultTraceSettings() => SceneBinding.DefaultTraceSettings();
+
+    /// <summary>
+    /// Builds a ScenePackage or project prefab into a new .ulac file, preserving license notices.
+    /// Returns the requested JSON diagnostic dump, or null when no dump was requested.
+    /// </summary>
+    public static string? Build(string input, string output, AvatarBuildOptions? options = null)
+    {
+        options ??= new AvatarBuildOptions();
+        options.Validate();
+        var target = options.Target switch
+        {
+            AvatarBuildTarget.PC => BuildTarget.StandaloneWindows64,
+            AvatarBuildTarget.Android => BuildTarget.Android,
+            AvatarBuildTarget.IOS => BuildTarget.iOS,
+            _ => throw new ArgumentOutOfRangeException(nameof(options.Target))
+        };
+        ObjectSnapshot syncFrom = null;
+        if (options.SyncFrom != null)
+        {
+#if MA_VRCSDK3_AVATARS_3_11_0_BETA_1_OR_NEWER
+            throw new InvalidDataException("--sync-from requires a Legacy build (dotnet run -c Legacy).");
+#else
+            using var source = File.OpenRead(options.SyncFrom);
+            var primary = ScenePackage.Read(source, ScenePackage.ExtendedAvatarSceneLimit).Roots.Single();
+            if (!primary.Snapshots.TryGetValue(SceneBinding.ParameterSyncKey, out syncFrom))
+                throw new InvalidDataException("--sync-from needs a primary build with MA Sync Parameter Sequence and a blueprint ID.");
+#endif
+        }
+
+        bool project = options.ProjectDirectory != null;
+        SceneDocument scene;
+        using (var stream = File.OpenRead(input))
+            scene = project && input.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)
+                ? Unilacrum.Yaml.SceneYaml.Import(Unilacrum.Yaml.UnityYamlFile.Read(stream)).Document
+                : ScenePackage.Read(stream, ScenePackage.ExtendedAvatarSceneLimit);
+        using var logging = new BuildLogging(options.Tracing, options.Dump == AvatarBuildDump.ReactiveObjects,
+            target, options.Dump == AvatarBuildDump.AvatarOptimizer);
+        var build = new Build(scene, options.ProjectDirectory ?? options.AssetDirectory, project,
+            previewMaterials: options.LocalTest);
+        if (options.OptimizerSettings != null) build.Binding.ReadOptimizerSettings(options.OptimizerSettings);
+        if (options.TraceSettings != null) build.Binding.ReadTraceSettings(options.TraceSettings);
+        build.Run(options.Platform, options.ProjectComponents, options.TraceAndOptimize, syncFrom, options.LocalTest);
+        string licenses = options.LocalTest ? build.Binding.CompileLocalTest(options.PreviewShaders) : null;
+        scene = build.Output;
+        using var buffer = new MemoryStream();
+        ScenePackage.Write(buffer, new SceneDocument(scene.Manifest, scene.Data), ScenePackage.ExtendedAvatarSceneLimit);
+        var json = logging.ReadDump();
+        WriteOutput(input, output, buffer, licenses);
+        return json;
+    }
+
+    static void WriteOutput(string input,string output,MemoryStream package,string licenses)
+    {
+        const string suffix=".licenses.txt";
+        bool includeNotices=File.Exists(input+suffix);
+        // A pre-existing output or companion file belongs to the caller.
+        // Clean up only files this invocation successfully created.
+        bool created=false,companion=false;
+        try
+        {
+            using var stream=new FileStream(output,FileMode.CreateNew,FileAccess.Write);
+            created=true;
+            if(includeNotices || licenses!=null)
+            {
+                using var notices=new FileStream(output+suffix,FileMode.CreateNew,FileAccess.Write);
+                companion=true;
+                if(includeNotices)
+                {
+                    using var source=File.OpenRead(input+suffix);
+                    source.CopyTo(notices);
+                    if(licenses!=null)notices.WriteByte(10);
+                }
+                if(licenses!=null)notices.Write(System.Text.Encoding.UTF8.GetBytes(licenses));
+            }
+            package.WriteTo(stream);
+        }
+        catch
+        {
+            if(created)File.Delete(output);
+            if(companion)File.Delete(output+suffix);
+            throw;
+        }
+    }
+}

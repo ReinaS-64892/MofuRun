@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+
+[assembly: TypeForwardedTo(typeof(MofuRun.TexTransToolPsdImporter))]
+
+namespace MofuRun;
+
+internal static class CommandLine
+{
+    const string Usage="""
+        MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [OPTIONS]
+        MofuRun --list-components
+        MofuRun --print-trace-settings
+
+        Input and output use Unilacrum ScenePackages by default. OUTPUT must be a new file.
+        The avatar selects the platform by default. Common platform IDs are
+        nadena.dev.ndmf.generic and nadena.dev.ndmf.vrchat.avatar3.
+
+        --project DIRECTORY     Resolve .meta GUIDs in Assets and Packages, also accepts INPUT.prefab
+        --assets DIRECTORY      Resolve dependencies using .meta GUIDs below DIRECTORY
+        --build-target TARGET   Set the SDK build target to pc (default), android or ios
+        --sync-from PRIMARY     Read MA Sync Parameter Sequence from a primary .ulac (Legacy build)
+        --trace-and-optimize    Add AAO Trace and Optimize if absent on the root
+        --trace-settings FILE   Add or override Trace and Optimize settings using JSON
+        --print-trace-settings  Print AAO component defaults as editable JSON
+        --local-test            Prepare a Win64 Humanoid .ulac for Unilacrum Local Test (requires --project)
+        --preview-shaders       Allow unlit previews of non-lilToon surfaces (requires --local-test)
+        --project-components    Convert supported raw components to player snapshots
+        --aao-settings FILE     Use ignored script references from AvatarOptimizerSettings.asset
+        --aao-trace AREAS       Log AAO decisions on stderr (All or comma-separated names)
+                                TraceAndOptimizeDecision,OptimizeTexture,AnimatorParser,
+                                OptimizationMetrics,ApplyObjectMapping,BuildObjectMapping,Assertions
+        --dump-aao              Print AAO settings, animation and GC diagnostics as JSON on stdout
+        --dump-reactive         Print MA reactive diagnostics as JSON on stdout
+        --list-components       List build script GUIDs and component types
+        --help                  Print this help
+        """;
+
+    public static int Main(string[] args)
+    {
+        if(args is ["--help"] or ["-h"])
+        {
+            Console.WriteLine(Usage);
+            return 0;
+        }
+        if(args is ["--print-trace-settings"])
+        {
+            Console.WriteLine(AvatarBuilder.DefaultTraceSettings());
+            return 0;
+        }
+        if(args is ["--list-components"])
+        {
+            foreach(var (guid,name) in AvatarBuilder.BuildScripts)Console.WriteLine($"{guid}\t{name}");
+            return 0;
+        }
+        bool trace=false,projection=false,dump=false,dumpAao=false,project=false,localTest=false,previewShaders=false;
+        string areas=null;
+        AvatarBuildTarget? target=null;
+        string assets=null,syncFile=null,optimizerSettings=null,traceSettings=null;
+        var paths=new List<string>();
+        for(int i=0;i<args.Length;i++)
+        {
+            switch(args[i])
+            {
+                case "--trace-and-optimize" when !trace:trace=true;break;
+                case "--local-test" when !localTest:localTest=true;break;
+                case "--preview-shaders" when !previewShaders:previewShaders=true;break;
+                case "--project-components" when !projection:projection=true;break;
+                case "--dump-aao" when !dump && !dumpAao:dumpAao=true;break;
+                case "--dump-reactive" when !dump && !dumpAao:dump=true;break;
+                case "--build-target" when target==null && i+1<args.Length:
+                    target=args[++i].ToLowerInvariant() switch
+                    {
+                        "pc"=>AvatarBuildTarget.PC,
+                        "android"=>AvatarBuildTarget.Android,
+                        "ios"=>AvatarBuildTarget.IOS,
+                        _=>null
+                    };
+                    if(target==null)return InvalidArguments();
+                    break;
+                case "--sync-from" when syncFile==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
+                    syncFile=args[++i];
+                    break;
+                case "--trace-settings" when traceSettings==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
+                    traceSettings=args[++i];
+                    break;
+                case "--aao-settings" when optimizerSettings==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
+                    optimizerSettings=args[++i];
+                    break;
+                case "--aao-trace" when areas==null && i+1<args.Length:
+                    areas=args[++i];
+                    break;
+                case "--project" when assets==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
+                    project=true;
+                    assets=args[++i];
+                    break;
+                case "--assets" when assets==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
+                    assets=args[++i];
+                    break;
+                default:
+                    if(args[i].StartsWith("--",StringComparison.Ordinal))return InvalidArguments();
+                    paths.Add(args[i]);
+                    break;
+            }
+        }
+        if(paths.Count is <2 or >3)return InvalidArguments();
+        var options = new AvatarBuildOptions
+        {
+            Platform = paths.Count == 3 ? paths[2] : null,
+            Target = target ?? AvatarBuildTarget.PC,
+            ProjectDirectory = project ? assets : null,
+            AssetDirectory = project ? null : assets,
+            SyncFrom = syncFile,
+            TraceAndOptimize = trace,
+            TraceSettings = traceSettings,
+            OptimizerSettings = optimizerSettings,
+            TraceAreas = areas,
+            ProjectComponents = projection,
+            LocalTest = localTest,
+            PreviewShaders = previewShaders,
+            Dump = dump ? AvatarBuildDump.ReactiveObjects :
+                dumpAao ? AvatarBuildDump.AvatarOptimizer : AvatarBuildDump.None
+        };
+        try { options.Validate(); }
+        catch (ArgumentException) { return InvalidArguments(); }
+
+        static int InvalidArguments()
+        {
+            Console.Error.WriteLine(Usage);
+            return 2;
+        }
+
+        try
+        {
+            var json = AvatarBuilder.Build(paths[0], paths[1], options);
+            if(json!=null)Console.WriteLine(json);
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(Environment.GetEnvironmentVariable("MOFURUN_DEBUG") == "1" ? ex.ToString() : ex.Message);
+            return 1;
+        }
+    }
+}

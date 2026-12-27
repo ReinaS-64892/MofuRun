@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
-using BuildTarget = UnityEditor.BuildTarget;
 using Unilacrum;
 using nadena.dev.ndmf;
 using BuildContext = nadena.dev.ndmf.BuildContext;
@@ -24,6 +23,7 @@ namespace MofuRun;
 internal class Build
 {
     readonly SceneBinding binding;
+    internal SceneBinding Binding => binding;
     static Build()
     {
         nadena.dev.ndmf.reporting.BuildEvent.OnBuildEvent+=SceneBinding.TrackDefaultLayers;
@@ -188,186 +188,5 @@ internal class Build
         binding.RefreshComponentOrder();
         binding.PruneReplacedResources();
         Unilacrum.AssetBundle.HumanoidRigBuilder.UpdateGeneric(binding.Scene,projectComponents);
-    }
-
-    const string Usage="""
-        MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [OPTIONS]
-        MofuRun --list-components
-        MofuRun --print-trace-settings
-
-        Input and output use Unilacrum ScenePackages by default. OUTPUT must be a new file.
-        The avatar selects the platform by default. Common platform IDs are
-        nadena.dev.ndmf.generic and nadena.dev.ndmf.vrchat.avatar3.
-
-        --project DIRECTORY     Resolve .meta GUIDs in Assets and Packages, also accepts INPUT.prefab
-        --assets DIRECTORY      Resolve dependencies using .meta GUIDs below DIRECTORY
-        --build-target TARGET   Set the SDK build target to pc (default), android or ios
-        --sync-from PRIMARY     Read MA Sync Parameter Sequence from a primary .ulac (Legacy build)
-        --trace-and-optimize    Add AAO Trace and Optimize if absent on the root
-        --trace-settings FILE   Add or override Trace and Optimize settings using JSON
-        --print-trace-settings  Print AAO component defaults as editable JSON
-        --local-test            Prepare a Win64 Humanoid .ulac for Unilacrum Local Test (requires --project)
-        --preview-shaders       Allow unlit previews of non-lilToon surfaces (requires --local-test)
-        --project-components    Convert supported raw components to player snapshots
-        --aao-settings FILE     Use ignored script references from AvatarOptimizerSettings.asset
-        --aao-trace AREAS       Log AAO decisions on stderr (All or comma-separated names)
-                                TraceAndOptimizeDecision,OptimizeTexture,AnimatorParser,
-                                OptimizationMetrics,ApplyObjectMapping,BuildObjectMapping,Assertions
-        --dump-aao              Print AAO settings, animation and GC diagnostics as JSON on stdout
-        --dump-reactive         Print MA reactive diagnostics as JSON on stdout
-        --list-components       List build script GUIDs and component types
-        --help                  Print this help
-        """;
-
-    public static int Main(string[] args)
-    {
-        if(args is ["--help"] or ["-h"])
-        {
-            Console.WriteLine(Usage);
-            return 0;
-        }
-        if(args is ["--print-trace-settings"])
-        {
-            Console.WriteLine(SceneBinding.DefaultTraceSettings());
-            return 0;
-        }
-        if(args is ["--list-components"])
-        {
-            foreach(var (guid,name) in ScriptCatalog.BuildScripts)Console.WriteLine($"{guid}\t{name}");
-            return 0;
-        }
-        bool trace=false,projection=false,dump=false,dumpAao=false,project=false,localTest=false,previewShaders=false;
-        TracingArea? areas=null;
-        BuildTarget? target=null;
-        string assets=null,syncFile=null,optimizerSettings=null,traceSettings=null;
-        var paths=new List<string>();
-        for(int i=0;i<args.Length;i++)
-        {
-            switch(args[i])
-            {
-                case "--trace-and-optimize" when !trace:trace=true;break;
-                case "--local-test" when !localTest:localTest=true;break;
-                case "--preview-shaders" when !previewShaders:previewShaders=true;break;
-                case "--project-components" when !projection:projection=true;break;
-                case "--dump-aao" when !dump && !dumpAao:dumpAao=true;break;
-                case "--dump-reactive" when !dump && !dumpAao:dump=true;break;
-                case "--build-target" when target==null && i+1<args.Length:
-                    target=args[++i].ToLowerInvariant() switch
-                    {
-                        "pc"=>BuildTarget.StandaloneWindows64,
-                        "android"=>BuildTarget.Android,
-                        "ios"=>BuildTarget.iOS,
-                        _=>null
-                    };
-                    if(target==null)return InvalidArguments();
-                    break;
-                case "--sync-from" when syncFile==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
-                    syncFile=args[++i];
-                    break;
-                case "--trace-settings" when traceSettings==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
-                    traceSettings=args[++i];
-                    break;
-                case "--aao-settings" when optimizerSettings==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
-                    optimizerSettings=args[++i];
-                    break;
-                case "--aao-trace" when areas==null && i+1<args.Length:
-                    if(!BuildLogging.Areas(args[++i],out var selection))return InvalidArguments();
-                    areas=selection;
-                    break;
-                case "--project" when assets==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
-                    project=true;
-                    assets=args[++i];
-                    break;
-                case "--assets" when assets==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
-                    assets=args[++i];
-                    break;
-                default:
-                    if(args[i].StartsWith("--",StringComparison.Ordinal))return InvalidArguments();
-                    paths.Add(args[i]);
-                    break;
-            }
-        }
-        if(paths.Count is <2 or >3)return InvalidArguments();
-        if(previewShaders && !localTest)return InvalidArguments();
-        if(localTest && (!project || (target!=null && target!=BuildTarget.StandaloneWindows64) ||
-            paths.Count==3 && paths[2]!=WellKnownPlatforms.VRChatAvatar30))return InvalidArguments();
-
-        static int InvalidArguments()
-        {
-            Console.Error.WriteLine(Usage);
-            return 2;
-        }
-
-        try
-        {
-            ObjectSnapshot syncFrom=null;
-            if(syncFile!=null)
-            {
-#if MA_VRCSDK3_AVATARS_3_11_0_BETA_1_OR_NEWER
-                throw new InvalidDataException("--sync-from requires a Legacy build (dotnet run -c Legacy).");
-#else
-                using var source=File.OpenRead(syncFile);
-                var primary=ScenePackage.Read(source,ScenePackage.ExtendedAvatarSceneLimit).Roots.Single();
-                if(!primary.Snapshots.TryGetValue(SceneBinding.ParameterSyncKey,out syncFrom))
-                    throw new InvalidDataException("--sync-from needs a primary build with MA Sync Parameter Sequence and a blueprint ID.");
-#endif
-            }
-            SceneDocument scene;
-            using (var input = File.OpenRead(paths[0]))
-                scene = project && paths[0].EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)
-                    ? Unilacrum.Yaml.SceneYaml.Import(Unilacrum.Yaml.UnityYamlFile.Read(input)).Document
-                    : ScenePackage.Read(input, ScenePackage.ExtendedAvatarSceneLimit);
-            using var logging=new BuildLogging(areas??TracingArea.None,dump,target??BuildTarget.StandaloneWindows64,dumpAao);
-            var build=new Build(scene,assets,project,previewMaterials:localTest);
-            if(optimizerSettings!=null)build.binding.ReadOptimizerSettings(optimizerSettings);
-            if(traceSettings!=null)build.binding.ReadTraceSettings(traceSettings);
-            build.Run(paths.Count==3 ? paths[2] : null,projection,trace,syncFrom,localTest);
-            string licenses=localTest ? build.binding.CompileLocalTest(previewShaders) : null;
-            scene=build.Output;
-            using var buffer = new MemoryStream();
-            ScenePackage.Write(buffer, new SceneDocument(scene.Manifest,scene.Data), ScenePackage.ExtendedAvatarSceneLimit);
-            var json=logging.ReadDump();
-            WriteOutput(paths[0],paths[1],buffer,licenses);
-            if(json!=null)Console.WriteLine(json);
-            return 0;
-        }
-        catch (Exception ex)
-        {
-            Console.Error.WriteLine(Environment.GetEnvironmentVariable("MOFURUN_DEBUG") == "1" ? ex.ToString() : ex.Message);
-            return 1;
-        }
-    }
-
-    static void WriteOutput(string input,string output,MemoryStream package,string licenses)
-    {
-        const string suffix=".licenses.txt";
-        bool includeNotices=File.Exists(input+suffix);
-        // A pre-existing output or companion file belongs to the caller.
-        // Clean up only files this invocation successfully created.
-        bool created=false,companion=false;
-        try
-        {
-            using var stream=new FileStream(output,FileMode.CreateNew,FileAccess.Write);
-            created=true;
-            if(includeNotices || licenses!=null)
-            {
-                using var notices=new FileStream(output+suffix,FileMode.CreateNew,FileAccess.Write);
-                companion=true;
-                if(includeNotices)
-                {
-                    using var source=File.OpenRead(input+suffix);
-                    source.CopyTo(notices);
-                    if(licenses!=null)notices.WriteByte(10);
-                }
-                if(licenses!=null)notices.Write(System.Text.Encoding.UTF8.GetBytes(licenses));
-            }
-            package.WriteTo(stream);
-        }
-        catch
-        {
-            if(created)File.Delete(output);
-            if(companion)File.Delete(output+suffix);
-            throw;
-        }
     }
 }

@@ -13,7 +13,7 @@ MofuRun の目的は **NDMF と OSS の NDMF ツールによるアバタービ�
 
 ## 上流と互換実装
 
-- `fetch.sh` で固定した `upstream/` のビルド関連ソースを `MofuRun.csproj` から直接、無改変でコンパイルする。上流へのパッチやビルド時のソース書き換えは行わない。パスの順序や最適化の判断は上流に任せ、互換 API やデータ変換は MofuRun 側で実装する。
+- `fetch.sh` で固定した `upstream/` のビルド関連ソースを `MofuRun.slnx` 内のライブラリから直接、無改変でコンパイルする。上流へのパッチやビルド時のソース書き換えは行わない。パスの順序や最適化の判断は上流に任せ、互換 API やデータ変換は MofuRun 側で実装する。
 - 調査・実装・テストに Unity や UnityEditor 本体を使用しない。これらのバイナリを逆アセンブル、逆コンパイルするなど、直接リバースエンジニアリングしない。Unity・UnityEditor・VRCSDK の DLL に依存せず、OSS ソース、公開仕様、利用権限のあるテストデータを用いる。
 - Unilacrum の参照先は既定で `~/Unilacrum`。そこに `Unilacrum.Importers` がない場合は同じ親ディレクトリの `../Unilacrum` も使える。環境変数 `Uni` で指定した絶対パスを優先する。Unilacrum の変更も依頼された場合を除き、参照先のソースは変更しない。
 - ScriptedImporter が生成した階層とサブアセットの ID は Unilacrum の `PrefabImportContext` に任せる。MofuRun で採番規則を複製せず、上流の識別子、名前、型、順序を渡す。インポーターの変更時は `dotnet run -c Release --project integration` で実際の Unilacrum ホストとの接続も検証する。
