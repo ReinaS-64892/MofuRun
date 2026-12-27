@@ -14,6 +14,21 @@ bool cliSmoke = true;
 var dir = Directory.CreateTempSubdirectory();
 try
 {
+    var stdout=Console.Out;
+    var stderr=Console.Error;
+    try
+    {
+        using var text=new StringWriter();
+        Console.SetOut(text);
+        Console.SetError(text);
+        Check(MofuRun.Build.Main(["--help"])==0 && text.ToString().Contains("--trace-and-optimize"),"CLI help");
+        text.GetStringBuilder().Clear();
+        Check(MofuRun.Build.Main(["--list-components"])==0 && text.ToString().Contains(trace+"\tAnatawa12.AvatarOptimizer.TraceAndOptimize") &&
+            text.ToString().Contains("ModularAvatarMergeArmature"),"CLI script catalog");
+        Check(MofuRun.Build.Main(["in","out","--assets","--project-components"])==2 &&
+            MofuRun.Build.Main(["in","out","--trace-and-optimize","--trace-and-optimize"])==2,"CLI invalid options");
+    }
+    finally {Console.SetOut(stdout); Console.SetError(stderr);}
     foreach (bool early in new[] { true,false })
     {
         var scene = new SceneDocument();

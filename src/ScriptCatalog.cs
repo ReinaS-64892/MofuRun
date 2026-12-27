@@ -60,6 +60,9 @@ internal static class ScriptCatalog
     ];
     private static readonly Dictionary<string,(string Name, Type Type)> Scripts = ReadMetadata();
 
+    internal static IEnumerable<(string Guid,string Name)> BuildScripts=>Scripts.Where(pair=>pair.Value.Type!=null)
+        .Select(pair=>(pair.Key,pair.Value.Type.FullName)).OrderBy(pair=>pair.FullName,StringComparer.Ordinal);
+
     private static Dictionary<string,(string,Type)> ReadMetadata()
     {
         var assembly = typeof(ScriptCatalog).Assembly;

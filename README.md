@@ -1,33 +1,95 @@
 # MofuRun
 
-Unilacrum の ScenePackage（.ulac）を読み、NDMF が解決した順でアバターの一部のビルド処理を実行し、新しい ScenePackage を書き出す CLI。Unity、UnityEditor、VRChat SDK のインストールや DLL は不要です。
+Unilacrum の ScenePackage（`.ulac`）を読み、NDMF のビルドパスを通したアバターを新しい `.ulac` に書き出す CLI です。Unity、UnityEditor、VRCSDK のインストールや DLL は必要ありません。互換 API は OSS の C# ソース、公開仕様、テスト用アセットに基づき実装しています。
 
-## 実行
+## ビルドと実行
 
-.NET 11 SDK、Git、Bash と、通常は `~/Unilacrum` にある Unilacrum ソースを使います。検証した Unilacrum は `a2c13e313e673ad1c253cdeaaaac6d496ce02efa` です。別の場所を使う場合は環境変数 `Uni` にそのリポジトリの絶対パスを設定してください。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `a2c13e313e673ad1c253cdeaaaac6d496ce02efa` です。別の場所を使う場合は環境変数 `Uni` に絶対パスを設定してください。Unilacrum 側の作業ツリーは変更しません。
 
 ```sh
 ./fetch.sh
+./build-ufbx.sh
 dotnet build -c Release
 dotnet run -c Release --no-build -- avatar.ulac built.ulac
-dotnet run -c Release --project tests
 ```
 
-入力は Prefab 展開済みでルートが一つの SceneDocument です。出力先は新規ファイルに限ります。第3引数で Platform Filter の照合先を変更できます。既定値は `nadena.dev.ndmf.generic` です。プラットフォーム名を指定しても SDK の処理は追加されません。標準エラーに実行パスを表示し、成功時は 0、処理失敗時は 1、引数の数が不正な場合は 2 を返します。
+FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。このスクリプトは C コンパイラと curl を使い、Unilacrum が指定する ufbx と MikkTSpace のソースをハッシュで検証して `obj/ufbx` にビルドします。
+
+### Trace and Optimize
+
+ルートに AAO Trace and Optimize があればそのまま設定を使います。次のコマンドでは未設定のときだけ上流の既定値で追加します。
+
+```sh
+dotnet run -c Release --no-build -- avatar.ulac optimized.ulac \
+  --assets ./Assets --trace-and-optimize
+```
+
+`--assets` は外部参照がある場合に、アセット本体と対応する `.meta` があるディレクトリを指定します。サブディレクトリも検索します。ファイル名だけで依存先を推定せず、GUID とファイル ID で解決します。プレハブの入れ子や FBX、メッシュ、マテリアル、画像、アニメーション、コントローラー、アバターマスク、表情メニューなどが対象です。DLL は参照しません。
+
+Trace and Optimize の対象には未使用オブジェクトの削除、BlendShape の固定、PhysBone の整理、Animator の最適化、スキンメッシュとマテリアルスロットの統合、テクスチャの最適化があります。実行条件は [上流の設定](upstream/AvatarOptimizer/Runtime/TraceAndOptimize.cs) と各パスの解析結果に従います。入力に特定の設定を持たせる場合は、Unilacrum の `SceneNode` にコンポーネントのシリアライズ済みフィールドを追加できます。
+
+```csharp
+using Unilacrum;
+
+var scene = new SceneDocument();
+var avatar = scene.CreateGameObject("Avatar");
+avatar.AddMonoBehaviour("8ad67726f6714ccbbb27913837ce7b15",
+    ("removeUnusedObjects", ComponentValue.Text("0")),
+    ("optimizeAnimator", ComponentValue.Text("1")));
+using var file = File.Create("avatar.ulac");
+ScenePackage.Write(file, scene);
+```
+
+この例は設定だけを持つ最小シーンです。メッシュとコントローラーを組み立て、最適化前後の状態と Blend Tree を検査する例は [ControllerTests.cs](tests/ControllerTests.cs) にあります。
+
+### 入出力とオプション
+
+```text
+MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY] [--trace-and-optimize] [--project-components]
+MofuRun --list-components
+MofuRun --help
+```
+
+- アバターのルートは 1 つです。出力先は新規ファイルに限ります。入力や既存の出力は上書きしません。
+- プラットフォームは入力コンポーネントから自動選択します。明示する場合は第 3 引数に `nadena.dev.ndmf.generic` または `nadena.dev.ndmf.vrchat.avatar3` を指定します。
+- 既定では元のコンポーネント形式を維持し、ビルド済みのアニメーション等は Unilacrum のスナップショットとして保存します。`--project-components` は対応する残存コンポーネントも Unilacrum のプレイヤー向けスキーマに変換します。スキーマにない型や解決できない参照がある場合は失敗します。出力形式はどちらも `.ulac` です。
+- `--list-components` はビルド用スクリプトの GUID と完全修飾型名をタブ区切りで表示します。登録は [ScriptCatalog.cs](src/ScriptCatalog.cs) で確認できます。
+- 終了コードは成功時に 0、処理失敗時に 1、引数不正時に 2 です。`MOFURUN_DEBUG=1` を設定するとパス名と例外の詳細を標準エラーに出力します。
 
 ## 実装範囲
 
-`fetch.sh` は NDMF、Modular Avatar、Avatar Optimizer のコミットを固定して取得し、変更があれば停止します。`MofuRun.csproj` に列挙した上流 C# ソースを直接コンパイルします。パッケージ全体のコンパイルや上流のプラグイン登録処理には未対応です。
+[fetch.sh](fetch.sh) で NDMF 1.15.4、Modular Avatar 1.20.1、Avatar Optimizer 1.9.27-beta.0 の各コミットを固定し、チェックアウトに差分があれば停止します。[MofuRun.csproj](MofuRun.csproj) に列挙した上流のビルド関連ソースを無改変でコンパイルします。[BuildProfile.props](BuildProfile.props) が有効にする VRCSDK 向け分岐も含みます。
 
-* NDMF の Fluent API、属性、モデル、PluginResolver、TopoSort、BuildStepPlan を使用します。MofuRun が対象パスを登録し、BuildContext、EditorOnly 除去、階層、座標変換、メッシュ参照などの必要な API を提供します。
-* MA の Platform Filter、Move To、Remove Vertex Color を実行します。共有メッシュの色は複製側で削除します。
-* AAO の Make Children（早期・後期）と Remove Zero Sized Polygon を実行します。後者はスキン付きメッシュの頂点位置、重み、ブレンドシェイプ差分を上流の判定に渡します。全ての面が消える場合はエラーにします。
-* Unilacrum はコアのソースとスキーマを直接組み込みます。削除とメッシュ変更は partial class で行い、Unilacrum のチェックアウトには書き込みません。
+| 対象 | 主な処理 |
+| --- | --- |
+| NDMF | プラグイン解決、BuildStepPlan、BuildContext、拡張コンテキストの有効化と終了、オブジェクト追跡、Animator Services、エラー報告 |
+| MA | Merge Armature、Bone Proxy、Scale Adjuster、Replace Object、Mesh Settings、Visible Head Accessory、移動・床・ワールド固定、制約変換、PB 関連、メニュー、パラメーター、Merge Animator、Merge Blend Tree、BlendShape Sync、リアクティブコンポーネント、Mesh Cutter、Native FT |
+| AAO | Trace and Optimize、Merge Skinned Mesh、Merge Bone、Merge PhysBone、各種メッシュ除去、BlendShape 固定・改名、マテリアル統合、テクスチャ制限、Make Children |
+| VRCSDK スタブ | Avatar Descriptor、表情とパラメーター、Animator の振る舞い、PhysBone、Contact、Constraint、Head Chop、Raycast、Face Tracking などのビルド時データと参照 |
 
-両ツールの Runtime 以下の .cs.meta から取得した GUID で MonoBehaviour を識別します。既知の未対応スクリプト（Merge Armature、Trace and Optimize など）はエラーになります。それ以外のスクリプトは実行せず保持します。削除されたノードへの任意のスクリプト参照や、親変更に伴うアニメーションパスの修復は行いません。非一様スケールと回転でせん断が発生する階層では変換が一致しない場合があります。プレビュー、汎用の拡張コンテキスト、Animator 統合、メッシュ結合、ビルド後の不要アセット回収には未対応です。
+ビルド専用コンポーネントは処理後に除去します。認識できない外部スクリプトは実行せず、フィールドとローカル参照を保持します。固定した上流パッケージ内の未対応スクリプトはエラーにします。
 
-テストは小規模なシーンを生成し、別プロセスで CLI を実行して出力を再読込します。階層と座標、コンポーネントの保持と削除、共有メッシュ、変形する面の保持、未対応スクリプト、循環、上書き拒否を検査します。Unity との比較試験は行いません。
+### 制約
+
+- 互換 API の対象はアバタービルドです。Editor の GUI・プレビュー、実機の物理演算、ネットワーク、VRChat へのアップロード、外部プラグインの動的ロードは対象外です。
+- SDK 付属の既定コントローラーにはレイヤー構造だけの代替データを使います。SDK 固有のモーションや外部アセットの中身は同梱しません。最適化の解析結果は参照できるデータに依存します。
+- 対応する YAML、FBX、シェーダー、メッシュ形式には制限があります。汎用シェーダー実行や圧縮メッシュの復元には対応していません。Unilacrum の SceneMesh に保存する UV は 2 次元です。
+- Unity との比較や全アバターでの動作保証はありません。プレイヤー向けスナップショットに変換できても、Unilacrum 側のバンドルライターに未対応の機能があります。
+
+## 検証
+
+FBX のテストを含むため、先に `./build-ufbx.sh` を実行します。
+
+```sh
+dotnet run -c Release --project tests
+dotnet run -c Release --project tests -- --corpus
+dotnet run -c Release --project verification -- --noheader
+```
+
+- `tests` は CLI、シーンの再読込、ビルド結果、参照の整合性、複数のシーンの Unilacrum バンドル書き出しを検査します。意図的なエラーのテストも含み、成功時の最終行は `PASS` です。
+- `--corpus` は上流のテスト・サンプル 122 プレハブを通常設定と Trace and Optimize 追加の両方で処理します。成功した出力は外部アセットディレクトリを指定せずに再ビルドします。エラーを期待するケースは [FixtureMatrix.cs](tests/FixtureMatrix.cs) に理由を列挙しています。
+- `verification` は上流のテストソースを選んで直接コンパイルし、NUnitLite で実行します。[UpstreamTests.csproj](verification/UpstreamTests.csproj) に対象ファイルを列挙しています。テスト用のプロジェクト、アセットの読み込み、ログの取得などをインメモリで提供します。
 
 ## ライセンス
 
-MofuRun は AGPL-3.0-or-later です。第三者のソースは各配布元のライセンスに従います。NDMF、MA の使用コード、AAO は MIT、Unilacrum は MPL-2.0 です。ビルド時に各プロジェクトのライセンス文書を出力先の licenses にコピーします。
+MofuRun は **AGPL-3.0-or-later**（[GNU Affero General Public License 第 3 版](LICENSE) またはそれ以降の版）で配布します。第三者のソースには各配布元のライセンスが適用されます。上流のライセンス文書をビルド出力の `licenses` にコピーします。

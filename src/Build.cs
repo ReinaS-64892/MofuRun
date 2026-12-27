@@ -116,34 +116,69 @@ internal class Build
         binding.PruneReplacedResources();
     }
 
+    const string Usage="""
+        MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [OPTIONS]
+        MofuRun --list-components
+
+        Both files are Unilacrum ScenePackages. OUTPUT must be a new file.
+        The avatar selects the platform by default. Common platform IDs are
+        nadena.dev.ndmf.generic and nadena.dev.ndmf.vrchat.avatar3.
+
+        --assets DIRECTORY      Resolve dependencies using .meta GUIDs below DIRECTORY
+        --trace-and-optimize    Add AAO Trace and Optimize if absent on the root
+        --project-components    Convert supported raw components to player snapshots
+        --list-components       List build script GUIDs and component types
+        --help                  Print this help
+        """;
+
     public static int Main(string[] args)
     {
-        int trace=Array.IndexOf(args,"--trace-and-optimize");
-        if(trace>=0)args=[..args[..trace],..args[(trace+1)..]];
-        int projection=Array.IndexOf(args,"--project-components");
-        if(projection>=0)args=[..args[..projection],..args[(projection+1)..]];
-        string assets=null;
-        int assetOption=Array.IndexOf(args,"--assets");
-        if(assetOption>=0 && assetOption+1<args.Length)
+        if(args is ["--help"] or ["-h"])
         {
-            assets=args[assetOption+1];
-            args=[..args[..assetOption],..args[(assetOption+2)..]];
+            Console.WriteLine(Usage);
+            return 0;
         }
-        if (args.Length is < 2 or > 3 || args.Any(s=>s.StartsWith("--",StringComparison.Ordinal)))
+        if(args is ["--list-components"])
         {
-            Console.Error.WriteLine("MofuRun INPUT OUTPUT [PLATFORM] [--assets DIRECTORY] [--project-components] [--trace-and-optimize]");
+            foreach(var (guid,name) in ScriptCatalog.BuildScripts)Console.WriteLine($"{guid}\t{name}");
+            return 0;
+        }
+        bool trace=false,projection=false;
+        string assets=null;
+        var paths=new List<string>();
+        for(int i=0;i<args.Length;i++)
+        {
+            switch(args[i])
+            {
+                case "--trace-and-optimize" when !trace:trace=true;break;
+                case "--project-components" when !projection:projection=true;break;
+                case "--assets" when assets==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
+                    assets=args[++i];
+                    break;
+                default:
+                    if(args[i].StartsWith("--",StringComparison.Ordinal))return InvalidArguments();
+                    paths.Add(args[i]);
+                    break;
+            }
+        }
+        if(paths.Count is <2 or >3)return InvalidArguments();
+
+        static int InvalidArguments()
+        {
+            Console.Error.WriteLine(Usage);
             return 2;
         }
+
         try
         {
             SceneDocument scene;
-            using (var input = File.OpenRead(args[0])) scene = ScenePackage.Read(input, ScenePackage.AvatarSceneLimit);
+            using (var input = File.OpenRead(paths[0])) scene = ScenePackage.Read(input, ScenePackage.AvatarSceneLimit);
             var build=new Build(scene,assets);
-            build.Run(args.Length == 3 ? args[2] : null,projection>=0,trace>=0);
+            build.Run(paths.Count==3 ? paths[2] : null,projection,trace);
             scene=build.Output;
             using var buffer = new MemoryStream();
             ScenePackage.Write(buffer, new SceneDocument(scene.Manifest,scene.Data), ScenePackage.AvatarSceneLimit);
-            using var output = new FileStream(args[1], FileMode.CreateNew);
+            using var output = new FileStream(paths[1], FileMode.CreateNew);
             buffer.WriteTo(output);
             return 0;
         }
