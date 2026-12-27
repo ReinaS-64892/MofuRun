@@ -1,0 +1,18 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+fetch() {
+    local path="upstream/${1#*/}"
+    if [ ! -d "$path/.git" ]; then
+        git init -q "$path"
+        git -C "$path" fetch --depth=1 "https://github.com/$1.git" "$2"
+        git -C "$path" checkout -q --detach FETCH_HEAD
+    fi
+    if [[ $(git -C "$path" rev-parse HEAD) != "$2" || -n $(git -C "$path" status --porcelain) ]]; then
+        echo "Expected clean $path at $2" >&2
+        exit 1
+    fi
+}
+fetch bdunderscore/ndmf ad7ab8b0ea2f2a3e88f9395dd01739876a19259e
+fetch bdunderscore/modular-avatar 386858d56416aa4f5250f7235ed183e5922c2531
+fetch anatawa12/AvatarOptimizer 46884ed4f21d7bc6848df5aaeaf6a3fdff4b98de
