@@ -49,7 +49,7 @@ namespace UnityEditor
 {
     public class EditorWindow:ScriptableObject
     {
-        public static T GetWindow<T>() where T:EditorWindow=>throw new NotSupportedException("Editor UI");
+        public static T GetWindow<T>(string title=null) where T:EditorWindow=>throw new NotSupportedException("Editor UI");
         public Rect position;
         public Vector2 minSize,maxSize;
         public GUIContent titleContent;

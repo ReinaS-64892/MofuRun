@@ -17,6 +17,9 @@ namespace UnityEditor
 {
     internal static class SessionState
     {
+        static readonly Dictionary<string, int> Integers = new();
+        public static int GetInt(string key,int fallback)=>Integers.GetValueOrDefault(key,fallback);
+        public static void SetInt(string key,int value)=>Integers[key]=value;
         static readonly Dictionary<string, bool> Values = new();
         public static bool GetBool(string key, bool fallback) => Values.GetValueOrDefault(key, fallback);
         public static void SetBool(string key, bool value) => Values[key] = value;
@@ -49,10 +52,11 @@ namespace UnityEngine
         internal static bool Verbose=>Environment.GetEnvironmentVariable("MOFURUN_DEBUG")=="1";
         static void Write(LogType type,object value)
         {
-            if(type==LogType.Log && !Verbose && Listener==null)return;
+            bool tracing=value is string text && text.StartsWith("[AAO TRACING:",StringComparison.Ordinal);
+            if(type==LogType.Log && !Verbose && Listener==null && !tracing)return;
             var message=value?.ToString()??"null";
             Listener?.Invoke(type,message);
-            if((type!=LogType.Log || Verbose) && !MofuRun.BuildDiagnostics.Deferred(type,message))
+            if((type!=LogType.Log || Verbose || tracing) && !MofuRun.BuildDiagnostics.Deferred(type,message))
                 Console.Error.WriteLine(message);
         }
         public static void Log(object value,Object context=null)=>Write(LogType.Log,value);

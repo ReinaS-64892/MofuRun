@@ -27,6 +27,9 @@ try
         Check(MofuRun.Build.Main(["--list-components"])==0 && text.ToString().Contains(trace+"\tAnatawa12.AvatarOptimizer.TraceAndOptimize") &&
             text.ToString().Contains("ModularAvatarMergeArmature"),"CLI script catalog");
         Check(MofuRun.Build.Main(["in","out","--assets","--project-components"])==2 &&
+            MofuRun.Build.Main(["in","out","--aao-trace","TraceAndOptimizeDecision,noSuchArea"])==2 &&
+            MofuRun.Build.Main(["in","out","--aao-trace","1"])==2 &&
+            MofuRun.Build.Main(["in","out","--dump-reactive","--dump-reactive"])==2 &&
             MofuRun.Build.Main(["in","out","--trace-and-optimize","--trace-and-optimize"])==2,"CLI invalid options");
     }
     finally {Console.SetOut(stdout); Console.SetError(stderr);}
@@ -232,6 +235,28 @@ try
         restored.Components.Single().Properties["ignoreTransforms"].Items.Count()==1,"endpoint replacement");
     UpstreamTests.Verify(RunOptions,Check);
     AudioTests.Verify(RunOptions,Check);
+    try
+    {
+        var avatar=PlaybackTests.Fixture();
+        var logTarget=PlaybackTests.Skin(avatar,"Body","Sleeve");
+        avatar.AddMonoBehaviour("a162bb8ec7e24a5abcf457887f1df3fa",("m_objects",Sequence(Mapping(
+            ("Object",Mapping(("targetObject",logTarget.GameObjectReference))),("Active",Text("0"))))));
+        using var dump=new StringWriter();
+        using var log=new StringWriter();
+        Console.SetOut(dump);
+        Console.SetError(log);
+        RunOptions(avatar.Scene,true,"--trace-and-optimize","--dump-reactive","--aao-trace","All");
+        using var json=System.Text.Json.JsonDocument.Parse(dump.ToString());
+        Check(json.RootElement.GetProperty("formatVersion").GetInt32()==3 &&
+            json.RootElement.GetProperty("input").GetProperty("objects").GetArrayLength()>0 &&
+            json.RootElement.GetProperty("errors").GetArrayLength()==0,"MA reactive diagnostic JSON");
+        Check(log.ToString().Contains("[AAO TRACING:"),"AAO trace area log");
+        dump.GetStringBuilder().Clear();
+        log.GetStringBuilder().Clear();
+        RunOptions(avatar.Scene,true,"--trace-and-optimize");
+        Check(dump.ToString()=="" && !log.ToString().Contains("[AAO TRACING:"),"Diagnostic options are local to a run");
+    }
+    finally {Console.SetOut(stdout); Console.SetError(stderr);}
     PrefabTests.Verify(RunOptions,Check);
     MeshTests.Verify(Run,Check);
     ModularAvatarTests.Verify(Run,Check);

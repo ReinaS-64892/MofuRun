@@ -146,6 +146,10 @@ internal class Build
         --assets DIRECTORY      Resolve dependencies using .meta GUIDs below DIRECTORY
         --trace-and-optimize    Add AAO Trace and Optimize if absent on the root
         --project-components    Convert supported raw components to player snapshots
+        --aao-trace AREAS       Log AAO decisions on stderr (All or comma-separated names)
+                                TraceAndOptimizeDecision,OptimizeTexture,AnimatorParser,
+                                OptimizationMetrics,ApplyObjectMapping,BuildObjectMapping,Assertions
+        --dump-reactive         Print MA reactive diagnostics as JSON on stdout
         --list-components       List build script GUIDs and component types
         --help                  Print this help
         """;
@@ -162,7 +166,8 @@ internal class Build
             foreach(var (guid,name) in ScriptCatalog.BuildScripts)Console.WriteLine($"{guid}\t{name}");
             return 0;
         }
-        bool trace=false,projection=false;
+        bool trace=false,projection=false,dump=false;
+        TracingArea? areas=null;
         string assets=null;
         var paths=new List<string>();
         for(int i=0;i<args.Length;i++)
@@ -171,6 +176,11 @@ internal class Build
             {
                 case "--trace-and-optimize" when !trace:trace=true;break;
                 case "--project-components" when !projection:projection=true;break;
+                case "--dump-reactive" when !dump:dump=true;break;
+                case "--aao-trace" when areas==null && i+1<args.Length:
+                    if(!BuildLogging.Areas(args[++i],out var selection))return InvalidArguments();
+                    areas=selection;
+                    break;
                 case "--assets" when assets==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
                     assets=args[++i];
                     break;
@@ -192,13 +202,16 @@ internal class Build
         {
             SceneDocument scene;
             using (var input = File.OpenRead(paths[0])) scene = ScenePackage.Read(input, ScenePackage.AvatarSceneLimit);
+            using var logging=new BuildLogging(areas??TracingArea.None,dump);
             var build=new Build(scene,assets);
             build.Run(paths.Count==3 ? paths[2] : null,projection,trace);
             scene=build.Output;
             using var buffer = new MemoryStream();
             ScenePackage.Write(buffer, new SceneDocument(scene.Manifest,scene.Data), ScenePackage.AvatarSceneLimit);
+            var json=logging.ReadDump();
             using var output = new FileStream(paths[1], FileMode.CreateNew);
             buffer.WriteTo(output);
+            if(json!=null)Console.WriteLine(json);
             return 0;
         }
         catch (Exception ex)

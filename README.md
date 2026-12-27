@@ -62,10 +62,23 @@ ScenePackage.Write(file, scene);
 
 AAO の最適化ログでは、メッシュ、PhysBone、パーティクル、制約、Face Tracking などについて、互換 API で集計できる値の変化を確認できます。[VRChat の統計項目](https://creators.vrchat.com/avatars/avatar-performance-ranking-system/) を参考にしたビルド時の概算です。クライアントの Performance Rank は算出しません。ネイティブ制約を含む場合や循環がある場合は制約の深さを省略します。
 
+### 最適化の判断を調べる
+
+次の例では AAO による判定と画像の配置に関するトレースを他のログとともに `optimize.log` に、MA のリアクティブコンポーネントの診断結果を `reactive.json` に保存します。リダイレクトを使うときはビルドが済んだ実行ファイルを指定します。
+
+```sh
+./bin/Release/net11.0/MofuRun avatar.ulac optimized.ulac --assets ./Assets \
+  --trace-and-optimize --aao-trace TraceAndOptimizeDecision,OptimizeTexture \
+  --dump-reactive >reactive.json 2>optimize.log
+```
+
+- `--aao-trace` は [AAO のトレース出力](upstream/AvatarOptimizer/Internal/Utils/Tracing.cs) を指定した領域で有効にします。カンマ区切りで `ApplyObjectMapping`、`BuildObjectMapping`、`AnimatorParser`、`TraceAndOptimizeDecision`、`OptimizeTexture`、`Assertions`、`OptimizationMetrics` を指定できます。全領域は `All` です。最適化そのものを有効にするオプションは `--trace-and-optimize` です。
+- `--dump-reactive` はビルド成功時に上流の MA が生成した JSON を標準出力に送ります。入力の構成、処理段階や記録できなかった項目の情報を含みます。MA の診断用データで、アバター全体の保存には `.ulac` を使います。
+
 ### 入出力とオプション
 
 ```text
-MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY] [--trace-and-optimize] [--project-components]
+MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY] [--trace-and-optimize] [--project-components] [--aao-trace AREAS] [--dump-reactive]
 MofuRun --list-components
 MofuRun --help
 ```

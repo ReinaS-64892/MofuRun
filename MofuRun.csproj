@@ -74,7 +74,7 @@
     <Compile Include="$(AA)/Editor/Utils/VRCSDKUtils.cs;$(AA)/Editor/Utils/Utils.VRCSDKWeightChanges.cs;$(AA)/Editor/Utils/AnimatorLayerMap.cs" />
     <Compile Include="$(AA)/Editor/Utils/Assets.cs;$(AA)/Editor/Utils/ComponentOrGameObject.cs;$(AA)/Editor/Utils/AnimationLocation.cs" />
     <Compile Include="$(AA)/Internal/Utils/ACUtils*.cs;$(AA)/Internal/Utils/AnimatorWeightChange.cs;$(AA)/Internal/Utils/DeepCloneHelper.cs;$(AA)/Internal/Utils/DestroyTracker.cs" />
-    <Compile Include="$(AA)/Internal/Utils/CachedGuidLoader.cs;$(AA)/Internal/Utils/RoundError.cs;$(AA)/Internal/Utils/ReferenceCount.cs;$(AA)/Internal/Utils/Matrix*.cs" />
+    <Compile Include="$(AA)/Internal/Utils/Tracing.cs;$(AA)/Internal/Utils/CachedGuidLoader.cs;$(AA)/Internal/Utils/RoundError.cs;$(AA)/Internal/Utils/ReferenceCount.cs;$(AA)/Internal/Utils/Matrix*.cs" />
     <Compile Include="$(AA)/Internal/Utils/UnityObjectIDHelper.cs;$(AA)/Internal/Utils/UnionFind.cs;$(AA)/Internal/Utils/EqualsHashSet.cs" />
     <Compile Include="$(AA)/Internal/Utils/Utils*.cs" Exclude="$(AA)/Internal/Utils/Utils.Gui.cs" />
   </ItemGroup>

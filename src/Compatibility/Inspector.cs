@@ -47,7 +47,8 @@ namespace UnityEngine
 {
     public static class Application
     {
-        public static string dataPath=>System.IO.Path.GetFullPath("Assets");
+        [ThreadStatic] internal static string ProjectDirectory;
+        public static string dataPath=>System.IO.Path.GetFullPath("Assets",ProjectDirectory??Environment.CurrentDirectory);
         public static bool isBatchMode=>true;
         public static void OpenURL(string url)=>throw new NotSupportedException("Inspector UI");
     }
@@ -134,6 +135,7 @@ namespace UnityEditor
     }
     public static partial class EditorGUILayout
     {
+        public static bool ToggleLeft(string label,bool value)=>throw new NotSupportedException("Inspector UI");
         public static void BeginHorizontal()=>throw new NotSupportedException("Inspector UI");
         public static void EndHorizontal()=>throw new NotSupportedException("Inspector UI");
     }
