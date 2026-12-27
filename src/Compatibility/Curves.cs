@@ -27,7 +27,10 @@ namespace UnityEngine
         }
         public AnimationCurve(params Keyframe[] frames) => keys=frames;
         public static AnimationCurve EaseInOut(float t0,float v0,float t1,float v1)=>new(new Keyframe(t0,v0),new Keyframe(t1,v1));
-        public static AnimationCurve Constant(float start,float end,float value)=>Linear(start,value,end,value);
+        // MA uses NaN for hidden mesh sections. Computing a linear slope
+        // from two such values would also turn the tangents into NaN.
+        public static AnimationCurve Constant(float start,float end,float value)=>
+            start==end ? new(new Keyframe(start,value)) : new(new Keyframe(start,value),new Keyframe(end,value));
         public WrapMode preWrapMode,postWrapMode;
         public static AnimationCurve Linear(float t0,float v0,float t1,float v1)
         {

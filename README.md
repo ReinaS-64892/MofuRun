@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `f35a34963c35f71049e8d7bae0bc9d6082ef48f6` です。既定の場所に `Unilacrum.Importers` がないときは隣の `../Unilacrum` を探します。環境変数 `Uni` に絶対パスを指定するとその場所を優先します。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `5fa2b492b9fcb74ed9b0e1a13948d4c8580a7870` です。既定の場所に `Unilacrum.Importers` がないときは隣の `../Unilacrum` を探します。環境変数 `Uni` に絶対パスを指定するとその場所を優先します。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
 
 ```sh
 ./fetch.sh
@@ -75,6 +75,8 @@ Local Test での描画には次の制約があります。近似や代替を使
 - lilToon Multi はマテリアルに保存されたローカルキーワードをパスごとに選んでコンパイルします。実行時のキーワード切り替えは対象外です。Fur は表面と影を描画し、ジオメトリシェーダーによる毛束は省略します。
 - パーティクル専用の独自シェーダーは、主テクスチャや色を使う簡易的な Unlit 表示になります。
 - GUID に対応する画像がない Texture2D と、画像から作る未対応のキューブマップはシェーダーの既定値を使います。解決できた他のスロットは TTT の処理対象です。
+
+MA がメッシュの一部を隠すために生成した 3 軸すべてが NaN の定数スケールと、初期状態を保つ単一ソースの VRCScaleConstraint の重みは、そのまま書き出します。
 
 ### Trace and Optimize
 
@@ -286,7 +288,7 @@ dotnet run -c Release --project verification -- --noheader
 
 - `tests` は CLI、シーンの再読込、ビルド結果、参照の整合性、複数のシーンの Unilacrum バンドル書き出しを検査します。意図的なエラーのテストも含み、成功時の最終行は `PASS` です。
 - `--corpus` は上流のテスト・サンプル 122 プレハブを通常設定と Trace and Optimize 追加の両方で処理します。成功した出力は外部アセットディレクトリを指定せずに再ビルドします。エラーを期待するケースは [FixtureMatrix.cs](tests/FixtureMatrix.cs) に理由を列挙しています。
-- `--bundle-corpus` は同じ 122 件に `--project-components` を適用し、再ビルド後に Unilacrum のバンドルライターを実行します。通常設定で 113 件、Trace and Optimize 追加時で 114 件が再ビルドに成功し、そのうち 103 件と 104 件がバンドル作成まで通ります。残る各 10 件はルート名、外部マテリアル、画像の欠落、非有限のアニメーション値、Play Audio のいずれかで書き出しが失敗することを確認します。
+- `--bundle-corpus` は同じ 122 件に `--project-components` を適用し、再ビルド後に Unilacrum のバンドルライターを実行します。通常設定で 113 件、Trace and Optimize 追加時で 114 件が再ビルドに成功し、そのうち 106 件と 107 件がバンドル作成まで通ります。残る各 7 件はルート名、外部マテリアル、画像の欠落、Play Audio のいずれかで書き出しが失敗することを確認します。
 - MA の重み付きカーブの組み合わせを追加で検査するには `dotnet run -c Release --project verification -p:CurveStress=true -- --test=nadena.dev.modular_avatar.test.Tests.BlendShapeSyncRemapCurveTest` を使います。
 - Local Test の依存関係を用意した環境では `dotnet run -c Release --project tests -- --local-test /path/to/jp.lilxyzw.liltoon` で合成 Humanoid に TTT と AAO を適用し、Multi・Fur・パーティクルを含むシェーダーコンパイル、バンドルの新規作成、更新と失敗時の保護を検査できます。lilToon 2.4.1 で確認しています。
 - MA Native Facial Tracking の設定では、上流の Inspector から自動入力、Descriptor とのコピー、表情ごとの部分編集、Prefab の継承、取り消しとやり直しを検査します。テスト用の入力と選択、イベント処理をメモリ上で実行します。レイアウトや描画の再現は対象外です。

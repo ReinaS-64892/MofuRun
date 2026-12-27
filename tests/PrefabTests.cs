@@ -430,7 +430,8 @@ internal static class PrefabTests
                 // and rewrite both the mesh and the animation to the new path.
                 var bones=output.Nodes.Where(n=>n.Name.Contains("NaNimatedBone for ",StringComparison.Ordinal)).ToArray();
                 var skin=output.Nodes.Where(n=>n.Deformation!=null).SelectMany(n=>n.Deformation.Bones).Select(b=>b.NodeId).ToHashSet();
-                var targets=Curves().Where(c=>c.property=="m_LocalScale.x").Select(c=>root.Find(c.path)?.Id).ToHashSet();
+                var targets=Curves().Where(c=>c.property=="m_LocalScale.x" && float.IsNaN(c.value))
+                    .Select(c=>root.Find(c.path)?.Id).ToHashSet();
                 Require(bones.Length>0 && bones.All(b=>b.LocalScale==Vector3.One && skin.Contains(b.Id) && targets.Contains(b.Id) &&
                     (trace || b.Parent.Name.StartsWith("NaNimatedBuffer",StringComparison.Ordinal))));
                 break;

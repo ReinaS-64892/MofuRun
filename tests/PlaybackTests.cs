@@ -38,6 +38,10 @@ static class PlaybackTests
     }
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check,Func<SceneDocument,SceneDocument> project)
     {
+        var hidden=UnityEngine.AnimationCurve.Constant(0,1,float.NaN);
+        check(hidden.length==2 && hidden.keys.All(k=>float.IsNaN(k.value) && k.inTangent==0 && k.outTangent==0) &&
+            float.IsNaN(hidden.Evaluate(.5f)) && UnityEngine.AnimationCurve.Constant(0,0,float.NaN).length==1,
+            "MA hidden scale values have zero tangents");
         foreach(bool trace in new[]{false,true})
         foreach(bool euler in new[]{false,true})
         {
