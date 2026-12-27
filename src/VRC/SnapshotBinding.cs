@@ -23,7 +23,18 @@ namespace MofuRun
             foreach (var go in Objects.Values)
             foreach (var snapshot in go.Node.Snapshots.Values)
             {
-                if (ScriptCatalog.SnapshotType(snapshot.TypeName) is not {} type) continue;
+                // The root Animator and renderer settings use dedicated
+                // snapshots. Only standalone component keys add new instances.
+                var type=ScriptCatalog.SnapshotType(snapshot.TypeName);
+                if(type==null && snapshot.Key.StartsWith("AvatarComponent.",StringComparison.Ordinal))
+                    type=snapshot.TypeName switch
+                    {
+                        "MeshRenderer"=>typeof(MeshRenderer),
+                        "SkinnedMeshRenderer"=>typeof(SkinnedMeshRenderer),
+                        "Animator"=>typeof(Animator),
+                        _=>null
+                    };
+                if(type==null)continue;
                 var component=go.AddComponent(type);
                 snapshots.Add(component,snapshot);
                 snapshotTargets.Add(snapshot.Key,component);

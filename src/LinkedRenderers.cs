@@ -49,7 +49,7 @@ internal sealed partial class SceneBinding
     void TrackRawRenderer(Renderer renderer,V fields)
     {
         if(renderer is SkinnedMeshRenderer skin && renderer.gameObject.Node.MeshId.Length==0)
-            TrackRawSkin(skin,fields);
+            TrackRawSkin(skin);
         var source=renderer.Source;
         bool enabled=renderer.enabled;
         var anchor=renderer.probeAnchor;
@@ -83,20 +83,20 @@ internal sealed partial class SceneBinding
         });
     }
 
-    void TrackRawSkin(SkinnedMeshRenderer renderer,V fields)
+    void TrackRawSkin(SkinnedMeshRenderer renderer)
     {
-        if(Field(fields,"m_Bones") is {} bones)
-            renderer.bones=(Transform[])Read(typeof(Transform[]),bones);
-        if(Field(fields,"m_RootBone") is {} root)
-            renderer.rootBone=(Transform)Read(typeof(Transform),root);
-        if(Field(fields,"m_AABB") is {} bounds)
-            renderer.localBounds=(Bounds)Read(typeof(Bounds),bounds);
+        var quality=renderer.quality;
+        var update=renderer.updateWhenOffscreen;
+        var motion=renderer.skinnedMotionVectors;
         var initialRoot=renderer.rootBone;
         var initialBounds=renderer.localBounds;
         var initialBones=renderer.bones.ToArray();
         saveSdkChanges.Add(()=>
         {
             if(!renderer || renderer.gameObject.Node.MeshId.Length!=0)return;
+            if(quality!=renderer.quality)renderer.Source.SetField("m_Quality",V.Text(((int)renderer.quality).ToString(Invariant)));
+            if(update!=renderer.updateWhenOffscreen)renderer.Source.SetField("m_UpdateWhenOffscreen",V.Text(renderer.updateWhenOffscreen?"1":"0"));
+            if(motion!=renderer.skinnedMotionVectors)renderer.Source.SetField("m_SkinnedMotionVectors",V.Text(renderer.skinnedMotionVectors?"1":"0"));
             if(!ReferenceEquals(initialRoot,renderer.rootBone))
                 renderer.Source.SetField("m_RootBone",V.Reference(LocalFileId(renderer.rootBone)));
             if(!renderer.localBounds.Equals(initialBounds))

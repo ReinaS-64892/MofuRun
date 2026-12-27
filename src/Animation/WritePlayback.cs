@@ -238,8 +238,17 @@ internal sealed partial class SceneBinding
         // other controllers and legacy clips relative to their own node.
         V LocalAsset(Object asset)=>V.Mapping(("$snapshot",V.Text(AssetKey(asset))));
         foreach(var owner in Root.GetComponentsInChildren<Animator>(true))
-            if(owner.Source!=null && HasContent(owner.runtimeAnimatorController))
-                owner.Source.SetField("m_Controller",LocalAsset(owner.runtimeAnimatorController));
+        {
+            if(!HasContent(owner.runtimeAnimatorController))continue;
+            if(owner.Source!=null)owner.Source.SetField("m_Controller",LocalAsset(owner.runtimeAnimatorController));
+            else if(snapshots.TryGetValue(owner,out var child))
+            {
+                var pointer=child["m_Controller"];
+                var replacement=F.Reference(pointer.Name,pointer.TypeName,AssetKey(owner.runtimeAnimatorController));
+                var fields=child.Data.Fields;
+                fields[fields.IndexOf(pointer.Data)]=replacement.Data;
+            }
+        }
         // A station controls its occupant. Keep this controller separate
         // from the avatar's playable layers and local Animator.
         foreach(var station in Root.GetComponentsInChildren<VRCStation>(true))

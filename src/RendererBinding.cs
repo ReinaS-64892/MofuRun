@@ -23,6 +23,15 @@ internal sealed partial class SceneBinding
 
     void BindRenderer(Renderer renderer,V data)
     {
+        if(renderer is SkinnedMeshRenderer skin && renderer.gameObject.Node.MeshId.Length==0)
+        {
+            if(Field(data,"m_Bones") is {} bones)skin.bones=(Transform[])Read(typeof(Transform[]),bones);
+            if(Field(data,"m_RootBone") is {} root)skin.rootBone=(Transform)Read(typeof(Transform),root);
+            if(Field(data,"m_AABB") is {} bounds)skin.localBounds=(Bounds)Read(typeof(Bounds),bounds);
+            skin.updateWhenOffscreen=Flag(data,"m_UpdateWhenOffscreen");
+            skin.quality=(SkinQuality)Number(data,"m_Quality");
+            skin.skinnedMotionVectors=Flag(data,"m_SkinnedMotionVectors",true);
+        }
         if(renderer is TrailRenderer trail)
         {
             trail.time=Number(data,"m_Time",trail.time);
@@ -58,13 +67,25 @@ internal sealed partial class SceneBinding
             for(int index=0;index<previous.Count;index++)
             {
                 var prior=previous[index];
-                if(!specs.TryGetValue(prior.Name,out var spec))continue;
-                F field=spec.Name switch
+                string name=prior.Name;
+                F field=name switch
                 {
-                    "m_Enabled"=>B(spec.Name,renderer.enabled),
-                    "m_Materials"=>Vec(spec.Name,"PPtr<Material>",renderer.sharedMaterials
+                    "m_Enabled"=>B(name,renderer.enabled),
+                    "m_Materials"=>Vec(name,"PPtr<Material>",renderer.sharedMaterials
                         .Select(m=>Link("data","Material",m?ExportMaterial(m):""))),
-                    _=>RendererField(spec,renderer,prior)
+                    _ when specs.TryGetValue(name,out var spec)=>RendererField(spec,renderer,prior),
+                    _ when renderer is SkinnedMeshRenderer skin=>name switch
+                    {
+                        "m_Quality"=>I(name,(int)skin.quality),
+                        "m_UpdateWhenOffscreen"=>B(name,skin.updateWhenOffscreen),
+                        "m_SkinnedMotionVectors"=>B(name,skin.skinnedMotionVectors),
+                        "m_RootBone"=>Link(name,"Transform",AssetKey(skin.rootBone)),
+                        "m_Bones"=>Vec(name,"PPtr<Transform>",skin.bones.Select(b=>Link("data","Transform",AssetKey(b)))),
+                        "m_AABB"=>F.Group(name,prior.TypeName,[PositionField("m_Center",skin.localBounds.center),
+                            PositionField("m_Extent",skin.localBounds.extents)]),
+                        _=>prior
+                    },
+                    _=>prior
                 };
                 fields[index]=field.Data;
             }

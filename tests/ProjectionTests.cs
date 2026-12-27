@@ -16,6 +16,7 @@ internal static class ProjectionTests
     {
         Raycast(run,check);
         Lines(run,check);
+        Standalone(run,check);
         MaterialContact(run,check);
         foreach(bool trace in new[]{false,true})
         {
@@ -152,6 +153,52 @@ internal static class ProjectionTests
             var projected=run(fixture,true,["--assets",folder,"--project-components"]);
             PlaybackTests.Bundle(run(projected,true,[]));
         }
+    }
+
+    static void Standalone(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        // Unilacrum's dedicated mesh and root Animator writer uses these
+        // layouts. A standalone component must not change their type trees.
+        foreach(var (id,expected) in new[]{
+            (23,"B47811B5366005E2B97826A07B238FA2"),
+            (95,"A33B5C17A664FCB2F4BCDFA05C45774B"),
+            (137,"7C67A729806278472108DC8D8E14315B")})
+        {
+            var tree=Unilacrum.AssetBundle.TypeTree.Create(id);
+            using var writer=new BinaryWriter(Stream.Null);
+            tree.Write(writer);
+            check(Convert.ToHexString(tree.TypeHash)==expected,"Shared player type tree "+id);
+        }
+        var scene=new SceneDocument();
+        var avatar=scene.CreateGameObject("Avatar");
+        var bone=avatar.CreateChild("Bone");
+        var point=Mapping(("x",Text("1")),("y",Text("2")),("z",Text("3")));
+        avatar.CreateChild("Static").AddComponent(23,"MeshRenderer",("m_Enabled",Text("0")),
+            ("m_Materials",Sequence()),("m_ProbeAnchor",bone.TransformReference));
+        avatar.CreateChild("Skinned").AddComponent(137,"SkinnedMeshRenderer",("m_RootBone",bone.TransformReference),
+            ("m_Bones",Sequence(bone.TransformReference,Reference(0))),("m_Mesh",Reference(0)),
+            ("m_Quality",Text("2")),("m_UpdateWhenOffscreen",Text("1")),("m_SkinnedMotionVectors",Text("0")),
+            ("m_AABB",Mapping(("m_Center",point),("m_Extent",point))));
+        const string pipeline="4ecd63eff847044b68db9453ce219299";
+        for(int i=0;i<2;i++)avatar.AddMonoBehaviour(pipeline,-1427037861,("blueprintId",Text("same")));
+        var output=run(scene,true,["--project-components"]);
+        for(int i=0;i<2;i++)
+        {
+            if(i!=0)output=run(output,true,[]);
+            var root=output.Roots.Single();
+            var skin=root.Find("Skinned").Snapshots.Values.Single(s=>s.TypeName=="SkinnedMeshRenderer").Fields;
+            var mesh=root.Find("Static").Snapshots.Values.Single(s=>s.TypeName=="MeshRenderer").Fields;
+            check(root.Snapshots["PipelineManager"].Fields.TextOf("blueprintId")=="same" &&
+                output.Meshes.Count==0 && output.Nodes.All(node=>node.MeshId=="") &&
+                !mesh.FlagOf("m_Enabled") && mesh.TextOf("m_ProbeAnchor")==bone.Id &&
+                skin.TextOf("m_RootBone")==bone.Id && skin.IntOf("m_Quality")==2 &&
+                skin.FlagOf("m_UpdateWhenOffscreen") && !skin.FlagOf("m_SkinnedMotionVectors") &&
+                skin.Rows("m_Bones").Select(b=>b.GetValue<string>()).SequenceEqual(new[]{bone.Id,""}) &&
+                skin.Rows("m_AABB").Rows("m_Extent").FloatOf("z")==3,"Standalone renderers and identical pipeline");
+            PlaybackTests.Bundle(output);
+        }
+        avatar.AddMonoBehaviour(pipeline,-1427037861,("blueprintId",Text("different")));
+        run(scene,false,["--project-components"]);
     }
 
     static void MaterialContact(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)

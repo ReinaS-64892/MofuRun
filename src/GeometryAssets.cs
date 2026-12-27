@@ -64,9 +64,6 @@ internal sealed partial class SceneBinding
                 foreach(var weight in Items(Field(data,"m_BlendShapeWeights")))
                     skin.SetBlendShapeWeight(i++,float.Parse(weight.Scalar,Invariant));
                 if(Field(data,"m_AABB")==null)skin.localBounds=mesh.bounds;
-                skin.updateWhenOffscreen=Flag(data,"m_UpdateWhenOffscreen");
-                skin.quality=(SkinQuality)Number(data,"m_Quality");
-                skin.skinnedMotionVectors=Flag(data,"m_SkinnedMotionVectors",true);
                 ExportSkin(node,skin,mesh);
             }
             WriteMaterialSlots(node,renderer,mesh.subMeshCount);

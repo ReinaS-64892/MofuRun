@@ -45,6 +45,7 @@ internal sealed partial class SceneBinding
                     "distance"=>V.Text("10"),
                     _=>null
                 };
+            if(renderer && name=="m_Enabled")return B(name,renderer.enabled);
             if(renderer && name=="m_Materials")
                 return F.Group(name,source,renderer.sharedMaterials.Select(m=>
                     F.Reference("data",spec.Element.Source,m?ExportMaterial(m):"")),spec.Element.Source);
@@ -85,6 +86,8 @@ internal sealed partial class SceneBinding
                 ("AudioSource","MaxDistance")=>"500",
                 ("AnimationCurve","m_PreInfinity" or "m_PostInfinity")=>"2",
                 ("AnimationCurve","m_RotationOrder")=>"4",
+                ("SkinnedMeshRenderer","m_SkinnedMotionVectors")=>"1",
+                ("Animator","m_HasTransformHierarchy" or "m_AllowConstantClipSamplingOptimization")=>"1",
                 (_,"m_Enabled")=>enabled?"1":"0",
                 _=>source=="string"?"":"0"
             };
@@ -128,12 +131,13 @@ internal sealed partial class SceneBinding
         ProjectRenderers();
         var raw=Scene.Nodes.SelectMany(node=>node.Components.Select(source=>(node,source))).ToList();
         var keys=new Dictionary<long,string>();
+        SceneComponent pipeline=null;
         foreach(var (node,source) in raw)
         {
             var component=Local[source.FileId];
             string key=component switch
             {
-                Animator=>"Animator.settings", VRCAvatarDescriptor=>"AvatarDescriptor",
+                Animator when node==Root.Node=>"Animator.settings", VRCAvatarDescriptor=>"AvatarDescriptor",
                 VRC.Core.PipelineManager=>"PipelineManager", _=>NextComponentKey()
             };
             if(node!=Root.Node && !key.StartsWith("AvatarComponent.",StringComparison.Ordinal))
@@ -171,6 +175,20 @@ internal sealed partial class SceneBinding
             try
             {
                 ObjectSnapshot data;
+                if(component is VRC.Core.PipelineManager)
+                {
+                    // The player has one pipeline slot. Some older prefabs
+                    // contain two completely identical editor components.
+                    if(pipeline!=null)
+                    {
+                        if(!source.ToDocument().Nodes.Equals(pipeline.ToDocument().Nodes))
+                            throw new InvalidDataException("Conflicting PipelineManager settings on the avatar root");
+                        Console.Error.WriteLine("Collapsed identical PipelineManager components for --project-components.");
+                        node.Remove(source);
+                        continue;
+                    }
+                    pipeline=source;
+                }
                 if(component is Animator)
                 {
                     if(Field(fields,"m_Avatar") is {} rig && !new ResourceReference(rig).IsNull &&
@@ -179,7 +197,13 @@ internal sealed partial class SceneBinding
                     if(Field(fields,"m_Controller") is {} controller && Field(controller,"$snapshot")==null &&
                         !new ResourceReference(controller).IsNull)
                         throw new InvalidDataException("Animator requires an embedded controller");
-                    data=AnimatorSettings(fields);
+                    if(node==Root.Node)data=AnimatorSettings(fields);
+                    else
+                    {
+                        if(node.HumanoidAvatar!=null || node.GenericAvatar!=null || node.CopiedHumanDescription!=null)
+                            throw new NotSupportedException("A child Animator with its own rig needs the raw component format");
+                        data=ProjectLayout(key,ComponentLayout.Native(95),fields,Flag(fields,"m_Enabled",true),Resolve,true);
+                    }
                 }
                 else if(component is VRC.Core.PipelineManager)
                 {
@@ -201,7 +225,7 @@ internal sealed partial class SceneBinding
                     var layout=source.ClassId==114 ? ComponentLayout.ManagedLayout(component.GetType().Name) :
                         ComponentLayout.Native(source.ClassId) ?? throw new NotSupportedException("Unknown player class "+source.ClassId);
                     data=ProjectLayout(key,layout,fields,Flag(fields,"m_Enabled",true),Resolve,
-                        layout.Managed || source.ClassId is 54 or 65 or 82,component as Renderer);
+                        layout.Managed || source.ClassId is 23 or 54 or 65 or 82 or 137,component as Renderer);
                 }
                 node.AddSnapshot(data);
                 node.Remove(source);

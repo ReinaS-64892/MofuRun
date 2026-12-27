@@ -98,5 +98,19 @@ internal static class DefaultLayerTests
                 root.Snapshots.Values.Count(x=>x.TypeName=="AnimationClip")==1,"Station playback round trip");
             PlaybackTests.Bundle(projected);
         }
+        var child=new SceneDocument();
+        child.CreateGameObject("Avatar").CreateChild("Actor").AddComponent(95,"Animator",
+            ("m_Controller",Reference(9100000,stationController,2)),("m_ApplyRootMotion",Text("1")));
+        projected=run(child,true,["--assets",directory,"--project-components"]);
+        for(int pass=0;pass<2;pass++)
+        {
+            if(pass!=0)projected=run(projected,true,[]);
+            var root=projected.Roots.Single();
+            var actor=root.Find("Actor").Snapshots.Values.Single(s=>s.TypeName=="Animator");
+            check(actor.Fields.FlagOf("m_ApplyRootMotion") &&
+                root.Snapshots[actor.Fields.TextOf("m_Controller")].Fields.TextOf("name")=="TestLocomotion" &&
+                root.Snapshots.Values.Count(x=>x.TypeName=="AnimationClip")==1,"Child Animator playback round trip");
+            PlaybackTests.Bundle(projected);
+        }
     }
 }

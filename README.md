@@ -48,7 +48,9 @@ FBX 内のアニメーションは、`.meta` の `internalIDToNameTable`、`file
 
 AudioSource と [VRC Animator Play Audio](https://creators.vrchat.com/avatars/state-behaviors/) から参照する WAV は、`--assets` で解決した場合に PCM16 の `AvatarAudio.*` として収録します。対応形式はモノラルまたはステレオの 4–192 kHz、整数 PCM（8、16、24、32 ビット）と 32 ビット浮動小数点です。AudioSource と VRCSpatialAudioSource はプレイヤー向けの投影にも対応します。現在の Unilacrum のバンドルライターは `VRCAnimatorPlayAudio` の書き出しに未対応です。
 
-子オブジェクトの Animator や旧形式の Animation に割り当てられたコントローラーとクリップも、解決できれば出力に収録します。旧形式の `.anim` は Animation ごとの相対パスを追跡し、対象が移動した場合は必要に応じて共有クリップを分けます。これらの子コンポーネントの保持には既定の出力を使います。プレイヤー向けの `--project-components` はルートの Animator に対応します。
+子オブジェクトの Animator や旧形式の Animation に割り当てられたコントローラーとクリップも、解決できれば出力に収録します。旧形式の `.anim` は Animation ごとの相対パスを追跡し、対象が移動した場合は必要に応じて共有クリップを分けます。プレイヤー向けの `--project-components` はルートの Animator と、専用リグを持たない子の Animator に対応します。子が独自のリグを持つ場合や旧形式の Animation を残す場合は、既定の出力を使います。
+
+`--project-components` はメッシュ未指定の MeshRenderer と SkinnedMeshRenderer も、ボーンや境界、プローブの参照を含めて保存します。ルートの PipelineManager が複数あるときは、全フィールドが同じなら警告を出して 1 件にまとめ、設定が異なるときは変換を中止します。
 
 Unilacrum の `BlendShapeTrack` では同名チャンネルの出現順 `NameOccurrence` も追跡します。ビルド中は重複するチャンネルを区別し、AAO のメッシュ統合や BlendShape 固定で名前や順序が変わった場合は、出力先のメッシュに合わせてトラックを更新します。名前だけで指定する MA・AAO の設定は最初のチャンネルを対象とします。
 
