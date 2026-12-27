@@ -65,7 +65,9 @@ internal sealed partial class SceneBinding
         if(!managedData.TryGetValue(id.Scalar,out var entry))
             throw new InvalidDataException($"Missing managed reference {id.Scalar}");
         if(type.IsInterface)type=TexTransSetting(type,entry["type"]);
-        obj=System.Activator.CreateInstance(type,true);
+        obj=type==typeof(net.rs64.TexTransTool.MultiLayerImage.TTTImportedLayerMask)
+            ? new net.rs64.TexTransTool.MultiLayerImage.TTTImportedLayerMask(false,null)
+            : System.Activator.CreateInstance(type,true);
         managedInstances.Add(id.Scalar,obj);
         if(long.TryParse(id.Scalar,NumberStyles.None,Invariant,out var rid))
             ManagedReferenceUtility.SetManagedReferenceIdForObject(null,obj,rid);
@@ -92,6 +94,16 @@ internal sealed partial class SceneBinding
                 if (value == null) continue;
                 try
                 {
+                    // Preserve an inactive selector as a material identity. TTT
+                    // skips it unless the hierarchy or an inheritance breaker
+                    // activates it. Active modifiers still require a real asset.
+                    if(instance is net.rs64.TexTransTool.MaterialModifier modifier &&
+                        field.Name==nameof(modifier.TargetMaterial) && Field(value,"guid")!=null &&
+                        !net.rs64.TexTransTool.TexTransBehaviorSearch.CheckIsActiveBehavior(modifier,Root))
+                    {
+                        field.SetValue(instance,LinkedMaterial(value));
+                        continue;
+                    }
                     var item=field.Name=="icon" && instance is Control or Control.Label ? MenuIcon(value) :
                         managed ? ReadManaged(field.FieldType,value) : Read(field.FieldType,value,field.GetValue(instance));
                     field.SetValue(instance,item);
@@ -141,6 +153,11 @@ internal sealed partial class SceneBinding
             if (Field(value,"guid") is {} assetGuid)
             {
                 string assetId=assetGuid.Scalar;
+                if(type==typeof(Shader))return SourceShader(new ResourceReference(value));
+                if((type==typeof(net.rs64.TexTransTool.MultiLayerImage.TTTImportedImage) ||
+                    type==typeof(net.rs64.TexTransTool.MultiLayerImage.TTTImportedCanvasDescription)) &&
+                    !templates.ContainsKey(assetId) && resourceFiles.TryGetValue(assetId,out var path) &&
+                    Importers.Supports(path))ResolvePrefab(assetId);
                 if((assetAliases.TryGetValue(assetId+":"+value["fileID"].Scalar,out var candidate) || assetAliases.TryGetValue(assetId,out candidate)) && type.IsInstanceOfType(candidate))return candidate;
             }
             // Unknown audio formats retain their original external pointers.

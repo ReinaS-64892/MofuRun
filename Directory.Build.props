@@ -1,0 +1,7 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project>
+  <PropertyGroup>
+    <Uni Condition="'$(Uni)' == '' and !Exists('$(HOME)/Unilacrum/src/Unilacrum.Importers/Unilacrum.Importers.csproj') and Exists('$(MSBuildThisFileDirectory)../Unilacrum/src/Unilacrum.Importers/Unilacrum.Importers.csproj')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../Unilacrum'))</Uni>
+    <Uni Condition="'$(Uni)' == ''">$(HOME)/Unilacrum</Uni>
+  </PropertyGroup>
+</Project>

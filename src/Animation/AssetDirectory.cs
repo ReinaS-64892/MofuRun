@@ -48,7 +48,7 @@ internal sealed partial class SceneBinding
                 assetStreams.Add(meta);
             if(!meta.EndsWith(".meta",StringComparison.Ordinal))continue;
             var path=meta[..^5];
-            if(!ImagePath(path) && Path.GetExtension(path).ToLowerInvariant() is not (".prefab" or ".fbx" or ".wav" or ".shader" or ".mat" or ".controller" or ".overridecontroller" or ".anim" or ".mask" or ".asset"))continue;
+            if(!ImagePath(path) && !Importers.Supports(path) && Path.GetExtension(path).ToLowerInvariant() is not (".prefab" or ".fbx" or ".wav" or ".shader" or ".mat" or ".controller" or ".overridecontroller" or ".anim" or ".mask" or ".asset"))continue;
             if(!File.Exists(path) || (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)continue;
             var line=File.ReadLines(meta).FirstOrDefault(s=>s.StartsWith("guid:",StringComparison.Ordinal));
             if(line==null)continue;

@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `7bd7fe9aad10d333b590cbf894e59d309d870f42` です。別の場所を使う場合は環境変数 `Uni` に絶対パスを設定してください。Unilacrum 側の作業ツリーは変更しません。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `f4c2ae0bf4511dc5b412a431b085d77c6cf7af55` です。既定の場所に `Unilacrum.Importers` がないときは隣の `../Unilacrum` を探します。環境変数 `Uni` に絶対パスを指定するとその場所を優先します。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
 
 ```sh
 ./fetch.sh
@@ -35,7 +35,23 @@ dotnet build -c Release
 
 `--ttt` は合成データを使って NDMF の各パスを実行し、出力を再読込して画素値や参照を検査します。小画像と行のバイト数が 256 の倍数でない画像は、読み戻し時だけ領域を広げてから元の範囲を切り出します。グラデーションは色と透明度を別々に評価し、[Fixed](https://docs.unity3d.com/ja/6000.0/ScriptReference/GradientMode.Fixed.html) と [PerceptualBlend](https://docs.unity3d.com/ja/2023.1/ScriptReference/GradientMode.PerceptualBlend.html) にも対応します。
 
-TTT の Inspector、プレビュー、Unity 用の描画バックエンド、PSD インポーターは対象外です。`--list-components` は GUID から識別できる型の一覧です。各コンポーネントで使える設定と検証範囲は異なります。
+TTT の Inspector、プレビュー、Unity 用の描画バックエンドは対象外です。`--list-components` は GUID から識別できる型の一覧です。各コンポーネントで使える設定と検証範囲は異なります。
+
+### TTT の PSD インポーター
+
+`--project` または `--assets` で原本と `.meta` を参照できる状態にします。PrefabInstance の参照先が `.psd` または `.psb` の場合、MofuRun は固定した TTT-PSDImporter の `OnImportAsset` を呼び出します。生成したキャンバスにインスタンスごとの上書きを適用し、TTT のパスが必要な画像とマスクを読み込みます。通常の Texture2D 参照には PSD の合成画像を使います。
+
+Unilacrum をホストにする場合は [接続テスト](integration/Program.cs) のように `Unilacrum.Prefabs` と `MofuRun` を参照し、利用するインポーターを明示します。
+
+```cs
+var resolver = new Unilacrum.Prefabs.PrefabResolver(
+    projectPath, new MofuRun.TexTransToolPsdImporter());
+var expanded = resolver.Flatten("Assets/Avatar.prefab");
+```
+
+`Unilacrum.Importers.IPrefabImporter` の入出力は原本ごとの `PrefabImportContext` と、展開済みの単一ルートを持つ ScenePackage のストリームです。MofuRun は上流の登録名、階層、型、順序を渡します。Unilacrum は FBX と共通の `ImportedObjectIds` を使い、GameObject、Transform、各コンポーネント、サブアセットに fileID を割り当てます。インスタンス内の ID 変換も共通です。登録名を含める ScriptedImporter と FBX では元のキーが異なります。
+
+展開後のキャンバスには原本の GUID とサブアセットの fileID が残ります。展開を先に行った場合も、TTT のビルドが完了するまで PSD または PSB の原本が必要です。対応範囲は上流パーサーと実装済みの TTT レイヤーに依存します。入力プロジェクト内のインポーターや DLL はロードしません。
 
 ### VRChat の Local Test で確認する
 
@@ -100,7 +116,7 @@ Mesh、Avatar、Texture2D、Material は YAML に加え、型情報を含むリ�
 
 圧縮メッシュは `m_CompressedMesh` から位置、法線、接線、頂点色、UV、ウェイト、インデックスを展開します。[AssetStudio のメッシュ処理](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/Mesh.cs) と [ビット列の形式](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/AnimationClip.cs) を参照し、合成データで検証しています。
 
-画像は PNG、JPEG、TGA、BMP と、[StbImageSharp](https://github.com/StbSharp/StbImageSharp) が読み取れる PSD の合成画像に対応します。PSD のレイヤーは展開しません。`.meta` にあるミップマップやフィルター、ストリーミングなどの設定を SceneTexture と `AvatarTexture.*` に格納します。画像はビルド中に RGBA32 として読み取ります。 ミップを生成するときは画素の重なり面積で重み付けし、[sRGB の色成分](https://www.w3.org/TR/css-color-4/#predefined-sRGB) を線形に変換してから平均します。
+画像は PNG、JPEG、TGA、BMP と、[StbImageSharp](https://github.com/StbSharp/StbImageSharp) が読み取れる PSD の合成画像に対応します。TTT のレイヤーは [PSD インポーター](#ttt-の-psd-インポーター) で扱います。`.meta` にあるミップマップやフィルター、ストリーミングなどの設定を SceneTexture と `AvatarTexture.*` に格納します。画像はビルド中に RGBA32 として読み取ります。 ミップを生成するときは画素の重なり面積で重み付けし、[sRGB の色成分](https://www.w3.org/TR/css-color-4/#predefined-sRGB) を線形に変換してから平均します。
 
 Texture2D の `.asset` は画像の向き、ミップマップ、サンプラー設定を保持します。非圧縮の [TextureFormat](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/TextureFormat.html) のうち対応する形式は [TexturePixels.cs](src/Animation/TexturePixels.cs) を参照してください。DXT1・3・5、BC4〜7、ASTC の LDR、ETC、ETC2、EAC、ATC、PVRTC は [AssetRipper.TextureDecoder](https://github.com/AssetRipper/AssetRipper.TextureDecoder/tree/2.6.3) で展開します。独立したブロックで圧縮されている画像はビルド中に元データも保持し、Trace and Optimize のアトラス化と Max Texture Size のミップ抽出で AAO がブロック単位のコピーを使えます。PVRTC は隣接ブロックにも依存するため展開して処理します。MA や AAO が作成したテクスチャの圧縮データを別の処理が要求すると、[BCnEncoder.Net](https://github.com/Nominom/BCnEncoder.NET) または [AstcSharp](https://github.com/Erik-White/AstcSharp/tree/v3.1.0) で各ミップを個別にエンコードします。出力は RGBA32 で、高精度画像の各成分は 0〜1 に制限し、8 ビットに変換します。ASTC HDR の 6 形式は AstcSharp で展開します。Crunch は未対応です。
 
@@ -244,6 +260,7 @@ FBX のテストを含むため、先に `./build-ufbx.sh` を実行します。
 
 ```sh
 dotnet run -c Release --project tests
+dotnet run -c Release --project integration
 dotnet run -c Release --project tests -- --corpus
 dotnet run -c Release --project tests -- --bundle-corpus
 dotnet run -c Release --project verification -- --noheader

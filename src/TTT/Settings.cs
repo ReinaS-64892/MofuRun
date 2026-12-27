@@ -14,7 +14,7 @@ internal sealed partial class SceneBinding
     // cannot load assemblies or select arbitrary constructors by CLR name.
     static readonly Type[] TexTransSettings=
     [
-        typeof(Layer.LayerMask),typeof(Layer.IslandSelectAsLayerMask),
+        typeof(Layer.LayerMask),typeof(Layer.IslandSelectAsLayerMask),typeof(Layer.TTTImportedLayerMask),
         typeof(Priority.SetFromMaterial),typeof(Priority.SetFromIslandSelector),
         typeof(Tuning.Resize),typeof(Tuning.ReferenceCopy),typeof(Tuning.MipMap),
         typeof(Tuning.ColorSpace),typeof(Tuning.Compress),typeof(Tuning.DiscardAlphaChannel),

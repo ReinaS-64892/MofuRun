@@ -2,7 +2,8 @@
 # Build Unilacrum's optional FBX importer without writing into its checkout.
 set -euo pipefail
 cd "$(dirname "$0")"
-source_dir=$(realpath "${Uni:-$HOME/Unilacrum}/native/ufbx")
+Uni=${Uni:-$(dotnet msbuild -nologo MofuRun.csproj -getProperty:Uni)}
+source_dir=$(realpath "$Uni/native/ufbx")
 mkdir -p obj/ufbx
 cp "$source_dir"/{build.sh,*.c,*.h} obj/ufbx/
 # Reuse verified sources if Unilacrum has already downloaded them. The

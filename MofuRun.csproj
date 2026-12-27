@@ -6,7 +6,6 @@
     <OutputType>Exe</OutputType>
     <Nullable>annotations</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <Uni Condition="'$(Uni)' == ''">$(HOME)/Unilacrum</Uni>
     <ND>upstream/ndmf/Editor/API</ND>
     <MA>upstream/modular-avatar</MA>
     <TT>upstream/TexTransTool</TT>
@@ -32,7 +31,9 @@
     <None Include="$(NuGetPackageRoot)/astcsharp/3.1.0/NOTICE" Link="licenses/AstcSharp-NOTICE" CopyToOutputDirectory="PreserveNewest" />
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="ttce/MofuRun.TTCE.csproj" />
-    <ProjectReference Include="unilacrum/MofuRun.Unilacrum.csproj" />
+    <!-- Hosts use the public Unilacrum types and share only the importer contract. -->
+    <ProjectReference Include="$(Uni)/src/Unilacrum.Importers/Unilacrum.Importers.csproj" />
+    <ProjectReference Include="unilacrum/MofuRun.Unilacrum.csproj" PrivateAssets="compile" />
     <Compile Include="src/**/*.cs" />
     <None Update="src/TTT/MofuReadback.ttcomp" Link="TexTransCore/MofuReadback.ttcomp" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
@@ -123,6 +124,11 @@
     <EmbeddedResource Include="$(TT)/Editor/Localize/*.po" LogicalName="TTT.%(Filename).po" WithCulture="false" />
     <Compile Include="$(TT)/Runtime/**/*.cs" Exclude="$(TT)/Runtime/Utils/TextureUtility.cs;$(TT)/Runtime/Utils/DecalGizmoUtility.cs;$(TT)/Runtime/TTCE4Unity/TTCEUnityWithTTT4Unity.cs;$(TT)/Runtime/InternalsVisible.cs" />
     <Compile Include="$(TT)/TTCE-Unity/TexTransCoreRuntime.cs" />
+    <Compile Include="$(TT)/ParserUtility/*.cs;$(TT)/MultiLayerImageData/**/*.cs" />
+    <Compile Include="$(TT)/TTT-PSDImporter/PSDParser/**/*.cs;$(TT)/TTT-PSDImporter/Runtime/*.cs" />
+    <Compile Include="$(TT)/TTT-PSDImporter/Editor/TexTransToolPSDImporter.cs;$(TT)/Editor/MultiLayerImageImporter/MultiLayerImageImporter.cs" />
+    <Compile Include="$(TT)/Editor/MultiLayerImageImporter/SpecialLayerDataImporter.cs/*.cs" />
+    <None Update="$(TT)/TTT-PSDImporter/Runtime/*.ttcomp" Link="TexTransCore/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="$(TT)/Editor/Utils/TexTransBehaivorUtility.cs;$(TT)/Editor/Build/AvatarBuildUtils.cs;$(TT)/Editor/Config/*.cs;$(TT)/Editor/Domain/*.cs" Exclude="$(TT)/Editor/Domain/TTCEWgpuDeviceWithTTT4UnityHolder.cs" />
     <Compile Include="$(TT)/Editor/EditorProcessor/*.cs;$(TT)/Editor/ErrorReporting/TTTLog.cs;$(TT)/Editor/Localize/Localize.cs;$(TT)/Editor/PublicAPI/*.cs" />
     <Compile Include="$(TT)/Editor/NDMF/NDMFDomain.cs;$(TT)/Editor/NDMF/NDMFPlugin.cs;$(TT)/Editor/NDMF/TTTPass.cs;$(TT)/Editor/NDMF/NegotiateAAOPass.cs;$(TT)/Editor/NDMF/AdditionalMaterialsProvider/*.cs" />

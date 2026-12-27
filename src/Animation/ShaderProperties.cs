@@ -122,32 +122,49 @@ internal sealed partial class SceneBinding
             F.Group("m_PropInfo","SerializedProperties",[Vec("m_Props","SerializedProperty",declarations.Values)])]);
     }
 
-    // Keep the original external material link. Record the editable portion
-    // separately, including resources referenced by the material. A shader
-    // property table alone cannot be exported as a compiled shader.
-    void CaptureSourceMaterial(string id,V fields,V saved,ResourceReference shader)
+    ObjectSnapshot ShaderSchema(ResourceReference shader)
     {
-        if(shader.Guid==null || shader.FileId!=4800000)return;
+        if(shader.Guid==null || shader.FileId!=4800000)return null;
         var root=Root.Node;
         if(!root.Snapshots.TryGetValue("ShaderProperties."+shader.Guid,out var schema))
         {
             if(resourceFiles.TryGetValue(shader.Guid,out string path))
             {
-                if(!path.EndsWith(".shader",StringComparison.OrdinalIgnoreCase))return;
+                if(!path.EndsWith(".shader",StringComparison.OrdinalIgnoreCase))return null;
                 try { schema=ReadShaderProperties(path,shader.Guid); }
-                catch(Exception e) when(e is InvalidDataException or RegexMatchTimeoutException) { return; }
-                if(schema==null)return;
+                catch(Exception e) when(e is InvalidDataException or RegexMatchTimeoutException) { return null; }
+                if(schema==null)return null;
             }
             else
             {
                 // AAO provides UV and texture usage for several SDK shaders by
                 // GUID. Without declarations, retain every saved property name.
                 var probe=new Shader{Guid=shader.Guid};
-                if(Anatawa12.AvatarOptimizer.API.ShaderInformationRegistry.GetShaderInformation(probe)==null)return;
+                if(Anatawa12.AvatarOptimizer.API.ShaderInformationRegistry.GetShaderInformation(probe)==null)return null;
                 schema=new("ShaderProperties."+shader.Guid,"Shader",[
                     S("guid",shader.Guid),B("mofuRunSavedPropertiesOnly",true)]);
             }
         }
+        return schema;
+    }
+
+    Shader SourceShader(ResourceReference link)
+    {
+        if(link.IsNull)return null;
+        if(link is { Guid:BuiltinExtra, FileId:46 })return Shader.Find("Standard");
+        var schema=ShaderSchema(link)??throw new InvalidDataException("Missing or unsupported shader declaration.");
+        if(!Root.Node.Snapshots.ContainsKey(schema.Key))Root.Node.AddSnapshot(schema);
+        return CapturedShader(schema.Key);
+    }
+
+    // Keep the original external material link. Record the editable portion
+    // separately, including resources referenced by the material. A shader
+    // property table alone cannot be exported as a compiled shader.
+    void CaptureSourceMaterial(string id,V fields,V saved,ResourceReference shader)
+    {
+        var schema=ShaderSchema(shader);
+        if(schema==null)return;
+        var root=Root.Node;
         IEnumerable<(string Name,V Value)> Entries(string group)=>Items(Field(saved,group))
             .SelectMany(e=>e.Entries).Select(e=>(e.Key.Scalar,e.Value));
         F Pair(string key,F value)=>Row("pair",S("first",key),value);

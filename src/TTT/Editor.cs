@@ -23,6 +23,8 @@ namespace net.rs64.TexTransTool.MultiLayerImage.Importer
 {
     internal static class CanvasImportedImagePreviewManager
     {
+        public static void InvalidatesCache(string guid) { }
+        public static void InvalidatesCacheAll() { }
         public static Texture2D GetPreview(TTTImportedImage image) => throw new NotSupportedException();
         public static void PreloadPreviewImage(TTTImportedImage image) => throw new NotSupportedException();
     }

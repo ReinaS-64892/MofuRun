@@ -3,12 +3,12 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <Uni Condition="'$(Uni)' == ''">$(HOME)/Unilacrum</Uni>
     <Models>$(Uni)/src/Unilacrum.Prefabs</Models>
     <UfbxPath Condition="'$(UfbxPath)' == '' and Exists('$(MSBuildProjectDirectory)/../obj/ufbx/bin/libunilacrum_ufbx.so')">$(MSBuildProjectDirectory)/../obj/ufbx/bin</UfbxPath>
     <UfbxPath Condition="'$(UfbxPath)' == ''">$(Uni)/native/ufbx/bin</UfbxPath>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="$(Uni)/src/Unilacrum.Importers/Unilacrum.Importers.csproj" />
     <InternalsVisibleTo Include="MofuRun" />
     <InternalsVisibleTo Include="Tests" />
     <InternalsVisibleTo Include="UpstreamTests" />
@@ -18,6 +18,7 @@
     <Compile Include="$(Uni)/src/Unilacrum.Yaml/*.cs" Exclude="$(Uni)/src/Unilacrum.Yaml/Forwarders.cs" />
     <Compile Include="$(Models)/AvatarPlayback*.cs;$(Models)/Fbx*.cs;$(Models)/Ufbx*.cs" />
     <Compile Include="$(Models)/LilToon*.cs" />
+    <Compile Include="$(Models)/PrefabImporters.cs" />
     <Compile Include="$(Models)/LegacyClipBounds.cs;$(Models)/SecondaryUV.cs;$(Models)/ModelImporter.cs" />
     <PackageReference Include="AssimpNetter" Version="6.0.6" ExcludeAssets="native" />
     <None Include="$(UfbxPath)/libunilacrum_ufbx.so" Condition="Exists('$(UfbxPath)/libunilacrum_ufbx.so')" Link="libunilacrum_ufbx.so" CopyToOutputDirectory="PreserveNewest" />

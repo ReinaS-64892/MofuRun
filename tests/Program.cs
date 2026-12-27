@@ -27,6 +27,7 @@ try
     {
         cliSmoke=false;
         TexTransTests.Verify(RunOptions,Check);
+        PsdTests.Verify(dir,RunOptions,Check);
         Console.WriteLine("PASS TexTransTool");
         return;
     }

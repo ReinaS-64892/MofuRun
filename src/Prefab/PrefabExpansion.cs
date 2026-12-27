@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Unilacrum;
+using Unilacrum.Importers;
 using Unilacrum.Prefabs;
 using Unilacrum.Yaml;
 using V=Unilacrum.ComponentValue;
@@ -28,8 +29,10 @@ internal sealed partial class SceneBinding
                 throw new InvalidDataException("Missing prefab dependency "+guid);
             if(file.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))
                 return templates[guid]=LoadModel(guid).Template;
+            if(Importers.Supports(file))
+                return templates[guid]=Importers.Import(file,guid);
             if(!file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException("Expected a prefab or FBX dependency "+guid);
+                throw new InvalidDataException("No registered prefab importer for "+Path.GetExtension(file));
             using var input=File.OpenRead(file);
             var doc=SceneYaml.Import(UnityYamlFile.Read(input)).Document;
             return templates[guid]=ExpandPrefabs(doc);
@@ -99,7 +102,7 @@ internal sealed partial class SceneBinding
         foreach(var (_,item) in value.Entries)RemapPointers(item,ids);
     }
 
-    static void InstantiatePrefab(SceneDocument template,ScenePrefabInstance instance,Wire.Scene data,
+    void InstantiatePrefab(SceneDocument template,ScenePrefabInstance instance,Wire.Scene data,
         Dictionary<long,long> aliases,Dictionary<long,int> order,Dictionary<long,long> parents)
     {
         var copy=new SceneDocument(template.Manifest,template.Data.Clone());
@@ -109,7 +112,7 @@ internal sealed partial class SceneBinding
         var components=new Dictionary<long,(SceneNode owner,SceneComponent component)>();
         var ids=new Dictionary<long,long>();
         var nodeIds=new Dictionary<string,string>();
-        long Map(long id)=>ids[id]=ModelIds.Instance(id,instance.FileId);
+        long Map(long id)=>ids[id]=ImportedObjectIds.Instance(id,instance.FileId);
         foreach(var node in copy.Nodes)
         {
             var identity=node.UnityIds()??throw new InvalidDataException("A prefab source lacks file IDs");

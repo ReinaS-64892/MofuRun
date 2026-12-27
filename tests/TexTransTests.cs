@@ -15,7 +15,7 @@ internal static class TexTransTests
     const string Atlas = "aae1d1b9de0f6d54f94e6d13f5b17274";
     const string Cloth = "a1c7e45e86cc43be91c0c7839c072797";
     const string MoveTo = "4e6bb6a99e499d2489ccf296662fa3cd";
-    const string Target = "735ce60a5bd8447aa71fd0a377c7d91c";
+    internal const string Target = "735ce60a5bd8447aa71fd0a377c7d91c";
     const string Source = "d57b86bec60547a7b7a32398ef1d351a";
     static ComponentValue Selector() => Mapping(("SelectTexture", Reference(2800000, Target, 3)));
     static ComponentValue Rid(string id)=>Mapping(("rid",Text(id)));
@@ -25,7 +25,7 @@ internal static class TexTransTests
     static ComponentValue References(params ComponentValue[] entries)=>
         Mapping(("version",Text("2")),("RefIds",Sequence(entries)));
 
-    static SceneDocument Avatar(int width, int height)
+    internal static SceneDocument Avatar(int width, int height)
     {
         var scene = new SceneDocument();
         byte[] pixels = new byte[width * height * 4];
@@ -54,7 +54,7 @@ internal static class TexTransTests
         return scene;
     }
 
-    static SceneTexture Surface(SceneDocument scene)
+    internal static SceneTexture Surface(SceneDocument scene)
     {
         var material=scene.Roots.Single().Find("Surface").MaterialIds.Single();
         return scene.Textures[scene.Materials[material].Textures.Single().Id];
@@ -62,6 +62,15 @@ internal static class TexTransTests
 
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run, Action<bool,string> check)
     {
+        var selectors=Avatar(64,64);
+        var modifier=selectors.Roots.Single().CreateChild("Material");
+        modifier.AddMonoBehaviour("108295c20eedc34458bf9cda9b8d4412",("TargetMaterial",Reference(2100000,Source,2)));
+        modifier.Active=false;
+        check(Surface(run(selectors,true,[])).Rgba32.SequenceEqual(Surface(selectors).Rgba32),
+            "inactive material selector without a material asset");
+        modifier.Active=true;
+        run(selectors,false,[]);
+
         foreach (var (w,h) in new[] { (64,64), (7,3), (95,66) })
         {
             var scene=Avatar(w,h);

@@ -33,6 +33,7 @@ namespace Unity.Collections
         public readonly bool IsCreated => storage != null;
         public T this[int index] { readonly get => AsSpan()[index]; set => AsSpan()[index] = value; }
         public readonly ReadOnlySpan<T> AsReadOnlySpan() => AsSpan();
+        public static implicit operator Span<T>(NativeArray<T> source) => source.AsSpan();
         public static implicit operator ReadOnlySpan<T>(NativeArray<T> source) => source.AsReadOnlySpan();
         public readonly Span<T> AsSpan() => storage == null ? default : storage().Slice(offset, Length);
         public readonly T[] ToArray() => AsReadOnlySpan().ToArray();

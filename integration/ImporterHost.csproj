@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MofuRun.csproj" />
+    <ProjectReference Include="$(Uni)/src/Unilacrum.Prefabs/Unilacrum.Prefabs.csproj" />
+    <Compile Include="../tests/PsdFixture.cs" Link="PsdFixture.cs" />
+  </ItemGroup>
+</Project>

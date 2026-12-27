@@ -14,7 +14,8 @@ if (( $# < 3 )) || [[ $3 != *.vrca ]]; then
     exit 2
 fi
 root=$(dirname "$(realpath -e -- "$0")")
-export Uni="${Uni:-$HOME/Unilacrum}"
+Uni=${Uni:-$(dotnet msbuild -nologo "$root/MofuRun.csproj" -getProperty:Uni)}
+export Uni
 project=$(realpath -e -- "$1")
 input=$(realpath -e -- "$2")
 output=$3
