@@ -86,89 +86,9 @@ namespace nadena.dev.ndmf.platform
 }
 namespace nadena.dev.ndmf
 {
-    public partial class BuildContext
+    public sealed partial class BuildContext
     {
-        internal MofuRun.SceneBinding Scene { get; init; }
-        public Transform AvatarRootTransform => AvatarRootObject.transform;
-        public bool IsTemporaryAsset(Mesh mesh) => mesh.Temporary;
-        public bool IsTemporaryAsset(Material material)=>!material.Imported && material.shader && material.shader.HasDeclarations;
-        public GameObject AvatarRootObject { get; init; }
-        public INDMFPlatformProvider PlatformProvider { get; init; }
         public T[] GetComponents<T>() => AvatarRootObject.GetComponentsInChildren<T>(true);
-        private readonly Dictionary<Type, object> state = new();
-        public T GetState<T>() where T : new()
-        {
-            if (!state.TryGetValue(typeof(T), out var obj)) state.Add(typeof(T), obj = new T());
-            return (T)obj;
-        }
-        readonly Dictionary<Type,IExtensionContext> extensions = new();
-        readonly Dictionary<Type,IExtensionContext> active = new();
-        internal IExtensionContext Activate(Type type)
-        {
-            if(active.TryGetValue(type,out var instance)) return instance;
-            if(!extensions.TryGetValue(type,out instance))
-                extensions.Add(type,instance=(IExtensionContext)System.Activator.CreateInstance(type,true));
-            if(instance is animator.VirtualControllerContext)Scene?.CheckControllers();
-            instance.OnActivate(this);
-            active.Add(type,instance);
-            if(instance is animator.AnimatorServicesContext asc) Scene?.BeginObjectRemapping(asc.ObjectPathRemapper);
-            return instance;
-        }
-        public T ActivateExtensionContext<T>() where T:IExtensionContext => (T)Activate(typeof(T));
-        public void DeactivateExtensionContext<T>() where T:IExtensionContext=>Deactivate(typeof(T));
-        public void DeactivateAllExtensionContexts()
-        {
-            foreach(var type in active.Keys.Reverse().ToArray())Deactivate(type);
-        }
-        public T ActivateExtensionContextRecursive<T>() where T : IExtensionContext => (T)ActivateRecursive(typeof(T));
-        IExtensionContext ActivateRecursive(Type type)
-        {
-            foreach(var dependency in type.RequiredContexts()) ActivateRecursive(dependency);
-            return Activate(type);
-        }
-        internal void Deactivate(Type type)
-        {
-            if(!active.Remove(type,out var instance)) return;
-            if(instance is animator.AnimatorServicesContext asc) Scene?.EndObjectRemapping(asc.ObjectPathRemapper);
-            if(instance is Anatawa12.AvatarOptimizer.ObjectMappingContext {MappingBuilder: {} builder})
-                Scene.Mapping=builder.BuildObjectMapping();
-            instance.OnDeactivate(this);
-            if(instance is animator.VirtualControllerContext)Scene?.RememberControllers();
-        }
-        public T Extension<T>() where T : IExtensionContext => (T)active[typeof(T)];
-    }
-    public enum ErrorSeverity { Information, NonFatal, Error }
-    public record SimpleError(ErrorSeverity Severity,string TitleKey,string Message)
-    {
-        public string ToMessage()=>Message;
-    }
-    public record ErrorContext(SimpleError TheError, PluginBase Plugin=null);
-    public sealed class ErrorReport
-    {
-        public bool TryResolveAvatar(out GameObject avatar)
-        {
-            avatar=MofuRun.SceneBinding.Active?.Root;
-            return avatar;
-        }
-        [ThreadStatic] static List<ErrorContext> captured;
-        [ThreadStatic] internal static PluginBase ActivePlugin;
-        internal static List<ErrorContext> CaptureErrors(Action action)
-        {
-            var previous=captured;
-            captured=new();
-            try { action(); return captured; }
-            finally { captured=previous; }
-        }
-        public static void WithContextObject(Component component,Action action)=>action();
-        public static IDisposable WithContextObject(UnityEngine.Object component) => null;
-        public static void ReportException(Exception e)=>Debug.LogException(e);
-        public static void ReportError(object localizer, ErrorSeverity severity, string message,params object[] args)
-        {
-            string detail=message+" "+string.Join(", ",args);
-            if(captured!=null){ captured.Add(new(new(severity,message,detail),ActivePlugin)); return; }
-            if(severity==ErrorSeverity.Error) throw new InvalidOperationException(detail);
-            if(severity==ErrorSeverity.NonFatal) Debug.LogWarning(detail);
-        }
     }
 }
 namespace nadena.dev.modular_avatar.editor.ErrorReporting
@@ -177,7 +97,7 @@ namespace nadena.dev.modular_avatar.editor.ErrorReporting
     internal static class BuildReport
     {
         public static void LogFatal(string message, params object[] args)=>Log(ErrorSeverity.Error,message,args);
-        public static void Log(ErrorSeverity severity,string message,params object[] args)=>ErrorReport.ReportError(null,severity,message,args);
+        public static void Log(ErrorSeverity severity,string message,params object[] args)=>ErrorReport.ReportError(nadena.dev.ndmf.localization.NDMFLocales.L,severity,message,args);
         public static void LogException(Exception e)=>System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e).Throw();
         public static void ReportingObject(UnityEngine.Object component, Action action) => action();
         public static T ReportingObject<T>(UnityEngine.Object component, Func<T> action) => action();
@@ -185,7 +105,7 @@ namespace nadena.dev.modular_avatar.editor.ErrorReporting
 }
 namespace nadena.dev.modular_avatar.core
 {
-    internal static class Localization { public static object L => null; }
+    internal static class Localization { public static nadena.dev.ndmf.localization.Localizer L => nadena.dev.ndmf.localization.NDMFLocales.L; }
 
 }
 namespace Anatawa12.AvatarOptimizer
@@ -197,9 +117,9 @@ namespace Anatawa12.AvatarOptimizer
         internal static Warning LogWarningWithAutoFix(string message,Action fix,params object[] args) {LogWarning(message,args);return new();}
         internal static void LogErrorWithAutoFix(string message,Action fix,params object[] args) => LogError(message,args);
         internal static void LogError(string message, params object[] args) =>
-            ErrorReport.ReportError(null,ErrorSeverity.Error,message,args);
-        internal static void LogInfo(string message, params object[] args) => ErrorReport.ReportError(null,ErrorSeverity.Information,message,args);
-        internal static void LogWarning(string message, params object[] args) => ErrorReport.ReportError(null,ErrorSeverity.NonFatal,message,args);
+            ErrorReport.ReportError(nadena.dev.ndmf.localization.NDMFLocales.L,ErrorSeverity.Error,message,args);
+        internal static void LogInfo(string message, params object[] args) => ErrorReport.ReportError(nadena.dev.ndmf.localization.NDMFLocales.L,ErrorSeverity.Information,message,args);
+        internal static void LogWarning(string message, params object[] args) => ErrorReport.ReportError(nadena.dev.ndmf.localization.NDMFLocales.L,ErrorSeverity.NonFatal,message,args);
     }
 }
 

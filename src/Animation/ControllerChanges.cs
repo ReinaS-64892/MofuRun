@@ -24,8 +24,23 @@ namespace MofuRun
         internal readonly HashSet<AnimatorController> controllers=new();
         readonly Dictionary<AnimatorController,object[]> lastCommit=new();
 
-        // Headless edits do not dispatch editor callbacks. Compare the graph
-        // when NDMF next reactivates the context so unchanged layers can be reused.
+        // A state can be shared between multiple layers. Invalidate only
+        // controllers currently observing that particular state.
+        internal void StateChanged(AnimatorState state)
+        {
+            foreach(var ac in controllers)
+            {
+                if(!ac || ac.OnAnimatorControllerDirty==null)continue;
+                var visited=new HashSet<AnimatorStateMachine>();
+                bool Owns(AnimatorStateMachine machine)=>machine && visited.Add(machine) &&
+                    (machine.defaultState==state || machine.states.Any(s=>s.state==state)
+                        || machine.stateMachines.Any(m=>Owns(m.stateMachine)));
+                if(ac.layers.Any(layer=>Owns(layer.stateMachine)))ac.OnAnimatorControllerDirty.Invoke();
+            }
+        }
+
+        // Some serialized arrays and fields can also change in-place. Compare
+        // the graph before reactivation so unchanged layers can be reused.
         internal void RememberControllers()
         {
             lastCommit.Clear();

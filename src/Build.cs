@@ -59,21 +59,36 @@ internal class Build
     }
     private void Execute(INDMFPlatformProvider platform,bool projectComponents)
     {
-        var ctx = new BuildContext { AvatarRootObject = binding.Root, Scene = binding, PlatformProvider = platform };
+        var ctx = new BuildContext(binding.Root,null,platform,false);
         var resolver = new PluginResolver(ctx.PlatformProvider);
         foreach (var step in new BuildStepPlan(resolver).Steps)
         {
             if (step.Kind == BuildStepKind.Complete) break;
-            if (step.Kind == BuildStepKind.ActivateExtension) { ctx.Activate(step.ExtensionType); continue; }
-            if (step.Kind == BuildStepKind.DeactivateExtension) { ctx.Deactivate(step.ExtensionType); continue; }
+            if(step.Kind==BuildStepKind.ActivateExtension)
+            {
+                if(step.ExtensionType==typeof(nadena.dev.ndmf.animator.VirtualControllerContext))binding.CheckControllers();
+                ctx.RunExtensionContextActivation(step.Pass,step.ExtensionType);
+                if(step.ExtensionType==typeof(nadena.dev.ndmf.animator.AnimatorServicesContext))
+                    binding.BeginObjectRemapping(ctx.Extension<nadena.dev.ndmf.animator.AnimatorServicesContext>().ObjectPathRemapper);
+                continue;
+            }
+            if(step.Kind==BuildStepKind.DeactivateExtension)
+            {
+                if(step.ExtensionType==typeof(nadena.dev.ndmf.animator.AnimatorServicesContext))
+                    binding.EndObjectRemapping(ctx.Extension<nadena.dev.ndmf.animator.AnimatorServicesContext>().ObjectPathRemapper);
+                if(step.ExtensionType==typeof(ObjectMappingContext) &&
+                    ctx.Extension<ObjectMappingContext>().MappingBuilder is {} builder)binding.Mapping=builder.BuildObjectMapping();
+                ctx.RunExtensionContextDeactivation(step.Pass,step.ExtensionType);
+                if(step.ExtensionType==typeof(nadena.dev.ndmf.animator.VirtualControllerContext))binding.RememberControllers();
+                continue;
+            }
             var pass = step.Pass;
             if (pass.Skipped) continue;
             if(Debug.Verbose)Debug.Log($"{step.PhaseName} / {pass.Description}");
             if(pass.InstantiatedPass is EditSkinnedMeshComponentProcessor)binding.TrackShapeRenames(ctx);
-            var previousPlugin=ErrorReport.ActivePlugin;
-            ErrorReport.ActivePlugin=pass.Plugin as PluginBase;
-            try { pass.Execute(ctx); }
-            finally { ErrorReport.ActivePlugin=previousPlugin; }
+            ctx.RunPassBody(pass);
+            if(!ctx.Successful)throw new InvalidDataException(string.Join(Environment.NewLine,ctx.ErrorReport.Errors
+                .Where(e=>e.TheError.Severity>=ErrorSeverity.Error).Select(e=>e.TheError.ToMessage())));
             if(pass.InstantiatedPass is nadena.dev.ndmf.builtin.SyncPlatformConfigPass &&
                 binding.Root.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>() is {} descriptor)
             {
@@ -86,6 +101,7 @@ internal class Build
             }
             if (!binding.Root) throw new InvalidDataException("Avatar root was removed");
         }
+        ctx.Finish();
         binding.CommitMeshes();
         foreach(var animator in ctx.GetComponents<Animator>()) animator.WriteSkeleton();
         foreach (var c in ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>())

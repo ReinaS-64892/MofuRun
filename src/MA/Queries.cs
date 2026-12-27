@@ -67,14 +67,3 @@ namespace nadena.dev.ndmf.preview
 {
     public static class NDMFPreview {public static GameObject GetOriginalObjectForProxy(GameObject obj)=>obj;}
 }
-namespace nadena.dev.ndmf
-{
-    public partial class BuildContext
-    {
-        public T GetState<T>(Func<BuildContext,T> create)
-        {
-            if(!state.TryGetValue(typeof(T),out var obj)) state.Add(typeof(T),obj=create(this));
-            return (T)obj;
-        }
-    }
-}

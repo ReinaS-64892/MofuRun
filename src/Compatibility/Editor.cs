@@ -116,10 +116,6 @@ namespace UnityEditor
         public enum BlendTreeType {Simple1D,SimpleDirectional2D,FreeformDirectional2D,FreeformCartesian2D,Direct}
     }
 }
-namespace nadena.dev.ndmf
-{
-    public interface IErrorContext { IEnumerable<ObjectReference> ContextReferences {get;} }
-}
 namespace Unity.Collections.LowLevel.Unsafe
 {
     public static class UnsafeUtility { public static int SizeOf<T>() => System.Runtime.CompilerServices.Unsafe.SizeOf<T>(); }

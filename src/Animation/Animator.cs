@@ -76,9 +76,18 @@ namespace UnityEditor
     {
         public partial class AnimatorController
         {
-            public AnimatorControllerLayer[] layers=[];
+            AnimatorControllerLayer[] m_AnimatorLayers=[];
+            public AnimatorControllerLayer[] layers
+            {
+                get=>m_AnimatorLayers;
+                set
+                {
+                    m_AnimatorLayers=value;
+                    OnAnimatorControllerDirty?.Invoke();
+                }
+            }
             public AnimatorControllerParameter[] parameters=[];
-            public void AddLayer(AnimatorControllerLayer layer)=>ArrayUtility.Add(ref layers,layer);
+            public void AddLayer(AnimatorControllerLayer layer)=>layers=[..layers,layer];
             public void AddParameter(AnimatorControllerParameter param)=>ArrayUtility.Add(ref parameters,param);
             public void AddParameter(string name,AnimatorControllerParameterType type)=>AddParameter(new(){name=name,type=type});
             public override AnimationClip[] animationClips
@@ -196,7 +205,17 @@ namespace UnityEditor
         }
         public partial class AnimatorState
         {
-            public Motion motion;
+            Motion m_Motion;
+            public Motion motion
+            {
+                get=>m_Motion;
+                set
+                {
+                    if(ReferenceEquals(value,m_Motion))return;
+                    m_Motion=value;
+                    MofuRun.SceneBinding.Active?.StateChanged(this);
+                }
+            }
             public AnimatorStateTransition[] transitions=[];
             public StateMachineBehaviour[] behaviours=[];
             public bool writeDefaultValues=true,iKOnFeet,mirror,speedParameterActive,cycleOffsetParameterActive,mirrorParameterActive,timeParameterActive;

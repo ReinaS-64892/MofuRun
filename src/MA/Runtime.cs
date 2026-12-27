@@ -57,6 +57,7 @@ namespace UnityEditor
 {
     public static class PrefabUtility
     {
+        public static bool IsPartOfAnyPrefab(UnityEngine.Object obj)=>false;
         public static bool IsPartOfPrefabAsset(UnityEngine.Object obj)=>false;
         public static bool IsPartOfPrefabInstance(UnityEngine.Object obj)=>false;
         public static void RecordPrefabInstancePropertyModifications(UnityEngine.Object obj){}

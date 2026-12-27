@@ -85,6 +85,7 @@ namespace UnityEditor
             }
             return target;
         }
+        public bool isArray=>properties!=null || boxedValue is IList;
         public int arraySize
         {
             get=>properties?.Count ?? ((IList)boxedValue).Count;
