@@ -92,6 +92,7 @@ internal class Build
             var pass = step.Pass;
             if (pass.Skipped) continue;
             if(Debug.Verbose)Debug.Log($"{step.PhaseName} / {pass.Description}");
+            if(pass.InstantiatedPass is RemoveLayerPass)binding.CheckLayerMerges();
             if(pass.InstantiatedPass is EditSkinnedMeshComponentProcessor)binding.TrackShapeRenames(ctx);
             ctx.RunPassBody(pass);
             diagnostics.Check();

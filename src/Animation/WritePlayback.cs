@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using UnityEditor.Animations;
+using nadena.dev.modular_avatar.core;
 using Unilacrum;
 using Unilacrum.AssetBundle;
 using VRC.SDK3.Avatars.Components;
@@ -117,6 +118,44 @@ internal sealed partial class SceneBinding
                 l.stateMachine.states.Any(s=>!s.state.sdkLayerPlaceholder || s.state.motion || s.state.behaviours.Length!=0 ||
                     s.state.transitions.Length!=0))));
 
+    // NDMF must see a controller object even when the source was a GUID
+    // without a library. Retain those raw layer records independently of
+    // the temporary controllers committed by the animator extensions.
+    readonly Dictionary<LayerType,V> externalLayers=new();
+    void TrackExternalLayers(VRCAvatarDescriptor descriptor,V fields)
+    {
+        void Track(string field,Layer[] layers)
+        {
+            foreach(var (layer,raw) in layers.Zip(Items(Field(fields,field))))
+            {
+                if(layer.isDefault || !layer.animatorController || layer.animatorController.Origin!=null)continue;
+                AnimationIndex.OpaqueController=true;
+                if(descriptor.gameObject==Root)externalLayers.Add(layer.type,raw);
+            }
+        }
+        Track("baseAnimationLayers",descriptor.baseAnimationLayers);
+        Track("specialAnimationLayers",descriptor.specialAnimationLayers);
+    }
+
+    bool replacedExternalLayer;
+    // Runs at MA's RemoveLayerPass, after platform filtering. An explicit
+    // replacement consumes none of the old controller's states or parameters.
+    internal void CheckLayerMerges()
+    {
+        if(externalLayers.Count==0)return;
+        var groups=Root.GetComponentsInChildren<ModularAvatarMergeAnimator>(true).GroupBy(m=>m.layerType);
+        foreach(var group in groups)
+        {
+            if(!externalLayers.TryGetValue(group.Key,out var raw))continue;
+            if(!group.Any(m=>m.mergeAnimatorMode==MergeAnimatorMode.Replace))
+                throw MissingController(group.Key,raw);
+            externalLayers.Remove(group.Key);
+            replacedExternalLayer=true;
+        }
+    }
+    static InvalidDataException MissingController(LayerType type,V raw)=>new(
+        $"Cannot combine {type} with unresolved controller {raw["animatorController"]["guid"].Scalar}. Supply its controller and .meta via --assets.");
+
     bool ExportDescriptorPlayback(VRCAvatarDescriptor descriptor)
     {
         var root=Root.Node;
@@ -124,14 +163,19 @@ internal sealed partial class SceneBinding
         var layers=descriptor.baseAnimationLayers.Concat(descriptor.specialAnimationLayers).GroupBy(l=>l.type)
             .ToDictionary(g=>g.Key,g=>g.Last());
         bool Active(Layer l)=>!l.isDefault && HasContent(l.animatorController);
-        bool Has(LayerType type)=>layers.TryGetValue(type,out var l) && Active(l);
-        Layer Get(LayerType type)
+        bool Has(LayerType type)=>externalLayers.ContainsKey(type) || layers.TryGetValue(type,out var l) && Active(l);
+        V Get(LayerType type)
         {
-            if(!layers.TryGetValue(type,out var l) || !Active(l))
-                return new Layer{type=type,isDefault=true,isEnabled=l.isEnabled,mask=l.mask};
-            return l;
+            layers.TryGetValue(type,out var layer);
+            if(externalLayers.TryGetValue(type,out var raw))
+            {
+                if(Active(layer))
+                    throw MissingController(type,raw);
+                return raw;
+            }
+            return ScriptValue(Active(layer) ? layer : new Layer{type=type,isDefault=true,isEnabled=layer.isEnabled,mask=layer.mask});
         }
-        bool custom=layers.Values.Any(Active);
+        bool custom=replacedExternalLayer || layers.Values.Any(Active);
         bool expressions=descriptor.expressionParameters?.parameters?.Length>0 || descriptor.expressionsMenu?.controls.Count>0 ||
             descriptor.expressionParameters?.Origin!=null || descriptor.expressionsMenu?.Origin!=null;
         if(!custom && !expressions)return false;
@@ -141,8 +185,8 @@ internal sealed partial class SceneBinding
                 ? [LayerType.Base,LayerType.Additive,LayerType.Gesture,LayerType.Action,LayerType.FX]
                 : [LayerType.Base,LayerType.Action,LayerType.FX];
             fields.Add(("customizeAnimationLayers",V.Text("1")));
-            fields.Add(("baseAnimationLayers",ScriptValue(types.Select(Get))));
-            fields.Add(("specialAnimationLayers",ScriptValue(new[]{Get(LayerType.Sitting),Get(LayerType.TPose),Get(LayerType.IKPose)})));
+            fields.Add(("baseAnimationLayers",V.Sequence(types.Select(Get).ToArray())));
+            fields.Add(("specialAnimationLayers",V.Sequence(Get(LayerType.Sitting),Get(LayerType.TPose),Get(LayerType.IKPose))));
         }
         if(expressions)
         {

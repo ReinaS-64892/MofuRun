@@ -39,6 +39,49 @@ static class PlaybackTests
     {
         foreach(bool trace in new[]{false,true})
         {
+            const string external="aaaabbbbccccddddeeeeffff00001111";
+            var root=Fixture();
+            var mount=root.CreateChild("Mount");
+            Skin(mount,"Face","Smile");
+            root.AddSnapshot(Clip("Face"));
+            root.AddSnapshot(Controller());
+            mount.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,
+                ("customizeAnimationLayers",Text("1")),("baseAnimationLayers",Sequence(
+                    Mapping(("type",Text("0")),("isDefault",Text("0")),("animatorController",Reference(9100000,external,2))))));
+            if(trace)root.AddMonoBehaviour(Trace);
+            var output=run(root.Scene,true);
+            for(int pass=0;pass<2;pass++)
+            {
+                var built=output.Roots.Single();
+                var layers=built.Components.Single().Properties["baseAnimationLayers"].Items.ToDictionary(l=>l["type"].Scalar);
+                check(layers["0"]["isDefault"].Scalar=="0" && layers["0"]["animatorController"]["guid"].Scalar==external &&
+                    built.Snapshots.ContainsKey(layers["5"]["animatorController"]["$snapshot"].Scalar),
+                    "MA writes an FX layer without discarding the unresolved base layer");
+                if(pass==0)output=run(output,true);
+            }
+        }
+        foreach(bool replace in new[]{false,true})
+        {
+            var root=Fixture();
+            Skin(root,"Face","Smile");
+            root.AddSnapshot(Clip("Face"));
+            root.AddSnapshot(Controller());
+            root.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",
+                ("animator",Mapping(("$snapshot",Text("AvatarController.1")))),("mergeAnimatorMode",Text(replace?"1":"0")));
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,
+                ("customizeAnimationLayers",Text("1")),("baseAnimationLayers",Sequence(
+                    Mapping(("type",Text("5")),("isDefault",Text("0")),
+                        ("animatorController",Reference(9100000,"aaaabbbbccccddddeeeeffff00001111",2))))));
+            var result=run(root.Scene,replace);
+            if(!replace)continue;
+            var output=result.Roots.Single();
+            var fx=output.Components.Single().Properties["baseAnimationLayers"].Items.Single(l=>l["type"].Scalar=="5");
+            check(output.Snapshots.ContainsKey(fx["animatorController"]["$snapshot"].Scalar),
+                "Explicit MA replacement can replace an unavailable controller");
+        }
+        foreach(bool trace in new[]{false,true})
+        {
             var root=Fixture();
             if(trace)root.AddMonoBehaviour(Trace);
             var output=run(root.Scene,true).Roots.Single();

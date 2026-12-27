@@ -26,6 +26,8 @@ dotnet run -c Release --no-build -- avatar.ulac optimized.ulac \
 
 `--assets` は外部参照がある場合に、アセット本体と対応する `.meta` があるディレクトリを指定します。サブディレクトリも検索します。ファイル名だけで依存先を推定せず、GUID とファイル ID で解決します。プレハブの入れ子や FBX、メッシュ、マテリアル、画像、アニメーション、コントローラー、アバターマスク、表情メニューなどが対象です。DLL は参照しません。
 
+外部 Animator Controller を解決できない場合、元の参照を維持してアニメーションの対象になり得るオブジェクトや BlendShape を保護します。未解決レイヤーへ MA Merge Animator で追記するには `--assets` が必要です。明示的な置換は元のコントローラーを読み込まずに行えます。
+
 Trace and Optimize の対象には未使用オブジェクトの削除、BlendShape の固定、PhysBone の整理、Animator の最適化、スキンメッシュとマテリアルスロットの統合、テクスチャの最適化があります。実行条件は [上流の設定](upstream/AvatarOptimizer/Runtime/TraceAndOptimize.cs) と各パスの解析結果に従います。入力に特定の設定を持たせる場合は、Unilacrum の `SceneNode` にコンポーネントのシリアライズ済みフィールドを追加できます。
 
 ```csharp
@@ -93,7 +95,7 @@ dotnet run -c Release --project verification -- --noheader
 
 - `tests` は CLI、シーンの再読込、ビルド結果、参照の整合性、複数のシーンの Unilacrum バンドル書き出しを検査します。意図的なエラーのテストも含み、成功時の最終行は `PASS` です。
 - `--corpus` は上流のテスト・サンプル 122 プレハブを通常設定と Trace and Optimize 追加の両方で処理します。成功した出力は外部アセットディレクトリを指定せずに再ビルドします。エラーを期待するケースは [FixtureMatrix.cs](tests/FixtureMatrix.cs) に理由を列挙しています。
-- `verification` は上流のテストソースを選んで直接コンパイルし、NUnitLite で実行します。[UpstreamTests.csproj](verification/UpstreamTests.csproj) に対象ファイルを列挙しています。テスト用のプロジェクト、アセットの読み込み、ログの取得などをインメモリで提供します。
+- `verification` は上流のテストソースを選んで直接コンパイルし、NUnitLite で実行します。AAO のエンドツーエンドテストやプレハブの上書き、NDMF の Animator 再有効化や MA のリアクティブコンポーネントも含みます。[UpstreamTests.csproj](verification/UpstreamTests.csproj) に対象ファイルを列挙しています。テスト用のプロジェクト、アセットの読み込み、ログの取得などをインメモリで提供します。
 
 ## ライセンス
 

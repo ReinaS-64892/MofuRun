@@ -211,9 +211,8 @@ internal sealed partial class SceneBinding
         if(component is ISerializationCallbackReceiver receiver)receiver.OnAfterDeserialize();
         if(component is ModularAvatarMergeAnimator ma && ma.animator && ma.animator.Origin==null)
             throw new InvalidDataException("Merge Animator requires an embedded AnimatorController snapshot");
-        if(component is VRC.SDK3.Avatars.Components.VRCAvatarDescriptor descriptor &&
-            descriptor.customizeAnimationLayers && descriptor.specialAnimationLayers.Concat(descriptor.baseAnimationLayers)
-                .Any(layer=>!layer.isDefault && layer.animatorController && layer.animatorController.Origin==null)) AnimationIndex.OpaqueController=true;
+        if(component is VRC.SDK3.Avatars.Components.VRCAvatarDescriptor descriptor)
+            TrackExternalLayers(descriptor,fields);
         TrackSdkFields(component);
     }
 

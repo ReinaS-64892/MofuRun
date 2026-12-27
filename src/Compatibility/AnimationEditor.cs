@@ -94,10 +94,16 @@ namespace VRC.SDK3.Avatars.Components
         internal void InitializeLayers()
         {
             static CustomAnimLayer Layer(AnimLayerType type)=>new(){type=type,isEnabled=true,isDefault=true};
-            if(baseAnimationLayers==null || baseAnimationLayers.Length==0)
-                baseAnimationLayers=[Layer(AnimLayerType.Base),Layer(AnimLayerType.Additive),Layer(AnimLayerType.Gesture),Layer(AnimLayerType.Action),Layer(AnimLayerType.FX)];
-            if(specialAnimationLayers==null || specialAnimationLayers.Length==0)
-                specialAnimationLayers=[Layer(AnimLayerType.Sitting),Layer(AnimLayerType.TPose),Layer(AnimLayerType.IKPose)];
+            static CustomAnimLayer[] Complete(CustomAnimLayer[] values,params AnimLayerType[] types)
+            {
+                values??=[];
+                foreach(var type in types)
+                    if(!Array.Exists(values,l=>l.type==type))values=[..values,Layer(type)];
+                return values;
+            }
+            baseAnimationLayers=Complete(baseAnimationLayers,AnimLayerType.Base,AnimLayerType.Additive,
+                AnimLayerType.Gesture,AnimLayerType.Action,AnimLayerType.FX);
+            specialAnimationLayers=Complete(specialAnimationLayers,AnimLayerType.Sitting,AnimLayerType.TPose,AnimLayerType.IKPose);
         }
     }
 }
