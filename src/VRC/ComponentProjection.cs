@@ -91,6 +91,17 @@ internal sealed partial class SceneBinding
         snapshots.Add(component,data);
     }
 
+    // AvatarScriptBuilder uses fileID for the null test. Snapshot references
+    // carry a key instead. Supply the presence bit only in the temporary copy.
+    static V Pointers(V value)
+    {
+        if(Field(value,"$snapshot") is {} key)
+            return V.Mapping(("fileID",V.Text(key.Scalar.Length==0?"0":"1")),("$snapshot",key));
+        if(value.Kind==Kind.Mapping)return V.Mapping(value.Entries.Select(p=>(p.Key.Scalar,Pointers(p.Value))).ToArray());
+        if(value.Kind==Kind.Sequence)return V.Sequence(value.Items.Select(Pointers).ToArray());
+        return value;
+    }
+
     // This optional projection runs last. Raw input can carry SDK fields
     // outside the current player's schema, so the default output retains it.
     internal void ProjectComponents()
@@ -133,16 +144,6 @@ internal sealed partial class SceneBinding
             };
         }
 
-        // AvatarScriptBuilder uses fileID for the null test. Snapshot references
-        // carry a key instead. Supply the presence bit only in the temporary copy.
-        V Pointers(V value)
-        {
-            if(Field(value,"$snapshot") is {} key)
-                return V.Mapping(("fileID",V.Text(key.Scalar.Length==0?"0":"1")),("$snapshot",key));
-            if(value.Kind==Kind.Mapping)return V.Mapping(value.Entries.Select(p=>(p.Key.Scalar,Pointers(p.Value))).ToArray());
-            if(value.Kind==Kind.Sequence)return V.Sequence(value.Items.Select(Pointers).ToArray());
-            return value;
-        }
         foreach(var (node,source) in raw)
         {
             var component=(Component)Local[source.FileId];

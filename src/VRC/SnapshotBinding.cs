@@ -95,7 +95,7 @@ namespace MofuRun
             void References<T>(string name,string type,Func<IEnumerable<T>> read) where T:Component
             {
                 var targetType="PPtr<$"+type+">";
-                Watch(name,()=>read().Where(item=>item).Cast<Component>().ToArray(),
+                Watch(name,()=>read().Select(item=>Replacement(item)).OfType<Component>().Where(item=>item).ToArray(),
                     values=>V.Sequence(values.Select(LocalPointer).ToArray()),
                     values=>F.Group(name,"vector",values.Select(item=>F.Reference("data",targetType,AssetKey(item))),targetType));
             }
@@ -127,7 +127,7 @@ namespace MofuRun
             foreach(var chop in Root.GetComponentsInChildren<VRC.SDK3.Avatars.Components.VRCHeadChop>(true))
                 if(chop.Source==null && !snapshots.ContainsKey(chop))
                     StoreGeneratedComponent(chop,ProjectComponent(chop,NextComponentKey()));
-            WriteGeneratedColliders();
+            PrepareDynamics();
             WriteGeneratedPhysBones();
             foreach (var save in saveSdkChanges) save();
             UpdateNetworkIds();

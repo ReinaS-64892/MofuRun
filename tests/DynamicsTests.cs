@@ -205,6 +205,40 @@ static class DynamicsTests
                     links.All(ptr=>ptr["fileID"].Scalar==raw.Reference["fileID"].Scalar),"raw PhysBone merge preserves snapshot colliders");
             }
         }
+        {
+            // A typed PhysBone and a file-ID PhysBone merge their collider
+            // lists. Two different collider components share the same owner.
+            var scene=new SceneDocument();
+            var root=scene.CreateGameObject("Avatar");
+            var hair=root.CreateChild("Hair");
+            var left=hair.CreateChild("Left");
+            var right=hair.CreateChild("Right");
+            left.CreateChild("Tip");
+            right.CreateChild("Tip");
+            var owner=root.CreateChild("Bounds");
+            var near=owner.AddMonoBehaviour(Physics,-1631200402,("radius",Text("0.1")));
+            var far=owner.AddMonoBehaviour(Physics,-1631200402,("radius",Text("0.2")));
+            var raw=left.AddMonoBehaviour(Physics,1661641543,("colliders",Sequence(far.Reference,near.Reference)));
+            const string typed="AvatarComponent.7";
+            right.AddSnapshot(new ObjectSnapshot(typed,"VRCPhysBone",[]));
+            var merged=root.CreateChild("Merged");
+            merged.AddMonoBehaviour(Merge,
+                ("componentsSet",Mapping(("mainSet",Sequence(raw.Reference,Mapping(("$snapshot",Text(typed))))))),
+                ("collidersConfig",Mapping(("override",Text("2")))));
+            near.SetField("globalIgnoredPhysBones",Sequence(raw.Reference));
+            root.AddMonoBehaviour("25ae99b4e0fa4588bb8961d5ca7921ba",("input",far.Reference));
+            var result=run(run(scene,true),true);
+            var bounds=result.Roots.Single().Find("Bounds");
+            var pb=result.Roots.Single().Find("Merged").Snapshots.Values.Single(s=>s.TypeName=="VRCPhysBone");
+            var keys=pb["colliders"].Children.Select(r=>r.GetValue<string>()).ToArray();
+            check(keys.Distinct().Count()==2 && bounds.Snapshots[keys[0]]["radius"].GetValue<float>()==.2f &&
+                bounds.Snapshots[keys[1]]["radius"].GetValue<float>()==.1f &&
+                bounds.Snapshots[keys[1]]["globalIgnoredPhysBones"].Children.Single().GetValue<string>()==pb.Key &&
+                result.Roots.Single().Components.Single().Properties["input"]["$snapshot"].Scalar==keys[0],
+                "mixed SDK links preserve component identity and cycles");
+            result.Roots.Single().Remove(result.Roots.Single().Components.Single());
+            PlaybackTests.Bundle(result);
+        }
         foreach(bool auto in new[]{true,false})
         {
             var scene=new SceneDocument();

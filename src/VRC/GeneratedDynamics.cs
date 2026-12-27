@@ -7,6 +7,7 @@ using System.IO;
 using Anatawa12.AvatarOptimizer;
 using UnityEngine;
 using Unilacrum;
+using Unilacrum.AssetBundle;
 using VRC.Dynamics;
 using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Dynamics.PhysBone.Components;
@@ -92,22 +93,63 @@ internal sealed partial class SceneBinding
 
     string NextComponentKey()
     {
+        reservedComponentKeys??=Scene.Nodes.SelectMany(n=>n.Snapshots.Keys).ToHashSet(StringComparer.Ordinal);
         string key;
-        do key=$"AvatarComponent.{nextComponentKey++}"; while(snapshotTargets.ContainsKey(key));
+        do key=$"AvatarComponent.{nextComponentKey++}"; while(!reservedComponentKeys.Add(key));
         return key;
     }
     int nextComponentKey;
+    HashSet<string> reservedComponentKeys;
 
-    void WriteGeneratedColliders()
+    // A typed component link requires a component key. A node ID cannot
+    // distinguish two colliders on a single GameObject. Allocate keys for
+    // the connected dynamics before serializing either end of a cycle.
+    readonly Dictionary<Component,string> dynamicsKeys=new();
+    void PrepareDynamics()
     {
-        foreach(var collider in Root.GetComponentsInChildren<VRCPhysBoneCollider>(true))
+        var seen=new HashSet<Component>();
+        var pending=new Queue<Component>();
+        void Include(Component source)
         {
-            if(collider.Source!=null || snapshots.ContainsKey(collider))continue;
-            var snapshot=ScriptData(NextComponentKey(),nameof(VRCPhysBoneCollider),
-                ScriptMembers(collider).Append(("m_Enabled",ScriptValue(collider.enabled))));
-            collider.gameObject.Node.AddSnapshot(snapshot);
-            snapshots.Add(collider,snapshot);
-            snapshotTargets.Add(snapshot.Key,collider);
+            if(Replacement(source) is not Component c || c is not (VRCPhysBone or VRCPhysBoneCollider) || !seen.Add(c))return;
+            if(!snapshots.ContainsKey(c))dynamicsKeys.Add(c,NextComponentKey());
+            pending.Enqueue(c);
+        }
+        foreach(var c in snapshots.Keys)
+            if(c is VRCPhysBone or VRCPhysBoneCollider)Include(c);
+        foreach(var c in Root.GetComponentsInChildren<VRCPhysBoneCollider>(true))
+            if(c.Source==null)Include(c);
+        while(pending.TryDequeue(out var component))
+        {
+            if(component is VRCPhysBone bone)
+                foreach(var link in bone.colliders)Include(link);
+            else if(component is VRCPhysBoneCollider collider)
+            {
+                // Remapping can already have cleared a destroyed bone in
+                // the live list. Its original ID still names a replacement.
+                if(collider.Source is {} source)
+                    foreach(var ptr in Items(Field(source.Properties,"globalIgnoredPhysBones")))
+                        Include(LocalTarget(ptr) as Component);
+                else
+                    foreach(var link in collider.globalIgnoredPhysBones)Include(link);
+            }
+        }
+
+        foreach(var (component,key) in dynamicsKeys)
+        {
+            if(component is VRCPhysBone merged && mergedBones.ContainsKey(merged))continue;
+            ObjectSnapshot snapshot;
+            if(component.Source is {} raw)
+            {
+                snapshot=AvatarScriptBuilder.Build(key,component.GetType().Name,Pointers(raw.Properties),
+                    (_,ptr)=>AssetKey(Replacement(LocalTarget(ptr))));
+                component.gameObject.Node.Remove(raw);
+                component.Source=null;
+            }
+            else
+                snapshot=ScriptData(key,component.GetType().Name,
+                    ScriptMembers(component).Append(("m_Enabled",ScriptValue(((Behaviour)component).enabled))));
+            StoreGeneratedComponent(component,snapshot);
         }
     }
 
@@ -116,23 +158,20 @@ internal sealed partial class SceneBinding
         foreach(var (output,sources) in mergedBones)
         {
             if(!output) continue;
-            bool useSnapshot=sources.Any(snapshots.ContainsKey);
             var node=output.gameObject.Node;
-            if(useSnapshot)
+            if(dynamicsKeys.TryGetValue(output,out var key))
             {
-                var template=snapshots[sources.First(snapshots.ContainsKey)];
-                var data=ScriptData(NextComponentKey(),nameof(VRCPhysBone),
+                var template=sources.Select(s=>snapshots.GetValueOrDefault(s)).FirstOrDefault(s=>s!=null);
+                var data=ScriptData(key,nameof(VRCPhysBone),
                     ScriptMembers(output).Append(("m_Enabled",ScriptValue(output.enabled))));
                 var fields=data.Fields.ToDictionary(f=>f.Name);
-                foreach(var extra in template.Fields)
+                foreach(var extra in template?.Fields??[])
                     if(extra.Name.StartsWith("foldout_") || extra.Name is "showGizmos" or "boneOpacity" or "limitOpacity")
                         fields[extra.Name]=extra;
                     else if(extra.Name!="m_GameObject")fields.TryAdd(extra.Name,extra);
                 var snapshot=new ObjectSnapshot(data.Key,data.TypeName,fields.Values,data.TypeNamespace,
-                    data.AssemblyName,template.MonoScriptAssemblyName);
-                node.AddSnapshot(snapshot);
-                snapshotTargets.Add(snapshot.Key,output);
-                snapshots.Add(output,snapshot);
+                    data.AssemblyName,template?.MonoScriptAssemblyName??data.MonoScriptAssemblyName);
+                StoreGeneratedComponent(output,snapshot);
             }
             else
             {
@@ -140,9 +179,9 @@ internal sealed partial class SceneBinding
                     .Select(f=>SdkField(f.Name,f.FieldType,f.GetValue(output))).ToList();
                 var data=fields.Select(f=>(f.Name,RawValue(f))).ToList();
                 if(sources.FirstOrDefault()?.Source is {} template)
-                    foreach(var (key,value) in template.Properties.Entries)
-                        if(!key.Scalar.StartsWith("m_") && fields.All(f=>f.Name!=key.Scalar))
-                            data.Add((key.Scalar,value));
+                    foreach(var (name,value) in template.Properties.Entries)
+                        if(!name.Scalar.StartsWith("m_") && fields.All(f=>f.Name!=name.Scalar))
+                            data.Add((name.Scalar,value));
                 output.Source=node.AddMonoBehaviour(ScriptCatalog.PhysBones,1661641543,data.ToArray());
                 Local[output.Source.FileId]=output;
             }

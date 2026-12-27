@@ -223,7 +223,8 @@ internal sealed partial class SceneBinding
             {
                 if(LocalTarget(value) is not {} original)return;
                 var target=Replacement(original);
-                if(ReferenceEquals(original,target))return;
+                if(ReferenceEquals(original,target) &&
+                    !(target is Component promoted && dynamicsKeys.ContainsKey(promoted) && Field(value,"fileID")!=null))return;
                 var (key,ptr)=value.Entries.First(p=>p.Key.Scalar is "fileID" or "$snapshot");
                 if(key.Scalar=="$snapshot" || target is Component c && snapshots.ContainsKey(c))
                 {

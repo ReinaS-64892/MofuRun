@@ -33,7 +33,8 @@ internal sealed partial class SceneBinding
         if(value is Texture texture)return ExportTexture(texture);
         if(value is Material material)return ExportMaterial(material);
         if(value is Transform {Origin:{} external})return external.Key;
-        if(value is Component component)return snapshots.TryGetValue(component,out var s)?s.Key:component.gameObject.Node.Id;
+        if(value is Component component)return snapshots.TryGetValue(component,out var s)?s.Key:
+            dynamicsKeys.GetValueOrDefault(component,component.gameObject.Node.Id);
         if(value is GameObject go)return go.Node.Id;
         if(savedAssets.TryGetValue(value,out var known))return known;
         var prefix=value switch
