@@ -201,6 +201,41 @@ static class MeshTests
             var image=result.Textures[result.Materials["uniform"].Textures.Single().Id];
             check(result.Textures.Count==1 && image.Width==1 && image.Height==1 && image.Rgba32[0]==127,"T&O constant texture");
         }
+        foreach(bool optimize in new[]{true,false})
+        {
+            var root=Model();
+            var pixels=new byte[4*256*256];
+            for(int y=0;y<256;y++)
+            for(int x=0;x<256;x++)
+            {
+                int index=(y*256+x)*4;
+                pixels[index]=(byte)x;
+                pixels[index+1]=(byte)y;
+                pixels[index+3]=255;
+            }
+            root.Scene.AddTexture("grid","grid",256,256,pixels);
+            root.Scene.AddMaterial("gridded",Vector3.One,[new SceneTextureBinding("grid","DiffuseColor","","",Matrix3x2.Identity,embedded:true)]);
+            Skin(root,"Clothes").MaterialId="gridded";
+            root.AddMonoBehaviour(Trace,("optimizeTexture",Text(optimize?"1":"0")));
+            var result=run(root.Scene,true);
+            var node=result.Nodes.Single(n=>n.MeshId!="");
+            var mesh=result.Meshes[node.MeshId];
+            var image=result.Textures[result.Materials[node.MaterialIds[0]].Textures.Single().Id];
+            check((image.Width*image.Height<256*256)==optimize,"T&O image repack switch");
+            var oldUvs=root.Scene.Meshes["two"].GetUVs(0);
+            var uvs=mesh.GetUVs(0);
+            if(!optimize) check(uvs.SequenceEqual(oldUvs),"T&O texture bypass keeps UVs");
+            for(int i=0;i<6;i++)
+            {
+                int x=(int)(uvs[i].X*image.Width)%image.Width;
+                int y=(int)(uvs[i].Y*image.Height)%image.Height;
+                int offset=4*(y*image.Width+x);
+                check(Math.Abs(image.Rgba32[offset]-(int)(oldUvs[i].X*256)%256)<=1 &&
+                    Math.Abs(image.Rgba32[offset+1]-(int)(oldUvs[i].Y*256)%256)<=1,
+                    "T&O texture samples after UV remap");
+            }
+            PlaybackTests.Bundle(result);
+        }
         foreach(var mode in new[]{"declared","opaque","skip"})
         {
             var root=Model();
