@@ -23,6 +23,11 @@ internal sealed partial class SceneBinding
         previous=current;
         current = this;
         registry=new(new SceneRegistry(Root.transform));
+        UnityEditor.EditorApplication.FlushDelayed();
+        // Imported prefab layers now belong to a standalone scene. Let AAO
+        // normalize them before passes make further changes to their sets.
+        foreach(var component in Root.GetComponentsInChildren<Anatawa12.AvatarOptimizer.AvatarTagComponent>(true))
+            if(component is ISerializationCallbackReceiver receiver)receiver.OnBeforeSerialize();
         AvatarObjectReference.InvalidateAll();
         // MA's editor normally resolves legacy paths into stable object
         // references before build-time Bone Proxy and armature moves.
@@ -45,6 +50,7 @@ internal sealed partial class SceneBinding
     }
     internal void Exit()
     {
+        UnityEditor.EditorApplication.delayCall=null;
         registry?.Dispose();
         registry=null;
         current=previous;
@@ -202,6 +208,7 @@ internal sealed partial class SceneBinding
         if(component is ModularAvatarMenuItem item && Field(fields,"Control")==null)item.InitSettings();
         if(component is ModularAvatarNativeFT)BeginManagedReferences(fields);
         Populate(component,fields);
+        if(component is ISerializationCallbackReceiver receiver)receiver.OnAfterDeserialize();
         if(component is ModularAvatarMergeAnimator ma && ma.animator && ma.animator.Origin==null)
             throw new InvalidDataException("Merge Animator requires an embedded AnimatorController snapshot");
         if(component is VRC.SDK3.Avatars.Components.VRCAvatarDescriptor descriptor &&

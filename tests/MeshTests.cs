@@ -81,6 +81,20 @@ static class MeshTests
         }
         {
             var root=Model();
+            var face=Skin(root,"Face",Frame("Blink",1),Frame("Smile",1),Frame("Frown",1));
+            ComponentValue Entry(string key,string value)=>Mapping(("key",Text(key)),("value",Text(value)));
+            face.AddMonoBehaviour(Rename,("nameMap",Mapping(
+                ("mainSet",Sequence(Entry("Blink","Old"),Entry("Smile","Removed"))),
+                ("prefabLayers",Sequence(Mapping(("removes",Sequence(Text("Smile"))),
+                    ("additions",Sequence(Entry("Blink","Close")))))),
+                ("usingOnSceneLayer",Text("1")),
+                ("onSceneLayer",Mapping(("additions",Sequence(Entry("Frown","Sad"))))))));
+            var result=run(root.Scene,true);
+            check(result.Roots.Single().Find("Face").Deformation.Frames.Select(f=>f.Name)
+                .SequenceEqual(["Close","Smile","Sad"]),"AAO layered prefab and scene map overrides");
+        }
+        {
+            var root=Model();
             var face=Skin(root,"Face",Frame("Blink",1));
             var other=Skin(root,"Hair");
             root.Scene.AddAnimation(new SceneAnimation("blink",0,1,1,[],[new(face.Id,"Blink",[0,100])]));

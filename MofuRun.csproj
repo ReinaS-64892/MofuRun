@@ -52,6 +52,8 @@
     <Compile Include="$(ND)/../VRChat/ParameterIntrospection/**/*.cs;$(ND)/../EnhancerDatabase.cs;$(MA)/Editor/Inspector/Menu/MenuItemDefaultOverrideWarning.cs;$(MA)/Editor/Inspector/Menu/ParameterIntrospectionCache.cs;$(MA)/Editor/ParamsUsage/MAParametersIntrospection.cs" />
     <Compile Include="$(ND)/../AssemblyCollector.cs;$(MA)/Editor/AssemblyCollector.cs;$(MA)/Editor/MeshLODHelper.cs;$(MA)/Editor/ReactiveObjects/MenuItemPreviewCondition.cs" />
     <!-- AAO build sources, including the actual plugin and all of its processors. -->
+    <Compile Include="$(AA)/Internal/PrefabSafeSet/Runtime/PrefabSafeSet.cs;$(AA)/Internal/PrefabSafeSet/Runtime/PrefabSafeMap.cs;$(AA)/Internal/PrefabSafeSet/Runtime/PrefabSafeUniqueCollection.cs" />
+    <Compile Include="$(AA)/Internal/PrefabSafeSet/Editor/UniqueCollection/*.cs;$(AA)/Internal/PrefabSafeSet/Editor/Set/PSSEditorUtil.cs;$(AA)/Internal/PrefabSafeSet/Editor/PSUCUtil.cs" />
     <Compile Include="$(AA)/Runtime/**/*.cs;$(AA)/Editor/Processors/**/*.cs;$(AA)/Internal/AnimatorOptimizer/*.cs;$(AA)/Internal/MeshInfo2/*.cs" />
     <Compile Include="$(AA)/Internal/Localization/Runtime/Runtime.cs;$(AA)/Internal/TraceAndOptimizeBase/TraceAndOptimizeProcessor.cs" />
     <Compile Include="$(AA)/API-Editor/ComponentInformation.cs;$(AA)/API-Editor/ShaderInformation.cs;$(AA)/API-Editor/Internal/InternalParts.cs" />

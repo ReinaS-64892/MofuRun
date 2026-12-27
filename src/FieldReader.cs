@@ -5,8 +5,6 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using Anatawa12.AvatarOptimizer.PrefabSafeMap;
-using Anatawa12.AvatarOptimizer.PrefabSafeSet;
 using nadena.dev.modular_avatar.core;
 using Unilacrum;
 using UnityEngine;
@@ -167,29 +165,9 @@ internal sealed partial class SceneBinding
                 if (type.IsArray) list[i] = values[i]; else list.Add(values[i]);
             return list;
         }
-        if (existing is IFlatCollection set)
-        {
-            void Apply(ComponentValue list,bool remove = false)
-            {
-                foreach (var item in Items(list)) set.Apply(item,remove,(t,v) => Read(t,v));
-            }
-            void Layer(ComponentValue layer)
-            {
-                Apply(Field(layer,"removes"),true);
-                Apply(Field(layer,"additions"));
-            }
-            Apply(Field(value,"mainSet"));
-            foreach (var layer in Items(Field(value,"prefabLayers"))) Layer(layer);
-            if (Flag(value,"usingOnSceneLayer")) Layer(value["onSceneLayer"]);
-            return existing;
-        }
         if (type == typeof(AnimationCurve)) return ReadCurve(value);
         var obj = existing ?? System.Activator.CreateInstance(type,true);
         Populate(obj,value);
         return obj;
     }
-}
-internal interface IFlatCollection
-{
-    void Apply(ComponentValue entry,bool remove,Func<Type,ComponentValue,object> read);
 }

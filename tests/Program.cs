@@ -82,6 +82,23 @@ try
         Check(result.Components.Count == 1 && result.GetComponent("BoxCollider") != null,"preserve collider");
         Check(avatar.Find("Target").Components.Count == 1 && avatar.Find("Mount").Components.Count == 0,"strip");
     }
+    {
+        var scene=new SceneDocument();
+        var root=scene.CreateGameObject("Avatar");
+        foreach(var name in new[]{"Base","Variant","Instance"})
+            root.CreateChild(name).AddBoxCollider(Vector3.One);
+        var mount=root.CreateChild("Mount");
+        ComponentValue Ref(string name)=>root.Find(name).TransformReference;
+        mount.AddMonoBehaviour(children,("children",Mapping(
+            ("mainSet",Sequence(Ref("Base"))),
+            ("prefabLayers",Sequence(Mapping(("additions",Sequence(Ref("Variant"))),
+                ("removes",Sequence(Ref("Base")))))),
+            ("usingOnSceneLayer",Text("1")),
+            ("onSceneLayer",Mapping(("additions",Sequence(Ref("Instance"))))))));
+        var result=Run(scene,true).Roots.Single();
+        Check(result.Find("Base")!=null && result.Find("Mount/Variant")!=null && result.Find("Mount/Instance")!=null,
+            "AAO inherited transform set overrides");
+    }
     const string color = "dc5f8bfae24244aeaedcd6c2bb7264f9";
     var model = new SceneDocument();
     model.AddMaterial("white",Vector3.One);

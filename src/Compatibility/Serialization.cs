@@ -44,6 +44,7 @@ namespace UnityEditor
                     continue;
                 }
                 var item=path[++i];
+                if(item=="size" && field.isArray)return field.FindPropertyRelative("Array.size");
                 if(!field.isArray || !item.StartsWith("data[",StringComparison.Ordinal) || !item.EndsWith(']') ||
                     !int.TryParse(item.AsSpan(5,item.Length-6),out int index) || (uint)index>=field.arraySize)return null;
                 field=field.GetArrayElementAtIndex(index);
@@ -119,6 +120,12 @@ namespace UnityEditor
         }
         public SerializedProperty FindPropertyRelative(string key)
         {
+            if(key=="Array.size" && isArray)return new SerializedProperty
+            {
+                serializedObject=serializedObject,parent=this,name=key,propertyType=SerializedPropertyType.ArraySize,
+                read=()=>arraySize,write=v=>arraySize=(int)v
+            };
+            if(key.Contains('.'))return serializedObject.FindProperty(propertyPath+"."+key);
             if(properties!=null && key=="first") return new SerializedProperty {serializedObject=serializedObject,name=key,read=()=>Shader.IDToProperty(properties[index])};
             return Field(serializedObject,this,key);
         }
@@ -267,24 +274,6 @@ namespace UnityEditor
         public Object exposedReferenceValue {get=>objectReferenceValue;set=>objectReferenceValue=value;}
     }
 }
-namespace Anatawa12.AvatarOptimizer.PrefabSafeSet
-{
-    internal sealed class PSSEditorUtil<T>
-    {
-        PrefabSafeSet<T> set;
-        public IEnumerable<T> Values=>set.GetAsList();
-        internal readonly record struct Element(PrefabSafeSet<T> Set,T Value)
-        {
-            public void EnsureAdded()=>Set.Values.Add(Value);
-            public void EnsureRemoved()=>Set.Values.Remove(Value);
-        }
-        public Element GetElementOf(T value)=>new(set,value);
-        internal static PSSEditorUtil<T> Create(UnityEditor.SerializedProperty property,
-            Func<UnityEditor.SerializedProperty,T> getter,Action<UnityEditor.SerializedProperty,T> setter)=>
-            new() {set=(PrefabSafeSet<T>)property.boxedValue};
-    }
-}
-
 namespace UnityEngine
 {
     public record struct Vector3Int(int x,int y,int z);

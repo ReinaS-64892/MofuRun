@@ -14,7 +14,10 @@
          InvokeStub methods have no DeclaringType for NDMF's stack walker. -->
     <RuntimeHostConfigurationOption Include="Switch.System.Reflection.ForceInterpretedInvoke" Value="true" />
     <ProjectReference Include="../MofuRun.csproj" />
+    <ProjectReference Include="Runtime/AAOTestRuntime.csproj" />
+    <Compile Remove="Runtime/**/*.cs" />
     <PackageReference Include="NUnitLite" Version="3.14.0" />
+    <Compile Include="$(AA)/PrefabSafeSet/*.cs" />
     <Compile Include="$(AA)/AnimatorParser/AnimationTest.cs;$(AA)/AnimatorParser/AnimatorTest.cs;$(AA)/AnimatorParser/TestUtil.cs" />
     <Compile Include="$(AA)/AnimatorOptimizer/AnimatorOptimizerTestBase.cs;$(AA)/AnimatorOptimizer/AnyStateToEntryExit/*Test.cs;$(AA)/AnimatorOptimizer/CompleteGraphToEntryExit/CompleteGraphToEntryExitTest.cs" />
     <Compile Include="$(AA)/AnimatorOptimizer/EntryExitToBlendTree/*Test.cs;$(AA)/AnimatorOptimizer/MergeBlendTreeLayer/*Test.cs;$(AA)/AnimatorOptimizer/RemoveMeaninglessLayer/*Test.cs" />

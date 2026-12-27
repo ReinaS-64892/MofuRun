@@ -93,7 +93,14 @@ namespace UnityEditor
     public static class EditorApplication
     {
         public static bool isPlayingOrWillChangePlaymode=>false;
-        public static Action hierarchyChanged, delayCall;
+        public static Action hierarchyChanged;
+        [ThreadStatic] public static Action delayCall;
+        internal static void FlushDelayed()
+        {
+            var pending=delayCall;
+            delayCall=null;
+            pending?.Invoke();
+        }
     }
     namespace SceneManagement
     {

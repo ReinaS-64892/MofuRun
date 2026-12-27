@@ -15,6 +15,12 @@ namespace MofuRun
 
 namespace UnityEditor
 {
+    public enum InteractionMode { AutomatedAction,UserAction }
+    public sealed class PropertyModification
+    {
+        public Object target;
+        public string propertyPath;
+    }
     public enum PrefabAssetType { NotAPrefab,Regular,Model,Variant,MissingAsset }
 
     // A pass can edit a temporary prefab and create variants during a build.
@@ -44,6 +50,38 @@ namespace UnityEditor
         public static PrefabAssetType GetPrefabAssetType(Object obj)=>Find(obj) is {} r ?
             (r.Asset ? r.Source : Find(r.Source)?.Source) ? PrefabAssetType.Variant : PrefabAssetType.Regular :
             PrefabAssetType.NotAPrefab;
+        public static T GetCorrespondingObjectFromSource<T>(T obj) where T:Object
+        {
+            var source=Find(obj)?.Source;
+            if(!source)return null;
+            var c=obj as Component ?? (obj as GameObject)?.transform;
+            if(!c)return null;
+            int index=Index(c);
+            var original=Components(source).ElementAtOrDefault(index);
+            if(!original || original.GetType()!=c.GetType())return null;
+            return obj is GameObject ? original.gameObject as T : original as T;
+        }
+        public static PropertyModification[] GetPropertyModifications(Object obj)
+        {
+            if(obj is not Component c || Find(c) is not {} record)return [];
+            var source=GetCorrespondingObjectFromSource(c);
+            int index=Index(c);
+            return record.Overrides.Where(p=>p.Component==index)
+                .Select(p=>new PropertyModification{target=source,propertyPath=p.Property}).ToArray();
+        }
+        public static void RevertPropertyOverride(SerializedProperty property,InteractionMode mode)
+        {
+            if(property.serializedObject.targetObject is not Component c || Find(c) is not {} record)return;
+            var source=GetCorrespondingObjectFromSource(c);
+            if(!source)return;
+            using var serialized=new SerializedObject(source);
+            if(serialized.FindProperty(property.propertyPath) is {} original)
+                property.boxedValue=original.boxedValue;
+            record.Overrides.Remove((Index(c),property.propertyPath));
+        }
+        public static bool IsPartOfPrefabThatCanBeAppliedTo(Object obj)=>IsPartOfPrefabAsset(obj);
+        public static GameObject SavePrefabAsset(GameObject root)=>IsPartOfPrefabAsset(root) ? root :
+            throw new ArgumentException("Expected a temporary prefab asset");
         public static void RecordPrefabInstancePropertyModifications(Object obj) {}
         internal static void TrackOverride(Object obj,string property)
         {

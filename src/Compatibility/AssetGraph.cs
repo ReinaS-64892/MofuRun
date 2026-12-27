@@ -188,7 +188,7 @@ namespace UnityEditor
             copy.iterator=null;
             return copy;
         }
-        public SerializedProperty GetEndProperty()=>new()
+        public SerializedProperty GetEndProperty(bool includeInvisible=false)=>new()
         {
             serializedObject=serializedObject,subtreePath=propertyPath,atEnd=true
         };
