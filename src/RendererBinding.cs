@@ -23,6 +23,19 @@ internal sealed partial class SceneBinding
 
     void BindRenderer(Renderer renderer,V data)
     {
+        if(renderer is TrailRenderer trail)
+        {
+            trail.time=Number(data,"m_Time",trail.time);
+            trail.minVertexDistance=Number(data,"m_MinVertexDistance",trail.minVertexDistance);
+            trail.emitting=Flag(data,"m_Emitting",trail.emitting);
+            trail.autodestruct=Flag(data,"m_Autodestruct",trail.autodestruct);
+        }
+        if(renderer is LineRenderer line)
+        {
+            line.positions=Items(Field(data,"m_Positions")).Select(p=>(Vector3)Read(typeof(Vector3),p)).ToArray();
+            line.useWorldSpace=Flag(data,"m_UseWorldSpace",line.useWorldSpace);
+            line.loop=Flag(data,"m_Loop",line.loop);
+        }
         if(Field(data,"m_ProbeAnchor") is {} anchor)renderer.probeAnchor=(Transform)Read(typeof(Transform),anchor);
         if(Field(data,"m_LightProbeVolumeOverride") is {} probe)renderer.lightProbeProxyVolumeOverride=(GameObject)Read(typeof(GameObject),probe);
         renderer.shadowCastingMode=(ShadowCastingMode)Number(data,"m_CastShadows",(int)renderer.shadowCastingMode);
@@ -30,6 +43,32 @@ internal sealed partial class SceneBinding
         renderer.allowOcclusionWhenDynamic=Flag(data,"m_DynamicOccludee",renderer.allowOcclusionWhenDynamic);
         renderer.lightProbeUsage=(LightProbeUsage)Number(data,"m_LightProbeUsage",(int)renderer.lightProbeUsage);
         renderer.reflectionProbeUsage=(ReflectionProbeUsage)Number(data,"m_ReflectionProbeUsage",(int)renderer.reflectionProbeUsage);
+    }
+
+    void TrackProjectedRenderer(Renderer renderer,ObjectSnapshot snapshot,V data)
+    {
+        if(Field(data,"m_Materials") is {} slots)
+            renderer.sharedMaterials=Items(slots).Select(LinkedMaterial).ToArray();
+        saveSdkChanges.Add(()=>
+        {
+            if(!renderer)return;
+            var fields=snapshot.Data.Fields;
+            var specs=ComponentLayout.RendererFields().ToDictionary(f=>f.Name);
+            var previous=snapshot.Fields;
+            for(int index=0;index<previous.Count;index++)
+            {
+                var prior=previous[index];
+                if(!specs.TryGetValue(prior.Name,out var spec))continue;
+                F field=spec.Name switch
+                {
+                    "m_Enabled"=>B(spec.Name,renderer.enabled),
+                    "m_Materials"=>Vec(spec.Name,"PPtr<Material>",renderer.sharedMaterials
+                        .Select(m=>Link("data","Material",m?ExportMaterial(m):""))),
+                    _=>RendererField(spec,renderer,prior)
+                };
+                fields[index]=field.Data;
+            }
+        });
     }
 
     void ReadRendererSettings(SceneNode node,Renderer renderer)

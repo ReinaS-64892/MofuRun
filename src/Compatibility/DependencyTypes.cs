@@ -41,8 +41,18 @@ namespace UnityEngine
         [Serialization.FormerlySerializedAs("m_CapsuleColliders")]
         public CapsuleCollider[] capsuleColliders=[];
     }
-    public class LineRenderer:Renderer {}
-    public class TrailRenderer:Renderer {}
+    public class LineRenderer:Renderer
+    {
+        internal Vector3[] positions=[];
+        public bool useWorldSpace=true,loop;
+        public int positionCount=>positions.Length;
+        public Vector3 GetPosition(int index)=>positions[index];
+    }
+    public class TrailRenderer:Renderer
+    {
+        public float time=5,minVertexDistance=.1f;
+        public bool emitting=true,autodestruct;
+    }
     public class ParticleSystemRenderer:Renderer {}
     public class SpriteRenderer:Renderer {}
     public enum ParticleSystemSimulationSpace {Local,World,Custom}

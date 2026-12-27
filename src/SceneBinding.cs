@@ -218,8 +218,7 @@ internal sealed partial class SceneBinding
             renderer.enabled=Flag(fields,"m_Enabled",renderer.enabled);
             BindRenderer(renderer,fields);
             if(renderer.Source!=null)TrackRawRenderer(renderer,fields);
-            else if(renderer is ParticleSystemRenderer && Field(fields,"m_Materials") is {} slots)
-                renderer.sharedMaterials=Items(slots).Select(LinkedMaterial).ToArray();
+            else if(snapshots.TryGetValue(renderer,out var snapshot))TrackProjectedRenderer(renderer,snapshot,fields);
             return;
         }
         if (component is Collider collider) collider.enabled=Flag(fields,"m_Enabled",true);

@@ -76,8 +76,7 @@ internal sealed partial class SceneBinding
                     if(Scene.Materials[id].External is {} ext)return V.Reference(ext.FileId,ext.Guid,ext.Type??2);
                     if(id.Length>33 && id[32]=='-' && Guid.TryParseExact(id[..32],"N",out _) && long.TryParse(id[33..],out long local))
                         return V.Reference(local,id[..32],2);
-                    if(source.ClassId==137)return V.Mapping(("$snapshot",V.Text(id)));
-                    throw new InvalidDataException("Cannot link generated material without an embedded mesh on "+renderer.name);
+                    return V.Mapping(("$snapshot",V.Text(id)));
                 }
                 source.SetField("m_Materials",V.Sequence(renderer.sharedMaterials.Select(Pointer).ToArray()));
             }

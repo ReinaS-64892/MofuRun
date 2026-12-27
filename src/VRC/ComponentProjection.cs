@@ -26,7 +26,7 @@ internal sealed partial class SceneBinding
         return ProjectLayout(key,layout,data,component.enabled,ptr=>Field(ptr,"$snapshot")?.Scalar??"");
     }
 
-    ObjectSnapshot ProjectLayout(string key,ComponentLayout layout,V data,bool enabled,Func<V,string> resolve,bool fill=false,ParticleSystemRenderer particle=null)
+    ObjectSnapshot ProjectLayout(string key,ComponentLayout layout,V data,bool enabled,Func<V,string> resolve,bool fill=false,Renderer renderer=null)
     {
         var type=layout.Identity.Name;
         F Project(PlayerField spec,V value,string owner)
@@ -41,11 +41,11 @@ internal sealed partial class SceneBinding
                     "distance"=>V.Text("10"),
                     _=>null
                 };
-            if(particle && name=="m_Materials")
-                return F.Group(name,source,particle.sharedMaterials.Select(m=>
+            if(renderer && name=="m_Materials")
+                return F.Group(name,source,renderer.sharedMaterials.Select(m=>
                     F.Reference("data",spec.Element.Source,m?ExportMaterial(m):"")),spec.Element.Source);
-            if(particle && value==null && owner==type && ComponentLayout.RendererFields().Any(f=>f.Name==name))
-                return RendererField(spec,particle,null);
+            if(renderer && value==null && owner==type && ComponentLayout.RendererFields().Any(f=>f.Name==name))
+                return RendererField(spec,renderer,null);
             if(spec.Element?.Source=="byte" && value?.Kind==Kind.Scalar)
                 return F.Group(name,source,Convert.FromHexString(value.Scalar)
                     .Select(b=>F.Scalar("data","byte",(uint)b)),"byte");
@@ -196,7 +196,7 @@ internal sealed partial class SceneBinding
                     var layout=source.ClassId==114 ? ComponentLayout.ManagedLayout(component.GetType().Name) :
                         ComponentLayout.Native(source.ClassId) ?? throw new NotSupportedException("Unknown player class "+source.ClassId);
                     data=ProjectLayout(key,layout,fields,Flag(fields,"m_Enabled",true),Resolve,
-                        layout.Managed || source.ClassId is 54 or 65 or 82,component as ParticleSystemRenderer);
+                        layout.Managed || source.ClassId is 54 or 65 or 82,component as Renderer);
                 }
                 node.AddSnapshot(data);
                 node.Remove(source);

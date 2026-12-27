@@ -8,6 +8,18 @@ internal sealed partial class ComponentLayout
 {
     static ComponentLayout()
     {
+        // Shared line settings from MA Samples/Fingerpen.prefab.
+        static TypeTree.PlayerField LineParameters()=>Group("m_Parameters","LineParameters",3,
+            Float("widthMultiplier"),Curve("widthCurve"),Gradient("colorGradient"),
+            Int("numCornerVertices"),Int("numCapVertices"),EnumValue("alignment"),EnumValue("textureMode"),
+            V2("textureScale"),Float("shadowBias"),Bool("generateLightingData"));
+        Layouts.TryAdd("TrailRenderer",new("UnityEngine.CoreModule","UnityEngine","TrailRenderer",[
+            ..RendererFields(),Float("m_Time"),LineParameters(),Float("m_MinVertexDistance"),
+            EnumValue("m_MaskInteraction"),Bool("m_Autodestruct",0),Bool("m_Emitting",0),
+            Bool("m_ApplyActiveColorSpace")],96,3));
+        Layouts.TryAdd("LineRenderer",new("UnityEngine.CoreModule","UnityEngine","LineRenderer",[
+            ..RendererFields(),List("m_Positions",V3("data")),LineParameters(),
+            Bool("m_UseWorldSpace",0),Bool("m_Loop",0),Bool("m_ApplyActiveColorSpace")],120,2));
         // Supplemental MofuRun schema from MA's RaycastAndPhysBone prefab
         // and the documented version and optional origin fields.
         // https://creators.vrchat.com/avatars/avatar-components/raycast/

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using Descriptor=VRC.SDK3.Avatars.Components.VRCAvatarDescriptor;
 using Unilacrum;
 using static Unilacrum.ComponentValue;
 using static MofuRun.PlaybackFields;
@@ -14,6 +15,7 @@ internal static class ProjectionTests
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
         Raycast(run,check);
+        Lines(run,check);
         foreach(bool trace in new[]{false,true})
         {
             var scene=new SceneDocument();
@@ -149,6 +151,60 @@ internal static class ProjectionTests
             var projected=run(fixture,true,["--assets",folder,"--project-components"]);
             PlaybackTests.Bundle(run(projected,true,[]));
         }
+    }
+
+    static void Lines(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        var folder=Path.Combine(UpstreamTests.Source,"modular-avatar/Samples");
+        var file=Path.Combine(folder,"Fingerpen.prefab");
+        foreach(bool trace in new[]{false,true})
+        {
+            var input=UpstreamTests.Read(file);
+            if(trace)input.Roots.Single().AddMonoBehaviour(Trace);
+            var projected=run(input,true,["--assets",folder,"--project-components"]);
+            foreach(var scene in new[]{projected,run(projected,true,[])})
+            {
+                var trail=scene.Nodes.SelectMany(n=>n.Snapshots.Values).Single(s=>s.TypeName=="TrailRenderer");
+                var material=trail["m_Materials"].Children.Single().GetValue<string>();
+                check(scene.Materials.ContainsKey(material) &&
+                    trail.Fields.FloatOf("m_Time")==15 && trail.Fields.FloatOf("m_MinVertexDistance")==.005f &&
+                    !trail.Fields.FlagOf("m_Emitting",true) &&
+                    trail["m_Parameters"]["widthCurve"]["m_Curve"].Children.Single().Children.FloatOf("value")==.01086998f &&
+                    trail["m_Parameters"]["colorGradient"]["key0"].Children.FloatOf("r")==.30780983f,
+                    $"Fingerpen trail, Trace={trace}");
+                var binding=new MofuRun.SceneBinding(scene);
+                binding.Enter();
+                try
+                {
+                    var tip=binding.Root.GetComponentsInChildren<UnityEngine.TrailRenderer>(true).Single();
+                    check(tip.time==15 && !tip.emitting && tip.sharedMaterial,"trail playback inputs");
+                    var animator=binding.Root.GetComponent<UnityEngine.Animator>();
+                    animator.runtimeAnimatorController=binding.Root.GetComponent<Descriptor>().baseAnimationLayers
+                        .Single(l=>l.type==Descriptor.AnimLayerType.FX).animatorController;
+                    string Param(string name)=>animator.parameters.Single(p=>p.name.Contains(name,StringComparison.Ordinal)).name;
+                    animator.SetBool(Param("Enable"),true);
+                    animator.SetBool(Param("Draw"),true);
+                    animator.Update(1);
+                    check(tip.gameObject.activeInHierarchy && tip.emitting,$"Fingerpen draw, Trace={trace}");
+                    animator.SetBool(Param("Draw"),false);
+                    animator.Update(1);
+                    check(!tip.emitting,$"Fingerpen stop drawing, Trace={trace}");
+                }
+                finally {binding.Exit();}
+            }
+        }
+        var parameters=UpstreamTests.Read(file).Nodes.SelectMany(n=>n.Components).Single(c=>c.ClassId==96).Properties["m_Parameters"];
+        var lines=new SceneDocument();
+        var avatar=lines.CreateGameObject("Avatar");
+        ComponentValue Point(string x)=>Mapping(("x",Text(x)),("y",Text("1")),("z",Text("0")));
+        avatar.CreateChild("Curve").AddComponent(120,"LineRenderer",("m_Parameters",parameters),
+            ("m_Positions",Sequence(Point("0"),Point("1"),Point("2"))),("m_UseWorldSpace",Text("0")),
+            ("m_Loop",Text("1")),("m_ApplyActiveColorSpace",Text("0")),("m_Materials",Sequence()));
+        var first=run(lines,true,["--trace-and-optimize","--project-components"]);
+        var next=run(first,true,[]);
+        var line=new MofuRun.SceneBinding(next).Root.GetComponentInChildren<UnityEngine.LineRenderer>();
+        check(line && line.loop && !line.useWorldSpace && line.positionCount==3 && line.GetPosition(2).x==2,"LineRenderer positions");
+        PlaybackTests.Bundle(next);
     }
 
     static void Raycast(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)

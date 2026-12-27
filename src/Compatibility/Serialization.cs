@@ -106,6 +106,12 @@ namespace UnityEditor
                 "m_UpdateWhenOffscreen" when type==typeof(SkinnedMeshRenderer)=>nameof(SkinnedMeshRenderer.updateWhenOffscreen),
                 "m_StreamingMipmapsPriority"=>nameof(Texture2D.streamingMipmapsPriority),
                 "m_Enabled"=>nameof(Behaviour.enabled),
+                "m_Emitting" when type==typeof(TrailRenderer)=>nameof(TrailRenderer.emitting),
+                "m_Time" when type==typeof(TrailRenderer)=>nameof(TrailRenderer.time),
+                "m_Autodestruct" when type==typeof(TrailRenderer)=>nameof(TrailRenderer.autodestruct),
+                "m_MinVertexDistance" when type==typeof(TrailRenderer)=>nameof(TrailRenderer.minVertexDistance),
+                "m_UseWorldSpace" when type==typeof(LineRenderer)=>nameof(LineRenderer.useWorldSpace),
+                "m_Loop" when type==typeof(LineRenderer)=>nameof(LineRenderer.loop),
                 "m_Mask" when type==typeof(AvatarMask)=>nameof(AvatarMask.body),
                 _=>key
             };
