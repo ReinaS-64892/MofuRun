@@ -25,7 +25,11 @@ internal static class NativeDependencyTests
         link.AddBoxCollider(System.Numerics.Vector3.One);
         link.AddComponent(54, "Rigidbody");
         link.AddComponent(138, "FixedJoint", ("m_ConnectedBody", connected.Reference));
-        var secondary = root.CreateChild("Secondary").AddComponent(198,"ParticleSystem");
+        var oldPlane=root.CreateChild("LegacyPlane");
+        var oldTrigger=root.CreateChild("LegacyTrigger").AddBoxCollider(System.Numerics.Vector3.One);
+        var secondary = root.CreateChild("Secondary").AddComponent(198,"ParticleSystem",
+            ("CollisionModule",Mapping(("enabled",Text("1")),("plane0",Reference(0)),("plane2",oldPlane.TransformReference))),
+            ("TriggerModule",Mapping(("enabled",Text("1")),("collisionShape4",oldTrigger.Reference))));
         var primary = root.CreateChild("Primary");
         primary.AddComponent(199, "ParticleSystemRenderer");
         primary.AddComponent(198, "ParticleSystem",
@@ -46,6 +50,9 @@ internal static class NativeDependencyTests
                 ps.collision.GetPlane(0)?.name=="Plane" && ps.trigger.GetCollider(0)?.name=="Trigger" &&
                 ps.lights.light?.name=="Light" && ps.subEmitters.GetSubEmitterSystem(0)?.name=="Secondary" &&
                 ps.GetComponent<ParticleSystemRenderer>() && ps.trails.enabled,"Retain particle module targets");
+            var old=ps.subEmitters.GetSubEmitterSystem(0);
+            check(old.collision.planeCount==3 && !old.collision.GetPlane(0) && old.collision.GetPlane(2)?.name=="LegacyPlane" &&
+                old.trigger.colliderCount==5 && old.trigger.GetCollider(4)?.name=="LegacyTrigger","Legacy particle dependencies");
             var stats = new AvatarPerformanceStats(false);
             AvatarPerformance.CalculatePerformanceStats("Root",go,stats,false);
             check(stats.particleSystemCount==2 && stats.particleTotalCount==1024 && stats.particleTrailsEnabled==true &&

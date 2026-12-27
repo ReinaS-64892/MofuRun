@@ -87,7 +87,7 @@ public static class AvatarDynamicsSetup
         }
         string mapped=field switch
         {
-            "m_Enabled"=>"m_Enabled","m_Weight"=>"GlobalWeight","m_Active"=>"IsActive","m_IsLocked"=>"Locked",
+            "m_Enabled"=>"m_Enabled","m_Weight"=>"GlobalWeight","m_Active" or "m_IsContraintActive" or "m_IsConstraintActive"=>"IsActive","m_IsLocked"=>"Locked",
             "m_AimVector"=>"AimAxis","m_UpVector"=>"UpAxis","m_WorldUpObject"=>"WorldUpTransform",
             "m_UpType"=>"WorldUp","m_UseUpObject"=>"UseUpTransform",
             _ when field.StartsWith("m_",StringComparison.Ordinal)=>field[2..].Replace("Translation","Position")

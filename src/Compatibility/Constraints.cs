@@ -19,7 +19,10 @@ public interface IConstraint
 public abstract class Constraint:Behaviour,IConstraint
 {
     public List<ConstraintSource> m_Sources=new();
-    public bool m_Active=true,m_IsLocked=true;
+    [Serialization.FormerlySerializedAs("m_IsContraintActive")]
+    [Serialization.FormerlySerializedAs("m_IsConstraintActive")]
+    public bool m_Active=true;
+    public bool m_IsLocked=true;
     public float m_Weight=1;
     public int sourceCount=>m_Sources.Count;
     public ConstraintSource GetSource(int index)=>m_Sources[index];

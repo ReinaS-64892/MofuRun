@@ -6,6 +6,44 @@ namespace MofuRun;
 
 internal sealed partial class SceneBinding
 {
+    // Older YAML stores six fixed plane/trigger slots. Keep intermediate
+    // holes when upgrading to lists so source indices remain meaningful.
+    static V ParticleLinks(V module,string name,string prefix)
+    {
+        if(Field(module,name) is {} entries)return entries;
+        var slots=Enumerable.Range(0,6).Select(i=>Field(module,prefix+i)??V.Reference(0)).ToArray();
+        int count=System.Array.FindLastIndex(slots,p=>Field(p,"fileID")?.Scalar!="0")+1;
+        return V.Sequence(slots[..count]);
+    }
+
+    // Migrate the particle data used by MA's ClapSample to the layout
+    // shared with NDMF's BuiltinResourceTest. Never overwrite authored data.
+    static V ParticleDefault(V data,string owner,string name)
+    {
+        static V Pair(string x,string y)=>V.Mapping(("x",V.Text(x)),("y",V.Text(y)));
+        static V EmptyCurve()=>V.Mapping(("m_Curve",V.Sequence()),("m_PreInfinity",V.Text("2")),
+            ("m_PostInfinity",V.Text("2")),("m_RotationOrder",V.Text("4")));
+        return (owner,name) switch
+        {
+            ("ParticleSystem","emitterVelocityMode") when Field(data,"useRigidbodyForVelocity") is {} mode=>
+                V.Text(ReadBool(mode)?"1":"0"),
+            ("ParticleSystem","LifetimeByEmitterSpeedModule")=>V.Mapping(("enabled",V.Text("0")),
+                ("m_Curve",V.Mapping(("minMaxState",V.Text("0")),("scalar",V.Text("1")),("minScalar",V.Text("1")),
+                    ("maxCurve",EmptyCurve()),("minCurve",EmptyCurve()))),("m_Range",Pair("0","1"))),
+            ("InitialModule","customEmitterVelocity")=>Position(Vector3.zero),
+            ("InitialModule","gravitySource") or ("TriggerModule","colliderQueryMode")=>V.Text("0"),
+            ("Gradient","m_ColorSpace")=>V.Text("-1"),
+            ("TrailModule","textureScale")=>Pair("1","1"),
+            ("CollisionModule","m_Planes")=>ParticleLinks(Field(data,owner),name,"plane"),
+            ("TriggerModule","primitives")=>ParticleLinks(Field(data,owner),name,"collisionShape"),
+            ("ParticleSystemRenderer","m_MeshDistribution" or "m_FreeformStretching" or "m_UseCustomTrailVertexStreams")=>V.Text("0"),
+            ("ParticleSystemRenderer","m_RotateWithStretchDirection" or "m_MeshWeighting" or "m_MeshWeighting1"
+                or "m_MeshWeighting2" or "m_MeshWeighting3")=>V.Text("1"),
+            ("ParticleSystemRenderer","m_TrailVertexStreams")=>V.Text("00010304"),
+            _=>null
+        };
+    }
+
     // Native modules have a different wire shape from their scripting API.
     // Keep the raw records for export and supply typed links to AAO's collectors.
     void BindNativeDependencies(Component component, V fields)
@@ -51,12 +89,12 @@ internal sealed partial class SceneBinding
         {
             particles.collision.enabled = Flag(collision,"enabled");
             particles.collision.type = (ParticleSystemCollisionType)(int)Number(collision,"type");
-            particles.collision.planes = Items(Field(collision,"m_Planes")).Select(Link<Transform>).ToArray();
+            particles.collision.planes = Items(ParticleLinks(collision,"m_Planes","plane")).Select(Link<Transform>).ToArray();
         }
         if (Field(fields,"TriggerModule") is {} trigger)
         {
             particles.trigger.enabled = Flag(trigger,"enabled");
-            particles.trigger.colliders = Items(Field(trigger,"primitives")).Select(Link<Component>).ToArray();
+            particles.trigger.colliders = Items(ParticleLinks(trigger,"primitives","collisionShape")).Select(Link<Component>).ToArray();
         }
         if (Field(fields,"SubModule") is {} sub)
         {

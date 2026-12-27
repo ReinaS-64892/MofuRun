@@ -43,9 +43,22 @@ internal static class UpstreamTests
             byte[] header=[0,0,2,0,0,0,0,0,0,0,0,0,4,0,4,0,32,8];
             File.WriteAllBytes(file,[..header,..Enumerable.Repeat((byte)255,64)]);
             File.WriteAllText(file+".meta","guid: "+icon+"\n");
-            var supplied=run(repeat,true,["--assets",dir.FullName]);
-            foreach(var resolved in new[]{supplied,run(supplied,true,[])})
+            var supplied=run(repeat,true,["--assets",dir.FullName,"--project-components"]);
+            foreach(var resolved in new[]{supplied,run(supplied,true,["--trace-and-optimize"])})
+            {
                 check(resolved.Textures[Icon(resolved)].Width==4,"resolve a deferred menu icon");
+                var effect=resolved.Nodes.SelectMany(n=>n.Snapshots.Values);
+                var system=effect.Single(s=>s.TypeName=="ParticleSystem");
+                var renderer=effect.Single(s=>s.TypeName=="ParticleSystemRenderer");
+                var parent=effect.Single(s=>s.TypeName=="ParentConstraint");
+                check(system.Fields.IntOf("emitterVelocityMode")==1 &&
+                    system["InitialModule"]["startColor"]["maxGradient"].Children.IntOf("m_ColorSpace")==-1 &&
+                    !system["LifetimeByEmitterSpeedModule"].Children.FlagOf("enabled",true) &&
+                    renderer.Fields.Rows("m_TrailVertexStreams").Select(f=>f.GetValue<ulong>()).SequenceEqual(new ulong[]{0,1,3,4}) &&
+                    renderer.Fields.FloatOf("m_MeshWeighting")==1,"upgrade legacy particle system and renderer");
+                check(parent.Fields.FlagOf("m_Active") && parent.Fields.Rows("m_Sources").Count==2,
+                    "keep legacy active flag and parent sources");
+            }
         }
         finally {dir.Delete(true);}
     }
