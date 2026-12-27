@@ -168,6 +168,39 @@ internal static class PrefabTests
         PlaybackTests.Bundle(additive);
         File.WriteAllText(controller,File.ReadAllText(controller).Replace(id.ToString(),"-1123456789012345678"));
         run(scene,false,["--assets",directory]);
+
+        var weightedFile=Path.Combine(UpstreamTests.Source,"AvatarOptimizer/Test~/AnimatorOptimizer/EntryExitToBlendTree/Animation7.curve.anim");
+        foreach(var path in new[]{weightedFile,weightedFile+".meta"})File.Copy(path,Path.Combine(directory,Path.GetFileName(path)));
+        File.WriteAllText(controller,File.ReadAllText(template)
+            .Replace("72c58dde7ac8c6741b333a51e1aff2c4","5e861dc6afe634e75a41edd3e0b8efd1"));
+        var animated=new SceneDocument();
+        var top=animated.CreateGameObject("Avatar");
+        top.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242);
+        var mount=top.CreateChild("Outfit");
+        mount.CreateChild("Body").AddBoxCollider(Vector3.One);
+        mount.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",
+            ("animator",Reference(9100000,"19d8bfd755e0f6b4581b4da4cfd2cc70",2)));
+        var built=run(animated,true,["--assets",directory,"--project-components"]);
+        byte[] first=null;
+        for(int pass=0;pass<2;pass++)
+        {
+            if(pass==1)built=run(built,true,["--trace-and-optimize"]);
+            var avatarRoot=built.Roots.Single();
+            var curve=avatarRoot.Snapshots.Values.Where(s=>s.TypeName=="AnimationClip")
+                .SelectMany(s=>s.Fields.Rows("curves")).Single(row=>row.Children.TextOf("property")=="m_IsActive");
+            var path=curve.Children.TextOf("path");
+            check(avatarRoot.Find(path)?.Snapshots.Values.Any(s=>s.TypeName=="BoxCollider")==true,
+                "MA and AAO remap the weighted track path");
+            var keys=Unilacrum.Prefabs.AvatarPlayback.UnpackWeightedKeys(curve["mofuRunWeightedKeys"]).ToArray();
+            var samples=curve["keys"].GetValue<ReadOnlyMemory<byte>>().Span;
+            check(keys.Length==2 && keys[0].Weights==CurveWeights.Out && keys[1].Weights==CurveWeights.In &&
+                keys[0].OutWeight==.06708715f && keys[1].InWeight==.33084863f &&
+                samples.Length==21*16 && BitConverter.ToSingle(samples[(10*16+4)..])<0,
+                "Weighted .anim editor keys and sampled player values");
+            if(first!=null)check(samples.SequenceEqual(first),"Weighted curve stable across builds");
+            first=samples.ToArray();
+            PlaybackTests.Bundle(built);
+        }
     }
 
     static void VerifyModelMaterials(Func<SceneDocument,bool,string[],SceneDocument> run, Action<bool,string> check)

@@ -14,6 +14,16 @@ internal sealed partial class AvatarPlayback
         var original=entry.Fields;
         var standard=new List<V>();
         var extra=new List<F>();
+        var weighted=new Dictionary<(string,string,int,string),F>();
+        void SaveWeights(V source,string property,Binding binding,string? axis)
+        {
+            var curve=source["curve"];
+            var frames=curve["m_Curve"].Items;
+            if(!frames.Any(key=>Int(key,"weightedMode")!=0))return;
+            var keys=ReadKeys(curve,axis,null).Zip(frames,(k,v)=>new AnimatorKey(k.Time,k.Value,k.InSlope,k.OutSlope,
+                Int(v,"tangentMode"),k.Weights,k.InWeight,k.OutWeight)).ToArray();
+            weighted.Add((Str(source,"path"),property,binding.Class,binding.Script),PackWeightedKeys(keys));
+        }
         float rate=Num(original,"m_SampleRate");
         foreach(var curve in List(original,"m_FloatCurves"))
         {
@@ -32,6 +42,7 @@ internal sealed partial class AvatarPlayback
                 continue;
             }
             var target=new Binding(type,Hash(property),type==114 && property=="m_Enabled"?24:0,script);
+            SaveWeights(curve,property,target,null);
             var samples=ReadKeys(curve["curve"],null,rate);
             extra.Add(Row("Curve",Text("path",Str(curve,"path")),Text("property",property),target.Target(),
                 F.Scalar("keys","float4[]",Pack(samples))));
@@ -39,7 +50,10 @@ internal sealed partial class AvatarPlayback
         var settings=original["m_AnimationClipSettings"];
         var pose=Pointer(Field(settings,"m_AdditiveReferencePoseClip"),entry.Id.Guid);
         var events=List(original,"m_Events").ToArray();
-        if(extra.Count==0 && pose.Local==0 && events.Length==0)
+        var numeric=original.Entries.ToDictionary(p=>p.Key.Scalar,p=>p.Value);
+        numeric["m_FloatCurves"]=V.Sequence(standard.ToArray());
+        foreach(var (curve,property,target,axis) in NumericCurves(numeric))SaveWeights(curve,property,target,axis);
+        if(extra.Count==0 && pose.Local==0 && events.Length==0 && weighted.Count==0)
         {
             Asset(entry.Id,"AnimationClip",entry);
             return;
@@ -53,7 +67,13 @@ internal sealed partial class AvatarPlayback
             "m_FloatCurves"=>V.Sequence(standard.ToArray()),"m_Events"=>V.Sequence(),_=>p.Value
         })).ToArray());
         var clip=Clip(entry with {Fields=fields},key);
-        var curves=clip["curves"].Children.Concat(extra);
+        var curves=clip["curves"].Children.Concat(extra).Select(row=>
+        {
+            if(weighted.Count==0)return row;
+            var key=(row["path"].GetValue<string>(),row["property"].GetValue<string>(),
+                checked((int)row["target"]["class"].GetValue<long>()),row["target"]["script"].GetValue<string>());
+            return weighted.TryGetValue(key,out var keys)?F.Group(row.Name,row.TypeName,row.Children.Append(keys)):row;
+        });
         var output=clip.Fields.Select(f=>f.Name=="curves"?Items(f.Name,"Curve",curves):f).ToList();
         if(pose.Local!=0)
         {

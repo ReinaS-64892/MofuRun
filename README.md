@@ -30,6 +30,8 @@ FBX のマテリアルは `.meta` にある名前とファイル ID、外部マ�
 
 FBX 内のアニメーションは、`.meta` の `internalIDToNameTable`、`fileIDToRecycleName` またはクリップの `internalID` で解決します。これらがなく、クリップが 1 個だけの場合は従来の ID `7400000` にも対応します。Unilacrum のサンプル列からローカル座標、回転、スケール、BlendShape、表示状態などのカーブを生成します。元の FBX の補間ハンドルやヒューマノイドの筋肉カーブを復元する機能はありません。
 
+重み付きの `.anim` カーブは、Unilacrum の再生用にフレーム境界でサンプリングし、MA などの再ビルド用に元のキーフレームと重みを `mofuRunWeightedKeys` に残します。
+
 子オブジェクトの Animator や旧形式の Animation に割り当てられたコントローラーとクリップも、解決できれば出力に収録します。これらの子コンポーネントの保持には既定の出力を使います。プレイヤー向けの `--project-components` はルートの Animator に対応します。
 
 外部 Animator Controller を解決できない場合、元の参照を維持してアニメーションの対象になり得るオブジェクトや BlendShape を保護します。未解決レイヤーへ MA Merge Animator で追記するには `--assets` が必要です。明示的な置換は元のコントローラーを読み込まずに行えます。
@@ -109,6 +111,7 @@ dotnet run -c Release --project verification -- --noheader
 
 - `tests` は CLI、シーンの再読込、ビルド結果、参照の整合性、複数のシーンの Unilacrum バンドル書き出しを検査します。意図的なエラーのテストも含み、成功時の最終行は `PASS` です。
 - `--corpus` は上流のテスト・サンプル 122 プレハブを通常設定と Trace and Optimize 追加の両方で処理します。成功した出力は外部アセットディレクトリを指定せずに再ビルドします。エラーを期待するケースは [FixtureMatrix.cs](tests/FixtureMatrix.cs) に理由を列挙しています。
+- MA の重み付きカーブの組み合わせを追加で検査するには `dotnet run -c Release --project verification -p:CurveStress=true -- --test=nadena.dev.modular_avatar.test.Tests.BlendShapeSyncRemapCurveTest` を使います。
 - `verification` は上流のテストソースを選んで直接コンパイルし、NUnitLite で実行します。AAO のエンドツーエンドテストやプレハブの上書き、NDMF の Animator 再有効化や MA のリアクティブコンポーネントも含みます。[UpstreamTests.csproj](verification/UpstreamTests.csproj) に対象ファイルを列挙しています。テスト用のプロジェクト、アセットの読み込み、ログの取得などをインメモリで提供します。
 
 ## ライセンス

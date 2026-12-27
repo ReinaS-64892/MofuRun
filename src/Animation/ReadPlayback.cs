@@ -166,6 +166,16 @@ namespace MofuRun
                 var path=row.Children.TextOf("path");
                 var property=row.Children.TextOf("property");
                 var key=EditorCurveBinding.FloatCurve(path,AnimationType(row["target"].Children),property);
+                if(row.Children.Find(Unilacrum.Prefabs.AvatarPlayback.WeightedKeys) is {} weighted)
+                {
+                    var original=Unilacrum.Prefabs.AvatarPlayback.UnpackWeightedKeys(weighted).Select(k=>
+                        new Keyframe((float)k.Time,k.Value,k.InSlope,k.OutSlope,k.InWeight,k.OutWeight)
+                        {
+                            tangentMode=k.TangentMode,weightedMode=(WeightedMode)k.Weights
+                        });
+                    clip.curves.Add(key,new AnimationCurve(original.ToArray()){Track=row});
+                    continue;
+                }
                 var bytes=row["keys"].GetValue<ReadOnlyMemory<byte>>();
                 if(bytes.Length==0 || bytes.Length%16!=0) throw new InvalidDataException($"Invalid {path}.{property} keys");
                 using var reader=new BinaryReader(new MemoryStream(bytes.ToArray()));

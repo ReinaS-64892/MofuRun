@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEditor;
 using Unilacrum;
 using F=Unilacrum.SnapshotField;
+using PlayerCurves=Unilacrum.Prefabs.AvatarPlayback;
 using static MofuRun.PlaybackFields;
 
 namespace MofuRun;
@@ -55,20 +56,34 @@ internal sealed partial class SceneBinding
             S("script",type==114?binding.type.FullName:"")]);
     }
 
-    F WriteFloatCurve(EditorCurveBinding binding,AnimationCurve curve)
+    F WriteFloatCurve(EditorCurveBinding binding,AnimationCurve curve,float rate)
     {
-        using var stream=new MemoryStream();
-        using var writer=new BinaryWriter(stream);
-        foreach(var key in curve.keys)
+        var result=new List<F>{S("path",binding.path),S("property",binding.propertyName),BindingTarget(binding,curve.Track)};
+        var keys=curve.keys;
+        if(keys.Any(k=>k.weightedMode!=WeightedMode.None))
         {
-            writer.Write(key.time);
-            writer.Write(key.value);
-            writer.Write(key.inTangent);
-            writer.Write(key.outTangent);
+            var source=keys.Select(k=>new AnimatorKey(k.time,k.value,k.inTangent,k.outTangent,k.tangentMode,
+                (CurveWeights)k.weightedMode,k.inWeight,k.outWeight)).ToList();
+            result.Add(PlayerCurves.SampleWeightedKeys(source,rate));
+            result.Add(PlayerCurves.PackWeightedKeys(source));
         }
-        var result=new List<F>{S("path",binding.path),S("property",binding.propertyName),BindingTarget(binding,curve.Track),
-            F.Scalar("keys","float4[]",stream.ToArray())};
-        if(curve.Track!=null)result.AddRange(curve.Track.Children.Where(f=>result.All(x=>x.Name!=f.Name)));
+        else
+        {
+            // Preserve unweighted floating point data verbatim, including
+            // non-finite values used by some optimizer control clips.
+            using var stream=new MemoryStream();
+            using var writer=new BinaryWriter(stream);
+            foreach(var key in keys)
+            {
+                writer.Write(key.time);
+                writer.Write(key.value);
+                writer.Write(key.inTangent);
+                writer.Write(key.outTangent);
+            }
+            result.Add(F.Scalar("keys","float4[]",stream.ToArray()));
+        }
+        if(curve.Track!=null)result.AddRange(curve.Track.Children.Where(f=>
+            f.Name!=PlayerCurves.WeightedKeys && result.All(x=>x.Name!=f.Name)));
         return Row("Curve",result.ToArray());
     }
 
@@ -90,7 +105,7 @@ internal sealed partial class SceneBinding
             S("name",clip.name),S("assetPath",source.TextOf("assetPath")),N("rate",clip.frameRate),I("wrap",(int)clip.wrapMode),
             N("start",source.FloatOf("start")),N("stop",source.FloatOf("stop",clip.length)),B("loop",clip.settings.loopTime),
             Vec("bounds","float",bounds.Select(v=>N("data",v))),
-            Vec("curves","Curve",clip.curves.Where(p=>p.Value.length>0).Select(p=>WriteFloatCurve(p.Key,p.Value))),
+            Vec("curves","Curve",clip.curves.Where(p=>p.Value.length>0).Select(p=>WriteFloatCurve(p.Key,p.Value,clip.frameRate))),
             Vec("materialCurves","MaterialCurve",clip.objectCurves.Where(p=>p.Value.Length>0).Select(p=>WriteObjectCurve(p.Key,p.Value))),
             B("m_UseHighQualityCurve",clip.m_UseHighQualityCurve)
         };
