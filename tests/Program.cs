@@ -339,6 +339,8 @@ SceneDocument RunOptions(SceneDocument scene,bool success,params string[] option
     var input = Path.Combine(dir.FullName,Guid.NewGuid().ToString());
     var output = input + ".out";
     using (var stream = File.Create(input)) ScenePackage.Write(stream,scene);
+    const string notices=".licenses.txt";
+    if(cliSmoke)File.WriteAllText(input+notices,"テスト用の表記\r\n");
     int Execute()
     {
         if (!cliSmoke) return MofuRun.Build.Main([input,output,..options]);
@@ -352,9 +354,14 @@ SceneDocument RunOptions(SceneDocument scene,bool success,params string[] option
     if (!success) return null;
     if (cliSmoke)
     {
-    var bytes = File.ReadAllBytes(output);
-    Check(Execute() == 1 && bytes.AsSpan().SequenceEqual(File.ReadAllBytes(output)),"overwrite");
-    cliSmoke = false;
+        var bytes = File.ReadAllBytes(output);
+        Check(File.ReadAllBytes(input+notices).AsSpan().SequenceEqual(File.ReadAllBytes(output+notices)),"Shader notices");
+        Check(Execute() == 1 && bytes.AsSpan().SequenceEqual(File.ReadAllBytes(output)),"overwrite");
+        output+=".second";
+        File.WriteAllText(output+notices,"existing");
+        Check(Execute()==1 && !File.Exists(output) && File.ReadAllText(output+notices)=="existing","Notice collision");
+        output=input+".out";
+        cliSmoke = false;
     }
     using var file = File.OpenRead(output);
     return ScenePackage.Read(file);

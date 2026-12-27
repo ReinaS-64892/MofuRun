@@ -280,8 +280,7 @@ internal class Build
             using var buffer = new MemoryStream();
             ScenePackage.Write(buffer, new SceneDocument(scene.Manifest,scene.Data), ScenePackage.AvatarSceneLimit);
             var json=logging.ReadDump();
-            using var output = new FileStream(paths[1], FileMode.CreateNew);
-            buffer.WriteTo(output);
+            WriteOutput(paths[0],paths[1],buffer);
             if(json!=null)Console.WriteLine(json);
             return 0;
         }
@@ -289,6 +288,34 @@ internal class Build
         {
             Console.Error.WriteLine(Environment.GetEnvironmentVariable("MOFURUN_DEBUG") == "1" ? ex.ToString() : ex.Message);
             return 1;
+        }
+    }
+
+    static void WriteOutput(string input,string output,MemoryStream package)
+    {
+        const string suffix=".licenses.txt";
+        bool includeNotices=File.Exists(input+suffix);
+        // A pre-existing output or companion file belongs to the caller.
+        // Clean up only files this invocation successfully created.
+        bool created=false,companion=false;
+        try
+        {
+            using var stream=new FileStream(output,FileMode.CreateNew,FileAccess.Write);
+            created=true;
+            if(includeNotices)
+            {
+                using var source=File.OpenRead(input+suffix);
+                using var notices=new FileStream(output+suffix,FileMode.CreateNew,FileAccess.Write);
+                companion=true;
+                source.CopyTo(notices);
+            }
+            package.WriteTo(stream);
+        }
+        catch
+        {
+            if(created)File.Delete(output);
+            if(companion)File.Delete(output+suffix);
+            throw;
         }
     }
 }

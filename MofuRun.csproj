@@ -15,16 +15,19 @@
     <InternalsVisibleTo Include="Tests" />
     <InternalsVisibleTo Include="UpstreamTests" />
     <None Include="$(Uni)/LICENSE" Condition="Exists('$(Uni)/LICENSE')" Link="licenses/Unilacrum.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(Uni)/AdditionRef-Unilacrum-Unity-VRCSDK-exception.txt" Condition="Exists('$(Uni)/AdditionRef-Unilacrum-Unity-VRCSDK-exception.txt')" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(Uni)/packaging/ThirdPartyNotices.md" Condition="Exists('$(Uni)/packaging/ThirdPartyNotices.md')" Link="licenses/Unilacrum-ThirdPartyNotices.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ND)/../../COPYING.md" Link="licenses/NDMF.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(MA)/COPYING.md" Link="licenses/MA.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(AA)/LICENSE" Link="licenses/AAO.txt" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="licenses/BCnEncoder.Net.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="licenses/*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/assimpnetter/6.0.6/License.txt" Link="licenses/AssimpNetter.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/hashlib4csharp/1.5.0/LICENSE.txt" Link="licenses/HashLib4CSharp.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/newtonsoft.json/13.0.4/LICENSE.md" Link="licenses/Newtonsoft.Json.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/system.io.hashing/10.0.0/THIRD-PARTY-NOTICES.TXT" Link="licenses/System.IO.Hashing-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(NuGetPackageRoot)/communitytoolkit.highperformance/8.4.0/License.md" Link="licenses/CommunityToolkit.HighPerformance.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(NuGetPackageRoot)/communitytoolkit.highperformance/8.4.0/ThirdPartyNotices.txt" Link="licenses/CommunityToolkit-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="licenses/AstcSharp.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(NuGetPackageRoot)/astcsharp/3.1.0/NOTICE" Link="licenses/AstcSharp-NOTICE" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="licenses/AssetRipper.TextureDecoder.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Update="LICENSE" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="unilacrum/MofuRun.Unilacrum.csproj" />
     <Compile Include="src/**/*.cs" />

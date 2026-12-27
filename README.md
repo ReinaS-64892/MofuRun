@@ -4,7 +4,7 @@ Unilacrum の ScenePackage（`.ulac`）を読み、NDMF のビルドパスを通
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `05e37e79816f60985fb8f8550f3bf2d9e8d8a70e` です。別の場所を使う場合は環境変数 `Uni` に絶対パスを設定してください。Unilacrum 側の作業ツリーは変更しません。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `42ed261936b96d5f17a20a1641fc3e7ca1a4da7f` です。別の場所を使う場合は環境変数 `Uni` に絶対パスを設定してください。Unilacrum 側の作業ツリーは変更しません。
 
 ```sh
 ./fetch.sh
@@ -111,7 +111,7 @@ MofuRun --list-components
 MofuRun --help
 ```
 
-- アバターのルートは 1 つです。出力先は新規ファイルに限ります。入力や既存の出力は上書きしません。
+- アバターのルートは 1 つです。出力先は新規ファイルに限ります。入力や既存の出力は上書きしません。入力の隣に Unilacrum のシェーダー表記ファイル `入力名.ulac.licenses.txt` がある場合は `出力名.ulac.licenses.txt` にもコピーします。このファイルが既にある場合も書き出しを中止します。
 - プラットフォームは入力コンポーネントから自動選択します。明示する場合は第 3 引数に `nadena.dev.ndmf.generic` または `nadena.dev.ndmf.vrchat.avatar3` を指定します。
 - `--build-target` でビルド時の SDK 向け処理に渡す端末を指定します。`pc` が既定で、`android` と `ios` も選べます。出力は端末にかかわらず ScenePackage です。
 - 既定では元のコンポーネント形式を維持し、ビルド済みのアニメーション等は Unilacrum のスナップショットとして保存します。`--project-components` は対応する残存コンポーネントも Unilacrum のプレイヤー向けスキーマに変換します。スキーマにない型や解決できない参照がある場合は失敗します。出力形式はどちらも `.ulac` です。
@@ -189,4 +189,4 @@ dotnet run -c Release --project verification -- --noheader
 
 ## ライセンス
 
-MofuRun は **AGPL-3.0-or-later**（[GNU Affero General Public License 第 3 版](LICENSE) またはそれ以降の版）で配布します。第三者のソースには各配布元のライセンスが適用されます。上流のライセンス文書をビルド出力の `licenses` にコピーします。Unilacrum の `LICENSE` と `packaging/ThirdPartyNotices.md` は指定したソースに存在するものをコピーします。Unilacrum 本体の利用・配布条件は参照する版で別途確認してください。
+MofuRun は **AGPL-3.0-or-later**（[GNU Affero General Public License 第 3 版](LICENSE) またはそれ以降の版）で配布します。第三者のソースには各配布元のライセンスが適用されます。上流のライセンス文書をビルド出力の `licenses` にコピーします。Unilacrum の `LICENSE`、`AdditionRef-Unilacrum-Unity-VRCSDK-exception.txt`、`packaging/ThirdPartyNotices.md` は指定したソースに存在するものをコピーします。Unilacrum 本体の利用・配布条件は参照する版で別途確認してください。

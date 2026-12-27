@@ -1,0 +1,7 @@
+# Additional package notices
+
+- [StbImageSharp 2.30.15](https://github.com/StbSharp/StbImageSharp/blob/6fd7aebe1dbf10e28d78745f42a0c095c61d1945/README.md#license) lists its license as Public Domain.
+- [K4os.Compression.LZ4 1.3.8](https://github.com/MiloszKrajewski/K4os.Compression.LZ4/blob/f5a25b7d72e2e41550fe20662597169ff11c3b60/LICENSE) supplies the notice in K4os.Compression.LZ4.txt.
+- [LZMA-SDK](https://github.com/monemihir/LZMA-SDK/blob/master/LICENSE) supplies the notice in LZMA-SDK.txt. Package 22.1.1 credits (c) 2023 Mihir Mone and identifies Igor Pavlov as the original SDK author.
+- [System.IO.Hashing 10.0.0](https://github.com/dotnet/runtime/blob/v10.0.0/LICENSE.TXT) uses the .NET runtime license in System.IO.Hashing.txt.
+- [YamlDotNet 18.1.2](https://github.com/aaubry/YamlDotNet/tree/96e95091cd4f554fe0e6b5adfdd78032aed87272) supplies the notices in YamlDotNet.txt and libyaml.txt.
