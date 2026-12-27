@@ -17,6 +17,21 @@ internal static class UpstreamTests
     }
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
+        {
+            var folder=Path.Combine(Source,"AvatarOptimizer/Test~/Assets/HAOLAN-based");
+            var path=Path.Combine(folder,"HaolanLike.prefab");
+            var result=run(Read(path),true,["--assets",folder]);
+            var body=result.Roots.Single().Find("Body");
+            check(result.Meshes[body.MeshId].Vertices.Count==0 && body.Deformation.Frames.Count==113,
+                "Empty mesh preserves all named shape channels");
+            var mask=result.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="AvatarMask");
+            check(mask.Fields.Rows("body").Count==13 && mask.Fields.Rows("body").All(row=>row.GetValue<bool>()),
+                "SDK all-parts mask");
+            var optimized=run(Read(path),true,["--assets",folder,"--trace-and-optimize"]);
+            var descriptor=optimized.Roots.Single().Components.Single(c=>c.ClassId==114 &&
+                c.ScriptReference["fileID"].Scalar=="542108242");
+            check(descriptor.Properties["lipSync"].Scalar=="4","AAO remaps missing viseme mesh to parameter-only mode");
+        }
         foreach(var mode in new[]{"none","enabled","keep shapes"})
         {
             var folder=Path.Combine(Source,"AvatarOptimizer/Test~/AnimatorParser");

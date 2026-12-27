@@ -46,6 +46,23 @@ internal sealed partial class SceneBinding
         return V.Mapping(field.Children.Select(f=>(f.Name,ToLocalValue(f))).ToArray());
     }
 
+    internal void PrepareRendererMappings()
+    {
+        var descriptor=Root.GetComponent<VRCAvatarDescriptor>();
+        if(!descriptor)return;
+        // AAO looks up missing renderer references by instance ID before
+        // testing the result for Unity null. These tombstones compare equal
+        // to null and serialize as a zero file ID. They never enter the scene.
+        if(descriptor.lipSync is VRC.SDKBase.VRC_AvatarDescriptor.LipSyncStyle.JawFlapBlendShape
+            or VRC.SDKBase.VRC_AvatarDescriptor.LipSyncStyle.VisemeBlendShape)
+            descriptor.VisemeSkinnedMesh??=new(){destroyed=true};
+        if(descriptor.enableEyeLook && descriptor.customEyeLookSettings.eyelidType==VRCAvatarDescriptor.EyelidType.Blendshapes)
+            descriptor.customEyeLookSettings.eyelidsSkinnedMesh??=new(){destroyed=true};
+        if(descriptor.enableFaceTracking)
+            for(int i=0;i<descriptor.faceTrackingMeshes.Count;i++)
+                descriptor.faceTrackingMeshes[i]??=new(){destroyed=true};
+    }
+
     void TrackDescriptor()
     {
         var descriptor=Root.GetComponent<VRCAvatarDescriptor>();

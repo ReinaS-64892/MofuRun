@@ -29,6 +29,7 @@ internal sealed partial class AvatarPlayback
             case "AnimatorController":
                 foreach(var layer in List(fields,"m_AnimatorLayers"))
                 {
+                    PrepareMask(Pointer(Field(layer,"m_Mask"),entry.Id.Guid));
                     Visit(Field(layer,"m_StateMachine"));
                     foreach(var motion in List(layer,"m_Motions"))Visit(Field(motion,"m_Motion"));
                     foreach(var row in List(layer,"m_Behaviours"))

@@ -77,7 +77,11 @@ internal class Build
                 if(step.ExtensionType==typeof(nadena.dev.ndmf.animator.AnimatorServicesContext))
                     binding.EndObjectRemapping(ctx.Extension<nadena.dev.ndmf.animator.AnimatorServicesContext>().ObjectPathRemapper);
                 if(step.ExtensionType==typeof(ObjectMappingContext) &&
-                    ctx.Extension<ObjectMappingContext>().MappingBuilder is {} builder)binding.Mapping=builder.BuildObjectMapping();
+                    ctx.Extension<ObjectMappingContext>().MappingBuilder is {} builder)
+                {
+                    binding.Mapping=builder.BuildObjectMapping();
+                    binding.PrepareRendererMappings();
+                }
                 ctx.RunExtensionContextDeactivation(step.Pass,step.ExtensionType);
                 if(step.ExtensionType==typeof(nadena.dev.ndmf.animator.VirtualControllerContext))binding.RememberControllers();
                 continue;

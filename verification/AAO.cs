@@ -95,8 +95,8 @@ public class AssetSetup
             ("m_Controller",V.Reference(9100000,Fixtures.Guid(path),2)));
         SceneBinding library;
         try { library=new SceneBinding(scene,Folder); }
-        catch(InvalidDataException ex) when(new[]{"b2b8bad9583e56a46a3e21795e96ad92","41bb6b2c6d143428e9d37199e4eb0e72"}
-            .Any(guid=>ex.Message.EndsWith("Missing playback dependency "+guid,StringComparison.Ordinal)))
+        catch(InvalidDataException ex) when(ex.Message.EndsWith(
+            "Missing playback dependency 41bb6b2c6d143428e9d37199e4eb0e72",StringComparison.Ordinal))
         {
             Assert.Ignore(ex.Message);
             throw;

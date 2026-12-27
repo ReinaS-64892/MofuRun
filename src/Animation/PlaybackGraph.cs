@@ -52,11 +52,14 @@ internal sealed partial class SceneBinding
 
     void PrunePlaybackInputs()
     {
-        static IEnumerable<string> RawReferences(ComponentValue value)
+        IEnumerable<string> RawReferences(ComponentValue value)
         {
             if(value.Kind==Kind.Mapping)
             {
                 if(Field(value,"$snapshot") is {} key)yield return key.Scalar;
+                else if(Field(value,"guid") is {} guid && Field(value,"fileID") is {} file &&
+                    assetAliases.TryGetValue(guid.Scalar+":"+file.Scalar,out var asset) && asset.Origin!=null)
+                    yield return asset.Origin.Key;
                 else foreach(var (_,child) in value.Entries)
                     foreach(var id in RawReferences(child))yield return id;
             }

@@ -137,7 +137,7 @@ internal sealed partial class SceneBinding
                 catch (NotSupportedException e) { throw new NotSupportedException($"{node.Name}: {e.Message}"); }
             }
         }
-        if(assets!=null)LoadPlaybackDirectory(assets);
+        LoadPlaybackDirectory(assets);
         BindSnapshots();
         BindConstraints();
         foreach(var obj in Objects.Values)

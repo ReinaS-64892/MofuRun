@@ -164,6 +164,8 @@ internal sealed partial class SceneBinding
     {
         int count=int.Parse(data["m_VertexCount"].Scalar,Invariant);
         var bytes=Convert.FromHexString(data["_typelessdata"].Scalar);
+        // A zero-vertex mesh can still carry named blend shape channels.
+        if(count==0 && bytes.Length==0)return;
         var channels=Items(data["m_Channels"]).Select((c,index)=>new
         {
             index,stream=(int)Number(c,"stream"),offset=(int)Number(c,"offset"),
