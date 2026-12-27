@@ -16,6 +16,7 @@ using nadena.dev.modular_avatar.core.armature_lock;
 using nadena.dev.modular_avatar.core.editor;
 using Anatawa12.AvatarOptimizer;
 using Anatawa12.AvatarOptimizer.Processors;
+using Anatawa12.AvatarOptimizer.Processors.OptimizationMetrics;
 using Anatawa12.AvatarOptimizer.ndmf;
 
 namespace MofuRun;
@@ -130,6 +131,13 @@ internal class Build
 #endif
                 ctx.RunPassBody(pass);
             diagnostics.Check();
+            if(pass.InstantiatedPass is CaptureOptimizationMetricsBefore or LogOptimizationMetricsAfter &&
+                Anatawa12.AvatarOptimizer.BugReportHelper.Context.Current is OptimizationReport report &&
+                ctx.GetState<AAOEnabled>().Enabled)
+            {
+                if(pass.InstantiatedPass is CaptureOptimizationMetricsBefore)report.CaptureTexturesBefore(binding.Root);
+                if(pass.InstantiatedPass is LogOptimizationMetricsAfter)report.CaptureMetrics(ctx);
+            }
             if(merging && binding.Root && !binding.Root.GetComponent<Animator>())
                 binding.Root.AddComponent<Animator>().avatar=rig;
             if(pass.InstantiatedPass is nadena.dev.ndmf.builtin.SyncPlatformConfigPass &&

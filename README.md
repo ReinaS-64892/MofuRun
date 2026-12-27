@@ -87,7 +87,7 @@ AAO の最適化ログでは、メッシュ、PhysBone、パーティクル、�
 ```
 
 - `--aao-trace` は [AAO のトレース出力](upstream/AvatarOptimizer/Internal/Utils/Tracing.cs) を指定した領域で有効にします。カンマ区切りで `ApplyObjectMapping`、`BuildObjectMapping`、`AnimatorParser`、`TraceAndOptimizeDecision`、`OptimizeTexture`、`Assertions`、`OptimizationMetrics` を指定できます。全領域は `All` です。最適化そのものを有効にするオプションは `--trace-and-optimize` です。
-- `--dump-aao` で AAO の診断結果を JSON として標準出力に送ります。`--dump-reactive` とどちらか一方を指定します。`configuration` に適用されたフラグと除外対象、`animation` に AAO が検出したプロパティの変化とその発生源、`stages` に AAO 処理中の依存関係、Animator の基点、レンダラーとマテリアルの情報を記録します。AAO 無効時は `enabled` が `false` になり、`stages` は空です。診断結果はローカルで生成し、外部へ送信しません。
+- `--dump-aao` で AAO の診断結果を JSON として標準出力に送ります。`--dump-reactive` とどちらか一方を指定します。`configuration` に適用されたフラグと除外対象、`metrics` に AAO が集計した最適化前後の値（`before` と `after`）、`animation` に AAO が検出したプロパティの変化とその発生源、`stages` に AAO 処理中の依存関係、Animator の基点、レンダラーとマテリアルの情報を記録します。AAO 無効時は `enabled` が `false` になり、`stages` は空です。`textures.before` と `textures.after` ではレンダラーのマテリアルに使われる画像を重複なく列挙し、参照元のプロパティーを記録します。`bytes` はビルド時の画像形式でミップを含めて計算した値、`rgbaBytes` は RGBA32 に展開した画素の合計です。診断結果はローカルで生成し、外部へ送信しません。
 - `--dump-reactive` はビルド成功時に上流の MA が生成した JSON を標準出力に送ります。入力の構成、処理段階や記録できなかった項目の情報を含みます。MA の診断用データで、アバター全体の保存には `.ulac` を使います。
 
 次の例では未使用コンポーネントの削除前後に残ったレンダラーを比較できます。各段階の `dependencies` には AAO が記録したエントリーポイントと参照先が含まれます。
@@ -95,6 +95,7 @@ AAO の最適化ログでは、メッシュ、PhysBone、パーティクル、�
 ```sh
 ./bin/Release/net11.0/MofuRun avatar.ulac traced.ulac --assets ./Assets \
   --trace-and-optimize --dump-aao >aao.json
+jq '.metrics | with_entries(select(.value.before != .value.after))' aao.json
 jq '.stages[] | select(.stage == "AfterAutoMergeSkinnedMesh" or .stage == "AfterGcComponents") | {stage,renderers}' aao.json
 ```
 

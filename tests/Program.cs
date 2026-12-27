@@ -257,9 +257,20 @@ try
         Check(log.ToString().Contains("[AAO TRACING:"),"AAO trace area log");
         dump.GetStringBuilder().Clear();
         log.GetStringBuilder().Clear();
+        var noOptimizer=new SceneDocument();
+        noOptimizer.CreateGameObject("Avatar");
+        RunOptions(noOptimizer,true,"--dump-aao");
+        using(var disabled=System.Text.Json.JsonDocument.Parse(dump.ToString()))
+            Check(!disabled.RootElement.GetProperty("enabled").GetBoolean() &&
+                disabled.RootElement.GetProperty("stages").GetArrayLength()==0,"Requesting an AAO report does not enable AAO");
+        dump.GetStringBuilder().Clear();
         var withReport=RunOptions(avatar.Scene,true,"--trace-and-optimize","--dump-aao");
         using var report=System.Text.Json.JsonDocument.Parse(dump.ToString());
         var settings=report.RootElement.GetProperty("configuration");
+        var metrics=report.RootElement.GetProperty("metrics");
+        var counts=metrics.GetProperty("SkinnedMeshCount");
+        Check(counts.GetProperty("before").GetString()=="1" && counts.GetProperty("after").GetString()=="0" &&
+            !metrics.TryGetProperty("HiddenTextureMegabytes",out _),"AAO metrics at original pass boundaries");
         var stages=report.RootElement.GetProperty("stages");
         Check(report.RootElement.GetProperty("enabled").GetBoolean() &&
             settings.GetProperty("flags").GetProperty("SweepComponents").GetBoolean() &&

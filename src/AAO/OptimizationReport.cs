@@ -5,11 +5,13 @@ using System.Text.Json;
 using Anatawa12.AvatarOptimizer;
 using Anatawa12.AvatarOptimizer.AnimatorParsersV2;
 using Anatawa12.AvatarOptimizer.Processors;
+using Anatawa12.AvatarOptimizer.Processors.OptimizationMetrics;
 using Anatawa12.AvatarOptimizer.Processors.SkinnedMeshes;
 using Anatawa12.AvatarOptimizer.Processors.TraceAndOptimizes;
 using nadena.dev.ndmf;
 using nadena.dev.ndmf.runtime;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 
 namespace MofuRun;
 
@@ -20,6 +22,54 @@ internal sealed class OptimizationReport : Anatawa12.AvatarOptimizer.BugReportHe
     readonly List<object> stages = [];
     object configuration;
     string animation;
+    object metrics;
+    object texturesBefore, texturesAfter;
+
+    static object TextureUsage(GameObject root)
+    {
+        var uses = from material in root.GetComponentsInChildren<Renderer>(true)
+                .SelectMany(r => r.sharedMaterials).Where(m => m).Distinct()
+            from property in material.GetTexturePropertyNames()
+            let texture = material.GetTexture(property) as Texture2D
+            where texture
+            group new { material = material.name, property } by texture;
+        return uses.Select(group =>
+        {
+            var t = group.Key;
+            long size = 0;
+            for (int level = 0; level < t.mipmapCount; level++)
+                size += GraphicsFormatUtility.ComputeMipmapSize(Math.Max(1, t.width >> level),
+                    Math.Max(1, t.height >> level), t.format);
+            return new
+            {
+                name = t.name, t.width, t.height, mipCount = t.mipmapCount,
+                format = t.format.ToString(), srgb = t.isDataSRGB, bytes = size,
+                rgbaBytes = 4L * t.pixels.Length, uses = group.ToArray()
+            };
+        }).ToArray();
+    }
+
+    internal void CaptureTexturesBefore(GameObject root) => texturesBefore = TextureUsage(root);
+
+    // AAO keeps the initial snapshot but only logs the final one. Capture at
+    // the same boundary, filtering the entries its log also marks as hidden.
+    internal void CaptureMetrics(BuildContext context)
+    {
+        texturesAfter = TextureUsage(context.AvatarRootObject);
+        var before = context.GetState<OptimizationMetricsState>().Before;
+        if (before == null) return;
+        var tracing = Tracing.Enabled;
+        try
+        {
+            Tracing.Enabled &= ~TracingArea.OptimizationMetrics;
+            var after = OptimizationMetricsImpl.Capture(context.AvatarRootObject);
+            metrics = before.ResultsByKey.Keys
+                .Where(k => !k.StartsWith("Hidden", StringComparison.Ordinal) && after.ResultsByKey.ContainsKey(k))
+                .Order(StringComparer.Ordinal)
+                .ToDictionary(k => k, k => new { before = before.ResultsByKey[k], after = after.ResultsByKey[k] });
+        }
+        finally { Tracing.Enabled = tracing; }
+    }
 
     public override void AddTraceAndOptimizeStateReport(BuildContext context)
     {
@@ -99,6 +149,8 @@ internal sealed class OptimizationReport : Anatawa12.AvatarOptimizer.BugReportHe
         formatVersion = 1,
         enabled = stages.Count != 0,
         configuration,
+        metrics,
+        textures = new { before = texturesBefore, after = texturesAfter },
         animation,
         stages
     }, new JsonSerializerOptions { WriteIndented = true });

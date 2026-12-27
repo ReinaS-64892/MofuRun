@@ -294,7 +294,28 @@ internal static class SerializedAssetTests
                 """);
             var scene=Model();
             if(resize)scene.Roots.Single().AddMonoBehaviour("acf2b2f991ee840d2a8ef37261ff8291",("maxTextureSize",Text("64")));
-            var result=run(scene,true,resize?["--assets",directory]:["--assets",directory,"--trace-and-optimize"]);
+            var stdout=Console.Out;
+            using var dump=new StringWriter();
+            SceneDocument result;
+            try
+            {
+                Console.SetOut(dump);
+                result=run(scene,true,resize?["--assets",directory,"--dump-aao"]:
+                    ["--assets",directory,"--trace-and-optimize","--dump-aao"]);
+            }
+            finally {Console.SetOut(stdout);}
+            using var json=System.Text.Json.JsonDocument.Parse(dump.ToString());
+            var metrics=json.RootElement.GetProperty("metrics").GetProperty("TextureMegabytes");
+            var usage=json.RootElement.GetProperty("textures");
+            var before=usage.GetProperty("before")[0];
+            check(before.GetProperty("bytes").GetInt32()==levels.Length &&
+                before.GetProperty("uses")[0].GetProperty("property").GetString()=="_MainTex" &&
+                usage.GetProperty("after")[0].GetProperty("bytes").GetInt32()<levels.Length,
+                "Compressed atlas byte counts before rounding to MiB");
+            float encoded=levels.Length/(1024f*1024f);
+            check(metrics.GetProperty("before").GetString()==$"{encoded:F2} MiB" &&
+                metrics.GetProperty("before").GetString()!=metrics.GetProperty("after").GetString(),
+                "AAO computes usage from ASTC blocks and mips");
             foreach(var built in new[]{result,run(result,true,[])})
             {
                 var dress=built.Roots.Single().Find("Dress");

@@ -52,7 +52,8 @@ namespace UnityEngine
         public int anisoLevel=1;
         public float mipMapBias;
         public Rendering.TextureDimension dimension=>Rendering.TextureDimension.Tex2D;
-        public GraphicsFormat graphicsFormat=>isDataSRGB ? GraphicsFormat.R8G8B8A8_SRGB:GraphicsFormat.R8G8B8A8_UNorm;
+        public GraphicsFormat graphicsFormat=>GraphicsFormatUtility.GetGraphicsFormat(
+            this is Texture2D image?image.format:TextureFormat.RGBA32,isDataSRGB);
     }
     public partial class RenderTexture
     {
