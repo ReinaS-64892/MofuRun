@@ -21,6 +21,8 @@ internal static class ScriptCatalog
     private static readonly Type[] Supported =
     [
         typeof(ModularAvatarPlatformFilter), typeof(ModularAvatarMoveTo), typeof(ModularAvatarRemoveVertexColor),
+        typeof(ModularAvatarPBBlocker), typeof(ModularAvatarRenameVRChatCollisionTags),
+        typeof(ClearEndpointPosition),typeof(ReplaceEndBoneWithEndpointPosition),
         typeof(MergeBone), typeof(MakeChildren), typeof(RemoveZeroSizedPolygon), typeof(TraceAndOptimize)
     ];
     private static readonly Type[] SDK =
@@ -63,6 +65,8 @@ internal static class ScriptCatalog
         {
             (PhysBones,"1661641543") => typeof(VRCPhysBone),
             (PhysBones,"-1631200402") => typeof(VRCPhysBoneCollider),
+            ("80f1b8067b0760e4bb45023bc2e9de66","-802764141") => typeof(VRCContactSender),
+            ("80f1b8067b0760e4bb45023bc2e9de66","-1450912254") => typeof(VRCContactReceiver),
             (Avatars,"542108242") => typeof(VRCAvatarDescriptor),
             _ => SdkType(name) ?? typeof(StoredComponent)
         };

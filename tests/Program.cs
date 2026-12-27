@@ -10,6 +10,7 @@ const string trace = "8ad67726f6714ccbbb27913837ce7b15";
 const string filter = "8c8a67d5c01849629fa90c3b2eded93f";
 const string move = "4e6bb6a99e499d2489ccf296662fa3cd";
 const string children = "e669ae62d2734783847b8ab34e452617";
+bool cliSmoke = true;
 var dir = Directory.CreateTempSubdirectory();
 try
 {
@@ -125,6 +126,55 @@ try
         Check(Vector3.Distance(Vector3.Transform(baked.Meshes[bakedFace.MeshId].Vertices[1],skinResult.Bones[0].BindPose),Vector3.UnitX)<1e-5,
             "bind pose compensation");
     }
+    const string physics = "2a2c05204084d904aa4945ccff20d8e5";
+    const string blocker = "a5bf908a199a4648845ebe2fd3b5a4bd";
+    var dynamicRig = new SceneDocument();
+    var vr = dynamicRig.CreateGameObject("VRC");
+    var hair = vr.CreateChild("Hair");
+    var blocked = hair.CreateChild("Decoration");
+    blocked.AddMonoBehaviour(blocker);
+    var obstacle = vr.CreateChild("Sphere");
+    var collider1 = obstacle.AddMonoBehaviour(physics,-1631200402,("radius",Text("0.3")));
+    var collider2 = obstacle.AddMonoBehaviour(physics,-1631200402,("radius",Text("0.3")));
+    hair.AddMonoBehaviour(physics,1661641543,("isAnimated",Text("1")),("parameter",Text("Hair")),
+        ("colliders",Sequence(collider2.Reference)),("extensionField",Text("untouched")));
+    vr.AddMonoBehaviour(trace,("removeUnusedObjects",Text("0")));
+    vr.AddMonoBehaviour("04802bf95b218724a9f4b97003067857",("configs",Sequence(Mapping(("name",Text("Hand")),("renameTo",Text("Clap"))))));
+    var touch = vr.CreateChild("Touch");
+    touch.AddMonoBehaviour("80f1b8067b0760e4bb45023bc2e9de66",-802764141,("collisionTags",Sequence(Text("Hand"),Text("Clap"))));
+    var dynamicResult = Run(dynamicRig,true).Roots.Single();
+    var processedBone = dynamicResult.Find("Hair").Components.Single().Properties;
+    Check(processedBone["isAnimated"].Scalar=="0" && processedBone["extensionField"].Scalar=="untouched","PhysBone isAnimated");
+    Check(processedBone["ignoreTransforms"][0]["fileID"].Scalar == blocked.TransformReference["fileID"].Scalar,"MA PB blocker");
+    Check(processedBone["colliders"][0]["fileID"].Scalar == collider1.FileId.ToString() &&
+        dynamicResult.Find("Sphere").Components.Count==1,"collider consolidation");
+    Check(dynamicResult.Find("Touch").Components.Single().Properties["collisionTags"].Items.Single().Scalar == "Clap","contact tag rename");
+    var snapshotInput = new SceneDocument();
+    var snapshotRoot = snapshotInput.CreateGameObject("VR");
+    var pony = snapshotRoot.CreateChild("Tail");
+    var tip = pony.CreateChild("Tip");
+    pony.AddSnapshot(new ObjectSnapshot("AvatarComponent.0","VRCPhysBone",[
+        SnapshotField.Scalar("isAnimated","bool",true),
+        SnapshotField.Reference("rootTransform","PPtr<$Transform>",pony.Id)]));
+    tip.AddMonoBehaviour(blocker);
+    snapshotRoot.AddMonoBehaviour(trace,("removeUnusedObjects",Text("0")));
+    var resultSnapshot=Run(snapshotInput,true).Roots.Single().Find("Tail").Snapshots["AvatarComponent.0"];
+    Check(!resultSnapshot["isAnimated"].GetValue<bool>() &&
+        resultSnapshot["ignoreTransforms"].Children.Single().GetValue<string>()==tip.Id,"SDK snapshot writeback");
+    var ends = new SceneDocument();
+    var hairRoot=ends.CreateGameObject("HairRoot");
+    var strand=hairRoot.CreateChild("Strand");
+    strand.AddMonoBehaviour(physics,1661641543,("endpointPosition",Mapping(("x",Text("0")),("y",Text("1")),("z",Text("0")))));
+    strand.AddMonoBehaviour("63d518a37a53491c80d63a7f46a178af");
+    var extended=Run(ends,true);
+    var extendedRoot=extended.Roots.Single();
+    var extendedStrand=extendedRoot.Find("Strand");
+    Check(extendedStrand.Children.Single().LocalPosition==Vector3.UnitY &&
+        extendedStrand.Components.Single().Properties["endpointPosition"]["y"].Scalar=="0","clear endpoint");
+    extendedStrand.AddMonoBehaviour("9ce1c76e60ae89645b7a36efc489cdba");
+    var restored=Run(extended,true).Roots.Single().Find("Strand");
+    Check(restored.Components.Single().Properties["endpointPosition"]["y"].Scalar=="1" &&
+        restored.Components.Single().Properties["ignoreTransforms"].Items.Count()==1,"endpoint replacement");
     var bad = new SceneDocument();
     bad.CreateGameObject("Unsupported").AddMonoBehaviour("2df373bf91cf30b4bbd495e11cb1a2ec");
     Run(bad,false);
@@ -147,6 +197,7 @@ SceneDocument Run(SceneDocument scene,bool success)
     using (var stream = File.Create(input)) ScenePackage.Write(stream,scene);
     int Execute()
     {
+        if (!cliSmoke) return MofuRun.Build.Main([input,output]);
         using var p = Process.Start(new ProcessStartInfo("dotnet") {
             ArgumentList = { typeof(UnityEngine.GameObject).Assembly.Location,input,output }
         });
@@ -155,8 +206,12 @@ SceneDocument Run(SceneDocument scene,bool success)
     }
     Check(Execute() == (success ? 0 : 1) && File.Exists(output) == success,"CLI status");
     if (!success) return null;
+    if (cliSmoke)
+    {
     var bytes = File.ReadAllBytes(output);
     Check(Execute() == 1 && bytes.AsSpan().SequenceEqual(File.ReadAllBytes(output)),"overwrite");
+    cliSmoke = false;
+    }
     using var file = File.OpenRead(output);
     return ScenePackage.Read(file);
 }

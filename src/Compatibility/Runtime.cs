@@ -43,6 +43,7 @@ namespace UnityEngine
         public bool activeSelf => Node.Active;
         public bool activeInHierarchy => activeSelf && (!transform.parent || transform.parent.gameObject.activeInHierarchy);
         public void SetActive(bool value) => Node.Active = value;
+        public T GetComponentInParent<T>() where T : Component => transform.GetComponentInParent<T>();
         public T GetComponent<T>() => Components.OfType<T>().FirstOrDefault();
         public T[] GetComponents<T>() => Components.OfType<T>().ToArray();
         public Component[] GetComponents(Type type) => Components.Where(type.IsInstanceOfType).ToArray();
@@ -70,6 +71,11 @@ namespace UnityEngine
 }
 namespace UnityEditor
 {
+    public readonly record struct GUID(Guid Value)
+    {
+        public static GUID Generate() => new(Guid.NewGuid());
+        public override string ToString() => Value.ToString("N");
+    }
     public class InitializeOnLoadMethodAttribute : Attribute { }
     public static class EditorApplication
     {

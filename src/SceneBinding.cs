@@ -66,6 +66,7 @@ internal sealed partial class SceneBinding
                 catch (NotSupportedException e) { throw new NotSupportedException($"{node.Name}: {e.Message}"); }
             }
         }
+        BindSnapshots();
         foreach (var obj in Objects.Values)
             foreach (var component in obj.Components)
             {
@@ -88,6 +89,7 @@ internal sealed partial class SceneBinding
         if (component is MakeChildren && Field(fields,"children") == null)
             throw new InvalidDataException("Missing children set");
         Populate(component,fields);
+        TrackSdkFields(component);
         if (component is ModularAvatarMoveTo move && !move.target.Get(move))
             throw new InvalidDataException("Unresolved Move To target");
     }

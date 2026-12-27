@@ -12,6 +12,7 @@
     <AA>upstream/AvatarOptimizer</AA>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Tests" />
     <None Include="$(Uni)/LICENSE" Link="licenses/Unilacrum.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(ND)/../../COPYING.md" Link="licenses/NDMF.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(MA)/COPYING.md" Link="licenses/MA.md" CopyToOutputDirectory="PreserveNewest" />
@@ -25,6 +26,8 @@
     <Compile Include="src/**/*.cs" />
     <EmbeddedResource Include="$(MA)/Runtime/**/*.cs.meta;$(AA)/Runtime/**/*.cs.meta" WithCulture="false" />
     <Compile Include="$(ND)/IExtensionContext.cs;$(ND)/Attributes/*.cs;$(ND)/Model/*.cs;$(ND)/Fluent/**/*.cs;$(ND)/Solver/*.cs" />
+    <Compile Include="$(MA)/Runtime/ModularAvatarPBBlocker.cs;$(MA)/Editor/PhysboneBlockerPass.cs" />
+    <Compile Include="$(MA)/Runtime/ModularAvatarRenameVRChatCollisionTags.cs;$(MA)/Editor/RenameCollisionTagsPass.cs" />
     <Compile Include="$(MA)/Runtime/RemoveVertexColor.cs;$(MA)/Editor/RemoveVertexColorPass.cs;$(MA)/Runtime/AvatarObjectReference.cs" />
     <Compile Include="$(MA)/Runtime/ModularAvatarMoveTo.cs;$(MA)/Runtime/ModularAvatarPlatformFilter.cs;$(MA)/Editor/MoveToProcessor.cs;$(MA)/Editor/PlatformFilterPass.cs" />
     <Compile Include="$(AA)/Runtime/**/*.cs;$(AA)/Internal/Localization/Runtime/Runtime.cs" />

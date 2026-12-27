@@ -22,15 +22,34 @@ internal class HierarchyPlugin : Plugin<HierarchyPlugin>
     {
         InPhase(BuildPhase.Resolving).Run(PlatformFilterPass.Instance)
             .Then.Run("Early Make Children", ctx => new MakeChildrenProcessor(true).Process(ctx));
-        InPhase(BuildPhase.Transforming).Run(MoveToPluginPass.Instance).Then.Run(RemoveVertexColorPass.Instance);
+        InPhase(BuildPhase.Transforming)
+            .Run(MoveToPluginPass.Instance)
+            .Then.Run(RenameCollisionTagsPass.Instance)
+            .Then.Run("PhysBone Blocker",ctx => PhysboneBlockerPass.Process(ctx.AvatarRootObject))
+            .Then.Run(RemoveVertexColorPass.Instance)
+            .Then.Run("Strip MA Components",ctx =>
+            {
+                foreach (var c in ctx.GetComponents<nadena.dev.modular_avatar.core.AvatarTagComponent>())
+                    UnityEngine.Object.DestroyImmediate(c);
+            });
         InPhase(BuildPhase.Optimizing)
             .Run("Index animation bindings", ctx => {
                 ctx.GetState<AAOEnabled>().Enabled = ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>().Length != 0;
                 if (ctx.GetState<AAOEnabled>().Enabled) ctx.GetState<AnimationIndex>().Index(ctx);
             })
             .Then.Run(LoadTraceAndOptimizeConfiguration.Instance)
+            .Then.Run("Prepare PhysBones", ctx =>
+            {
+                if (ctx.GetState<AAOEnabled>().Enabled)
+                    ((IPass)MirrorIgnoreOtherPhysBonesToIgnoreTransform.Instance).Execute(ctx);
+            })
             .Then.WithRequiredExtensions(new[] {typeof(MeshInfo2Context),typeof(GCComponentInfoContext)}, seq =>
-                seq.Run("Make Children", ctx => new MakeChildrenProcessor(false).Process(ctx))
+                seq.Run(ClearEndpointPositionProcessor.Instance)
+                    .Then.Run("Make Children", ctx => new MakeChildrenProcessor(false).Process(ctx))
+                    .Then.Run(OptimizePhysBoneIsAnimated.Instance)
+                    .Then.Run(MergePhysBoneCollider.Instance)
+                    .Then.Run(ReplaceEndBoneWithEndpointPositionPass.Instance)
+                    .Then.Run(ReplaceEndBoneWithEndpointPositionProcessor.Instance)
                     .Then.Run(SweepComponentsOrGameObjects.Instance)
                     .Then.Run(ConfigureMergeBone.Instance)
                     .Then.Run(ConfigureRemoveZeroSizedPolygon.Instance)
@@ -45,6 +64,10 @@ internal class Build
     internal Build(SceneDocument scene) => binding = new SceneBinding(scene);
     internal void Run(string platform)
     {
+        if (platform==null)
+            platform = binding.Root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
+                || c is ModularAvatarRenameVRChatCollisionTags)
+                ? WellKnownPlatforms.VRChatAvatar30 : WellKnownPlatforms.Generic;
         binding.Enter();
         try { Execute(platform); }
         finally { binding.Exit(); }
@@ -60,15 +83,14 @@ internal class Build
             if (step.Kind == BuildStepKind.DeactivateExtension) { ctx.Deactivate(step.ExtensionType); continue; }
             var pass = step.Pass;
             Console.Error.WriteLine($"{step.PhaseName} / {pass.Description}");
-            if (pass.Skipped) throw new NotSupportedException(pass.Description);
+            if (pass.Skipped) continue;
             pass.Execute(ctx);
             if (!binding.Root) throw new InvalidDataException("Avatar root was removed");
         }
         binding.CommitMeshes();
-        foreach (var remover in ctx.GetComponents<ModularAvatarRemoveVertexColor>())
-            UnityEngine.Object.DestroyImmediate(remover);
-        foreach (var filter in ctx.GetComponents<ModularAvatarPlatformFilter>())
-            UnityEngine.Object.DestroyImmediate(filter);
+        foreach (var c in ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>())
+            UnityEngine.Object.DestroyImmediate(c);
+        binding.FlushSdkFields();
     }
 
     public static int Main(string[] args)
@@ -82,7 +104,7 @@ internal class Build
         {
             SceneDocument scene;
             using (var input = File.OpenRead(args[0])) scene = ScenePackage.Read(input, ScenePackage.AvatarSceneLimit);
-            new Build(scene).Run(args.Length == 3 ? args[2] : WellKnownPlatforms.Generic);
+            new Build(scene).Run(args.Length == 3 ? args[2] : null);
             using var buffer = new MemoryStream();
             ScenePackage.Write(buffer, scene, ScenePackage.AvatarSceneLimit);
             using var output = new FileStream(args[1], FileMode.CreateNew);

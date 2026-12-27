@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using UnityEngine;
+using Unilacrum;
+using VRC.Dynamics;
+using Object = UnityEngine.Object;
+using F = Unilacrum.SnapshotField;
+using V = Unilacrum.ComponentValue;
+
+namespace Unilacrum
+{
+    public sealed partial class SceneNode
+    {
+        internal void RemoveSnapshot(ObjectSnapshot snapshot)
+        {
+            snapshots.Remove(snapshot.Key);
+            Data.Snapshots.Remove(snapshot.Data);
+        }
+    }
+}
+
+namespace MofuRun
+{
+    internal sealed partial class SceneBinding
+    {
+        readonly Dictionary<string,Component> snapshotTargets = new();
+        readonly Dictionary<Component,ObjectSnapshot> snapshots = new();
+        readonly List<Action> saveSdkChanges = new();
+
+        void BindSnapshots()
+        {
+            foreach (var go in Objects.Values)
+            foreach (var snapshot in go.Node.Snapshots.Values)
+            {
+                if (ScriptCatalog.SdkType(snapshot.TypeName) is not {} type) continue;
+                var component=go.AddComponent(type);
+                snapshots.Add(component,snapshot);
+                snapshotTargets.Add(snapshot.Key,component);
+            }
+            foreach (var (component,snapshot) in snapshots)
+                Bind(component,V.Mapping(snapshot.Fields.Select(f => (f.Name,SnapshotValue(f))).ToArray()));
+        }
+
+        static V SnapshotValue(F field)
+        {
+            if (field.IsReference) return V.Mapping(("$snapshot",V.Text((string)field.Value)));
+            if (field.IsArray) return V.Sequence(field.Children.Select(SnapshotValue).ToArray());
+            if (field.Value!=null) return V.Text(Convert.ToString(field.Value,Invariant));
+            return V.Mapping(field.Children.Select(f => (f.Name,SnapshotValue(f))).ToArray());
+        }
+
+        Object SnapshotTarget(string key,Type type)
+        {
+            if (key.Length==0) return null;
+            if (Objects.TryGetValue(key,out var go))
+            {
+                if (type==typeof(GameObject)) return go;
+                if (go.GetComponents(type).FirstOrDefault() is {} target) return target;
+            }
+            if (snapshotTargets.TryGetValue(key,out var component) && type.IsInstanceOfType(component)) return component;
+            if (type==typeof(RuntimeAnimatorController))
+            {
+                var asset = (type,key,"snapshot");
+                if (!Assets.ContainsKey(asset)) Assets[asset]=new RuntimeAnimatorController { name=key };
+                return Assets[asset];
+            }
+            throw new InvalidDataException($"Missing snapshot {type.Name} '{key}'");
+        }
+
+        void TrackSdkFields(Component c)
+        {
+            // Only write changed fields. Keep unknown SDK-version fields and script IDs intact.
+            void Watch<T>(string field,Func<T> current,Func<T,V> asValue,Func<T,F> asField)
+            {
+                var before=current();
+                saveSdkChanges.Add(() =>
+                {
+                    if (!c) return;
+                    var after=current();
+                    if (System.Collections.StructuralComparisons.StructuralEqualityComparer.Equals(before,after)) return;
+                    if (c.Source!=null) c.Source.SetField(field,asValue(after));
+                    else
+                    {
+                        var fields=snapshots[c].Data.Fields;
+                        var replacement=asField(after).Data;
+                        for(int i=0;i<fields.Count;i++)
+                            if(fields[i].Name==field) {fields[i]=replacement; return;}
+                        fields.Add(replacement);
+                    }
+                });
+            }
+            V LocalPointer(Component item)
+            {
+                if (item is Transform t && t.gameObject.Node.UnityIds() is {} ids) return V.Reference(ids.Transform);
+                return item.Source?.Reference ?? throw new InvalidDataException($"No local identity for {item.name}");
+            }
+            void References<T>(string name,string type,Func<IEnumerable<T>> read) where T:Component
+            {
+                var targetType="PPtr<$"+type+">";
+                Watch(name,()=>read().Where(item=>item).Cast<Component>().ToArray(),
+                    values=>V.Sequence(values.Select(LocalPointer).ToArray()),
+                    values=>F.Group(name,"vector",values.Select(item=>F.Reference("data",targetType,
+                        item is Transform ? item.gameObject.Node.Id : snapshots[item].Key)),targetType));
+            }
+            if (c is VRCPhysBoneBase bone)
+            {
+                Watch("isAnimated",()=>bone.isAnimated,b=>V.Text(b?"1":"0"),b=>F.Scalar("isAnimated","bool",b));
+                Watch("endpointPosition",()=>bone.endpointPosition,Position,p=>PositionField("endpointPosition",p));
+                References("ignoreTransforms","Transform",()=>bone.ignoreTransforms);
+                References("colliders","VRCPhysBoneColliderBase",()=>bone.colliders);
+            }
+            if (c is ContactBase contact)
+                Watch("collisionTags",()=>contact.collisionTags.ToArray(),
+                    values=>V.Sequence(values.Select(V.Text).ToArray()),
+                    values=>F.Group("collisionTags","vector",values.Select(s=>F.Scalar("data","string",s)),"string"));
+        }
+        static V Position(Vector3 p) => V.Mapping(("x",V.Text(p.x.ToString("R",Invariant))),
+            ("y",V.Text(p.y.ToString("R",Invariant))),("z",V.Text(p.z.ToString("R",Invariant))));
+        static F PositionField(string name,Vector3 p) => F.Group(name,"Vector3f",
+            [F.Scalar("x","float",p.x),F.Scalar("y","float",p.y),F.Scalar("z","float",p.z)]);
+
+        internal void FlushSdkFields()
+        {
+            foreach (var save in saveSdkChanges) save();
+            foreach (var (c,snapshot) in snapshots)
+                if (!c && c.gameObject) c.gameObject.Node.RemoveSnapshot(snapshot);
+        }
+    }
+}
