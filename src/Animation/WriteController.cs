@@ -103,6 +103,7 @@ internal sealed partial class SceneBinding
             .Append(B("syncedLayerAffectsTiming",layer.syncedLayerAffectsTiming)));
     }
 
+    AnimationClip emptyMotion;
     F WriteMotion(Motion motion,List<F> clips,out bool loop)
     {
         bool looping=true;
@@ -110,7 +111,15 @@ internal sealed partial class SceneBinding
         var active=new HashSet<Motion>();
         int Visit(Motion m,float speed,float cycle,bool mirror)
         {
-            if(!m)return -1;
+            // An empty root tree has no motion. Under another blend tree
+            // preserve the child's weight, position and threshold with an
+            // empty clip. A negative index is not a valid player child.
+            if(!m || m is BlendTree {children.Length:0})
+            {
+                if(active.Count==0)return -1;
+                m=emptyMotion??=new AnimationClip{name="Empty"};
+                speed=1;
+            }
             if(active.Count>=128 || !active.Add(m))throw new InvalidDataException("Invalid output blend tree");
             int i=rows.Count;
             rows.Add(null);

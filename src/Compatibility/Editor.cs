@@ -79,10 +79,6 @@ namespace UnityEngine
         public int tangentMode;
         public WeightedMode weightedMode;
     }
-    public partial class AnimationCurve
-    {
-        public Keyframe[] keys=[];
-    }
 }
 namespace UnityEditor
 {

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEditor;
 
@@ -11,15 +12,21 @@ namespace UnityEngine
     }
     public partial class AnimationCurve
     {
-        public override bool Equals(object obj)=>obj is AnimationCurve c && keys.AsSpan().SequenceEqual(c.keys);
+        Keyframe[] points;
+        public Keyframe[] keys
+        {
+            get=>(Keyframe[])points.Clone();
+            set=>points=value.OrderBy(k=>k.time).ToArray();
+        }
+        public override bool Equals(object obj)=>obj is AnimationCurve c && points.AsSpan().SequenceEqual(c.points);
         public override int GetHashCode()
         {
             var hash=new HashCode();
-            foreach(var key in keys) hash.Add(key);
+            foreach(var key in points) hash.Add(key);
             return hash.ToHashCode();
         }
         public AnimationCurve(params Keyframe[] frames) => keys=frames;
-        public static AnimationCurve Constant(float start,float end,float value)=>new(new(start,value),new(end,value));
+        public static AnimationCurve Constant(float start,float end,float value)=>Linear(start,value,end,value);
         public WrapMode preWrapMode,postWrapMode;
         public static AnimationCurve Linear(float t0,float v0,float t1,float v1)
         {
@@ -30,32 +37,32 @@ namespace UnityEngine
         public int AddKey(Keyframe key)
         {
             int index=AddKey(key.time,key.value);
-            if(index>=0)keys[index]=key;
+            if(index>=0)points[index]=key;
             return index;
         }
         public int AddKey(float time,float value)
         {
-            int index=Array.FindIndex(keys,k=>k.time>=time);
-            if(index<0) index=keys.Length;
-            if(index<keys.Length && keys[index].time==time) return -1;
-            Array.Resize(ref keys,keys.Length+1);
-            Array.Copy(keys,index,keys,index+1,keys.Length-index-1);
-            keys[index]=new(time,value);
+            int index=Array.FindIndex(points,k=>k.time>=time);
+            if(index<0) index=points.Length;
+            if(index<points.Length && points[index].time==time) return -1;
+            Array.Resize(ref points,points.Length+1);
+            Array.Copy(points,index,points,index+1,points.Length-index-1);
+            points[index]=new(time,value);
             return index;
         }
-        public void RemoveKey(int index) { Array.Copy(keys,index+1,keys,index,keys.Length-index-1); Array.Resize(ref keys,keys.Length-1); }
-        internal AnimationCurve Copy()=>new((Keyframe[])keys.Clone()){preWrapMode=preWrapMode,postWrapMode=postWrapMode,Track=Track,Data=Data};
-        public int length => keys.Length;
-        public Keyframe this[int index] => keys[index];
+        public void RemoveKey(int index) { Array.Copy(points,index+1,points,index,points.Length-index-1); Array.Resize(ref points,points.Length-1); }
+        internal AnimationCurve Copy()=>new(points){preWrapMode=preWrapMode,postWrapMode=postWrapMode,Track=Track,Data=Data};
+        public int length => points.Length;
+        public Keyframe this[int index] => points[index];
 
         public float Evaluate(float time)
         {
             if(length==0) return 0;
-            if(time<=keys[0].time) return keys[0].value;
-            int i=Array.FindIndex(keys,k=>k.time>time);
-            if(i<0) return keys[^1].value;
-            var a=keys[i-1];
-            var b=keys[i];
+            if(time<=points[0].time) return points[0].value;
+            int i=Array.FindIndex(points,k=>k.time>time);
+            if(i<0) return points[^1].value;
+            var a=points[i-1];
+            var b=points[i];
             if(!float.IsFinite(a.outTangent) || !float.IsFinite(b.inTangent)) return a.value;
             float dt=b.time-a.time;
             float pos=(time-a.time)/dt;

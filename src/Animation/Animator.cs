@@ -13,7 +13,7 @@ namespace UnityEngine
         public float frameRate=60;
         public bool legacy;
         public bool empty=>curves.Count==0 && objectCurves.Count==0;
-        public float length=>curves.Values.Select(c=>c.length==0 ? 0 : c.keys[^1].time)
+        public float length=>curves.Values.Select(c=>c.length==0 ? 0 : c[c.length-1].time)
             .Concat(objectCurves.Values.Select(c=>c.Length==0 ? 0 : c[^1].time)).DefaultIfEmpty().Max();
         public void SetCurve(string path,Type type,string property,AnimationCurve curve)
             => UnityEditor.AnimationUtility.SetEditorCurve(this,new(path,type,property),curve);

@@ -63,8 +63,14 @@ internal static class ProjectionTests
         unsupported.CreateGameObject("Unrecognized").AddMonoBehaviour("f1111111111111111111111111111111");
         run(unsupported,false,["--project-components"]);
         var folder=Path.Combine(UpstreamTests.Source,"modular-avatar/UnitTests~/VRChatTests");
-        var fixture=UpstreamTests.Read(Path.Combine(folder,"Animation/AnimParameterPathRewrite/AnimParameterPathRewriting.prefab"));
-        var projected=run(fixture,true,["--assets",folder,"--project-components"]);
-        PlaybackTests.Bundle(run(projected,true,[]));
+        foreach(string path in new[]{"Animation/AnimParameterPathRewrite/AnimParameterPathRewriting",
+            "ActiveAnimationRetargeterTests/SimpleRetarget","MergeAnimatorTests/Replacement/ReplaceParameters",
+            "MergeAnimatorTests/Replacement/ReplacePreservesMergedBlendTrees","MergeDBT/DBT_DoesNotOverwriteParameters"})
+        {
+            var fixture=UpstreamTests.Read(Path.Combine(folder,path+".prefab"));
+            fixture.Roots.Single().AddMonoBehaviour(Trace);
+            var projected=run(fixture,true,["--assets",folder,"--project-components"]);
+            PlaybackTests.Bundle(run(projected,true,[]));
+        }
     }
 }
