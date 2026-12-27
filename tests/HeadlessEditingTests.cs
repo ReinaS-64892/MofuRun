@@ -48,12 +48,38 @@ internal static class HeadlessEditingTests
             check(!field.hasMultipleDifferentValues && a.FixToWorld,"multiple object edit");
             Undo.PerformUndo();
             check(field.hasMultipleDifferentValues && !a.FixToWorld && b.FixToWorld,"undo multiple object edit");
+            Undo.PerformRedo();
+            check(!field.hasMultipleDifferentValues && a.FixToWorld,"redo multiple object edit");
             Undo.IncrementCurrentGroup();
             field.boolValue=false;
             edit.ApplyModifiedPropertiesWithoutUndo();
             Undo.PerformUndo();
             check(!a.FixToWorld && !b.FixToWorld,"exclude edit from undo");
             check(new SceneRegistry(binding.Root.transform).GetReference(null,false)==null,"unassigned material has no reference");
+            var template=new GameObject("Template");
+            var rules=template.AddComponent<ModularAvatarParameters>();
+            rules.parameters.Add(new ParameterConfig{nameOrPrefix="Original"});
+            var prefab=PrefabUtility.SaveAsPrefabAsset(template,"Assets/Template.prefab");
+            var instance=PrefabUtility.InstantiatePrefab(prefab);
+            var instanceRules=instance.GetComponent<ModularAvatarParameters>();
+            Undo.IncrementCurrentGroup();
+            Undo.RecordObject(instanceRules,"Add parameter");
+            instanceRules.parameters.Add(new ParameterConfig{nameOrPrefix="Imported"});
+            PrefabUtility.RecordPrefabInstancePropertyModifications(instanceRules);
+            check(PrefabUtility.HasPrefabInstanceAnyOverrides(instance,false),"track prefab list changes");
+            Undo.PerformUndo();
+            check(!PrefabUtility.HasPrefabInstanceAnyOverrides(instance,false) && instanceRules.parameters.Count==1,
+                "restore prefab overrides on undo");
+            Undo.PerformRedo();
+            check(PrefabUtility.HasPrefabInstanceAnyOverrides(instance,false) && instanceRules.parameters.Count==2,
+                "restore prefab overrides on redo");
+            using var serialized=new SerializedObject(instanceRules);
+            Undo.IncrementCurrentGroup();
+            serialized.FindProperty("parameters").DeleteArrayElementAtIndex(0);
+            serialized.ApplyModifiedProperties();
+            check(instanceRules.parameters is [{nameOrPrefix:"Imported"}],"delete list entry");
+            Undo.PerformUndo();
+            check(instanceRules.parameters is [{nameOrPrefix:"Original"},{nameOrPrefix:"Imported"}],"undo serialized list removal");
         }
         finally {binding.Exit();}
     }

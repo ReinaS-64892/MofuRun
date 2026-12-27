@@ -239,7 +239,21 @@ namespace UnityEditor
         }
         public void DeleteArrayElementAtIndex(int i)
         {
+            if((uint)i>=arraySize)throw new ArgumentOutOfRangeException(nameof(i));
             serializedObject.BeforeChange();
+            if(properties==null && boxedValue is IList list)
+            {
+                if(list is Array array)
+                {
+                    var next=Array.CreateInstance(array.GetType().GetElementType(),array.Length-1);
+                    Array.Copy(array,next,i);
+                    Array.Copy(array,i+1,next,i,array.Length-i-1);
+                    boxedValue=next;
+                }
+                else list.RemoveAt(i);
+                foreach(var target in serializedObject.targetObjects)PrefabUtility.TrackOverride(target,propertyPath);
+                return;
+            }
             remove(properties[i]);
             properties.RemoveAt(i);
         }

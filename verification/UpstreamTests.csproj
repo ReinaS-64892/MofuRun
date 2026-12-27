@@ -37,7 +37,7 @@
     <Compile Include="$(MV)/ActiveAnimationRetargeterTests/*.cs;$(MV)/AnimateAddedBones/*.cs;$(MV)/Animation/**/*.cs;$(MV)/SyncedLayerHandling/*.cs;$(MV)/DirectBlendTreeParameters/*.cs;$(MV)/MiscAnimationTests/*.cs" />
     <Compile Include="$(MV)/ExpressionMenuFixupTests/*.cs;$(MV)/FixupExpressionsMenuPassTests/*.cs;$(MV)/NullSubparameterTest.cs;$(MV)/VirtualMenuTests/*.cs" />
     <Compile Include="$(MV)/MergeAnimatorTests/**/*.cs;$(MV)/MergeDBT/*.cs;$(MV)/SyncParameterSequence/*.cs;$(MV)/RenameParametersTests/**/*.cs;$(MV)/ParamsUsage/*.cs" />
-    <Compile Include="$(MG)/EasySetupOutfit/*.cs;$(MV)/VisibleHeadAccessoryTest/*.cs;$(MV)/MenuItem/MenuItemDefaultOverrideWarningTests.cs;$(MV)/BlendShapeSyncRemapCurveTest.cs;$(MV)/ReactiveComponent/**/*.cs" Exclude="$(MV)/ReactiveComponent/ParameterAssignment/ParameterNameAssignmentTests.cs" />
+    <Compile Include="$(MG)/EasySetupOutfit/*.cs;$(MV)/VisibleHeadAccessoryTest/*.cs;$(MV)/MenuItem/MenuItemDefaultOverrideWarningTests.cs;$(MV)/BlendShapeSyncRemapCurveTest.cs;$(MV)/ReactiveComponent/**/*.cs" />
     <Compile Include="$(MA)/NativeFTTestBase.cs;$(MV)/NativeFT/*.cs" />
     <Compile Include="$(AA)/AnimatorParser/RegressionTests.cs;$(AA)/AnimatorParser/NestedArmatureAnimationTest.cs;$(AA)/AnimatorParser/Issue967/TestIssue967.cs" />
     <Compile Include="$(AA)/Basic/ApplyObjectMappingTest.cs;$(AA)/Basic/ObjectMappingTest.cs;$(AA)/Basic/UtilsTest.cs" />

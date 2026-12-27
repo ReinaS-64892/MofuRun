@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <LegacyParameterSync Condition="'$(Configuration)' == 'Legacy'">true</LegacyParameterSync>
-    <DefineConstants>$(DefineConstants);UNITY_EDITOR;UNITY_2021_1_OR_NEWER;UNITY_2022_3_OR_NEWER</DefineConstants>
+    <DefineConstants>$(DefineConstants);UNITY_EDITOR;UNITY_2018_3_OR_NEWER;UNITY_2020_1_OR_NEWER;UNITY_2021_1_OR_NEWER;UNITY_2021_2_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_2022_1_OR_NEWER;UNITY_2022_2_OR_NEWER;UNITY_2022_3_OR_NEWER</DefineConstants>
     <DefineConstants>$(DefineConstants);NDMF_VRCSDK3_AVATARS;NDMF_VRCSDK3_AVATARS_PARAMETER_ADVANCED_FEATURES</DefineConstants>
     <DefineConstants>$(DefineConstants);MA_VRCSDK3_AVATARS_3_7_0_OR_NEWER;MA_VRCSDK3_AVATARS_3_10_3_OR_NEWER;MA_VRCSDK3_AVATARS_3_10_5_OR_NEWER;MA_VRCSDK3_AVATARS_3_10_6_OR_NEWER;MA_VRCSDK3_AVATARS</DefineConstants>
     <DefineConstants Condition="'$(LegacyParameterSync)' != 'true'">$(DefineConstants);MA_VRCSDK3_AVATARS_3_11_0_BETA_1_OR_NEWER</DefineConstants>

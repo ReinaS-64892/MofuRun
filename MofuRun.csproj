@@ -38,6 +38,8 @@
     <Compile Include="$(ND)/../PreviewSystem/ComputeContext.cs;$(ND)/../PreviewSystem/EmptyDisposable.cs;$(ND)/../PreviewSystem/ComputeContext/*.cs" />
     <Compile Include="$(ND)/../ChangeStream/*.cs;$(ND)/../UnityObjectIDHelper.cs;$(ND)/../PreviewSystem/Trace/TraceBuffer.cs;$(ND)/../PreviewSystem/Trace/TraceEvent.cs" />
     <Compile Include="$(ND)/../PreviewSystem/PreviewContext.cs;$(ND)/../PreviewSystem/Rendering/ShadowBoneManager.cs;$(ND)/../PreviewSystem/Rendering/ShadowBoneTestFixture.cs;$(ND)/../../Runtime/SelfDestructComponent.cs" />
+    <Compile Include="$(MA)/Editor/Inspector/Parameters/AvatarParametersEditor.cs" />
+    <EmbeddedResource Include="$(MA)/Editor/Inspector/Parameters/ParametersMainUI.uxml;$(MA)/Editor/Inspector/Parameters/Parameters.uss" LogicalName="Packages/nadena.dev.modular-avatar/Editor/Inspector/Parameters/%(Filename)%(Extension)" WithCulture="false" />
     <Compile Include="$(MA)/Editor/ReactiveObjects/Simulator/*.cs;$(MA)/Editor/Inspector/ReactiveMove/ReactiveMoveEditor.cs;$(ND)/../UI/Localization/UIElementLocalizer.cs" />
     <EmbeddedResource Include="$(MA)/Editor/ReactiveObjects/Simulator/*.uxml;$(MA)/Editor/ReactiveObjects/Simulator/*.uss" LogicalName="Packages/nadena.dev.modular-avatar/Editor/ReactiveObjects/Simulator/%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="$(MA)/Editor/Inspector/ReactiveMove/*.uxml;$(MA)/Editor/Inspector/ReactiveMove/*.uss" LogicalName="Packages/nadena.dev.modular-avatar/Editor/Inspector/ReactiveMove/%(Filename)%(Extension)" WithCulture="false" />

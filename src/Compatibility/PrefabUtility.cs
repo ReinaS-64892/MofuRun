@@ -83,7 +83,54 @@ namespace UnityEditor
         public static bool IsPartOfPrefabThatCanBeAppliedTo(Object obj)=>IsPartOfPrefabAsset(obj);
         public static GameObject SavePrefabAsset(GameObject root)=>IsPartOfPrefabAsset(root) ? root :
             throw new ArgumentException("Expected a temporary prefab asset");
-        public static void RecordPrefabInstancePropertyModifications(Object obj) {}
+        public static bool HasPrefabInstanceAnyOverrides(GameObject root,bool includeDefaultOverrides)=>
+            Find(root) is {Asset:false,Editing:false,Overrides.Count:>0};
+
+        internal static Action CaptureOverrides(Component component)
+        {
+            if(Find(component) is not {Asset:false,Editing:false} record)return null;
+            int index=Index(component);
+            var saved=record.Overrides.Where(pair=>pair.Component==index).ToArray();
+            return ()=>
+            {
+                record.Overrides.RemoveWhere(pair=>pair.Component==index);
+                record.Overrides.UnionWith(saved);
+            };
+        }
+
+        public static void RecordPrefabInstancePropertyModifications(Object obj)
+        {
+            if(obj is not Component component || Find(component) is not {Asset:false,Editing:false} record)return;
+            var source=GetCorrespondingObjectFromSource(component);
+            if(!source)return;
+            // Explicit editor commands can mutate lists without ever
+            // creating a SerializedProperty. Compare their serialized leaves
+            // and keep the owning field as the copy unit on array changes.
+            var original=AssetGraph.Properties(source,true)
+                .Where(p=>p.Type!=SerializedPropertyType.Generic)
+                .ToDictionary(p=>p.Path,p=>p.Read());
+            var modified=new HashSet<string>();
+            foreach(var field in AssetGraph.Properties(component,true))
+            {
+                if(field.Type==SerializedPropertyType.Generic || field.Path=="m_Name")continue;
+                var value=field.Read();
+                if(value is Object linked && GetCorrespondingObjectFromSource(linked) is {} mapped)value=mapped;
+                if(!original.TryGetValue(field.Path,out var prior) || !Equals(prior,value))
+                    modified.Add(field.Path.Split('.')[0]);
+            }
+            int index=Index(component);
+            record.Overrides.RemoveWhere(pair=>pair.Component==index);
+            foreach(string property in modified)record.Overrides.Add((index,property));
+        }
+
+        public static void ApplyPrefabInstance(GameObject root,InteractionMode mode)
+        {
+            if(Find(root) is not {Asset:false,Editing:false} record || !record.Source || root.transform.parent)
+                throw new ArgumentException("Expected a temporary prefab instance root");
+            Apply(root,record.Source,record);
+            record.Overrides.Clear();
+            EditorUtility.SetDirty(record.Source);
+        }
         internal static void TrackOverride(Object obj,string property)
         {
             if(obj is Component c && Find(obj) is {Editing:false,Asset:false} r)r.Overrides.Add((Index(c),property));

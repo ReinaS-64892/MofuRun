@@ -74,6 +74,15 @@ namespace UnityEditor
             var editor=(Editor)Activator.CreateInstance(type,true);
             editor.selected=(Object[])objects.Clone();
             editor.target=objects[0];
+            // The defaults in AvatarParametersEditor.cs.meta point to these
+            // two package assets. Never resolve references from caller code.
+            if(editor is nadena.dev.modular_avatar.core.editor.AvatarParametersEditor)
+            {
+                const string root="Packages/nadena.dev.modular-avatar/Editor/Inspector/Parameters/";
+                const System.Reflection.BindingFlags privateField=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
+                type.GetField("uxml",privateField).SetValue(editor,AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.VisualTreeAsset>(root+"ParametersMainUI.uxml"));
+                type.GetField("uss",privateField).SetValue(editor,AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.StyleSheet>(root+"Parameters.uss"));
+            }
             return editor;
         }
     }
