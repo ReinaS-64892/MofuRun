@@ -71,7 +71,7 @@ namespace UnityEngine
     }
     public partial class Component : Object
     {
-        public T[] GetComponentsInChildren<T>(bool includeInactive = false) where T : Component =>
+        public T[] GetComponentsInChildren<T>(bool includeInactive = false) =>
             gameObject.GetComponentsInChildren<T>(includeInactive);
         public T GetComponentInParent<T>() where T : Component
         {
@@ -108,7 +108,7 @@ namespace UnityEngine
             transform = new Transform { gameObject = this };
             Components.Add(transform);
         }
-        public T[] GetComponentsInChildren<T>(bool includeInactive = false) where T : Component
+        public T[] GetComponentsInChildren<T>(bool includeInactive = false)
         {
             var result = new List<T>();
             var pending = new Stack<GameObject>();
@@ -148,11 +148,12 @@ namespace UnityEngine
             N.Vector3.TransformNormal(N.Vector3.UnitY, Value).Length(),
             N.Vector3.TransformNormal(N.Vector3.UnitZ, Value).Length());
     }
-    public partial class Transform : Component
+    public partial class Transform : Component, IEnumerable<Transform>
     {
 
         public int childCount => gameObject.Children.Count();
         public IEnumerator<Transform> GetEnumerator() => gameObject.Children.Select(o => o.transform).GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
         public Transform Find(string path) => Node.Find(path) is { } node ? gameObject.Objects[node.Id].transform : null;
         public bool IsChildOf(Transform ancestor)
         {

@@ -27,7 +27,7 @@ namespace UnityEngine
     {
         public virtual string name { get; set; } = "";
     }
-    public class Behaviour : Component { public bool enabled = true; }
+    public class Behaviour : Component { public bool enabled = true; public bool isActiveAndEnabled => enabled && gameObject.activeInHierarchy; }
     public class MonoBehaviour : Behaviour {}
     public partial class Component
     {
@@ -38,6 +38,7 @@ namespace UnityEngine
     }
     public partial class GameObject
     {
+        public GameObject gameObject=>this;
         public override string name { get => Node.Name; set => Node.Name = value; }
         public Unilacrum.SceneDocument scene => Node.Scene;
         public bool CompareTag(string tag)=>Node.Tag==tag;

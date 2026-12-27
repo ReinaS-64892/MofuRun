@@ -1,0 +1,118 @@
+using System;
+using System.Reflection;
+using UnityEngine;
+
+namespace HarmonyLib
+{
+    // The reflected types all belong to this assembly's in-memory animation model.
+    internal static class AccessTools
+    {
+        const BindingFlags Flags=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static;
+        public static FieldInfo Field(Type type,string name)=>type.GetField(name,Flags);
+        public static MethodInfo Method(Type type,string name)=>type.GetMethod(name,Flags);
+    }
+}
+namespace UnityEngine
+{
+    public enum WrapMode { Default, Once, Loop, PingPong=4, ClampForever=8 }
+    public partial class AnimationClip { public WrapMode wrapMode; }
+}
+namespace UnityEditor
+{
+    public partial record struct EditorCurveBinding
+    {
+        public bool isDiscreteCurve, isSerializeReferenceCurve;
+    }
+    public static partial class AnimationUtility
+    {
+        public static void SetAnimationClipSettings(AnimationClip clip,AnimationClipSettings settings)=>clip.settings=settings;
+        public static void SetEditorCurves(AnimationClip clip,EditorCurveBinding[] bindings,AnimationCurve[] curves)
+        {
+            for(var i=0;i<bindings.Length;i++) SetEditorCurve(clip,bindings[i],curves[i]);
+        }
+        public static void SetObjectReferenceCurves(AnimationClip clip,EditorCurveBinding[] bindings,ObjectReferenceKeyframe[][] curves)
+        {
+            for(var i=0;i<bindings.Length;i++) SetObjectReferenceCurve(clip,bindings[i],curves[i]);
+        }
+    }
+    public static partial class AssetDatabase
+    {
+        public static bool IsMainAsset(UnityEngine.Object obj)=>false;
+        public static bool IsSubAsset(UnityEngine.Object obj)=>false;
+        public static string[] FindAssets(string filter,string[] folders)=>[];
+    }
+    public partial class Editor
+    {
+        public static Editor CreateEditor(UnityEngine.Object target)=>new(){target=target};
+        private void OnEnable()
+        {
+            if(target is VRC.SDK3.Avatars.Components.VRCAvatarDescriptor descriptor) descriptor.InitializeLayers();
+        }
+    }
+}
+namespace UnityEngine
+{
+    public partial class AnimatorOverrideController
+    {
+        public AnimationClip this[AnimationClip clip]
+        {
+            get => overrides.TryGetValue(clip,out var value) ? value ?? clip : clip;
+            set => overrides[clip]=value;
+        }
+    }
+    public class AnimationEvent {}
+    public partial class AnimationClip
+    {
+        public AnimationEvent[] events=[];
+        public Bounds localBounds;
+        public void ClearCurves(){curves.Clear(); objectCurves.Clear();}
+    }
+    public partial class Object
+    {
+        public static void DestroyImmediate(Object obj,bool allowDestroyingAssets)=>DestroyImmediate(obj);
+    }
+    public partial class Transform
+    {
+        public void SetLocalPositionAndRotation(Vector3 position,Quaternion rotation) => (localPosition,localRotation)=(position,rotation);
+        public void SetSiblingIndex(int index)
+        {
+            if(!parent) return;
+            var siblings=parent.gameObject.Children;
+            siblings.Remove(gameObject);
+            siblings.Insert(Math.Clamp(index,0,siblings.Count),gameObject);
+            Node.Scene.OrderSiblings(siblings);
+        }
+    }
+}
+namespace Unilacrum
+{
+    public sealed partial class SceneDocument
+    {
+        internal void OrderSiblings(System.Collections.Generic.List<GameObject> siblings)
+        {
+            var parent=siblings[0].Node.ParentId;
+            int j=0;
+            for(int i=0;i<nodes.Count;i++)
+            {
+                if(nodes[i].ParentId!=parent) continue;
+                nodes[i]=siblings[j++].Node;
+                Data.Nodes[i]=nodes[i].Data;
+            }
+        }
+    }
+}
+namespace VRC.SDK3.Avatars.Components
+{
+    public class VRCAnimatorPlayAudio : StateMachineBehaviour { public string SourcePath=""; }
+    public partial class VRCAvatarDescriptor
+    {
+        internal void InitializeLayers()
+        {
+            static CustomAnimLayer Layer(AnimLayerType type)=>new(){type=type,isEnabled=true,isDefault=true};
+            if(baseAnimationLayers==null || baseAnimationLayers.Length==0)
+                baseAnimationLayers=[Layer(AnimLayerType.Base),Layer(AnimLayerType.Additive),Layer(AnimLayerType.Gesture),Layer(AnimLayerType.Action),Layer(AnimLayerType.FX)];
+            if(specialAnimationLayers==null || specialAnimationLayers.Length==0)
+                specialAnimationLayers=[Layer(AnimLayerType.Sitting),Layer(AnimLayerType.TPose),Layer(AnimLayerType.IKPose)];
+        }
+    }
+}

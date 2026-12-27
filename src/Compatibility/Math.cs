@@ -8,8 +8,10 @@ public partial record struct Vector3
     public static Vector3 up => new(0, 1, 0);
     public static Vector3 forward => new(0, 0, 1);
     public static Vector3 right => new(1, 0, 0);
+    public static Vector3 left => new(-1,0,0);
     public float magnitude => ((N.Vector3)this).Length();
     public float sqrMagnitude => ((N.Vector3)this).LengthSquared();
+    public static float SqrMagnitude(Vector3 v)=>v.sqrMagnitude;
     public Vector3 normalized => magnitude < 1e-6f ? zero : this / magnitude;
     public static Vector3 operator -(Vector3 v) => new(-v.x,-v.y,-v.z);
     public static Vector3 operator -(Vector3 a, Vector3 b) => new(a.x-b.x,a.y-b.y,a.z-b.z);
@@ -25,6 +27,7 @@ public partial record struct Vector3
 public partial record struct Quaternion(float x, float y, float z, float w)
 {
     public static Quaternion identity => new(0,0,0,1);
+    public static float Angle(Quaternion a,Quaternion b)=>2*MathF.Acos(MathF.Min(1,MathF.Abs(N.Quaternion.Dot(a,b))))*180/MathF.PI;
     public static implicit operator N.Quaternion(Quaternion q) => new(q.x,q.y,q.z,q.w);
     public static implicit operator Quaternion(N.Quaternion q) => new(q.X,q.Y,q.Z,q.W);
     public static Quaternion Inverse(Quaternion q) => N.Quaternion.Inverse(q);
@@ -41,6 +44,8 @@ public static partial class Mathf
     public static float Min(float x,float y) => MathF.Min(x,y);
     public static float Abs(float v) => MathF.Abs(v);
     public static float Clamp(float v,float min,float max) => Math.Clamp(v,min,max);
+    public static int Clamp(int v,int min,int max)=>Math.Clamp(v,min,max);
+    public static float Clamp01(float v)=>Clamp(v,0,1);
 }
 
 

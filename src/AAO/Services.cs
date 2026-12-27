@@ -90,11 +90,3 @@ namespace Anatawa12.AvatarOptimizer
         }
     }
 }
-namespace nadena.dev.ndmf.runtime
-{
-    public static class RuntimeUtil
-    {
-        public static string RelativePath(GameObject root,GameObject child) =>
-            Anatawa12.AvatarOptimizer.Utils.RelativePath(root.transform,child.transform);
-    }
-}

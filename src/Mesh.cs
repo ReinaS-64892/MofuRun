@@ -169,3 +169,35 @@ namespace nadena.dev.ndmf
         }
     }
 }
+namespace UnityEngine
+{
+    public struct BoneWeight
+    {
+        public int boneIndex0,boneIndex1,boneIndex2,boneIndex3;
+        public float weight0,weight1,weight2,weight3;
+    }
+    public partial class Mesh
+    {
+        public BoneWeight[] boneWeights
+        {
+            set
+            {
+                Counts = new byte[value.Length];
+                var list = new List<BoneWeight1>();
+                for(int i=0;i<value.Length;i++)
+                {
+                    var w=value[i];
+                    void Add(int index,float weight)
+                    {
+                        if(weight==0) return;
+                        Counts[i]++;
+                        list.Add(new(){boneIndex=index,weight=weight});
+                    }
+                    Add(w.boneIndex0,w.weight0); Add(w.boneIndex1,w.weight1);
+                    Add(w.boneIndex2,w.weight2); Add(w.boneIndex3,w.weight3);
+                }
+                Weights=list.ToArray();
+            }
+        }
+    }
+}

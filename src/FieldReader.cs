@@ -98,7 +98,7 @@ internal sealed partial class SceneBinding
                     System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(4*i))).ToArray();
             }
             var values = Items(value).Select(item => Read(element,item)).ToArray();
-            var list = type.IsArray ? (IList)Array.CreateInstance(element,values.Length) : (IList)Activator.CreateInstance(type);
+            var list = type.IsArray ? (IList)Array.CreateInstance(element,values.Length) : (IList)System.Activator.CreateInstance(type);
             for (int i=0;i<values.Length;i++)
                 if (type.IsArray) list[i] = values[i]; else list.Add(values[i]);
             return list;
@@ -120,7 +120,7 @@ internal sealed partial class SceneBinding
             return existing;
         }
         if (type == typeof(AnimationCurve)) return ReadCurve(value);
-        var obj = existing ?? Activator.CreateInstance(type,true);
+        var obj = existing ?? System.Activator.CreateInstance(type,true);
         Populate(obj,value);
         return obj;
     }

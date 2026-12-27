@@ -22,7 +22,7 @@ namespace UnityEngine
     {
         public virtual AnimationClip[] animationClips=>[];
     }
-    public class AnimatorOverrideController : RuntimeAnimatorController
+    public partial class AnimatorOverrideController : RuntimeAnimatorController
     {
         internal readonly Dictionary<AnimationClip,AnimationClip> overrides=new();
         public RuntimeAnimatorController runtimeAnimatorController;
@@ -109,12 +109,27 @@ namespace UnityEditor
             public int syncedLayerIndex=-1;
             public bool syncedLayerAffectsTiming,iKPass;
             public float defaultWeight;
-            readonly Dictionary<AnimatorState,Motion> motions=new();
-            readonly Dictionary<AnimatorState,StateMachineBehaviour[]> behaviours=new();
-            public Motion GetOverrideMotion(AnimatorState state)=>motions.GetValueOrDefault(state);
-            public void SetOverrideMotion(AnimatorState state,Motion motion)=>motions[state]=motion;
-            public StateMachineBehaviour[] GetOverrideBehaviours(AnimatorState state)=>behaviours.GetValueOrDefault(state);
-            public void SetOverrideBehaviours(AnimatorState state,StateMachineBehaviour[] values)=>behaviours[state]=values;
+            struct StateMotionPair { public AnimatorState m_State; public Motion m_Motion; }
+            struct StateBehaviourPair { public AnimatorState m_State; public ScriptableObject[] m_Behaviours; }
+            StateMotionPair[] m_Motions=[];
+            StateBehaviourPair[] m_Behaviours=[];
+            public Motion GetOverrideMotion(AnimatorState state)=>m_Motions.FirstOrDefault(p=>p.m_State==state).m_Motion;
+            public void SetOverrideMotion(AnimatorState state,Motion motion)
+            {
+                int i=Array.FindIndex(m_Motions,p=>p.m_State==state);
+                var pair=new StateMotionPair{m_State=state,m_Motion=motion};
+                if(i<0) ArrayUtility.Add(ref m_Motions,pair);
+                else m_Motions[i]=pair;
+            }
+            public StateMachineBehaviour[] GetOverrideBehaviours(AnimatorState state)=>
+                m_Behaviours.FirstOrDefault(p=>p.m_State==state).m_Behaviours?.Cast<StateMachineBehaviour>().ToArray();
+            public void SetOverrideBehaviours(AnimatorState state,StateMachineBehaviour[] values)
+            {
+                int i=Array.FindIndex(m_Behaviours,p=>p.m_State==state);
+                var pair=new StateBehaviourPair{m_State=state,m_Behaviours=values};
+                if(i<0) ArrayUtility.Add(ref m_Behaviours,pair);
+                else m_Behaviours[i]=pair;
+            }
         }
         public record struct ChildAnimatorState(AnimatorState state,Vector3 position);
         public record struct ChildAnimatorStateMachine(AnimatorStateMachine stateMachine,Vector3 position);

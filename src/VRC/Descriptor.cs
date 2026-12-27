@@ -51,6 +51,7 @@ namespace VRC.SDK3.Avatars.Components
         {
             public AnimLayerType type;
             public bool isDefault, isEnabled;
+            public AvatarMask mask;
             public RuntimeAnimatorController animatorController;
         }
         public bool customizeAnimationLayers;

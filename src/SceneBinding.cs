@@ -99,7 +99,7 @@ internal sealed partial class SceneBinding
             var description=obj.Node.HumanoidAvatar ?? obj.Node.CopiedHumanDescription;
             if(description!=null || obj.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>() || obj.Node.GenericAvatar!=null)
             {
-                var animator=obj.GetOrAddComponent<Animator>();
+                var animator=obj.GetComponent<Animator>() ?? obj.AddComponent<Animator>();
                 if(description!=null) animator.BindSkeleton(description);
             }
         }

@@ -80,7 +80,7 @@ namespace nadena.dev.ndmf
     {
         protected override void Configure() => InPhase(BuildPhase.Resolving).Run(builtin.RemoveEditorOnlyPass.Instance);
     }
-    public class BuildContext
+    public partial class BuildContext
     {
         internal MofuRun.SceneBinding Scene { get; init; }
         public Transform AvatarRootTransform => AvatarRootObject.transform;
@@ -88,25 +88,35 @@ namespace nadena.dev.ndmf
         public bool IsTemporaryAsset(Material material)=>material.Id==null;
         public GameObject AvatarRootObject { get; init; }
         public INDMFPlatformProvider PlatformProvider { get; init; }
-        public T[] GetComponents<T>() where T : Component => AvatarRootObject.GetComponentsInChildren<T>(true);
+        public T[] GetComponents<T>() => AvatarRootObject.GetComponentsInChildren<T>(true);
         private readonly Dictionary<Type, object> state = new();
         public T GetState<T>() where T : new()
         {
             if (!state.TryGetValue(typeof(T), out var obj)) state.Add(typeof(T), obj = new T());
             return (T)obj;
         }
-        private readonly Dictionary<Type,IExtensionContext> extensions = new();
-        internal void Activate(Type type)
+        readonly Dictionary<Type,IExtensionContext> extensions = new();
+        readonly Dictionary<Type,IExtensionContext> active = new();
+        internal IExtensionContext Activate(Type type)
         {
-            var instance = (IExtensionContext)System.Activator.CreateInstance(type,true);
-            extensions.Add(type,instance);
+            if(active.TryGetValue(type,out var instance)) return instance;
+            if(!extensions.TryGetValue(type,out instance))
+                extensions.Add(type,instance=(IExtensionContext)System.Activator.CreateInstance(type,true));
             instance.OnActivate(this);
+            active.Add(type,instance);
+            return instance;
+        }
+        public T ActivateExtensionContextRecursive<T>() where T : IExtensionContext => (T)ActivateRecursive(typeof(T));
+        IExtensionContext ActivateRecursive(Type type)
+        {
+            foreach(var dependency in type.RequiredContexts()) ActivateRecursive(dependency);
+            return Activate(type);
         }
         internal void Deactivate(Type type)
         {
-            if (extensions.Remove(type,out var instance)) instance.OnDeactivate(this);
+            if (active.Remove(type,out var instance)) instance.OnDeactivate(this);
         }
-        public T Extension<T>() where T : IExtensionContext => (T)extensions[typeof(T)];
+        public T Extension<T>() where T : IExtensionContext => (T)active[typeof(T)];
     }
     internal enum ErrorSeverity { Error }
     internal static class ErrorReport
@@ -122,30 +132,13 @@ namespace nadena.dev.modular_avatar.editor.ErrorReporting
 {
     internal static class BuildReport
     {
+        public static void LogFatal(string message,string[] args,params UnityEngine.Object[] context)=>throw new InvalidOperationException(message+" "+string.Join(", ",args));
         public static void ReportingObject(Component component, Action action) => action();
     }
 }
 namespace nadena.dev.modular_avatar.core
 {
     internal static class Localization { public static object L => null; }
-    internal static class RuntimeUtil
-    {
-        public static bool isPlaying => false;
-        public static bool IsAvatarRoot(Transform t) => !t.parent;
-        public static Transform FindAvatarTransformInParents(Transform t)
-        {
-            while (t.parent) t = t.parent;
-            return t;
-        }
-        public static string AvatarRootPath(GameObject obj)
-        {
-            var path = new Stack<string>();
-            for (var t = obj.transform; t.parent; t = t.parent) path.Push(t.name);
-            return string.Join("/", path);
-        }
-    }
-    public abstract class AvatarTagComponent : Component { public virtual void ResolveReferences() { } }
-    public interface IHaveObjReferences { IEnumerable<AvatarObjectReference> GetObjectReferences(); }
 
 }
 namespace Anatawa12.AvatarOptimizer

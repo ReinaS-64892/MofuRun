@@ -5,6 +5,7 @@ using System.Linq;
 using UnityEngine;
 using Unilacrum;
 using nadena.dev.ndmf;
+using BuildContext = nadena.dev.ndmf.BuildContext;
 using nadena.dev.ndmf.platform;
 using nadena.dev.modular_avatar.core;
 using nadena.dev.modular_avatar.core.editor;
@@ -65,6 +66,7 @@ internal class Build
             if (!binding.Root) throw new InvalidDataException("Avatar root was removed");
         }
         binding.CommitMeshes();
+        foreach(var animator in ctx.GetComponents<Animator>()) animator.WriteSkeleton();
         foreach (var c in ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>())
             UnityEngine.Object.DestroyImmediate(c);
         binding.FlushSdkFields();

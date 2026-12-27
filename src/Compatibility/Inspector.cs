@@ -8,7 +8,7 @@ namespace UnityEditor
 {
     public class CustomEditor:Attribute { public CustomEditor(Type target,bool children=false){} }
     public class CustomPropertyDrawer:Attribute {public CustomPropertyDrawer(Type type,bool children=false){} }
-    public class Editor
+    public partial class Editor : ScriptableObject
     {
         public Object target;
         public virtual void OnInspectorGUI()=>throw new NotSupportedException("Inspector UI");

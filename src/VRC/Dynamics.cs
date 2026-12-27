@@ -50,6 +50,7 @@ namespace VRC.Dynamics
         public Version version;
         public IntegrationType integrationType;
         public Transform rootTransform;
+        public Transform GetRootTransform()=>rootTransform ? rootTransform : transform;
         public List<Transform> ignoreTransforms = new();
         public bool ignoreOtherPhysBones = true;
         public Vector3 endpointPosition;

@@ -3,7 +3,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
     <OutputType>Exe</OutputType>
-    <DefineConstants>$(DefineConstants);UNITY_EDITOR;UNITY_2022_3_OR_NEWER;AAO_VRCSDK3_AVATARS;AAO_VRCSDK3_AVATARS_IGNORE_OTHER_PHYSBONE;AAO_VRCSDK3_AVATARS_PHYSBONE_GLOBAL_COLLIDER;AAO_VRCSDK3_AVATARS_PHYSBONE_GLOBAL_COLLIDER_PERMISSION_FILTERS;MA_VRCSDK3_AVATARS</DefineConstants>
+    <DefineConstants>$(DefineConstants);UNITY_EDITOR;UNITY_2021_1_OR_NEWER;MA_VRCSDK3_AVATARS_3_10_6_OR_NEWER;MA_VRCSDK3_AVATARS_3_11_0_BETA_1_OR_NEWER;UNITY_2022_3_OR_NEWER;AAO_VRCSDK3_AVATARS;AAO_VRCSDK3_AVATARS_IGNORE_OTHER_PHYSBONE;AAO_VRCSDK3_AVATARS_PHYSBONE_GLOBAL_COLLIDER;AAO_VRCSDK3_AVATARS_PHYSBONE_GLOBAL_COLLIDER_PERMISSION_FILTERS;NDMF_VRCSDK3_AVATARS;MA_VRCSDK3_AVATARS</DefineConstants>
     <Nullable>annotations</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Uni Condition="'$(Uni)' == ''">$(HOME)/Unilacrum</Uni>
@@ -27,10 +27,12 @@
     <EmbeddedResource Include="$(MA)/Runtime/**/*.cs.meta;$(AA)/Runtime/**/*.cs.meta" WithCulture="false" />
     <Compile Include="$(ND)/../InternalPasses/RemoveEditorOnlyPass.cs;$(ND)/../ExcludeFromDocs.cs;$(ND)/../../Runtime/Attributes/NDMFInternal.cs" />
     <Compile Include="$(ND)/IExtensionContext.cs;$(ND)/Attributes/*.cs;$(ND)/Model/*.cs;$(ND)/Fluent/**/*.cs;$(ND)/Solver/*.cs" />
-    <Compile Include="$(MA)/Runtime/ModularAvatarPBBlocker.cs;$(MA)/Editor/PhysboneBlockerPass.cs" />
-    <Compile Include="$(MA)/Runtime/ModularAvatarRenameVRChatCollisionTags.cs;$(MA)/Editor/RenameCollisionTagsPass.cs" />
-    <Compile Include="$(MA)/Runtime/RemoveVertexColor.cs;$(MA)/Editor/RemoveVertexColorPass.cs;$(MA)/Runtime/AvatarObjectReference.cs" />
-    <Compile Include="$(MA)/Runtime/ModularAvatarMoveTo.cs;$(MA)/Runtime/ModularAvatarPlatformFilter.cs;$(MA)/Editor/MoveToProcessor.cs;$(MA)/Editor/PlatformFilterPass.cs" />
+    <Compile Include="$(ND)/../../Runtime/API/*.cs;$(ND)/../../Runtime/Attributes/NDMFExperimental.cs" />
+    <Compile Include="$(MA)/Runtime/**/*.cs" Exclude="$(MA)/Runtime/ArmatureAwase/**/*.cs;$(MA)/Runtime/Internal/**/*.cs;$(MA)/Runtime/Util/NativeIntPtr.cs;$(MA)/Runtime/assembly-info.cs;$(MA)/Runtime/TestComponent.cs" />
+    <Compile Include="$(MA)/Editor/PhysboneBlockerPass.cs;$(MA)/Editor/RenameCollisionTagsPass.cs;$(MA)/Editor/RemoveVertexColorPass.cs;$(MA)/Editor/MoveToProcessor.cs;$(MA)/Editor/PlatformFilterPass.cs" />
+    <Compile Include="$(MA)/Editor/BuildContext.cs;$(MA)/Editor/BoneProxyProcessor.cs;$(MA)/Editor/MeshSettingsPass.cs;$(MA)/Editor/MergeArmatureHook.cs;$(MA)/Editor/ReplaceObjectPass.cs;$(MA)/Editor/ScaleAdjusterPass.cs;$(MA)/Editor/RebindHumanoidAvatar.cs;$(MA)/Editor/HumanoidAvatarDescriptorRebuilder.cs;$(ND)/../ProfilerScope.cs" />
+    <Compile Include="$(ND)/AnimatorServices/**/*.cs;$(MA)/Editor/ActiveAnimationRetargeter.cs;$(MA)/Editor/PluginDefinition/ModularAvatarContext.cs;$(MA)/Editor/MeshRetargeter.cs" />
+    <Compile Include="$(MA)/Editor/Animation/ReadablePropertyExtension.cs" />
     <!-- AAO build sources, including the actual plugin and all of its processors. -->
     <Compile Include="$(AA)/Runtime/**/*.cs;$(AA)/Editor/Processors/**/*.cs;$(AA)/Internal/AnimatorOptimizer/*.cs;$(AA)/Internal/MeshInfo2/*.cs" />
     <Compile Include="$(AA)/Internal/Localization/Runtime/Runtime.cs;$(AA)/Internal/TraceAndOptimizeBase/TraceAndOptimizeProcessor.cs" />

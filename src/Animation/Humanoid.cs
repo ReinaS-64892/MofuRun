@@ -26,6 +26,10 @@ namespace UnityEngine
         public Transform GetBoneTransform(HumanBodyBones bone)=>boneMap.GetValueOrDefault(bone);
         internal void BindSkeleton(SceneHumanDescription description)
         {
+            avatar=new Avatar {name=name,humanDescription=new HumanDescription {
+                human=description.Human.Select(h=>new HumanBone{boneName=h.BoneName,humanName=h.HumanName}).ToArray(),
+                skeleton=description.Skeleton.Select(s=>new SkeletonBone{name=s.Name,parentName=s.ParentName,position=s.Position,rotation=s.Rotation,scale=s.Scale}).ToArray()
+            }};
             var nodes=GetComponentsInChildren<Transform>(true).ToLookup(t=>t.name);
             foreach(var human in description.Human)
                 if(Enum.TryParse<HumanBodyBones>(human.HumanName.Replace(" ",""),true,out var id) &&
@@ -98,6 +102,55 @@ namespace UnityEditorInternal
             }
             if(component is Renderer renderer && binding.propertyName=="m_Enabled") return renderer.enabled ? 1f:0f;
             return component ? new UnityEditor.SerializedObject(component).FindProperty(binding.propertyName)?.boxedValue : null;
+        }
+    }
+}
+namespace UnityEngine
+{
+    public struct SkeletonBone
+    {
+        public string name, parentName;
+        public Vector3 position, scale;
+        public Quaternion rotation;
+    }
+    public struct HumanBone { public string humanName, boneName; }
+    public struct HumanDescription
+    {
+        public HumanBone[] human;
+        public SkeletonBone[] skeleton;
+    }
+    public class Avatar : Object
+    {
+        public HumanDescription humanDescription;
+        public bool isValid => humanDescription.human?.Length>0;
+        public bool isHuman=>isValid;
+    }
+    public static class AvatarBuilder
+    {
+        public static Avatar BuildHumanAvatar(GameObject root,HumanDescription description)=>new(){name=root.name,humanDescription=description};
+    }
+    public partial class Animator
+    {
+        public Avatar avatar;
+        internal void WriteSkeleton()
+        {
+            if(!avatar) return;
+            var input=gameObject.Node.HumanoidAvatar ?? gameObject.Node.CopiedHumanDescription;
+            if(input==null) return;
+            var output=avatar.humanDescription;
+            var bones=output.human.Select(b=>(b.humanName,b.boneName)).ToHashSet();
+            for(int i=input.Data.Human.Count-1;i>=0;i--)
+            {
+                var b=input.Data.Human[i];
+                if(!bones.Contains((b.HumanName,b.BoneName))) input.Data.Human.RemoveAt(i);
+            }
+            for(int i=0;i<output.skeleton.Length;i++)
+            {
+                var b=output.skeleton[i];
+                var source=input.Skeleton[i];
+                if(b.position!=(Vector3)source.Position || b.rotation!=(Quaternion)source.Rotation || b.scale!=(Vector3)source.Scale)
+                    input.Data.Skeleton[i]=new SceneSkeletonBone(b.name,b.position,b.rotation,b.scale,b.parentName).Data;
+            }
         }
     }
 }
