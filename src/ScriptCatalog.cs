@@ -88,6 +88,10 @@ internal static class ScriptCatalog
     internal static Type SnapshotType(string name)=>NativeComponents.Values.FirstOrDefault(t=>t.Name==name) ?? SdkType(name) ?? NativeConstraints.Values.FirstOrDefault(t=>t.Name==name);
     internal static Type SdkType(string name) => SDK.FirstOrDefault(t => t.Name == name || t.FullName == name);
 
+    internal static bool IsBuildScript(SceneComponent source) =>
+        source.ClassId==114 && SceneBinding.Field(source.ScriptReference,"guid") is {} guid &&
+        Scripts.TryGetValue(guid.Scalar,out var entry) && entry.Type!=null;
+
     internal static Type Resolve(SceneComponent source,string schema)
     {
         if (NativeConstraints.TryGetValue(source.ClassId,out var native))return native;

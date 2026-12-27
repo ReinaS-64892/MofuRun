@@ -193,6 +193,7 @@ try
     var a = cycle.CreateGameObject("root").CreateChild("A");
     a.CreateChild("B").AddMonoBehaviour(children,("children",Mapping(("mainSet",Sequence(a.TransformReference)))));
     Run(cycle,false);
+    if(args.Contains("--corpus"))FixtureMatrix.Verify(RunOptions);
     Console.WriteLine("PASS");
 }
 finally { dir.Delete(true); }
