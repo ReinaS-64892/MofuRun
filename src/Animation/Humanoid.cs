@@ -213,7 +213,7 @@ namespace UnityEngine
                         mapped.GetValueOrDefault(human.boneName,nodes[human.boneName].FirstOrDefault()) is {} node)boneMap[id]=node;
             }
         }
-        internal void WriteSkeleton()
+        internal void WriteSkeleton(SceneDocument model=null)
         {
             if(!avatar) return;
             var input=gameObject.Node.HumanoidAvatar ?? gameObject.Node.CopiedHumanDescription;
@@ -248,7 +248,15 @@ namespace UnityEngine
             if(!changed && node.Snapshots.ContainsKey("Animator.avatar"))return;
             try
             {
-                var snapshot=Unilacrum.AssetBundle.HumanoidRigBuilder.Build(node.Scene);
+                ObjectSnapshot snapshot;
+                try { snapshot=Unilacrum.AssetBundle.HumanoidRigBuilder.Build(node.Scene); }
+                catch(System.IO.InvalidDataException) when(model!=null)
+                {
+                    // AAO can remove accessory nodes present in the FBX rig.
+                    // Resolve the updated pose on the original hierarchy while
+                    // keeping those nodes out of the optimized avatar.
+                    snapshot=Unilacrum.AssetBundle.HumanoidRigBuilder.Build(model,node.HumanoidAvatar);
+                }
                 if(node.Snapshots.TryGetValue(snapshot.Key,out var previous))node.RemoveSnapshot(previous);
                 node.AddSnapshot(snapshot);
             }

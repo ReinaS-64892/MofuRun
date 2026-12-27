@@ -323,6 +323,52 @@ internal static class PrefabTests
                 "Inline FBX texture bytes and orientation");
             PlaybackTests.Bundle(decoded);
             PlaybackTests.Bundle(run(decoded,true,["--trace-and-optimize"]));
+
+            // A mesh reference must not import the model's unrelated texture
+            // remaps. A prefab reference still requests a full model import.
+            var directory=Directory.CreateTempSubdirectory();
+            try
+            {
+                const string guid="deb0147504bf4598aca1da921646225e";
+                string sourceFile=Path.Combine(fixtures,"Swatch.fbx");
+                string copy=Path.Combine(directory.FullName,"Swatch.fbx");
+                File.Copy(sourceFile,copy);
+                File.WriteAllText(copy+".meta",File.ReadAllText(sourceFile+".meta")+"""
+
+                      externalObjects:
+                      - first:
+                          type: UnityEngine:Texture2D
+                          name: Ink
+                        second: {fileID: 2800000, guid: 864760022f5447dbac16cb60af8f5efd, type: 3}
+                    """);
+                var modelMesh=decoded.Meshes.Values.Single();
+                var scene=new SceneDocument();
+                const string materialGuid="bbf89351860547b5bb3df4c3a73e2a5a";
+                string materialFile=Path.Combine(directory.FullName,"override.mat");
+                File.WriteAllText(materialFile+".meta","guid: "+materialGuid+"\n");
+                File.WriteAllText(materialFile,"""
+                    %YAML 1.1
+                    %TAG !u! tag:unity3d.com,2011:
+                    --- !u!21 &2100000
+                    Material:
+                      m_Name: Test
+                      m_Shader: {fileID: 46, guid: 0000000000000000f000000000000000, type: 0}
+                      m_SavedProperties:
+                        m_Colors:
+                        - _Color: {r: 0.25, g: 0.5, b: 1, a: 1}
+                    """);
+                var item=scene.CreateGameObject("Avatar").CreateChild("Mesh");
+                item.AddComponent(33,"MeshFilter",("m_Mesh",
+                    Reference(Unilacrum.Prefabs.ModelIds.Mesh(modelMesh.Name),guid)));
+                item.AddComponent(23,"MeshRenderer",("m_Materials",Sequence(Reference(2100000,materialGuid,2))));
+                var isolated=run(scene,true,["--assets",directory.FullName]);
+                check(isolated.Meshes.Count==1 && isolated.Textures.Count==0 &&
+                    isolated.Nodes.Single(n=>n.MeshId.Length!=0).MaterialIds.Count==1 &&
+                    isolated.Materials.Values.Single().BaseColor.X==.25f,"FBX mesh subasset keeps prefab material slots");
+                PlaybackTests.Bundle(isolated);
+                run(fixture,false,["--assets",directory.FullName]);
+            }
+            finally { directory.Delete(true); }
         }
         const string model="f82f1fb9ae1cd4a4f8e26246871a90d4";
         var source=Path.Combine(UpstreamTests.Source,"modular-avatar/UnitTests~");

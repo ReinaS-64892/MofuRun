@@ -13,6 +13,7 @@ internal sealed partial class SceneBinding
 {
     sealed record ModelAsset(SceneDocument Scene,SceneDocument Template,Dictionary<long,SceneNode> Meshes);
     readonly Dictionary<string,ModelAsset> models=new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<string,ModelAsset> meshSources=new(StringComparer.OrdinalIgnoreCase);
 
     // Older importers assign names to file IDs in the sidecar. Newer ones
     // use the path-based identity convention already supported by Unilacrum.
@@ -75,12 +76,14 @@ internal sealed partial class SceneBinding
         return (model,clips[0]);
     }
 
-    ModelAsset LoadModel(string guid)
+    ModelAsset LoadModel(string guid,bool meshSource=false)
     {
         if(models.TryGetValue(guid,out var loaded))return loaded;
+        if(meshSource && meshSources.TryGetValue(guid,out loaded))return loaded;
         var path=resourceFiles[guid];
         SceneDocument model;
-        try { model=new UfbxBackend().Import(path); }
+        var backend=new UfbxBackend();
+        try { model=meshSource?backend.ImportMeshSource(path):backend.Import(path); }
         catch(NotSupportedException e) when(e.InnerException is DllNotFoundException or EntryPointNotFoundException)
         {
             throw new NotSupportedException("FBX import requires the Unilacrum ufbx bridge. Run ./build-ufbx.sh and rebuild MofuRun.",e);
@@ -91,6 +94,21 @@ internal sealed partial class SceneBinding
         var objects=new Dictionary<string,(SceneNode Node,string Path,string Name)>();
         var root=model.Roots.Single();
         long Id(int type,string name,long fallback)=>named.GetValueOrDefault((type,name),fallback);
+        long MeshId(SceneNode node)
+        {
+            var name=model.Meshes[node.MeshId].Name;
+            return Id(43,name,ModelIds.Mesh(name));
+        }
+        foreach(var source in model.Nodes.Where(n=>n.MeshId!=""))
+        {
+            long id=MeshId(source);
+            if(!meshes.TryAdd(id,source) && meshes[id].MeshId!=source.MeshId)
+                throw new InvalidDataException($"Ambiguous model mesh {model.Meshes[source.MeshId].Name} in {path}");
+        }
+        // Never use a geometry-only projection as the source of prefab,
+        // material or animation dependencies later in the same build.
+        if(meshSource)return meshSources[guid]=new(model,null,meshes);
+        meshSources.Remove(guid);
         foreach(var source in model.Validate())
         {
             var parent=source.ParentId==null?default:objects[source.ParentId];
@@ -118,12 +136,7 @@ internal sealed partial class SceneBinding
                     ("m_Enabled",V.Text("1")),("m_Avatar",V.Reference(9000000,guid)),("m_Controller",V.Reference(0)));
             }
             if(source.MeshId=="")continue;
-            var geometry=model.Meshes[source.MeshId];
-            long meshId=Id(43,geometry.Name,ModelIds.Mesh(geometry.Name));
-            if(meshes.TryGetValue(meshId,out var existing) && existing.MeshId!=source.MeshId)
-                throw new InvalidDataException($"Ambiguous model mesh {geometry.Name} in {path}");
-            meshes.TryAdd(meshId,source);
-            var mesh=V.Reference(meshId,guid);
+            var mesh=V.Reference(MeshId(source),guid);
             // UfbxBackend applied ModelImporter.externalObjects while loading.
             // Keep remapped slots as GUID/fileID links until the normal asset
             // resolver can unify them with MA references and other instances.
@@ -162,6 +175,8 @@ internal sealed partial class SceneBinding
         return models[guid]=new(model,template,meshes);
     }
 
+    internal SceneDocument RigSource { get; private set; }
+
     void BindModelRigs(SceneDocument scene)
     {
         foreach(var node in scene.Nodes)
@@ -180,6 +195,7 @@ internal sealed partial class SceneBinding
             var model=LoadModel(guid.Scalar).Scene.Roots.Single();
             node.HumanoidAvatar=model.HumanoidAvatar;
             node.GenericAvatar=model.GenericAvatar;
+            if(node.Parent==null && node.HumanoidAvatar!=null)RigSource=model.Scene;
         }
     }
 }

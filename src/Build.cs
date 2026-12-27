@@ -174,7 +174,7 @@ internal class Build
         diagnostics.Check();
         if(syncFrom!=null && !syncApplied)throw new InvalidDataException("--sync-from requires the VRChat avatar platform.");
         binding.CommitMeshes();
-        foreach(var animator in ctx.GetComponents<Animator>()) animator.WriteSkeleton();
+        foreach(var animator in ctx.GetComponents<Animator>()) animator.WriteSkeleton(binding.RigSource);
         foreach (var c in ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>())
             UnityEngine.Object.DestroyImmediate(c);
         foreach(var c in ctx.GetComponents<Component>().OfType<INDMFEditorOnly>().ToArray())
