@@ -77,6 +77,7 @@ internal static class ScriptCatalog
         [(Avatars,798808286)]=typeof(VRCImpostorSettings),
         [(Avatars,306702890)]=typeof(VRCImpostorEnvironment)
     };
+    internal static IEnumerable<Type> SdkComponents => sdkScripts.Values;
     internal static Type SdkScript(string guid,long local)=>sdkScripts.GetValueOrDefault((guid,local));
     private static readonly Dictionary<string,(string Name, Type Type)> Scripts = ReadMetadata();
 

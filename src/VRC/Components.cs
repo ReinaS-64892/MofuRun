@@ -47,7 +47,7 @@ namespace VRC.SDK3.Avatars.Components
 }
 namespace VRC.SDKBase.Validation
 {
-    public static class AvatarValidation
+    public static partial class AvatarValidation
     {
         // https://creators.vrchat.com/common-components/physbones/
         public const int MAX_AVD_GLOBAL_COLLIDERS_PER_AVATAR=4;
