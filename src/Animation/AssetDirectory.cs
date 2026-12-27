@@ -30,8 +30,8 @@ internal sealed partial class SceneBinding
             string packages=Path.Combine(assetRoot,"Packages");
             if(Directory.Exists(packages))IndexFolder(packages);
         }
-        resourceFiles[ScriptCatalog.Avatars]="VRCSDK3A.dll";
-        resourceFiles[ScriptCatalog.PhysBones]="VRC.SDK3.Dynamics.PhysBone.dll";
+        resourceFiles[BuiltinComponents.Avatars]="VRCSDK3A.dll";
+        resourceFiles[BuiltinComponents.PhysBones]="VRC.SDK3.Dynamics.PhysBone.dll";
     }
     void IndexFolder(string directory)
     {
@@ -143,7 +143,7 @@ internal sealed partial class SceneBinding
         var loader=new AvatarPlayback(directory==null?"":Path.GetFullPath(directory),files,Resolve,Image,MaterialId)
             {
                 ExtraBehaviours=extraBehaviours,FallbackMask=GestureMask,FallbackClip=ProxySnapshot,ModelClip=LoadModelClip,
-                ResolveScript=ScriptCatalog.SdkScript,MissingMotion=projectLayout?MissingMotion:null
+                ResolveScript=BuiltinComponents.SdkScript,MissingMotion=projectLayout?MissingMotion:null
             };
         foreach(var asset in loader.ImportBuildAssets(roots))
             if(!Root.Node.Snapshots.ContainsKey(asset.Key))

@@ -8,9 +8,9 @@ namespace UnityEngine.SceneManagement
 {
     // The CLI has a single document. Scene handles group its roots for NDMF
     // queries and keep error reports tied to the originating editor scene.
-    internal sealed class SceneState(SceneBinding owner,bool preview)
+    internal sealed class SceneState(EditorContext owner,bool preview)
     {
-        internal readonly SceneBinding Owner=owner;
+        internal readonly EditorContext Owner=owner;
         internal readonly bool Preview=preview;
         internal bool Loaded=true;
         internal string Path="";
@@ -18,10 +18,10 @@ namespace UnityEngine.SceneManagement
 
     public readonly record struct Scene
     {
-        internal Scene(SceneBinding owner,bool preview=false)=>State=new(owner,preview);
+        internal Scene(EditorContext owner,bool preview=false)=>State=new(owner,preview);
         internal SceneState State {get;}
         public bool IsValid()=>State is {Loaded:true};
-        public bool isLoaded=>IsValid() && State.Owner==SceneBinding.Active;
+        public bool isLoaded=>IsValid() && State.Owner==EditorContext.Active;
         public string path=>State?.Path??"";
         public string name=>System.IO.Path.GetFileNameWithoutExtension(path);
         public GameObject[] GetRootGameObjects()
@@ -35,13 +35,13 @@ namespace UnityEngine.SceneManagement
 
     public static class SceneManager
     {
-        public static int sceneCount=>SceneBinding.Active?.OpenScenes.Count??0;
-        public static Scene GetSceneAt(int index)=>SceneBinding.Current.OpenScenes[index];
-        public static Scene GetActiveScene()=>SceneBinding.Active?.ActiveScene??default;
+        public static int sceneCount=>EditorContext.Active?.OpenScenes.Count??0;
+        public static Scene GetSceneAt(int index)=>EditorContext.Current.OpenScenes[index];
+        public static Scene GetActiveScene()=>EditorContext.Active?.ActiveScene??default;
         public static bool SetActiveScene(Scene scene)
         {
             if(!scene.isLoaded || scene.State.Preview)return false;
-            SceneBinding.Current.ActiveScene=scene;
+            EditorContext.Current.ActiveScene=scene;
             return true;
         }
 
@@ -66,10 +66,10 @@ namespace UnityEditor.SceneManagement
         public static Action<Scene> sceneClosed;
         public static Action<Scene,NewSceneSetup,NewSceneMode> newSceneCreated;
         public static bool MarkSceneDirty(Scene scene)=>scene.isLoaded;
-        public static Scene NewPreviewScene()=>new(SceneBinding.Current,true);
+        public static Scene NewPreviewScene()=>new(EditorContext.Current,true);
         public static Scene NewScene(NewSceneSetup setup,NewSceneMode mode=NewSceneMode.Single)
         {
-            var owner=SceneBinding.Current;
+            var owner=EditorContext.Current;
             if(mode==NewSceneMode.Single)
                 foreach(var old in owner.OpenScenes.ToArray())CloseScene(old,true);
             var scene=new Scene(owner);
@@ -104,7 +104,7 @@ namespace UnityEditor.SceneManagement
 
 namespace MofuRun
 {
-    internal sealed partial class SceneBinding
+    internal abstract partial class EditorContext
     {
         internal readonly List<Scene> OpenScenes=new();
         internal Scene ActiveScene,PreviewScene;

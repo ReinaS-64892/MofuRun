@@ -62,7 +62,7 @@ namespace UnityEngine
     public static class Resources
     {
         public static T[] FindObjectsOfTypeAll<T>() where T:Object =>
-            MofuRun.SceneBinding.Current.Objects.Values.Where(o=>o)
+            MofuRun.EditorContext.Current.Objects.Values.Where(o=>o)
             .SelectMany(o=>o.Components.Cast<Object>().Append(o)).OfType<T>().ToArray();
     }
     public partial class Object
@@ -74,7 +74,7 @@ namespace UnityEngine
         public int GetInstanceID()
         {
             // AAO uses EditorUtility.InstanceIDToObject for scene objects and assets alike.
-            MofuRun.SceneBinding.Active?.RegisterIdentity(this);
+            MofuRun.EditorContext.Active?.RegisterIdentity(this);
             return id;
         }
         public static T[] FindObjectsByType<T>(FindObjectsSortMode sort) where T:Object => Resources.FindObjectsOfTypeAll<T>();
@@ -113,7 +113,7 @@ namespace UnityEditor
     public class InitializeOnLoadAttribute : Attribute {}
     public static partial class EditorUtility
     {
-        public static Object InstanceIDToObject(int id) => MofuRun.SceneBinding.Current.FindEntity(id);
+        public static Object InstanceIDToObject(int id) => MofuRun.EditorContext.Current.FindEntity(id);
         public static bool IsPersistent(Object obj) => obj && (obj.Imported || obj is Mesh {Temporary:false} or Texture {Id:not null});
     }
     public partial class SerializedProperty

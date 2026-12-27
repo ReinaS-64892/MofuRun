@@ -11,17 +11,16 @@ using Kind = Unilacrum.Yaml.Wire.Node.KindOneofCase;
 
 namespace MofuRun;
 
-internal sealed partial class SceneBinding
+internal sealed partial class SceneBinding : EditorContext
 {
-    [ThreadStatic] private static SceneBinding current;
-    internal static SceneBinding Current => current ?? throw new InvalidOperationException("No active scene");
-    internal static SceneBinding Active => current;
-    SceneBinding previous;
+    internal new static SceneBinding Current => (SceneBinding)EditorContext.Current;
+    internal new static SceneBinding Active => (SceneBinding)EditorContext.Active;
+    EditorContext previous;
     nadena.dev.ndmf.ObjectRegistryScope registry;
     internal void Enter()
     {
-        previous=current;
-        current = this;
+        previous=EditorContext.Active;
+        EditorContext.Active=this;
         registry=new(new SceneRegistry(Root.transform));
         RegisterShaderProviders();
         UnityEditor.EditorApplication.FlushDelayed();
@@ -64,23 +63,19 @@ internal sealed partial class SceneBinding
         ReleaseDefaultControllers();
         registry?.Dispose();
         registry=null;
-        current=previous;
+        EditorContext.Active=previous;
         previous=null;
     }
-    internal readonly SceneDocument Scene;
+    internal override SceneDocument Scene { get; }
     internal readonly AnimationIndex AnimationIndex=new();
-    readonly Dictionary<int,Object> entities=new();
-    internal bool RegisterIdentity(Object obj)=>entities.TryAdd(obj.InstanceId,obj);
-    internal void RegisterEntity(Object obj)
+    internal override void RegisterEntity(Object obj)
     {
         if(RegisterIdentity(obj) && obj is VRC.SDK3.Dynamics.PhysBone.Components.VRCPhysBone bone && bone.Source==null && !snapshots.ContainsKey(bone))
             ObserveGeneratedPhysBone(bone);
     }
-    internal Object FindEntity(int id)=>entities.TryGetValue(id,out var obj) && obj ? obj : null;
-    internal readonly Dictionary<string,GameObject> Objects = new();
     internal readonly Dictionary<long,Object> Local = new();
-    internal readonly GameObject Root;
-    internal void Register(GameObject obj)
+    internal override GameObject Root { get; }
+    internal override void Register(GameObject obj)
     {
         RegisterEntity(obj);
         RegisterEntity(obj.transform);

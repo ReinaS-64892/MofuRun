@@ -156,7 +156,7 @@ internal sealed partial class SceneBinding
         var mesh=new Mesh {name=fields["m_Name"].Scalar,isReadable=Field(fields,"m_IsReadable")?.Scalar!="0",indexFormat=(IndexFormat)Number(fields,"m_IndexFormat")};
         if(positions.Count>0)ReadPackedMesh(mesh,packed,positions);
         else ReadVertexData(mesh,fields["m_VertexData"],file,Field(fields,"m_StreamData"),binary?.VertexBuffer);
-        mesh.bounds=Field(fields,"m_LocalAABB") is {} aabb ? (Bounds)Read(typeof(Bounds),aabb) : BoundsOf(mesh.vertices);
+        mesh.bounds=Field(fields,"m_LocalAABB") is {} aabb ? (Bounds)Read(typeof(Bounds),aabb) : Mesh.BoundsOf(mesh.vertices);
         var triangles=new PackedChannel(packed,"m_Triangles");
         byte[] indices=triangles.Count==0 ? binary?.Indices??Convert.FromHexString(fields["m_IndexBuffer"].Scalar) : null;
         int width=mesh.indexFormat switch {IndexFormat.UInt16=>2,IndexFormat.UInt32=>4,_=>throw new InvalidDataException("Invalid index format")};

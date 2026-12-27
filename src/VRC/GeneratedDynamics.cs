@@ -182,7 +182,7 @@ internal sealed partial class SceneBinding
                     foreach(var (name,value) in template.Properties.Entries)
                         if(!name.Scalar.StartsWith("m_") && fields.All(f=>f.Name!=name.Scalar))
                             data.Add((name.Scalar,value));
-                output.Source=node.AddMonoBehaviour(ScriptCatalog.PhysBones,1661641543,data.ToArray());
+                output.Source=node.AddMonoBehaviour(BuiltinComponents.PhysBones,1661641543,data.ToArray());
                 Local[output.Source.FileId]=output;
             }
         }

@@ -137,10 +137,10 @@ namespace MofuRun
             {
                 1=>typeof(GameObject), 4=>typeof(Transform), 23=>typeof(MeshRenderer),25=>typeof(Renderer),
                 95=>typeof(Animator), 137=>typeof(SkinnedMeshRenderer), 82=>typeof(AudioSource),
-                114=>ScriptCatalog.SdkType(fields.TextOf("script")) ??
+                114=>BuiltinComponents.SdkType(fields.TextOf("script")) ??
                     throw new NotSupportedException("Unsupported animation script "+fields.TextOf("script")),
-                var id when ScriptCatalog.NativeComponents.TryGetValue(id,out var builtin)=>builtin,
-                var id when ScriptCatalog.NativeConstraints.TryGetValue(id,out var type)=>type,
+                var id when BuiltinComponents.NativeComponents.TryGetValue(id,out var builtin)=>builtin,
+                var id when BuiltinComponents.NativeConstraints.TryGetValue(id,out var type)=>type,
                 var type=>throw new NotSupportedException($"Unsupported animation class {type}")
             };
         }
@@ -202,9 +202,4 @@ namespace MofuRun
             }
         }
     }
-}
-namespace UnityEngine
-{
-    public partial class Object { internal ObjectSnapshot Origin; internal bool Imported; }
-    public partial class AnimationCurve {internal F Track;}
 }

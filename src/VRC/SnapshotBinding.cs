@@ -25,7 +25,7 @@ namespace MofuRun
             {
                 // The root Animator and renderer settings use dedicated
                 // snapshots. Only standalone component keys add new instances.
-                var type=ScriptCatalog.SnapshotType(snapshot.TypeName);
+                var type=BuiltinComponents.SnapshotType(snapshot.TypeName);
                 if(type==null && snapshot.Key.StartsWith("AvatarComponent.",StringComparison.Ordinal))
                     type=snapshot.TypeName switch
                     {

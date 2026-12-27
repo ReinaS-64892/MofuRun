@@ -74,8 +74,7 @@ namespace UnityEditor
         {
             // AnimationUtility splits the path on slashes. Playback can
             // also resolve literal slashes in a child's name, in sibling order.
-            var candidates=Anatawa12.AvatarOptimizer.Utils.ResolveAnimationPath(root,binding.path??"",
-                parent=>parent.Children,child=>child.name);
+            var candidates=MofuRun.EditorPackages.Current.ResolveAnimationPath(root,binding.path??"");
             return FindTarget(candidates,binding);
         }
 
@@ -89,7 +88,7 @@ namespace UnityEditor
             return null;
         }
 
-        public static string CalculateTransformPath(Transform target,Transform root)=>nadena.dev.ndmf.runtime.RuntimeUtil.RelativePath(root,target);
+        public static string CalculateTransformPath(Transform target,Transform root)=>MofuRun.EditorPackages.Current.RelativePath(root,target);
         public static EditorCurveBinding[] GetCurveBindings(AnimationClip clip)=>clip.curves.Keys.ToArray();
         public static EditorCurveBinding[] GetObjectReferenceCurveBindings(AnimationClip clip)=>clip.objectCurves.Keys.ToArray();
         public static void SetEditorCurve(AnimationClip clip,EditorCurveBinding binding,AnimationCurve curve)
@@ -268,7 +267,7 @@ namespace UnityEditor
                 {
                     if(ReferenceEquals(value,m_Motion))return;
                     m_Motion=value;
-                    MofuRun.SceneBinding.Active?.StateChanged(this);
+                    MofuRun.EditorContext.Active?.StateChanged(this);
                 }
             }
             public AnimatorStateTransition[] transitions=[];

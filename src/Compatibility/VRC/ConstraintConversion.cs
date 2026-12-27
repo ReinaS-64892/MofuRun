@@ -51,7 +51,7 @@ public static class AvatarDynamicsSetup
                 var dest=targetType.GetField(property);
                 if(dest?.FieldType==field.FieldType)dest.SetValue(target,field.GetValue(source));
             }
-            MofuRun.SceneBinding.Current.ConvertConstraint(source,target);
+            MofuRun.EditorContext.Current.ConvertConstraint(source,target);
         }
     }
 

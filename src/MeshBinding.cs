@@ -13,19 +13,6 @@ internal sealed partial class SceneBinding
 {
     internal readonly Dictionary<string,Material> Materials = new();
     readonly Dictionary<Mesh,string> outputMeshes = new();
-    internal static Bounds BoundsOf(IEnumerable<Vector3> vertices)
-    {
-        using var enumerator = vertices.GetEnumerator();
-        if (!enumerator.MoveNext()) return default;
-        N.Vector3 min = enumerator.Current, max = min;
-        while (enumerator.MoveNext())
-        {
-            min=N.Vector3.Min(min,enumerator.Current);
-            max=N.Vector3.Max(max,enumerator.Current);
-        }
-        return new((min+max)/2,max-min);
-    }
-
     // Unilacrum addresses channels by (name, occurrence). AAO uses a map
     // keyed by name and would rename collisions after animation analysis.
     // Give repeated channels stable names before any plugin sees them.
@@ -154,7 +141,7 @@ internal sealed partial class SceneBinding
             indexFormat=source.Uses32BitIndices ? IndexFormat.UInt32 : IndexFormat.UInt16
         };
         var bounds=skin?.StaticMeshBounds ?? skin?.Renderer?.MeshBounds;
-        mesh.bounds = bounds is {} b ? new(b.Center,b.Extents*2) : BoundsOf(mesh.vertices);
+        mesh.bounds = bounds is {} b ? new(b.Center,b.Extents*2) : Mesh.BoundsOf(mesh.vertices);
         for(int channel=0;channel<8;channel++)
             mesh.channels[channel]=source.GetUVs(channel).Select(v=>(Vector2)v).ToArray();
         int offset=0;

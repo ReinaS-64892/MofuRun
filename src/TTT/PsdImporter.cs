@@ -137,10 +137,10 @@ internal sealed partial class SceneBinding
         var sandbox=new SceneBinding(scene);
         sandbox.RegisterAssetPath(guid,path);
         var ctx=new AssetImportContext(path);
-        var old=current;
-        current=sandbox;
+        var old=EditorContext.Active;
+        EditorContext.Active=sandbox;
         try { ScriptableObject.CreateInstance<TexTransToolPSDImporter>().OnImportAsset(ctx); }
-        finally { current=old; }
+        finally { EditorContext.Active=old; }
         return ctx;
     }
 

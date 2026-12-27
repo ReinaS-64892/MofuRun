@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using System;
+using UnityEngine;
+
+namespace UnityEngine
+{
+    public partial class Texture { public TextureWrapMode wrapModeW; }
+    public static partial class Graphics
+    {
+        public static void CopyTexture(Texture source, int element, int mip, Texture destination, int dstElement, int dstMip)
+        {
+            if (element != 0 || mip != 0 || dstElement != 0 || dstMip != 0 ||
+                source.width != destination.width || source.height != destination.height) throw new NotSupportedException();
+            source.pixels.AsSpan(0, source.width * source.height).CopyTo(destination.pixels);
+        }
+    }
+}
+
+namespace UnityEngine.Experimental.Rendering
+{
+    public static partial class GraphicsFormatUtility
+    {
+        public static bool HasAlphaChannel(TextureFormat format) => format is not
+            (TextureFormat.R8 or TextureFormat.R16 or TextureFormat.RFloat or TextureFormat.RHalf or
+            TextureFormat.RG16 or TextureFormat.RG32 or TextureFormat.RGHalf or TextureFormat.RGFloat or
+            TextureFormat.RGB24 or TextureFormat.RGB48 or TextureFormat.RGB565 or TextureFormat.RGB9e5Float or
+            TextureFormat.BC4 or TextureFormat.BC5 or TextureFormat.BC6H or TextureFormat.DXT1 or TextureFormat.DXT1Crunched or
+            TextureFormat.ETC_RGB4 or TextureFormat.ETC2_RGB or TextureFormat.ATC_RGB4 or TextureFormat.PVRTC_RGB2 or
+            TextureFormat.PVRTC_RGB4 or TextureFormat.EAC_R or TextureFormat.EAC_RG or TextureFormat.EAC_R_SIGNED or
+            TextureFormat.EAC_RG_SIGNED or TextureFormat.YUY2);
+    }
+}

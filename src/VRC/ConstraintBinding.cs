@@ -122,7 +122,7 @@ internal sealed partial class SceneBinding
             Constraint Attach(SceneConstraint source,SceneLookAt look)
             {
                 var data=ComponentLayout.ConstraintSnapshot(source,look,0);
-                var entry=(Constraint)go.AddComponent(ScriptCatalog.SnapshotType(data.TypeName));
+                var entry=(Constraint)go.AddComponent(BuiltinComponents.SnapshotType(data.TypeName));
                 Bind(entry,V.Mapping(data.Fields.Select(f=>(f.Name,SnapshotValue(f))).ToArray()));
                 return entry;
             }
@@ -132,7 +132,7 @@ internal sealed partial class SceneBinding
         }
     }
 
-    internal void ConvertConstraint(Constraint source,VRCConstraintBase target)
+    internal override void ConvertConstraint(Constraint source,VRCConstraintBase target)
     {
         var node=source.gameObject.Node;
         convertedTypes[(node.Id,source.GetType().FullName)]=source.GetType();

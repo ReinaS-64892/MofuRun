@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="$(Uni)/src/Unilacrum.Importers/Unilacrum.Importers.csproj" />
     <InternalsVisibleTo Include="MofuRun.Core" />
+    <InternalsVisibleTo Include="MofuRun.Compatibility" />
     <InternalsVisibleTo Include="Tests" />
     <InternalsVisibleTo Include="UpstreamTests" />
     <PackageReference Include="Google.Protobuf" Version="3.33.5" />

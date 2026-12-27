@@ -30,17 +30,15 @@
     <None Include="$(NuGetPackageRoot)/communitytoolkit.highperformance/8.4.0/ThirdPartyNotices.txt" Link="licenses/CommunityToolkit-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(NuGetPackageRoot)/astcsharp/3.1.0/NOTICE" Link="licenses/AstcSharp-NOTICE" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
     <ProjectReference Include="../../ttce/MofuRun.TTCE.csproj" />
     <!-- Hosts use the public Unilacrum types and share only the importer contract. -->
     <ProjectReference Include="$(Uni)/src/Unilacrum.Importers/Unilacrum.Importers.csproj" />
     <ProjectReference Include="../../unilacrum/MofuRun.Unilacrum.csproj" PrivateAssets="compile" />
-    <Compile Include="../*.cs;../Animation/*.cs;../Compatibility/*.cs;../Prefab/*.cs;../VRC/*.cs" />
+    <Compile Include="../*.cs;../Animation/*.cs;../Prefab/*.cs;../VRC/*.cs" />
     <Compile Include="../NDMF/*.cs;../MA/*.cs;../AAO/*.cs;../TTT/*.cs" />
     <None Include="../TTT/MofuReadback.ttcomp" Link="TexTransCore/MofuReadback.ttcomp" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageReference Include="BCnEncoder.Net" Version="2.3.0" />
-    <PackageReference Include="AstcSharp" Version="3.1.0" />
-    <PackageReference Include="AssetRipper.TextureDecoder" Version="2.6.3" />
     <Compile Include="$(ND)/../UI/Localization/Localizer.cs;$(ND)/../UI/Localization/NDMFLocales.cs" />
     <Compile Include="$(AA)/Internal/Localization/Editor/AAOL10N.cs;$(AA)/Internal/Localization/Editor/BuildLog.cs;$(AA)/Internal/Localization/Editor/ErrorWithAutoFix.cs" />
     <Compile Include="$(MA)/Editor/ErrorReporting/ErrorLog.cs;$(MA)/Editor/Localization/Localization.cs" />

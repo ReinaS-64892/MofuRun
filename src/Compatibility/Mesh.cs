@@ -123,7 +123,20 @@ namespace UnityEngine
             Counts=counts.ToArray();
             Weights=weights.ToArray();
         }
-        public void RecalculateBounds()=>bounds=MofuRun.SceneBinding.BoundsOf(vertices);
+        internal static Bounds BoundsOf(IEnumerable<Vector3> vertices)
+        {
+            using var enumerator = vertices.GetEnumerator();
+            if (!enumerator.MoveNext()) return default;
+            System.Numerics.Vector3 min = enumerator.Current, max = min;
+            while (enumerator.MoveNext())
+            {
+                min=System.Numerics.Vector3.Min(min,enumerator.Current);
+                max=System.Numerics.Vector3.Max(max,enumerator.Current);
+            }
+            return new((min+max)/2,max-min);
+        }
+
+        public void RecalculateBounds()=>bounds=BoundsOf(vertices);
         public void GetIndices(List<int> result,int index,bool applyBaseVertex=true)
         {
             result.Clear();

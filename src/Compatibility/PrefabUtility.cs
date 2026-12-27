@@ -7,7 +7,7 @@ using MofuRun;
 
 namespace MofuRun
 {
-    internal sealed partial class SceneBinding
+    internal abstract partial class EditorContext
     {
         internal readonly Dictionary<GameObject,UnityEditor.PrefabUtility.Record> editedPrefabs=new();
     }
@@ -39,7 +39,7 @@ namespace UnityEditor
         }
         static Record Find(Object obj)
         {
-            if(SceneBinding.Active?.editedPrefabs is not {Count:>0} records || !obj)return null;
+            if(EditorContext.Active?.editedPrefabs is not {Count:>0} records || !obj)return null;
             var transform=(obj as Component)?.transform ?? (obj as GameObject)?.transform;
             return transform ? records.GetValueOrDefault(transform.root.gameObject) : null;
         }
@@ -135,13 +135,13 @@ namespace UnityEditor
         {
             var copy=Object.Instantiate(root);
             copy.name=root.name;
-            SceneBinding.Current.editedPrefabs.Add(copy,record);
+            EditorContext.Current.editedPrefabs.Add(copy,record);
             return copy;
         }
         public static GameObject InstantiatePrefab(GameObject prefab)=>Copy(prefab,new(prefab,false,false));
         public static void UnpackPrefabInstance(GameObject root,PrefabUnpackMode unpackMode,InteractionMode interactionMode)
         {
-            var records=SceneBinding.Current.editedPrefabs;
+            var records=EditorContext.Current.editedPrefabs;
             if(!root || !records.TryGetValue(root,out var record) || record.Asset || record.Editing)
                 throw new ArgumentException("Expected a temporary prefab instance root");
             records.Remove(root);
@@ -164,7 +164,7 @@ namespace UnityEditor
         public static void UnloadPrefabContents(GameObject obj)
         {
             if(Find(obj) is not {Editing:true})throw new ArgumentException("Expected loaded prefab contents");
-            SceneBinding.Current.editedPrefabs.Remove(obj);
+            EditorContext.Current.editedPrefabs.Remove(obj);
             Object.DestroyImmediate(obj);
         }
         public static GameObject SaveAsPrefabAsset(GameObject root,string path)
@@ -226,7 +226,7 @@ namespace UnityEditor
                 record.Overrides.Add((component,path));
             }
             if (!record.Asset) prefabInstanceUpdated?.Invoke(destination);
-            foreach (var (obj, link) in SceneBinding.Current.editedPrefabs.ToArray())
+            foreach (var (obj, link) in EditorContext.Current.editedPrefabs.ToArray())
                 if(obj && link.Source==destination && !link.Editing)Apply(destination,obj,edits);
         }
     }

@@ -92,11 +92,11 @@ namespace UnityEngine
         internal readonly List<GameObject> Children = new();
         public Transform transform { get; }
         public GameObject() : this("New Game Object") {}
-        public GameObject(string name) : this(MofuRun.SceneBinding.Current.Scene.CreateGameObject(name),MofuRun.SceneBinding.Current.Objects)
+        public GameObject(string name) : this(MofuRun.EditorContext.Current.Scene.CreateGameObject(name),MofuRun.EditorContext.Current.Objects)
         {
             RootScene=SceneManagement.SceneManager.GetActiveScene();
             Objects.Add(Node.Id,this);
-            MofuRun.SceneBinding.Current.Register(this);
+            MofuRun.EditorContext.Current.Register(this);
             UnityEditor.ObjectChangeEvents.Publish(UnityEditor.ObjectChangeKind.CreateGameObjectHierarchy,InstanceId);
         }
         public GameObject(string name,params Type[] components):this(name)
@@ -227,7 +227,7 @@ namespace UnityEngine
                     Debug.LogWarning("Cannot parent a transform to itself");
                     return;
                 }
-                if (gameObject == MofuRun.SceneBinding.Current.Root) throw new InvalidOperationException("Cannot reparent avatar root");
+                if (gameObject == MofuRun.EditorContext.Current.Root) throw new InvalidOperationException("Cannot reparent avatar root");
                 if (!worldPositionStays)
                 {
                     SetParentLink(value);

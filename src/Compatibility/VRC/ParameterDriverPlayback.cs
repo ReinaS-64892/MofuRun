@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using nadena.dev.modular_avatar.core.editor;
-using nadena.dev.modular_avatar.core;
 using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
 using VRC.SDKBase;
@@ -49,7 +47,7 @@ internal sealed partial class ControllerSampler
         var expressions=animator.avatarRoot.GetComponent<VRCAvatarDescriptor>()?.expressionParameters;
         foreach(var op in driver.parameters)
         {
-            if(op==null || string.IsNullOrEmpty(op.name) || ParameterPolicy.VRCSDKParameters.Contains(op.name))continue;
+            if(op==null || string.IsNullOrEmpty(op.name) || MofuRun.EditorPackages.Current.IsReservedParameter(op.name))continue;
             var expression=expressions?.FindParameter(op.name);
             if(!parameterTypes.TryGetValue(op.name,out var type))
             {
@@ -71,7 +69,7 @@ internal sealed partial class ControllerSampler
                     value=Parameters.GetValueOrDefault(op.name,expression?.defaultValue??0)+op.value;
                     break;
                 case Change.Copy:
-                    if(string.IsNullOrEmpty(op.source) || ParameterPolicy.VRCSDKParameters.Contains(op.source))continue;
+                    if(string.IsNullOrEmpty(op.source) || MofuRun.EditorPackages.Current.IsReservedParameter(op.source))continue;
                     if(!Parameters.TryGetValue(op.source,out value))
                     {
                         if(expressions?.FindParameter(op.source) is not {} source)continue;
@@ -95,8 +93,7 @@ internal sealed partial class ControllerSampler
                 _=>value
             };
             if(expression!=null && type is Kind.Int or Kind.Float)
-                value=ParameterConfig.ResolveClampedValue(value,
-                    type==Kind.Int?ParameterSyncType.Int:ParameterSyncType.Float,
+                value=MofuRun.EditorPackages.Current.ClampParameter(value,type==Kind.Int,
                     expression.GetBitWidthByType(),expression.flippedRepresentation);
             Parameters[op.name]=value;
         }

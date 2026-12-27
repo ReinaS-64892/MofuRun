@@ -26,6 +26,7 @@ internal class Build
     internal SceneBinding Binding => binding;
     static Build()
     {
+        EditorPackages.Current = new BuildPackages();
         nadena.dev.ndmf.reporting.BuildEvent.OnBuildEvent+=SceneBinding.TrackDefaultLayers;
 
         // Load AAO's built-in and VRChat shader analyzers once. They register

@@ -55,16 +55,16 @@ namespace UnityEditor
     }
     public static partial class AssetDatabase
     {
-        public static bool IsMainAsset(UnityEngine.Object obj)=>obj && MofuRun.SceneBinding.Active?.MainAsset(GetAssetPath(obj))==obj;
-        public static bool IsSubAsset(UnityEngine.Object obj)=>obj && MofuRun.SceneBinding.Active?.IsSubAsset(obj)==true;
-        public static string[] FindAssets(string filter,string[] folders)=>MofuRun.SceneBinding.Active?.FindAssets(filter,folders)??[];
+        public static bool IsMainAsset(UnityEngine.Object obj)=>obj && MofuRun.EditorContext.Active?.MainAsset(GetAssetPath(obj))==obj;
+        public static bool IsSubAsset(UnityEngine.Object obj)=>obj && MofuRun.EditorContext.Active?.IsSubAsset(obj)==true;
+        public static string[] FindAssets(string filter,string[] folders)=>MofuRun.EditorContext.Active?.FindAssets(filter,folders)??[];
     }
     public partial class Editor
     {
         static readonly Lazy<System.Collections.Generic.Dictionary<Type, Type>> inspectors = new(() =>
         {
             var result = new System.Collections.Generic.Dictionary<Type, Type>();
-            foreach (var type in typeof(Editor).Assembly.GetTypes())
+            foreach (var type in TypeCache.GetTypesWithAttribute<CustomEditor>())
                 if (typeof(Editor).IsAssignableFrom(type) && !type.IsAbstract &&
                     Attribute.GetCustomAttribute(type, typeof(CustomEditor)) is CustomEditor custom)
                     result.TryAdd(custom.Target, type);

@@ -25,9 +25,9 @@ internal sealed partial class SceneBinding
         int type=binding.type==typeof(GameObject)?1:binding.type==typeof(Transform)?4:
             binding.type==typeof(MeshRenderer)?23:binding.type==typeof(Renderer)?25:
             binding.type==typeof(Animator)?95:binding.type==typeof(SkinnedMeshRenderer)?137:
-            ScriptCatalog.NativeComponents.ContainsValue(binding.type)?ScriptCatalog.NativeComponents.Single(p=>p.Value==binding.type).Key:
-            ScriptCatalog.NativeConstraints.ContainsValue(binding.type) ?
-            ScriptCatalog.NativeConstraints.Single(p=>p.Value==binding.type).Key:typeof(MonoBehaviour).IsAssignableFrom(binding.type)?114:
+            BuiltinComponents.NativeComponents.ContainsValue(binding.type)?BuiltinComponents.NativeComponents.Single(p=>p.Value==binding.type).Key:
+            BuiltinComponents.NativeConstraints.ContainsValue(binding.type) ?
+            BuiltinComponents.NativeConstraints.Single(p=>p.Value==binding.type).Key:typeof(MonoBehaviour).IsAssignableFrom(binding.type)?114:
             throw new NotSupportedException($"Cannot save animation on {binding.type.Name}");
         int attribute=Animator.StringToHash(property);
         int custom=0;

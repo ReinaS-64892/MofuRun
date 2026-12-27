@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
-using nadena.dev.ndmf.platform;
 
 namespace JetBrains.Annotations
 {
@@ -14,6 +13,7 @@ namespace JetBrains.Annotations
     public class CanBeNullAttribute : Attribute { }
     public class NotNullAttribute : Attribute { }
 }
+
 namespace UnityEditor
 {
     internal static class SessionState
@@ -26,6 +26,7 @@ namespace UnityEditor
         public static void SetBool(string key, bool value) => Values[key] = value;
     }
 }
+
 namespace UnityEngine
 {
 
@@ -64,7 +65,7 @@ namespace UnityEngine
                 Listener?.Invoke(type,$"{cause.GetType().Name}: {cause.Message}");
             }
             else Listener?.Invoke(type,message);
-            if((type!=LogType.Log || Verbose || tracing) && !MofuRun.BuildDiagnostics.Deferred(type,message))
+            if((type!=LogType.Log || Verbose || tracing) && MofuRun.EditorPackages.Current?.DeferLog(type,message)!=true)
                 Console.Error.WriteLine(message);
         }
         public static void Log(object value,Object context=null)=>Write(LogType.Log,value);
@@ -77,20 +78,7 @@ namespace UnityEngine
         public static void LogException(Exception e,Object context=null)=>Write(LogType.Exception,e);
     }
 }
-namespace nadena.dev.ndmf.platform
-{
-    internal record Platform(string QualifiedName) : INDMFPlatformProvider
-    {
-        public string DisplayName => QualifiedName;
-    }
-}
-namespace nadena.dev.ndmf
-{
-    public sealed partial class BuildContext
-    {
-        public T[] GetComponents<T>() => AvatarRootObject.GetComponentsInChildren<T>(true);
-    }
-}
+
 namespace UnityEditor
 {
     public static class GameObjectUtility

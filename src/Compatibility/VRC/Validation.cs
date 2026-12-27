@@ -20,13 +20,13 @@ public static partial class AvatarValidation
         typeof(Joint), typeof(Camera), typeof(AudioSource), typeof(ONSPAudioSource),
         typeof(PipelineSaver), typeof(PipelineManager), typeof(ParticleSystem),
         typeof(ParticleSystemRenderer), typeof(TrailRenderer), typeof(LineRenderer), typeof(FlareLayer),
-        .. ScriptCatalog.NativeConstraints.Values
+        .. BuiltinComponents.NativeConstraints.Values
     ];
 
     internal static readonly Type[] Sdk3 =
     [
         typeof(VRCTestMarker),
-        .. ScriptCatalog.SdkComponents.Where(t => t.Namespace.StartsWith("VRC.SDK3.", StringComparison.Ordinal))
+        .. BuiltinComponents.SdkComponents.Where(t => t.Namespace.StartsWith("VRC.SDK3.", StringComparison.Ordinal))
     ];
 
     public static readonly string[] ComponentTypeWhiteListCommon = Common.Select(t => t.FullName).ToArray();

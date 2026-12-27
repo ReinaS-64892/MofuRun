@@ -62,10 +62,9 @@ namespace UnityEngine
             if (!typeof(Component).IsAssignableFrom(type) || type == typeof(Transform)) throw new ArgumentException(type.Name);
             var component = (Component)System.Activator.CreateInstance(type, true);
             component.gameObject = this;
-            // MA initializes the serialized control on its validation hook.
-            if(component is nadena.dev.modular_avatar.core.ModularAvatarMenuItem menu)menu.Control??=new();
+            MofuRun.EditorPackages.Current.InitializeComponent(component);
             Components.Add(component);
-            MofuRun.SceneBinding.Active?.RegisterEntity(component);
+            MofuRun.EditorContext.Active?.RegisterEntity(component);
             UnityEditor.ObjectChangeEvents.Publish(UnityEditor.ObjectChangeKind.ChangeGameObjectStructure,InstanceId);
             return component;
         }
@@ -158,27 +157,19 @@ namespace UnityEditor
     public static partial class AssetDatabase
     {
         public static string[] FindAssets(string filter) =>
-            MofuRun.SceneBinding.Active?.FindOptimizerAssets(filter)??[];
-        public static string GUIDToAssetPath(string guid) => guid=="488c994003974b3ab2796371cf627bca" ?
-            System.IO.Path.Combine(AppContext.BaseDirectory,"Localization","MA") : MofuRun.SceneBinding.Active?.AssetPath(guid)??guid;
-        public static string GetAssetPath(Object obj) => MofuRun.SceneBinding.Active?.AssetPath(obj) ?? (obj is Shader shader ? shader.Guid : "");
-        public static string AssetPathToGUID(string path) => MofuRun.SceneBinding.Active?.AssetGuid(path)??path;
+            MofuRun.EditorContext.Active?.FindAssets(filter)??[];
+        public static string GUIDToAssetPath(string guid) => MofuRun.EditorPackages.Current.PackagePath(guid) ??
+            MofuRun.EditorContext.Active?.AssetPath(guid) ?? guid;
+        public static string GetAssetPath(Object obj) => MofuRun.EditorContext.Active?.AssetPath(obj) ?? (obj is Shader shader ? shader.Guid : "");
+        public static string AssetPathToGUID(string path) => MofuRun.EditorContext.Active?.AssetGuid(path)??path;
         public static T LoadAssetAtPath<T>(string path) where T : Object
         {
-            if(MofuRun.SceneBinding.Active?.MainAsset(path) is T cached)return cached;
-            if(typeof(T)==typeof(UnityEngine.UIElements.VisualTreeAsset) || typeof(T)==typeof(UnityEngine.UIElements.StyleSheet))
-                return UnityEngine.UIElements.VisualTreeAsset.Load(path) as T;
-            if(typeof(T)==typeof(LocalizationAsset))return LocalizationAsset.Load(path) as T;
-            path=AssetPathToGUID(path);
-            if(typeof(T)==typeof(Anatawa12.AvatarOptimizer.AssetDescription) && MofuRun.SceneBinding.Active is {} scene)
-                return scene.AssetDescriptions.TryGetValue(path,out var description) ? description as T : null;
-            if(typeof(T)==typeof(GameObject) && path is "78828bfbcb4cb4ce3b00de044eb2d927" or "Packages/nadena.dev.modular-avatar/Assets/FixedPrefab.prefab")
-                return MofuRun.SceneBinding.Current.FixedPrefab as T;
-            if(path=="024fb8ef5b3988c46b446863c92f4522") return new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu() as T;
-            if(path=="03a6d797deb62f0429471c4e17ea99a7") return new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionParameters() as T;
-            if(typeof(T)==typeof(Shader)) return Shader.FromGuid(path) as T;
-            if(typeof(T)==typeof(Animations.AnimatorController)) return MofuRun.DefaultControllers.Lookup(path) as T;
-            return null;
+            if(MofuRun.EditorContext.Active?.MainAsset(path) is T cached)return cached;
+            var guid=AssetPathToGUID(path);
+            if(guid=="024fb8ef5b3988c46b446863c92f4522") return new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu() as T;
+            if(guid=="03a6d797deb62f0429471c4e17ea99a7") return new VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionParameters() as T;
+            if(typeof(T)==typeof(Shader)) return Shader.FromGuid(guid) as T;
+            return MofuRun.EditorPackages.Current.LoadAsset(typeof(T),path,guid) as T;
         }
     }
 }

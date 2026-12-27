@@ -3,7 +3,6 @@ using UnityEngine;
 using Object=UnityEngine.Object;
 
 // Build sources include a few inspector-only declarations. There is no editor UI.
-namespace NUnit.Framework {}
 namespace UnityEditor
 {
     public class CustomEditor : Attribute { public CustomEditor(Type target, bool children = false) { Target = target; } internal Type Target; }
@@ -88,15 +87,7 @@ namespace UnityEditor
             var editor=(Editor)Activator.CreateInstance(type,true);
             editor.selected=(Object[])objects.Clone();
             editor.target=objects[0];
-            // The defaults in AvatarParametersEditor.cs.meta point to these
-            // two package assets. Never resolve references from caller code.
-            if(editor is nadena.dev.modular_avatar.core.editor.AvatarParametersEditor)
-            {
-                const string root="Packages/nadena.dev.modular-avatar/Editor/Inspector/Parameters/";
-                const System.Reflection.BindingFlags privateField=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
-                type.GetField("uxml",privateField).SetValue(editor,AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.VisualTreeAsset>(root+"ParametersMainUI.uxml"));
-                type.GetField("uss",privateField).SetValue(editor,AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.StyleSheet>(root+"Parameters.uss"));
-            }
+            MofuRun.EditorPackages.Current.InitializeEditor(editor);
             editor.InvokeLifecycle("OnEnable");
             return editor;
         }

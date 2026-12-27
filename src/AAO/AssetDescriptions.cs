@@ -14,7 +14,7 @@ internal sealed partial class SceneBinding
     const string DescriptionScript = "672cf279ebc041f5b87addc7c6c980bb";
     const string SettingsScript = "5b939ba61a614579a09f92f8eec938cd";
     readonly List<string> optimizerSettings=new();
-    internal string[] FindOptimizerAssets(string filter)
+    internal override string[] FindAssets(string filter)
     {
         if(filter=="t:AssetDescription")return AssetDescriptions.Keys.ToArray();
         if(filter!="t:TraceAndOptimizePlatformSettings")return [];

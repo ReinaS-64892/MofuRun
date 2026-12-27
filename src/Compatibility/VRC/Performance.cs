@@ -9,7 +9,6 @@ using static VRC.SDK3.Avatars.Components.VRCAvatarDescriptor;
 using UnityEngine;
 using VRC.Dynamics;
 using VRC.SDKBase.Validation.Performance.Stats;
-using Anatawa12.AvatarOptimizer;
 
 namespace VRC.SDKBase.Validation.Performance
 {
@@ -118,7 +117,7 @@ namespace VRC.SDKBase.Validation.Performance
                 if(bone.ignoreOtherPhysBones)
                     foreach(var root in roots)
                         if(root.Key!=bone.GetRootTransform()) ignored.Add(root.Key);
-                int count=bone.GetAffectedTransforms(ignored).Count();
+                int count=MofuRun.EditorPackages.Current.CountAffectedTransforms(bone,ignored);
                 total+=count;
                 checks+=count*bone.colliders.Where(c=>c)
                     .Union(globals.Where(c=>!c.globalIgnoredPhysBones.Contains(bone))).Count();

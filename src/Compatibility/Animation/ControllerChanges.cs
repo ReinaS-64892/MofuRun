@@ -13,13 +13,13 @@ namespace UnityEditor.Animations
     {
         // Set and cleared by VirtualControllerContext through AccessTools.
         [NonSerialized] internal Action OnAnimatorControllerDirty=null;
-        public AnimatorController()=>MofuRun.SceneBinding.Active?.controllers.Add(this);
+        public AnimatorController()=>MofuRun.EditorContext.Active?.controllers.Add(this);
     }
 }
 
 namespace MofuRun
 {
-    internal sealed partial class SceneBinding
+    internal abstract partial class EditorContext
     {
         internal readonly HashSet<AnimatorController> controllers=new();
         readonly Dictionary<AnimatorController,object[]> lastCommit=new();

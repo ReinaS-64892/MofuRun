@@ -19,6 +19,7 @@ try
     // Upstream tests invoke AvatarProcessor directly, bypassing the host's
     // per-avatar plugin selection. These suites load only MA, AAO and NDMF
     // fixtures. Keep the optional native TexTransTool device out of them.
+    MofuRun.Build.EnsureInitialized();
     nadena.dev.ndmf.PluginDisablePrefs.SetPluginDisabled("net.rs64.tex-trans-tool",true);
     return new AutoRun().Execute(["--workers=0","--noresult",..args]);
 }

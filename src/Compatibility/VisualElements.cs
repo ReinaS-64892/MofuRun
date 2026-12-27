@@ -146,13 +146,8 @@ namespace UnityEngine.UIElements
     {
         readonly XElement template;
         VisualTreeAsset(XElement template)=>this.template=template;
-        internal static Object Load(string path)
+        internal static Object Read(string path, System.IO.Stream file)
         {
-            // Only explicitly embedded MA templates. Avatar-supplied documents
-            // cannot select arbitrary classes via a UXML tag.
-            if(!path.StartsWith("Packages/nadena.dev.modular-avatar/Editor/",StringComparison.Ordinal))return null;
-            using var file=typeof(VisualTreeAsset).Assembly.GetManifestResourceStream(path);
-            if(file==null)return null;
             if (path.EndsWith(".uss", StringComparison.Ordinal)) return StyleSheet.Read(path, file);
             return new VisualTreeAsset(XElement.Load(file)){name=path};
         }
@@ -176,9 +171,7 @@ namespace UnityEngine.UIElements
                 "TextField"=>new TextField(label){text=text},
                 "ObjectField"=>new ObjectField(label),
                 "PropertyField"=>new PropertyField{label=label,bindingPath=(string)node.Attribute("binding-path")},
-                "StateOverrideController"=>new nadena.dev.modular_avatar.core.editor.StateOverrideController(),
-                "ROSimulatorButton"=>new nadena.dev.modular_avatar.core.editor.ROSimulatorButton(),
-                _=>throw new NotSupportedException("Unsupported UXML element "+node.Name)
+                _=>MofuRun.EditorPackages.Current.CreateElement(node.Name.LocalName)
             };
             element.name=(string)node.Attribute("name");
             foreach(var cls in ((string)node.Attribute("class")??"").Split(' ',StringSplitOptions.RemoveEmptyEntries))

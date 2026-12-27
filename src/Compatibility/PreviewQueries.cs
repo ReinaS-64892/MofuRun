@@ -2,8 +2,6 @@ using System;
 using VisibilitySet=System.Runtime.CompilerServices.ConditionalWeakTable<UnityEngine.GameObject,object>;
 using UnityEngine;
 
-namespace UnityEditor.Graphs { }
-
 namespace UnityEditor
 {
     public sealed class SceneVisibilityManager

@@ -33,7 +33,7 @@ internal sealed partial class SceneBinding
         {
             var name=spec.Name;
             var source=spec.Source;
-            if(value==null && name=="m_Active" && ScriptCatalog.NativeConstraints.ContainsKey(layout.ClassId))
+            if(value==null && name=="m_Active" && BuiltinComponents.NativeConstraints.ContainsKey(layout.ClassId))
                 value=Field(data,"m_IsContraintActive")??Field(data,"m_IsConstraintActive");
             if(value==null && type is "ParticleSystem" or "ParticleSystemRenderer")
                 value=ParticleDefault(data,owner,name);

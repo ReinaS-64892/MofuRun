@@ -1,14 +1,8 @@
-using System;
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using UnityEngine;
 using UnityEngine.SceneManagement;
 using nadena.dev.ndmf.preview;
-using UnityEngine;
 
-namespace UnityEngine
-{
-    public class PreferBinarySerializationAttribute : Attribute {}
-    public class MultilineAttribute : Attribute { public MultilineAttribute(int lines=3) {} }
-    public class SerializeReference : Attribute {}
-}
 namespace MofuRun
 {
     internal partial class SceneBinding
@@ -27,23 +21,5 @@ namespace MofuRun
             if(root.scene!=preview) SceneManager.MoveGameObjectToScene(root,preview);
             return root.transform;
         }
-    }
-}
-namespace UnityEditor
-{
-    public static class AnimationMode
-    {
-        [ThreadStatic] static bool active;
-        public static bool InAnimationMode() => active;
-        public static void StartAnimationMode() => active = true;
-        public static void StopAnimationMode() => active = false;
-    }
-}
-namespace UnityEngine
-{
-    public static partial class Gizmos
-    {
-        public static Color color;
-        public static void DrawLineStrip(ReadOnlySpan<Vector3> points,bool loop){}
     }
 }

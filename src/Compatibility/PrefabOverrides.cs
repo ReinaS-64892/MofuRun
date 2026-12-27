@@ -9,7 +9,7 @@ namespace UnityEditor;
 
 public static partial class AssetDatabase
 {
-    public static bool IsOpenForEdit(string path) => SceneBinding.Current.MainAsset(path) is GameObject asset &&
+    public static bool IsOpenForEdit(string path) => EditorContext.Current.MainAsset(path) is GameObject asset &&
         PrefabUtility.IsPartOfPrefabAsset(asset);
     public static void SaveAssetIfDirty(Object obj) => PrefabUtility.SaveChanges(obj);
 }
@@ -171,7 +171,7 @@ public static partial class PrefabUtility
     {
         if (Find(obj) is not { Asset: true } asset) return;
         var source = obj is Component c ? c.transform.root.gameObject : (GameObject)obj;
-        foreach (var (instance, record) in SceneBinding.Current.editedPrefabs.ToArray())
+        foreach (var (instance, record) in EditorContext.Current.editedPrefabs.ToArray())
             if (instance && record.Source == source && !record.Editing) Apply(source, instance, asset);
         asset.Moves.Clear();
     }

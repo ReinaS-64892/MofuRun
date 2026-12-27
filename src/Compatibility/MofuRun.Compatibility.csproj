@@ -1,0 +1,18 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../BuildProfile.props" />
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+    <Nullable>annotations</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../unilacrum/MofuRun.Unilacrum.csproj" PrivateAssets="compile" />
+    <PackageReference Include="BCnEncoder.Net" Version="2.3.0" />
+    <PackageReference Include="AstcSharp" Version="3.1.0" />
+    <PackageReference Include="AssetRipper.TextureDecoder" Version="2.6.3" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+    <InternalsVisibleTo Include="Tests" />
+    <InternalsVisibleTo Include="UpstreamTests" />
+  </ItemGroup>
+</Project>

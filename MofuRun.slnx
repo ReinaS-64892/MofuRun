@@ -8,6 +8,7 @@
   <Project Path="MofuRun.csproj" />
   <Project Path="src/Core/MofuRun.Core.csproj" />
   <Folder Name="/Adapters/">
+    <Project Path="src/Compatibility/MofuRun.Compatibility.csproj" />
     <Project Path="ttce/MofuRun.TTCE.csproj" />
     <Project Path="unilacrum/MofuRun.Unilacrum.csproj" />
   </Folder>

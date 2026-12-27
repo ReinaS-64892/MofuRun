@@ -14,7 +14,7 @@ internal static class DefaultLayerTests
     static SceneDocument Avatar()
     {
         var root=PlaybackTests.Fixture();
-        root.AddMonoBehaviour(ScriptCatalog.Avatars,542108242);
+        root.AddMonoBehaviour(BuiltinComponents.Avatars,542108242);
         return root.Scene;
     }
 
@@ -76,7 +76,7 @@ internal static class DefaultLayerTests
         var entry=station.CreateChild("Seat");
         var exit=station.CreateChild("Exit");
         station.AddBoxCollider(System.Numerics.Vector3.One);
-        station.AddMonoBehaviour(ScriptCatalog.Avatars,120943834,("PlayerMobility",Text("2")),
+        station.AddMonoBehaviour(BuiltinComponents.Avatars,120943834,("PlayerMobility",Text("2")),
             ("seated",Text("1")),("stationEnterPlayerLocation",entry.TransformReference),
             ("stationExitPlayerLocation",exit.TransformReference),("animatorController",Reference(9100000,stationController,2)));
         var raw=run(scene,true,["--assets",directory,"--trace-and-optimize"]);

@@ -28,7 +28,7 @@ namespace UnityEditor
     public static class TypeCache
     {
         public static IEnumerable<Type> GetTypesWithAttribute<T>() where T:Attribute=>
-            typeof(TypeCache).Assembly.GetTypes().Where(t=>t.IsDefined(typeof(T),false));
+            MofuRun.EditorPackages.Current.Assemblies.SelectMany(a=>a.GetTypes()).Where(t=>t.IsDefined(typeof(T),false));
     }
     public class MonoScript:ScriptableObject
     {

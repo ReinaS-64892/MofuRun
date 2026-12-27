@@ -77,6 +77,7 @@ namespace UnityEngine
     public class Tree : Component {}
     public class WindZone : Component {}
 }
+
 namespace UnityEditor
 {
     namespace Animations { public partial class AnimatorController : RuntimeAnimatorController {} }
@@ -85,20 +86,13 @@ namespace UnityEditor
         public static int GetObjectEnabled(UnityEngine.Object obj) => obj is Behaviour b ? (b.enabled ? 1 : 0) : -1;
         public static void SetDirty(UnityEngine.Object obj)
         {
-            if(obj is null || MofuRun.SceneBinding.Active==null)return;
+            if(obj is null || MofuRun.EditorContext.Active==null)return;
             obj.EditVersion++;
             var kind=obj is GameObject or Component ?
                 ObjectChangeKind.ChangeGameObjectOrComponentProperties : ObjectChangeKind.ChangeAssetObjectProperties;
             if(!obj)kind=obj is GameObject ? ObjectChangeKind.DestroyGameObjectHierarchy : ObjectChangeKind.DestroyAssetObject;
             ObjectChangeEvents.Publish(kind,obj.InstanceId);
         }
-    }
-}
-namespace Anatawa12.AvatarOptimizer
-{
-    internal static class UtilsUsingUnsafe
-    {
-        public static T EnumAllOne<T>() where T : struct,Enum => (T)Enum.ToObject(typeof(T),-1);
     }
 }
 

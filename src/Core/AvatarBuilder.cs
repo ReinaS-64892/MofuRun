@@ -59,6 +59,8 @@ public sealed record AvatarBuildOptions
 /// <summary>Builds avatars using the bundled NDMF tools. Run builds sequentially in a process.</summary>
 public static class AvatarBuilder
 {
+    static AvatarBuilder() => MofuRun.Build.EnsureInitialized();
+
     public static IEnumerable<(string Guid, string Name)> BuildScripts => ScriptCatalog.BuildScripts;
     public static string DefaultTraceSettings() => SceneBinding.DefaultTraceSettings();
 

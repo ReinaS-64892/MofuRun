@@ -2,18 +2,17 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
-using nadena.dev.ndmf.preview;
 using UnityEngine;
 using Object=UnityEngine.Object;
 
 namespace MofuRun
 {
-    internal sealed partial class SceneBinding
+    internal abstract partial class EditorContext
     {
         readonly Dictionary<string,string> assetPaths=new(StringComparer.OrdinalIgnoreCase);
         readonly Dictionary<string,string> assetGuids=new(StringComparer.Ordinal);
         readonly Dictionary<string,Object> mainAssets=new(StringComparer.Ordinal);
-        readonly Dictionary<Object,string> objectPaths=new();
+        protected readonly Dictionary<Object,string> objectPaths=new();
         readonly Dictionary<string,List<Object>> subAssets=new(StringComparer.Ordinal);
 
         internal void AttachAsset(Object asset,Object container)
@@ -44,7 +43,7 @@ namespace MofuRun
 
         // Editor tests and passes can create temporary project assets. Their
         // entire lifetime is scoped to this build, including virtual folders.
-        readonly HashSet<string> localAssets=new(StringComparer.Ordinal);
+        protected readonly HashSet<string> localAssets=new(StringComparer.Ordinal);
         internal string SaveTemporaryAsset(string path,Object value)
         {
             if(localAssets.Contains(path))DeleteTemporaryAsset(path);
@@ -75,7 +74,7 @@ namespace MofuRun
                     }
                 if(mainAssets.Remove(file,out var old))
                 {
-                    ChangeNotifier.NotifyObjectUpdate(old);
+                    MofuRun.EditorPackages.Current.NotifyObjectUpdate(old);
                     old.Imported=false;
                     if(old is Mesh mesh)mesh.Temporary=true;
                     objectPaths.Remove(old);
@@ -129,7 +128,7 @@ namespace UnityEditor
             // Only an explicitly created scratch project supplies editable files.
             // User-supplied --assets repositories have their own GUID index.
             if(Application.ProjectDirectory==null || !Directory.Exists(Application.dataPath))return;
-            var binding=MofuRun.SceneBinding.Current;
+            var binding=MofuRun.EditorContext.Current;
             foreach(var file in Directory.EnumerateFiles(Application.dataPath,"*.txt"))
             {
                 var path="Assets/"+Path.GetFileName(file);
@@ -138,18 +137,18 @@ namespace UnityEditor
                 {
                     if(asset.text==text)continue;
                     asset.text=text;
-                    ChangeNotifier.NotifyObjectUpdate(asset);
+                    MofuRun.EditorPackages.Current.NotifyObjectUpdate(asset);
                 }
                 else binding.SaveTemporaryAsset(path,new TextAsset(text){name=Path.GetFileNameWithoutExtension(file)});
             }
-            ComputeContext.FlushInvalidates();
+            MofuRun.EditorPackages.Current.FlushChanges();
         }
         public static void ImportAsset(string path,ImportAssetOptions options=ImportAssetOptions.Default)=>
-            nadena.dev.ndmf.preview.ChangeNotifier.NotifyObjectUpdate(MofuRun.SceneBinding.Current.MainAsset(path));
+            MofuRun.EditorPackages.Current.NotifyObjectUpdate(MofuRun.EditorContext.Current.MainAsset(path));
         public static bool CopyAsset(string path,string destination)
         {
             var asset=LoadMainAssetAtPath(path);
-            if(!asset || MofuRun.SceneBinding.Current.AssetGuid(destination)!=null)return false;
+            if(!asset || MofuRun.EditorContext.Current.AssetGuid(destination)!=null)return false;
             if(asset is not Animations.AnimatorController)
                 throw new NotSupportedException("Copying "+asset.GetType().Name);
             // Recreate subassets while preserving cross-layer and cyclic state
@@ -169,21 +168,21 @@ namespace UnityEditor
             CreateAsset(copies[asset],destination);
             return true;
         }
-        public static void AddObjectToAsset(Object obj,Object container)=>MofuRun.SceneBinding.Current.AttachAsset(obj,container);
-        public static void RemoveObjectFromAsset(Object obj)=>MofuRun.SceneBinding.Current.DetachAsset(obj);
-        public static void CreateAsset(Object value,string path)=>MofuRun.SceneBinding.Current.SaveTemporaryAsset(path,value);
-        public static string CreateFolder(string parent,string name)=>MofuRun.SceneBinding.Current.SaveTemporaryAsset(parent+"/"+name,null);
-        public static bool IsValidFolder(string path)=>path=="Assets" || MofuRun.SceneBinding.Current.AssetGuid(path)!=null && !MofuRun.SceneBinding.Current.MainAsset(path);
+        public static void AddObjectToAsset(Object obj,Object container)=>MofuRun.EditorContext.Current.AttachAsset(obj,container);
+        public static void RemoveObjectFromAsset(Object obj)=>MofuRun.EditorContext.Current.DetachAsset(obj);
+        public static void CreateAsset(Object value,string path)=>MofuRun.EditorContext.Current.SaveTemporaryAsset(path,value);
+        public static string CreateFolder(string parent,string name)=>MofuRun.EditorContext.Current.SaveTemporaryAsset(parent+"/"+name,null);
+        public static bool IsValidFolder(string path)=>path=="Assets" || MofuRun.EditorContext.Current.AssetGuid(path)!=null && !MofuRun.EditorContext.Current.MainAsset(path);
         public static string GenerateUniqueAssetPath(string path)
         {
-            var scene=MofuRun.SceneBinding.Current;
+            var scene=MofuRun.EditorContext.Current;
             string candidate=path;
             var extension=System.IO.Path.GetExtension(path);
             for(int i=1;scene.AssetGuid(candidate)!=null;i++)candidate=path[..^extension.Length]+" "+i+extension;
             return candidate;
         }
         public static Object[] LoadAllAssetsAtPath(string path)=>
-            MofuRun.SceneBinding.Active?.AllAssets(path)??[];
+            MofuRun.EditorContext.Active?.AllAssets(path)??[];
     }
     [AttributeUsage(AttributeTargets.Method,AllowMultiple=true)]
     public class MenuItem(string name,bool validate=false,int priority=1000) : Attribute

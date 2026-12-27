@@ -1,23 +1,6 @@
 using UnityEngine.UIElements;
 using UnityEngine;
 
-namespace UnityEditor
-{
-    public class SceneView
-    {
-        public static SceneView currentDrawingSceneView=>null;
-        public Camera camera=>null;
-        public static void RepaintAll() {}
-    }
-}
-
-namespace Unity.Profiling
-{
-    public readonly struct ProfilerMarker(string name)
-    {
-        public nadena.dev.ndmf.ProfilerScope Auto()=>new(name);
-    }
-}
 namespace nadena.dev.modular_avatar.core.editor
 {
     // The inspector hosts a serialized property tree, with no GUI display or layout.
