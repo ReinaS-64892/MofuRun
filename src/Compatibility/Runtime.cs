@@ -76,6 +76,7 @@ namespace UnityEngine
     public record struct Vector2Int(int x, int y);
     public record struct Rect(float x,float y,float width,float height)
     {
+        public readonly Vector2 center => new(x + width / 2, y + height / 2);
         public Vector2 position {get=>new(x,y);set=>(x,y)=(value.x,value.y);}
         public float xMax {get=>x+width;set=>width=value-x;}
         public float xMin {get=>x;set {width+=x-value;x=value;}}

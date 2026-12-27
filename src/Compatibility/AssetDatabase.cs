@@ -97,7 +97,13 @@ namespace MofuRun
             .Select(pair=>assetGuids[pair.Key]).ToArray();
         internal string AssetPath(string guid)=>assetPaths.GetValueOrDefault(guid);
         internal string AssetGuid(string path)=>assetGuids.GetValueOrDefault(path);
-        internal string AssetPath(Object value)=>value?objectPaths.GetValueOrDefault(value):null;
+        internal string AssetPath(Object value)
+        {
+            if (!value) return null;
+            if (objectPaths.TryGetValue(value, out var path)) return path;
+            return value is Component c && c.gameObject && UnityEditor.PrefabUtility.IsPartOfPrefabAsset(c)
+                ? objectPaths.GetValueOrDefault(c.transform.root.gameObject) : null;
+        }
         internal readonly Dictionary<string,Func<Object>> assetFactories=new(StringComparer.Ordinal);
         internal Object MainAsset(string path)
         {

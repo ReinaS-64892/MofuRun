@@ -39,6 +39,8 @@
     <Compile Include="$(ND)/../PreviewSystem/ComputeContext.cs;$(ND)/../PreviewSystem/EmptyDisposable.cs;$(ND)/../PreviewSystem/ComputeContext/*.cs" />
     <Compile Include="$(ND)/../ChangeStream/*.cs;$(ND)/../UnityObjectIDHelper.cs;$(ND)/../PreviewSystem/Trace/TraceBuffer.cs;$(ND)/../PreviewSystem/Trace/TraceEvent.cs" />
     <Compile Include="$(ND)/../PreviewSystem/PreviewContext.cs;$(ND)/../PreviewSystem/Rendering/ShadowBoneManager.cs;$(ND)/../PreviewSystem/Rendering/ShadowBoneTestFixture.cs;$(ND)/../../Runtime/SelfDestructComponent.cs;$(ND)/../../Runtime/ProxyTagComponent.cs" />
+    <Compile Include="$(MA)/Editor/Inspector/NativeFacialTracking/*.cs" />
+    <EmbeddedResource Include="$(MA)/Editor/Inspector/NativeFacialTracking/*.uxml;$(MA)/Editor/Inspector/NativeFacialTracking/*.uss" LogicalName="Packages/nadena.dev.modular-avatar/Editor/Inspector/NativeFacialTracking/%(Filename)%(Extension)" />
     <Compile Include="$(MA)/Editor/Inspector/Parameters/AvatarParametersEditor.cs" />
     <EmbeddedResource Include="$(MA)/Editor/Inspector/Parameters/ParametersMainUI.uxml;$(MA)/Editor/Inspector/Parameters/Parameters.uss" LogicalName="Packages/nadena.dev.modular-avatar/Editor/Inspector/Parameters/%(Filename)%(Extension)" WithCulture="false" />
     <Compile Include="$(MA)/Editor/ReactiveObjects/Simulator/*.cs;$(MA)/Editor/Inspector/ReactiveMove/ReactiveMoveEditor.cs;$(ND)/../UI/Localization/UIElementLocalizer.cs" />

@@ -53,7 +53,17 @@ namespace UnityEditor
     }
     public partial class Editor
     {
-        public static Editor CreateEditor(UnityEngine.Object target)=>new(){target=target};
+        static readonly Lazy<System.Collections.Generic.Dictionary<Type, Type>> inspectors = new(() =>
+        {
+            var result = new System.Collections.Generic.Dictionary<Type, Type>();
+            foreach (var type in typeof(Editor).Assembly.GetTypes())
+                if (typeof(Editor).IsAssignableFrom(type) && !type.IsAbstract &&
+                    Attribute.GetCustomAttribute(type, typeof(CustomEditor)) is CustomEditor custom)
+                    result.TryAdd(custom.Target, type);
+            return result;
+        });
+        public static Editor CreateEditor(UnityEngine.Object target) =>
+            inspectors.Value.TryGetValue(target.GetType(), out var type) ? CreateEditor(target, type) : new() { target = target };
         private void OnEnable()
         {
             if(target is VRC.SDK3.Avatars.Components.VRCAvatarDescriptor descriptor) descriptor.InitializeLayers();

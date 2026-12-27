@@ -14,12 +14,15 @@ namespace UnityEditor
             if(title!=null)window.titleContent=new GUIContent(title);
             return window;
         }
+        public EditorWindow() => rootVisualElement.Attach(new Panel(rootVisualElement));
+        public void Show() { }
+        public void Repaint() { }
         public Rect position;
         public Vector2 minSize,maxSize;
         public GUIContent titleContent;
         public VisualElement rootVisualElement {get;}=new();
         public void ShowModal()=>throw new NotSupportedException("Editor UI");
-        public void Close()=>DestroyImmediate(this);
+        public void Close() { rootVisualElement.Detach(); DestroyImmediate(this); }
     }
     public static partial class EditorGUIUtility {public static Rect GetMainWindowPosition()=>default;}
     public static class TypeCache

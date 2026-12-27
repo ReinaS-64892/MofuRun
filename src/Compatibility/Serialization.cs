@@ -53,8 +53,10 @@ namespace UnityEditor
         }
         bool changed;
         Action record;
-        internal void BeforeChange()
+        HashSet<string> editedPaths;
+        internal void BeforeChange(string path)
         {
+            if(Undo.HasHistory && !string.IsNullOrEmpty(path))(editedPaths??=new()).Add(path);
             if(changed)return;
             changed=true;
             // Serialized fields are live. Capture before the first write and
@@ -67,6 +69,9 @@ namespace UnityEditor
         {
             if(!changed)return false;
             if(undo)record?.Invoke();
+            else if(editedPaths!=null)
+                foreach(var obj in targetObjects)Undo.PreserveUnrecorded(obj,editedPaths);
+            editedPaths?.Clear();
             record=null;
             changed=false;
             foreach(var obj in targetObjects)EditorUtility.SetDirty(obj);
@@ -98,6 +103,7 @@ namespace UnityEditor
                     write=value=>{if(scale)transform.localScale=(Vector3)value;else transform.localPosition=(Vector3)value;}
                 };
             }
+            if (parent?.propertyType == SerializedPropertyType.ManagedReference && parent.boxedValue == null) return null;
             var type=parent?.field?.FieldType ?? parent?.boxedValue?.GetType() ?? root.targetObject.GetType();
             var fieldName=key switch
             {
@@ -187,10 +193,13 @@ namespace UnityEditor
             get=>properties?.Count ?? ((IList)boxedValue).Count;
             set
             {
-                serializedObject.BeforeChange();
+                serializedObject.BeforeChange(propertyPath);
                 if(properties==null && boxedValue is IList list)
                 {
+                    int oldCount = list.Count;
                     var resized=Resize(list,value);
+                    if (IsManagedList) for (int i = oldCount; i < value; i++) resized[i] = null;
+                    if (oldCount != value) PrefabUtility.TrackOverride(serializedObject.targetObject, propertyPath + ".Array.size");
                     if(!ReferenceEquals(resized,list))boxedValue=resized;
                     return;
                 }
@@ -222,9 +231,14 @@ namespace UnityEditor
         public SerializedProperty GetArrayElementAtIndex(int i)
         {
             if(properties==null && boxedValue is IList list)
-                return new(){serializedObject=serializedObject,name=propertyPath+".Array.data["+i+"]",
-                    propertyType=PropertyType(list.GetType().GetElementType()??list.GetType().GenericTypeArguments.FirstOrDefault()??typeof(object)),
-                    read=()=>list[i],write=v=>list[i]=v};
+                return new()
+                {
+                    serializedObject = serializedObject,
+                    name = propertyPath + ".Array.data[" + i + "]",
+                    propertyType = IsManagedList ? SerializedPropertyType.ManagedReference : PropertyType(list.GetType().GetElementType() ?? list.GetType().GenericTypeArguments.FirstOrDefault() ?? typeof(object)),
+                    read = () => ((IList)boxedValue)[i],
+                    write = v => ((IList)boxedValue)[i] = v
+                };
             var copy=(SerializedProperty)MemberwiseClone();
             copy.index=i;
             return copy;
@@ -233,20 +247,20 @@ namespace UnityEditor
         public bool MoveArrayElement(int from,int to)
         {
             if((uint)from>=arraySize || (uint)to>=arraySize)return false;
-            serializedObject.BeforeChange();
+            serializedObject.BeforeChange(propertyPath);
             IList entries=properties ?? (IList)boxedValue;
             object item=entries[from];
             int step=Math.Sign(to-from);
             for(int i=from;i!=to;i+=step)entries[i]=entries[i+step];
             entries[to]=item;
-            if(field?.IsDefined(typeof(SerializeReference))==true)
+            if (IsManagedList)
                 PrefabUtility.TrackReorder(serializedObject.targetObject,propertyPath,from,to);
             return true;
         }
         public void DeleteArrayElementAtIndex(int i)
         {
             if((uint)i>=arraySize)throw new ArgumentOutOfRangeException(nameof(i));
-            serializedObject.BeforeChange();
+            serializedObject.BeforeChange(propertyPath);
             if(properties==null && boxedValue is IList list)
             {
                 if(list is Array array)
@@ -257,14 +271,14 @@ namespace UnityEditor
                     boxedValue=next;
                 }
                 else list.RemoveAt(i);
-                foreach(var target in serializedObject.targetObjects)PrefabUtility.TrackOverride(target,propertyPath);
+                foreach (var target in serializedObject.targetObjects) PrefabUtility.TrackDelete(target, propertyPath, i, IsManagedList);
                 return;
             }
             remove(properties[i]);
             properties.RemoveAt(i);
         }
         object Get(Object root)=>read!=null ? read() : field.GetValue(parent==null ? root : parent.Get(root));
-        void Set(Object root,object value)
+        internal void Set(Object root,object value)
         {
             if(write!=null){write(value);return;}
             var owner=parent==null ? root : parent.Get(root);
@@ -285,7 +299,7 @@ namespace UnityEditor
             get=>read!=null ? read() : Get(serializedObject.targetObject);
             set
             {
-                serializedObject.BeforeChange();
+                serializedObject.BeforeChange(propertyPath);
                 if(write!=null)write(value);
                 else foreach(var root in serializedObject.targetObjects)Set(root,value);
                 foreach(var root in serializedObject.targetObjects)PrefabUtility.TrackOverride(root,propertyPath);

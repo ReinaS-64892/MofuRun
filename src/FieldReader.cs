@@ -65,6 +65,8 @@ internal sealed partial class SceneBinding
                     throw new InvalidDataException($"Missing managed reference {id.Scalar}");
                 obj=System.Activator.CreateInstance(element,true);
                 managedInstances.Add((element,id.Scalar),obj);
+                if (long.TryParse(id.Scalar, NumberStyles.None, Invariant, out var rid))
+                    ManagedReferenceUtility.SetManagedReferenceIdForObject(null, obj, rid);
                 Populate(obj,fields);
             }
             list.Add(obj);

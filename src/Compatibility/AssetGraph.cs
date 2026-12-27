@@ -69,14 +69,21 @@ namespace UnityEditor
                 var obj=type.IsValueType ? System.Runtime.CompilerServices.RuntimeHelpers.GetObjectValue(value) :
                     System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(type);
                 seen.Add(value,obj);
-                foreach(var f in Fields(type)) f.SetValue(obj,Clone(f.GetValue(value)));
+                foreach (var f in Fields(type)) CopyField(f, value, obj);
                 return obj;
             }
             if(from.GetType()!=to.GetType()) throw new ArgumentException("Mismatched serialized asset types");
             to.name=from.name;
             to.Origin=from.Origin;
             to.hideFlags=from.hideFlags;
-            foreach(var field in Fields(from.GetType())) field.SetValue(to,Clone(field.GetValue(from)));
+            foreach (var field in Fields(from.GetType())) CopyField(field, from, to);
+            void CopyField(FieldInfo field, object source, object destination)
+            {
+                var original = field.GetValue(source);
+                field.SetValue(destination, Clone(original));
+                if (field.IsDefined(typeof(SerializeReference)))
+                    UnityEngine.Serialization.ManagedReferenceUtility.CopyIds(original, seen);
+            }
         }
 
         internal record Link(string Path,Func<object> Read,Action<object> Write,

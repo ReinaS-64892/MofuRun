@@ -21,13 +21,14 @@ namespace UnityEditor
     {
         public Object target;
         public string propertyPath;
+        internal string InstancePath;
     }
     public enum PrefabAssetType { NotAPrefab,Regular,Model,Variant,MissingAsset }
 
     // A pass can edit a temporary prefab and create variants during a build.
     // These are scene-local objects. Input prefab files are expanded separately
     // by the Unilacrum bridge and are never edited by this API.
-    public static class PrefabUtility
+    public static partial class PrefabUtility
     {
         internal sealed class Record(GameObject source,bool asset,bool editing)
         {
@@ -61,24 +62,6 @@ namespace UnityEditor
             var original=Components(source).ElementAtOrDefault(index);
             if(!original || original.GetType()!=c.GetType())return null;
             return obj is GameObject ? original.gameObject as T : original as T;
-        }
-        public static PropertyModification[] GetPropertyModifications(Object obj)
-        {
-            if(obj is not Component c || Find(c) is not {} record)return [];
-            var source=GetCorrespondingObjectFromSource(c);
-            int index=Index(c);
-            return record.Overrides.Where(p=>p.Component==index)
-                .Select(p=>new PropertyModification{target=source,propertyPath=p.Property}).ToArray();
-        }
-        public static void RevertPropertyOverride(SerializedProperty property,InteractionMode mode)
-        {
-            if(property.serializedObject.targetObject is not Component c || Find(c) is not {} record)return;
-            var source=GetCorrespondingObjectFromSource(c);
-            if(!source)return;
-            using var serialized=new SerializedObject(source);
-            if(serialized.FindProperty(property.propertyPath) is {} original)
-                property.boxedValue=original.boxedValue;
-            record.Overrides.Remove((Index(c),property.propertyPath));
         }
         public static bool IsPartOfPrefabThatCanBeAppliedTo(Object obj)=>IsPartOfPrefabAsset(obj);
         public static GameObject SavePrefabAsset(GameObject root)=>IsPartOfPrefabAsset(root) ? root :
@@ -137,7 +120,15 @@ namespace UnityEditor
         }
         internal static void TrackReorder(Object obj,string property,int from,int to)
         {
-            if(obj is Component c && Find(obj) is {Editing:true} r)r.Moves.Add((Index(c),property,from,to));
+            if (obj is not Component c || Find(obj) is not { } r) return;
+            int index = Index(c);
+            if (r.Editing || r.Asset) r.Moves.Add((index, property, from, to));
+            if (r.Asset || r.Editing) return;
+            var edit = new Record(null, false, true);
+            edit.Moves.Add((index, property, from, to));
+            r.Overrides = r.Overrides.Select(o => (o.Component, Remap(edit, o.Component, o.Property))).ToHashSet();
+            for (int i = Math.Min(from, to); i <= Math.Max(from, to); i++)
+                r.Overrides.Add((index, $"{property}.Array.data[{i}]"));
         }
 
         static GameObject Copy(GameObject root,Record record)
@@ -221,16 +212,21 @@ namespace UnityEditor
                 map[before[i]]=after[i];
                 map[before[i].gameObject]=after[i].gameObject;
             }
-            var overrides=record.Overrides.Select(o=>(o.Component,Path:Remap(edits,o.Component,o.Property),
-                Value:new SerializedObject(after[o.Component]).FindProperty(o.Property).boxedValue)).ToArray();
+            var overrides = record.Overrides.Select(o => (o.Component,
+                Path: Align(after[o.Component], before[o.Component], o.Property) ?? Remap(edits, o.Component, o.Property),
+                Value: new SerializedObject(after[o.Component]).FindProperty(o.Property)?.boxedValue))
+                .OrderBy(o => o.Path.Length).ToArray();
             for(int i=0;i<before.Length;i++)if(before[i] is not Transform)AssetGraph.Copy(before[i],after[i],map);
             record.Overrides.Clear();
             foreach(var (component,path,value) in overrides)
             {
-                new SerializedObject(after[component]).FindProperty(path).boxedValue=value;
+                var field = new SerializedObject(after[component]).FindProperty(path);
+                if (field == null) continue;
+                field.boxedValue = value;
                 record.Overrides.Add((component,path));
             }
-            foreach(var (obj,link) in SceneBinding.Current.editedPrefabs)
+            if (!record.Asset) prefabInstanceUpdated?.Invoke(destination);
+            foreach (var (obj, link) in SceneBinding.Current.editedPrefabs.ToArray())
                 if(obj && link.Source==destination && !link.Editing)Apply(destination,obj,edits);
         }
     }

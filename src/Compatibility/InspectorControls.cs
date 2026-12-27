@@ -9,6 +9,7 @@ namespace UnityEditor
     public abstract class PopupWindowContent
     {
         public EditorWindow editorWindow=>throw new NotSupportedException("Editor UI");
+        public virtual void OnOpen() { }
         public abstract void OnGUI(Rect rect);
         public virtual Vector2 GetWindowSize()=>throw new NotSupportedException("Editor UI");
     }
@@ -46,13 +47,15 @@ namespace UnityEditor.IMGUI.Controls
 namespace UnityEngine
 {
     public enum FocusType { Passive,Keyboard }
-    public enum EventType { Repaint }
+    public enum EventType { Repaint, MouseDown, MouseUp }
     public enum TextAnchor { UpperLeft,MiddleLeft,MiddleCenter }
     public enum ImagePosition { ImageOnly }
     public class Event
     {
         public static Event current=>throw new NotSupportedException("Editor UI");
         public EventType type;
+        public Vector2 mousePosition;
+        public int button, clickCount;
         public string commandName;
     }
     public class GUISkin {public GUIStyle horizontalSlider;}

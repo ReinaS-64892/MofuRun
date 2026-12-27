@@ -11,6 +11,7 @@ namespace UnityEngine
     {
         public static Mesh Instantiate(Mesh mesh) => mesh.Copy();
         internal bool destroyed;
+        internal long EditVersion;
         public static implicit operator bool(Object obj) => obj is not null && !obj.destroyed;
         public static bool operator ==(Object? a,Object? b) =>
             ReferenceEquals(a,b) || (a is null && b.destroyed) || (b is null && a.destroyed);
@@ -21,12 +22,15 @@ namespace UnityEngine
         public static void DestroyImmediate(Object obj)
         {
             if (!obj) return;
+            if (obj is UnityEditor.Editor editor) editor.Release();
+            if (obj is UnityEngine.UIElements.UIDocument document) document.panelSettings = null;
             obj.destroyed = true;
             if (obj is GameObject go)
             {
                 foreach (var child in go.Children.ToArray()) DestroyImmediate(child);
                 foreach (var c in go.Components)
                 {
+                    if (c is UnityEngine.UIElements.UIDocument ui) ui.panelSettings = null;
                     c.destroyed = true;
                     UnityEditor.EditorUtility.SetDirty(c);
                 }

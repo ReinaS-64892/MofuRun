@@ -88,6 +88,8 @@ internal static class HeadlessEditingTests
             var field=edit.FindProperty("m_fixToWorld");
             Undo.IncrementCurrentGroup();
             field.boolValue=true;
+            var timing=edit.FindProperty("m_transitionTime");
+            timing.floatValue=1;
             edit.ApplyModifiedProperties();
             check(!field.hasMultipleDifferentValues && a.FixToWorld,"multiple object edit");
             Undo.PerformUndo();
@@ -99,6 +101,9 @@ internal static class HeadlessEditingTests
             edit.ApplyModifiedPropertiesWithoutUndo();
             Undo.PerformUndo();
             check(!a.FixToWorld && !b.FixToWorld,"exclude edit from undo");
+            check(timing.floatValue==0 && !timing.hasMultipleDifferentValues,"earlier field remains undoable");
+            Undo.PerformRedo();
+            check(timing.floatValue==1 && !a.FixToWorld && !b.FixToWorld,"redo keeps unrecorded fields");
             check(new SceneRegistry(binding.Root.transform).GetReference(null,false)==null,"unassigned material has no reference");
             var template=new GameObject("Template");
             var rules=template.AddComponent<ModularAvatarParameters>();

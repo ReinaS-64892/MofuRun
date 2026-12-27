@@ -27,6 +27,7 @@ namespace nadena.dev.modular_avatar.core.editor
         public sealed override VisualElement CreateInspectorGUI()=>CreateInnerInspectorGUI();
         public sealed override void OnInspectorGUI()=>OnInnerInspectorGUI();
         protected abstract void OnInnerInspectorGUI();
+        protected virtual void OnDestroy() { }
     }
     internal static class LogoDisplay {public static Texture2D LOGO_ASSET=>null;}
 }

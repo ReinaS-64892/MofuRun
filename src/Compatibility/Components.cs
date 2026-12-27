@@ -75,6 +75,7 @@ namespace UnityEditor
         public static void SetDirty(UnityEngine.Object obj)
         {
             if(obj is null || MofuRun.SceneBinding.Active==null)return;
+            obj.EditVersion++;
             var kind=obj is GameObject or Component ?
                 ObjectChangeKind.ChangeGameObjectOrComponentProperties : ObjectChangeKind.ChangeAssetObjectProperties;
             if(!obj)kind=obj is GameObject ? ObjectChangeKind.DestroyGameObjectHierarchy : ObjectChangeKind.DestroyAssetObject;

@@ -6,7 +6,7 @@ using Object=UnityEngine.Object;
 namespace NUnit.Framework {}
 namespace UnityEditor
 {
-    public class CustomEditor:Attribute { public CustomEditor(Type target,bool children=false){} }
+    public class CustomEditor : Attribute { public CustomEditor(Type target, bool children = false) { Target = target; } internal Type Target; }
     public class CustomPropertyDrawer:Attribute {public CustomPropertyDrawer(Type type,bool children=false){} }
     public partial class Editor : ScriptableObject
     {
@@ -26,6 +26,7 @@ namespace UnityEditor
     public static partial class EditorGUIUtility { public static float labelWidth; }
     public static partial class EditorUtility
     {
+        public static bool DisplayDialog(string title, string message, string ok, string cancel) => false;
         public static string SaveFilePanel(string title,string dir,string name,string extension)=>throw new NotSupportedException("Inspector UI");
     }
     public static class EditorMaterialUtility { internal static bool disableApplyMaterialPropertyDrawers {get;set;} }
@@ -66,7 +67,20 @@ namespace UnityEditor
     {
         Object[] selected;
         public Object[] targets=>selected??[target];
-        public SerializedObject serializedObject=>new(targets);
+        SerializedObject serialized;
+        public SerializedObject serializedObject => serialized ??= new(targets);
+        internal void Release()
+        {
+            InvokeLifecycle("OnDisable");
+            InvokeLifecycle("OnDestroy");
+            serialized?.Dispose();
+        }
+        void InvokeLifecycle(string name)
+        {
+            if (GetType() == typeof(Editor)) return;
+            var method = GetType().GetMethod(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            method?.Invoke(this, null);
+        }
         public virtual UnityEngine.UIElements.VisualElement CreateInspectorGUI()=>null;
         public static Editor CreateEditor(Object obj,Type type)=>CreateEditor([obj],type);
         public static Editor CreateEditor(Object[] objects,Type type)
@@ -83,6 +97,7 @@ namespace UnityEditor
                 type.GetField("uxml",privateField).SetValue(editor,AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.VisualTreeAsset>(root+"ParametersMainUI.uxml"));
                 type.GetField("uss",privateField).SetValue(editor,AssetDatabase.LoadAssetAtPath<UnityEngine.UIElements.StyleSheet>(root+"Parameters.uss"));
             }
+            editor.InvokeLifecycle("OnEnable");
             return editor;
         }
     }

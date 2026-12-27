@@ -33,7 +33,10 @@ namespace UnityEditor
 {
     public static class AnimationMode
     {
-        public static bool InAnimationMode()=>false;
+        [ThreadStatic] static bool active;
+        public static bool InAnimationMode() => active;
+        public static void StartAnimationMode() => active = true;
+        public static void StopAnimationMode() => active = false;
     }
 }
 namespace UnityEngine
