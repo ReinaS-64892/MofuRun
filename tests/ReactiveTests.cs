@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.IO;
+using static MofuRun.PlaybackFields;
 using System.Numerics;
 using Unilacrum;
 using static Unilacrum.ComponentValue;
@@ -90,6 +91,45 @@ static class ReactiveTests
 
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
+        const string installer="7ef83cb0c23d4d7c9d41021e544a1978";
+        const string item="3b29d45007c5493d926d2cd45a489529";
+        foreach(bool swap in new[]{true,false})
+        foreach(bool trace in new[]{true,false})
+        {
+            var (root,body,_)=Model();
+            var menu=root.CreateChild("Clothes");
+            menu.AddMonoBehaviour(installer);
+            menu.AddMonoBehaviour(item,("Control",Mapping(("type",Text("103")))),("MenuSource",Text("1")));
+            var group=menu.CreateChild("Group");
+            group.AddMonoBehaviour("97e46a47dd8a425eb4ce9411defe313d");
+            var tool=root.CreateChild("Autumn");
+            var destination=tool.AddMonoBehaviour(installer);
+            group.CreateChild("Target").AddMonoBehaviour("1fad1419b52a42ae89b0df52eb861e47",("installer",Reference(destination.FileId)));
+            tool.AddMonoBehaviour(item,("Control",Mapping(("type",Text("102")),("parameter",Mapping(("name",Text("Outfit")))),("value",Text("1")))));
+            tool.AddMonoBehaviour(Change,("Shapes",Sequence(Mapping(("Object",Ref(body)),("ShapeName",Text("Sleeve")),
+                ("ChangeType",Text("1")),("Value",Text("35"))))));
+            if(swap) tool.AddMonoBehaviour(Swap,("m_root",Ref(root)),("m_swaps",Sequence(Mapping(("From",Reference(2100000,From)),("To",Reference(2100000,To))))));
+            else tool.AddMonoBehaviour(SetMaterial,("m_objects",Sequence(Mapping(("Object",Ref(body)),("Material",Reference(2100000,To))))));
+            if(trace)root.AddMonoBehaviour("8ad67726f6714ccbbb27913837ce7b15");
+            var output=run(root.Scene,true);
+            for(int i=0;i<2;i++)
+            {
+                if(i>0)output=run(output,true);
+                var avatar=output.Roots.Single();
+                var assets=avatar.Snapshots;
+                var top=assets[assets["AvatarDescriptor"].Fields.TextOf("expressionsMenu")].Fields.Rows("controls").Single().Children;
+                var sub=assets[top.TextOf("subMenu")].Fields.Rows("controls").Single().Children;
+                check(top.TextOf("name")=="Clothes" && sub.TextOf("name")=="Autumn","MA menu group and install target");
+                var clips=assets.Values.Where(s=>s.TypeName=="AnimationClip").ToArray();
+                var shapes=clips.SelectMany(s=>s.Fields.Rows("curves")).Where(c=>c.Children.TextOf("path")=="Body" &&
+                    c.Children.TextOf("property")=="blendShape.Sleeve" && c["target"].Children.IntOf("custom")==20).ToList();
+                var materials=clips.SelectMany(s=>s.Fields.Rows("materialCurves")).Where(c=>c.Children.TextOf("path")=="Body" &&
+                    c["target"].Children.IntOf("custom")==21).SelectMany(c=>c.Children.Rows("frames")).Select(f=>f.Children.TextOf("material"));
+                check(shapes.Count>0 && avatar.Find("Body").Deformation.Frames.Any(f=>f.Name=="Sleeve"),"MA reactive shape animation");
+                check(materials.Contains(To) && output.Materials.ContainsKey(To),"MA reactive material animation");
+                PlaybackTests.Bundle(output);
+            }
+        }
         foreach(string filter in new[]{"axis","bone","shape","uv","mask","multi","delete"})
         {
             var (root,body,limb)=Model();
