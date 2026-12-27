@@ -41,6 +41,7 @@ namespace UnityEngine
             {
                 foreach (var child in go.Children.ToArray()) DestroyImmediate(child);
                 foreach (var c in go.Components) c.destroyed = true;
+                go.transform.parent?.gameObject.Children.Remove(go);
                 go.Node.Scene.Remove(go.Node);
             }
             else if (obj is Component component)
@@ -73,45 +74,58 @@ namespace UnityEngine
     {
         internal readonly SceneNode Node;
         internal readonly List<Component> Components = new();
-        internal readonly Dictionary<string,GameObject> Objects;
-        internal IEnumerable<GameObject> Children => Node.Children.Select(n => Objects[n.Id]);
+        internal readonly Dictionary<string, GameObject> Objects;
+        internal readonly List<GameObject> Children = new();
         public Transform transform { get; }
-        internal GameObject(SceneNode node, Dictionary<string,GameObject> objects)
+        internal GameObject(SceneNode node, Dictionary<string, GameObject> objects)
         {
             Node = node;
             Objects = objects;
             transform = new Transform { gameObject = this };
             Components.Add(transform);
         }
-        public T[] GetComponentsInChildren<T>(bool includeInactive) where T : Component =>
-            Components.OfType<T>().Concat(Children.Where(c => includeInactive || c.Node.Active)
-                .SelectMany(c => c.GetComponentsInChildren<T>(includeInactive))).ToArray();
+        public T[] GetComponentsInChildren<T>(bool includeInactive) where T : Component
+        {
+            var result = new List<T>();
+            var pending = new Stack<GameObject>();
+            pending.Push(this);
+            while (pending.TryPop(out var current))
+            {
+                result.AddRange(current.Components.OfType<T>());
+                for (int i = current.Children.Count - 1; i >= 0; i--)
+                {
+                    var child = current.Children[i];
+                    if (includeInactive || child.Node.Active) pending.Push(child);
+                }
+            }
+            return result.ToArray();
+        }
     }
-    public readonly record struct Vector3(float x,float y,float z)
+    public readonly record struct Vector3(float x, float y, float z)
     {
         public static Vector3 zero => default;
-        public static Vector3 one => new(1,1,1);
-        public static implicit operator N.Vector3(Vector3 v) => new(v.x,v.y,v.z);
-        public static implicit operator Vector3(N.Vector3 v) => new(v.X,v.Y,v.Z);
+        public static Vector3 one => new(1, 1, 1);
+        public static implicit operator N.Vector3(Vector3 v) => new(v.x, v.y, v.z);
+        public static implicit operator Vector3(N.Vector3 v) => new(v.X, v.Y, v.Z);
     }
     // Numerics uses row vectors, so composition reverses Unity's multiplication order.
     public readonly record struct Matrix4x4(N.Matrix4x4 Value)
     {
         public static Matrix4x4 identity => new(N.Matrix4x4.Identity);
-        public static Matrix4x4 TRS(Vector3 t,Quaternion r,Vector3 s) =>
+        public static Matrix4x4 TRS(Vector3 t, Quaternion r, Vector3 s) =>
             new(N.Matrix4x4.CreateScale(s) * N.Matrix4x4.CreateFromQuaternion(r) * N.Matrix4x4.CreateTranslation(t));
-        public static Matrix4x4 operator *(Matrix4x4 a,Matrix4x4 b) => new(b.Value * a.Value);
+        public static Matrix4x4 operator *(Matrix4x4 a, Matrix4x4 b) => new(b.Value * a.Value);
         public Vector3 lossyScale => new(
-            N.Vector3.TransformNormal(N.Vector3.UnitX,Value).Length() * (Value.GetDeterminant()<0 ? -1 : 1),
-            N.Vector3.TransformNormal(N.Vector3.UnitY,Value).Length(),
-            N.Vector3.TransformNormal(N.Vector3.UnitZ,Value).Length());
+            N.Vector3.TransformNormal(N.Vector3.UnitX, Value).Length() * (Value.GetDeterminant() < 0 ? -1 : 1),
+            N.Vector3.TransformNormal(N.Vector3.UnitY, Value).Length(),
+            N.Vector3.TransformNormal(N.Vector3.UnitZ, Value).Length());
     }
     public class Transform : Component
     {
         public string name => Node.Name;
         public int childCount => gameObject.Children.Count();
         public IEnumerator<Transform> GetEnumerator() => gameObject.Children.Select(o => o.transform).GetEnumerator();
-        public Transform Find(string path) => Node.Find(path) is {} node ? gameObject.Objects[node.Id].transform : null;
+        public Transform Find(string path) => Node.Find(path) is { } node ? gameObject.Objects[node.Id].transform : null;
         public bool IsChildOf(Transform ancestor)
         {
             for (var t = this; t; t = t.parent) if (t == ancestor) return true;
@@ -122,13 +136,13 @@ namespace UnityEngine
         public Quaternion localRotation { get => Node.LocalRotation; set => Node.LocalRotation = value; }
         public Vector3 localScale { get => Node.LocalScale; set => Node.LocalScale = value; }
         public Matrix4x4 localToWorldMatrix => (parent?.localToWorldMatrix ?? Matrix4x4.identity)
-            * Matrix4x4.TRS(localPosition,localRotation,localScale);
-        public Matrix4x4 worldToLocalMatrix => N.Matrix4x4.Invert(localToWorldMatrix.Value,out var result)
+            * Matrix4x4.TRS(localPosition, localRotation, localScale);
+        public Matrix4x4 worldToLocalMatrix => N.Matrix4x4.Invert(localToWorldMatrix.Value, out var result)
             ? new(result) : throw new InvalidOperationException("Singular transform: " + Node.Id);
         public Vector3 position
         {
             get => localToWorldMatrix.Value.Translation;
-            set => localPosition = parent ? N.Vector3.Transform(value,parent.worldToLocalMatrix.Value) : value;
+            set => localPosition = parent ? N.Vector3.Transform(value, parent.worldToLocalMatrix.Value) : value;
         }
         public Quaternion rotation
         {
@@ -143,9 +157,12 @@ namespace UnityEngine
                 if (parent == value) return;
                 if (!parent) throw new InvalidOperationException("Cannot reparent avatar root");
                 var local = (value?.worldToLocalMatrix ?? Matrix4x4.identity) * localToWorldMatrix;
-                if (!N.Matrix4x4.Decompose(local.Value,out var scale,out var rot,out var pos))
+                if (!N.Matrix4x4.Decompose(local.Value, out var scale, out var rot, out var pos))
                     throw new InvalidOperationException("Cannot decompose transform: " + Node.Id);
+                var oldParent = parent;
                 Node.SetParent(value?.Node);
+                oldParent.gameObject.Children.Remove(gameObject);
+                value?.gameObject.Children.Add(gameObject);
                 Node.LocalPosition = pos;
                 Node.LocalRotation = rot;
                 Node.LocalScale = scale;

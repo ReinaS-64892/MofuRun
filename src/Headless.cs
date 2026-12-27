@@ -5,34 +5,34 @@ using nadena.dev.ndmf.platform;
 
 namespace JetBrains.Annotations
 {
-    public class PublicAPIAttribute : Attribute {}
-    public class CanBeNullAttribute : Attribute {}
+    public class PublicAPIAttribute : Attribute { }
+    public class CanBeNullAttribute : Attribute { }
 }
 namespace UnityEditor
 {
     internal static class SessionState
     {
-        static readonly Dictionary<string,bool> Values = new();
+        static readonly Dictionary<string, bool> Values = new();
         public static bool GetBool(string key, bool fallback) => Values.GetValueOrDefault(key, fallback);
         public static void SetBool(string key, bool value) => Values[key] = value;
     }
 }
 namespace UnityEngine
 {
-    public struct Color {}
-    public class Texture2D {}
-    public class SerializeField : Attribute {}
-    public class ExecuteInEditMode : Attribute {}
-    public class RequireComponent : Attribute { public RequireComponent(Type type) {} }
-    public class DisallowMultipleComponent : Attribute {}
-    public class AddComponentMenu : Attribute { public AddComponentMenu(string name) {} }
-    public class HelpURL : Attribute { public HelpURL(string url) {} }
+    public struct Color { }
+    public class Texture2D { }
+    public class SerializeField : Attribute { }
+    public class ExecuteInEditMode : Attribute { }
+    public class RequireComponent : Attribute { public RequireComponent(Type type) { } }
+    public class DisallowMultipleComponent : Attribute { }
+    public class AddComponentMenu : Attribute { public AddComponentMenu(string name) { } }
+    public class HelpURL : Attribute { public HelpURL(string url) { } }
     public interface ISerializationCallbackReceiver
     {
         void OnBeforeSerialize();
         void OnAfterDeserialize();
     }
-    namespace Animations { public class NotKeyableAttribute : Attribute {} }
+    namespace Animations { public class NotKeyableAttribute : Attribute { } }
     public static class Debug
     {
         public static void Log(object value) => Console.Error.WriteLine(value);
@@ -42,8 +42,8 @@ namespace UnityEngine
 }
 namespace nadena.dev.ndmf.preview
 {
-    public interface IRenderFilter {}
-    internal class SequencePoint {}
+    public interface IRenderFilter { }
+    internal class SequencePoint { }
     internal class PreviewSession
     {
         internal void AddMutator(SequencePoint point, IRenderFilter filter) => throw new NotSupportedException();
@@ -117,17 +117,17 @@ namespace nadena.dev.modular_avatar.core
         {
             var path = new Stack<string>();
             for (var t = obj.transform; t.parent; t = t.parent) path.Push(t.name);
-            return string.Join("/",path);
+            return string.Join("/", path);
         }
     }
-    public abstract class AvatarTagComponent : Component { public virtual void ResolveReferences() {} }
+    public abstract class AvatarTagComponent : Component { public virtual void ResolveReferences() { } }
     public interface IHaveObjReferences { IEnumerable<AvatarObjectReference> GetObjectReferences(); }
 
 }
 namespace Anatawa12.AvatarOptimizer
 {
-    internal class AvatarTagComponent : Component {}
-    internal class AAOLocalizedAttribute : Attribute { public AAOLocalizedAttribute(params string[] keys) {} }
+    internal class AvatarTagComponent : Component { }
+    internal class AAOLocalizedAttribute : Attribute { public AAOLocalizedAttribute(params string[] keys) { } }
     internal class GCComponentInfoContext
     {
         public void SetParent(Transform child, Transform parent) => child.parent = parent;
@@ -140,13 +140,13 @@ namespace Anatawa12.AvatarOptimizer
     {
         internal class PrefabSafeSet<T>
         {
-            public PrefabSafeSet(Component owner) {}
+            public PrefabSafeSet(Component owner) { }
             public HashSet<T> GetAsSet() => new(Values);
             internal readonly HashSet<T> Values = new();
         }
         internal static class PrefabSafeSet
         {
-            internal static void OnValidate<T,V>(T owner, Func<T,V> selector) {}
+            internal static void OnValidate<T, V>(T owner, Func<T, V> selector) { }
         }
     }
 }

@@ -14,7 +14,7 @@ namespace Unilacrum
             var copy = Data.Meshes.Single(m => m.Id == id).Clone();
             int suffix = 1;
             do copy.Id = $"{id}-mofu-{suffix++}"; while (meshes.ContainsKey(copy.Id));
-            meshes.Add(copy.Id,new SceneMesh(copy));
+            meshes.Add(copy.Id, new SceneMesh(copy));
             Data.Meshes.Add(copy);
             return copy.Id;
         }
@@ -34,11 +34,11 @@ namespace UnityEngine
         public enum VertexAttribute { Position, Color }
         public record struct VertexAttributeDescriptor(VertexAttribute attribute);
     }
-    public class Mesh(SceneDocument scene,string id,bool temporary) : Object
+    public class Mesh(SceneDocument scene, string id, bool temporary) : Object
     {
         internal string Id => id;
         internal bool Temporary => temporary;
-        internal Mesh Copy() => new(scene,scene.DuplicateMesh(id),true);
+        internal Mesh Copy() => new(scene, scene.DuplicateMesh(id), true);
         public Color[]? colors
         {
             set
@@ -52,9 +52,9 @@ namespace UnityEngine
             yield return new(VertexAttribute.Position);
             if (scene.Meshes[id].Colors.Count > 0) yield return new(VertexAttribute.Color);
         }
-        internal static void Bind(SceneDocument scene,IEnumerable<GameObject> objects)
+        internal static void Bind(SceneDocument scene, IEnumerable<GameObject> objects)
         {
-            var assets = scene.Meshes.Keys.ToDictionary(key => key,key => new Mesh(scene,key,false));
+            var assets = scene.Meshes.Keys.ToDictionary(key => key, key => new Mesh(scene, key, false));
             foreach (var go in objects)
             {
                 var node = go.Node;
@@ -67,8 +67,8 @@ namespace UnityEngine
         }
     }
     public abstract class MeshComponent : Component { internal Mesh Asset; }
-    public class MeshFilter : MeshComponent {}
-    public class SkinnedMeshRenderer : MeshComponent {}
+    public class MeshFilter : MeshComponent { }
+    public class SkinnedMeshRenderer : MeshComponent { }
 }
 namespace UnityEditor
 {

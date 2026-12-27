@@ -10,7 +10,7 @@ namespace Unilacrum
 {
     public sealed partial class SceneDocument
     {
-        internal void UpdateIndices(string id,List<int>[] indices)
+        internal void UpdateIndices(string id, List<int>[] indices)
         {
             var data = Data.Meshes.Single(m => m.Id == id);
             data.Triangles.Clear();
@@ -33,7 +33,7 @@ namespace Anatawa12.AvatarOptimizer.Processors.SkinnedMeshes
 {
     internal static class MeshExtensions
     {
-        internal static MeshInfo2 GetMeshInfoFor(this BuildContext ctx,SkinnedMeshRenderer renderer) => new(renderer);
+        internal static MeshInfo2 GetMeshInfoFor(this BuildContext ctx, SkinnedMeshRenderer renderer) => new(renderer);
     }
 
     internal record Bone(int Index);
@@ -44,7 +44,7 @@ namespace Anatawa12.AvatarOptimizer.Processors.SkinnedMeshes
     }
     internal class BlendBuffer
     {
-        public Dictionary<string,Shape> Shapes = new();
+        public Dictionary<string, Shape> Shapes = new();
         public List<Deltas> DeltaVertices = new();
         public List<Deltas> DeltaNormals = new();
 
@@ -52,21 +52,21 @@ namespace Anatawa12.AvatarOptimizer.Processors.SkinnedMeshes
         {
             foreach (var frame in deformation.Frames)
             {
-                if (!Shapes.TryGetValue(frame.Name,out var shape))
-                    Shapes.Add(frame.Name,shape = new(new()));
+                if (!Shapes.TryGetValue(frame.Name, out var shape))
+                    Shapes.Add(frame.Name, shape = new(new()));
                 shape.FramesBufferIndices.Add(DeltaVertices.Count);
                 DeltaVertices.Add(new(frame.DeltaVertices));
                 DeltaNormals.Add(new(frame.DeltaNormals));
             }
         }
     }
-    internal record Vertex(Vector3 Position,BlendBuffer BlendShapeBuffer,int BlendShapeBufferVertexIndex)
+    internal record Vertex(Vector3 Position, BlendBuffer BlendShapeBuffer, int BlendShapeBufferVertexIndex)
     {
-        public List<(Bone,float)> BoneWeights = new();
+        public List<(Bone, float)> BoneWeights = new();
     }
-    internal class SubMesh(List<int> indices,Vertex[] vertices,bool quad,Action changed)
+    internal class SubMesh(List<int> indices, Vertex[] vertices, bool quad, Action changed)
     {
-        public void RemovePrimitives(string operation,Func<Vertex[],bool> predicate)
+        public void RemovePrimitives(string operation, Func<Vertex[], bool> predicate)
         {
             int width = quad ? 6 : 3;
             var kept = new List<int>();
@@ -76,7 +76,7 @@ namespace Anatawa12.AvatarOptimizer.Processors.SkinnedMeshes
                 for (int i = 0; i < polygon.Length; i++)
                     polygon[i] = vertices[indices[offset + (i == 3 ? 5 : i)]];
                 if (!predicate(polygon))
-                    for (int i = 0; i < width; i++) kept.Add(indices[offset+i]);
+                    for (int i = 0; i < width; i++) kept.Add(indices[offset + i]);
             }
             if (kept.Count == indices.Count) return;
             indices.Clear();
@@ -92,16 +92,16 @@ namespace Anatawa12.AvatarOptimizer.Processors.SkinnedMeshes
             var node = renderer.gameObject.Node;
             var source = node.Scene.Meshes[node.MeshId];
             var buffer = new BlendBuffer(node.Deformation);
-            var vertices = source.Vertices.Select((position,i) => new Vertex(position,buffer,i)).ToArray();
+            var vertices = source.Vertices.Select((position, i) => new Vertex(position, buffer, i)).ToArray();
             foreach (var weight in node.Deformation.Influences)
-                vertices[weight.Vertex].BoneWeights.Add((new Bone(weight.Bone),weight.Weight));
+                vertices[weight.Vertex].BoneWeights.Add((new Bone(weight.Bone), weight.Weight));
 
             var indices = new List<int>[source.SubMeshIndexCounts.Count];
             Mesh copy = null;
             void Commit()
             {
                 copy ??= renderer.Asset.Copy();
-                node.Scene.UpdateIndices(copy.Id,indices);
+                node.Scene.UpdateIndices(copy.Id, indices);
                 renderer.Asset = copy;
                 node.MeshId = copy.Id;
             }
@@ -110,7 +110,7 @@ namespace Anatawa12.AvatarOptimizer.Processors.SkinnedMeshes
             {
                 var count = source.SubMeshIndexCounts[i];
                 indices[i] = source.Triangles.Skip(start).Take(count).ToList();
-                SubMeshes.Add(new SubMesh(indices[i],vertices,source.QuadSubMeshes.Contains(i),Commit));
+                SubMeshes.Add(new SubMesh(indices[i], vertices, source.QuadSubMeshes.Contains(i), Commit));
                 start += count;
             }
         }
