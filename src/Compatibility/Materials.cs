@@ -79,7 +79,8 @@ namespace UnityEngine
     public partial class Shader
     {
         static readonly Dictionary<string,Shader> shaders=new();
-        public string Guid {get;private set;}="";
+        public string Guid {get;internal set;}="";
+        internal bool SavedPropertiesOnly;
         public static Shader Find(string id)
         {
             if(shaders.TryGetValue(id,out var s))return s;

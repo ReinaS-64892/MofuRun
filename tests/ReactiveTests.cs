@@ -126,6 +126,40 @@ static class ReactiveTests
                 result.EmissionColor==new Vector4(0,2,0,1) && result.Textures.Single().Id==MaskId &&
                 result.Textures.Single().MaterialUVTransform==new Matrix3x2(4,0,0,2,-1,1),"Unilacrum external material UV and color");
             PlaybackTests.Bundle(second);
+
+            const string sdkShader="affc81f3d164d734d8f13053effb1c5c";
+            File.WriteAllText(path,File.ReadAllText(path)
+                .Replace("46, guid: 0000000000000000f000000000000000, type: 0","4800000, guid: "+sdkShader+", type: 3")
+                .Replace("_Glossiness","_OldFloat").Replace("_EmissionColor","_OldColor")
+                .Replace("    - _MainTex:","    - _StaleMap: {m_Texture: {fileID: 2800000, guid: "+To+", type: 3}}\n    - _MainTex:"));
+            foreach(bool sourceShader in new[]{false,true})
+            {
+                if(sourceShader)
+                {
+                    string shaderPath=Path.Combine(dir.FullName,"lit.shader");
+                    File.WriteAllText(shaderPath+".meta","guid: "+sdkShader+"\n");
+                    File.WriteAllText(shaderPath,"""
+                        Shader "Fixture" { Properties {
+                          [MainTexture] _MainTex ("Base", 2D) = "white" {}
+                          _Color ("Tint", Color) = (1,1,1,1)
+                        } }
+                        """);
+                }
+                var (avatar,part,_)=Model();
+                avatar.Scene.AddTexture(MaskId,"kept",1,1,[255,128,32,255]);
+                avatar.Scene.AddTexture(To,"unused",1,1,[128,128,32,255]);
+                avatar.Scene.AddExternalMaterial("toon",standard,2100000);
+                part.MaterialId="toon";
+                var captured=run(avatar.Scene,true,["--assets",dir.FullName]);
+                var optimized=run(captured,true,["--trace-and-optimize"]);
+                var material=optimized.Roots.Single().Snapshots["AvatarMaterial.toon"].Fields;
+                check(optimized.Materials["toon"].External.Guid==standard && material.TextOf("shader")=="ShaderProperties."+sdkShader &&
+                    optimized.Textures.Count==1 && optimized.Textures.ContainsKey(MaskId) &&
+                    material.Rows("textureSlots").Single(row=>row.Children.TextOf("property")=="_MainTex").Children.TextOf("texture")==MaskId &&
+                    material.Rows("m_Floats").Count==(sourceShader?0:1) && material.Rows("m_Colors").Count==(sourceShader?1:2),
+                    "AAO SDK material saved fields, shader declarations "+sourceShader);
+                run(optimized,true,[]);
+            }
         }
         finally {dir.Delete(true);}
     }

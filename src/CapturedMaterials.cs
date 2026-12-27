@@ -27,6 +27,7 @@ internal sealed partial class SceneBinding
                 return capturedShaders[key]=new Shader{name=shader.name,Imported=true};
             shader.Declare(name,(ShaderPropertyType)type);
         }
+        shader.SavedPropertiesOnly=data.Fields.FlagOf("mofuRunSavedPropertiesOnly");
         string guid=data.Fields.TextOf("guid");
         if(Guid.TryParseExact(guid,"N",out _))RegisterAssetPath(guid,AssetPath(guid)??guid,shader);
         return shader;
@@ -40,6 +41,13 @@ internal sealed partial class SceneBinding
         mat.Origin=data;
         mat.name=fields.TextOf("name",mat.Id);
         mat.shader=CapturedShader(fields.TextOf("shader"));
+        if(mat.shader.SavedPropertiesOnly)
+        {
+            foreach(var slot in fields.Rows("textureSlots"))mat.shader.Declare(slot.Children.TextOf("property"),ShaderPropertyType.Texture);
+            foreach(var entry in fields.Rows("m_Floats"))mat.shader.Declare(entry.Children.TextOf("first"),ShaderPropertyType.Float);
+            foreach(var entry in fields.Rows("m_Ints"))mat.shader.Declare(entry.Children.TextOf("first"),ShaderPropertyType.Int);
+            foreach(var entry in fields.Rows("m_Colors"))mat.shader.Declare(entry.Children.TextOf("first"),ShaderPropertyType.Color);
+        }
         foreach(var keyword in fields.Rows("m_ValidKeywords"))mat.keywords.Add(keyword.GetValue<string>());
         foreach(var tag in fields.Rows("stringTagMap"))
             mat.tags[tag.Children.TextOf("first")]=tag.Children.TextOf("second");

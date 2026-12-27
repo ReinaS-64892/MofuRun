@@ -108,14 +108,26 @@ internal sealed partial class SceneBinding
     // property table alone cannot be exported as a compiled shader.
     void CaptureSourceMaterial(string id,V fields,V saved,ResourceReference shader)
     {
-        if(shader.Guid==null || shader.FileId!=4800000 || !resourceFiles.TryGetValue(shader.Guid,out string path) ||
-            !path.EndsWith(".shader",StringComparison.OrdinalIgnoreCase))return;
+        if(shader.Guid==null || shader.FileId!=4800000)return;
         var root=Root.Node;
         if(!root.Snapshots.TryGetValue("ShaderProperties."+shader.Guid,out var schema))
         {
-            try { schema=ReadShaderProperties(path,shader.Guid); }
-            catch(Exception e) when(e is InvalidDataException or RegexMatchTimeoutException) { return; }
-            if(schema==null)return;
+            if(resourceFiles.TryGetValue(shader.Guid,out string path))
+            {
+                if(!path.EndsWith(".shader",StringComparison.OrdinalIgnoreCase))return;
+                try { schema=ReadShaderProperties(path,shader.Guid); }
+                catch(Exception e) when(e is InvalidDataException or RegexMatchTimeoutException) { return; }
+                if(schema==null)return;
+            }
+            else
+            {
+                // AAO provides UV and texture usage for several SDK shaders by
+                // GUID. Without declarations, retain every saved property name.
+                var probe=new Shader{Guid=shader.Guid};
+                if(Anatawa12.AvatarOptimizer.API.ShaderInformationRegistry.GetShaderInformation(probe)==null)return;
+                schema=new("ShaderProperties."+shader.Guid,"Shader",[
+                    S("guid",shader.Guid),B("mofuRunSavedPropertiesOnly",true)]);
+            }
         }
         IEnumerable<(string Name,V Value)> Entries(string group)=>Items(Field(saved,group))
             .SelectMany(e=>e.Entries).Select(e=>(e.Key.Scalar,e.Value));
@@ -129,8 +141,8 @@ internal sealed partial class SceneBinding
             string texture="";
             if(!link.IsNull)
             {
-                if(link.FileId!=2800000 || link.Guid==null || !resourceFiles.TryGetValue(link.Guid,out var image)
-                    || !ImagePath(image))return;
+                if(link.FileId!=2800000 || link.Guid==null || (!Scene.Textures.ContainsKey(link.Guid) &&
+                    (!resourceFiles.TryGetValue(link.Guid,out var image) || !ImagePath(image))))return;
                 texture=ReadTextureAsset(link.Guid);
             }
             slots.Add(Row("TextureSlot",S("property",name),Link("texture","Texture2D",texture),
