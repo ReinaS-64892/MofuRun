@@ -65,7 +65,7 @@ internal sealed partial class SceneBinding
             typeof(UnityEngine.Material),new ResourceReference(pointer))).Id;
         var roots=Objects.Values.SelectMany(o=>o.Components).Where(c=>c.Source!=null && c is not StoredComponent)
             .SelectMany(c=>References(c.Source.Properties));
-        var loader=new AvatarPlayback(Path.GetFullPath(directory),files,Resolve,Image,MaterialId);
+        var loader=new AvatarPlayback(Path.GetFullPath(directory),files,Resolve,Image,MaterialId){ExtraBehaviours=extraBehaviours};
         foreach(var asset in loader.ImportBuildAssets(roots))
             if(!Root.Node.Snapshots.ContainsKey(asset.Key))
             {

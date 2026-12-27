@@ -73,6 +73,9 @@ namespace MofuRun
                     "ModularAvatarMMDLayerControl"=>new nadena.dev.modular_avatar.core.ModularAvatarMMDLayerControl(),
                     _=>null
                 };
+                if(!asset && extraBehaviours.Values.FirstOrDefault(t=>source.TypeName==t.Name &&
+                    source.TypeNamespace==t.Namespace && source.AssemblyName==t.Assembly.GetName().Name) is {} type)
+                    asset=(StateMachineBehaviour)Activator.CreateInstance(type);
                 if(!asset)continue;
                 asset.Imported=true;
                 asset.Origin=source;
@@ -140,6 +143,15 @@ namespace MofuRun
             clip.wrapMode=(WrapMode)data.IntOf("wrap");
             clip.m_UseHighQualityCurve=data.FlagOf("m_UseHighQualityCurve",true);
             clip.settings.loopTime=data.FlagOf("loop");
+            clip.settings.additiveReferencePoseClip=PlaybackAsset<AnimationClip>(data.TextOf("additiveReferencePoseClip"));
+            clip.settings.additiveReferencePoseTime=data.FloatOf("additiveReferencePoseTime");
+            clip.settings.hasAdditiveReferencePose=data.FlagOf("hasAdditiveReferencePose");
+            clip.events=data.Rows("events").Select(item=>new AnimationEvent
+            {
+                time=item.Children.FloatOf("time"),functionName=item.Children.TextOf("functionName"),
+                stringParameter=item.Children.TextOf("stringParameter"),floatParameter=item.Children.FloatOf("floatParameter"),
+                intParameter=item.Children.IntOf("intParameter"),messageOptions=item.Children.IntOf("messageOptions")
+            }).ToArray();
             var bounds=data.Rows("bounds").Select(f=>f.GetValue<float>()).ToArray();
             if(bounds.Length==6)clip.localBounds=new(new(bounds[0],bounds[1],bounds[2]),new Vector3(bounds[3],bounds[4],bounds[5])*2);
             foreach(var row in data.Rows("curves"))

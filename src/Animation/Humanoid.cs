@@ -70,13 +70,14 @@ namespace UnityEditor
     public partial class AnimationClipSettings
     {
         public bool loopTime;
+        internal AnimationClipSettings Copy()=>(AnimationClipSettings)MemberwiseClone();
         public bool hasAdditiveReferencePose;
         public AnimationClip additiveReferencePoseClip;
         public float additiveReferencePoseTime;
     }
     public static partial class AnimationUtility
     {
-        public static AnimationClipSettings GetAnimationClipSettings(AnimationClip clip)=>clip.settings;
+        public static AnimationClipSettings GetAnimationClipSettings(AnimationClip clip)=>clip.settings.Copy();
     }
 }
 namespace UnityEngine

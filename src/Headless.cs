@@ -42,12 +42,22 @@ namespace UnityEngine
         void OnAfterDeserialize();
     }
     namespace Animations { public class NotKeyableAttribute : Attribute { } }
+    public enum LogType {Error,Assert,Warning,Log,Exception}
     public static class Debug
     {
-        public static void Log(object value, Object context = null) => Console.Error.WriteLine(value);
-        public static void LogWarning(object value, Object context = null) => Log(value);
-        public static void LogError(object value,Object context=null)=>Console.Error.WriteLine(value);
-        public static void LogException(Exception e,Object context=null) => LogError(e,context);
+        [ThreadStatic] internal static Action<LogType,string> Listener;
+        internal static bool Verbose=>Environment.GetEnvironmentVariable("MOFURUN_DEBUG")=="1";
+        static void Write(LogType type,object value)
+        {
+            if(type==LogType.Log && !Verbose && Listener==null)return;
+            var message=value?.ToString()??"null";
+            Listener?.Invoke(type,message);
+            if(type!=LogType.Log || Verbose)Console.Error.WriteLine(message);
+        }
+        public static void Log(object value,Object context=null)=>Write(LogType.Log,value);
+        public static void LogWarning(object value,Object context=null)=>Write(LogType.Warning,value);
+        public static void LogError(object value,Object context=null)=>Write(LogType.Error,value);
+        public static void LogException(Exception e,Object context=null)=>Write(LogType.Exception,e);
     }
 }
 namespace nadena.dev.ndmf.preview
@@ -104,6 +114,7 @@ namespace nadena.dev.ndmf
             return instance;
         }
         public T ActivateExtensionContext<T>() where T:IExtensionContext => (T)Activate(typeof(T));
+        public void DeactivateExtensionContext<T>() where T:IExtensionContext=>Deactivate(typeof(T));
         public void DeactivateAllExtensionContexts()
         {
             foreach(var type in active.Keys.Reverse().ToArray())Deactivate(type);
@@ -130,8 +141,13 @@ namespace nadena.dev.ndmf
         public string ToMessage()=>Message;
     }
     public record ErrorContext(SimpleError TheError, PluginBase Plugin=null);
-    internal static class ErrorReport
+    public sealed class ErrorReport
     {
+        public bool TryResolveAvatar(out GameObject avatar)
+        {
+            avatar=MofuRun.SceneBinding.Active?.Root;
+            return avatar;
+        }
         [ThreadStatic] static List<ErrorContext> captured;
         [ThreadStatic] internal static PluginBase ActivePlugin;
         internal static List<ErrorContext> CaptureErrors(Action action)

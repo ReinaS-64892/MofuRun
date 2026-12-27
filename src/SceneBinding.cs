@@ -16,9 +16,13 @@ internal sealed partial class SceneBinding
     [ThreadStatic] private static SceneBinding current;
     internal static SceneBinding Current => current ?? throw new InvalidOperationException("No active scene");
     internal static SceneBinding Active => current;
+    SceneBinding previous;
+    nadena.dev.ndmf.ObjectRegistryScope registry;
     internal void Enter()
     {
+        previous=current;
         current = this;
+        registry=new(new SceneRegistry(Root.transform));
         CaptureNetworkOwners();
         TrackDescriptor();
         CapturePlaybackInputs();
@@ -30,7 +34,13 @@ internal sealed partial class SceneBinding
         }
         CaptureBindings();
     }
-    internal void Exit() => current = null;
+    internal void Exit()
+    {
+        registry?.Dispose();
+        registry=null;
+        current=previous;
+        previous=null;
+    }
     internal readonly SceneDocument Scene;
     internal readonly AnimationIndex AnimationIndex=new();
     readonly Dictionary<int,Object> entities=new();
@@ -54,9 +64,13 @@ internal sealed partial class SceneBinding
             Local.Add(ids.Transform,obj.transform);
         }
     }
-    internal SceneBinding(SceneDocument scene,string assets=null)
+    readonly IReadOnlyDictionary<string,Type> extraBehaviours;
+    internal SceneBinding(SceneDocument scene,string assets=null,IReadOnlyDictionary<string,Type> behaviours=null)
     {
         Build.EnsureInitialized();
+        extraBehaviours=behaviours??new Dictionary<string,Type>();
+        if(extraBehaviours.Values.Any(t=>!typeof(StateMachineBehaviour).IsAssignableFrom(t) || t.IsAbstract))
+            throw new ArgumentException("Expected concrete StateMachineBehaviour bindings");
         Scene = scene;
         // Capture the ID set before any build pass removes objects. Never recycle
         // an input reference for a generated object during the same build.

@@ -192,18 +192,6 @@ namespace UnityEngine
         internal string Id;
     }
 }
-namespace nadena.dev.ndmf
-{
-    public static partial class ObjectRegistry
-    {
-        public static void RegisterReplacedObject(UnityEngine.Object before,UnityEngine.Object after)
-        {
-            if(before?.Origin!=null && after) after.Origin=before.Origin;
-            if(before is Material source && after is Material clone) clone.Id=source.Id;
-            if (before is Mesh original && after is Mesh updated) updated.Id = original.Id;
-        }
-    }
-}
 namespace UnityEngine
 {
     public struct BoneWeight

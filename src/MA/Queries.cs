@@ -69,14 +69,6 @@ namespace nadena.dev.ndmf.preview
 }
 namespace nadena.dev.ndmf
 {
-    public static partial class ObjectRegistry
-    {
-        public class Registry
-        {
-            public ObjectReference GetReference(UnityEngine.Object obj,bool create)=>ObjectRegistry.GetReference(obj);
-        }
-        public static Registry ActiveRegistry {get;}=new();
-    }
     public partial class BuildContext
     {
         public T GetState<T>(Func<BuildContext,T> create)

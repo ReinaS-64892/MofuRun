@@ -21,7 +21,7 @@ namespace UnityEditor
 {
     public static partial class AnimationUtility
     {
-        public static void SetAnimationClipSettings(AnimationClip clip,AnimationClipSettings settings)=>clip.settings=settings;
+        public static void SetAnimationClipSettings(AnimationClip clip,AnimationClipSettings settings)=>clip.settings=settings.Copy();
         public static void SetEditorCurves(AnimationClip clip,EditorCurveBinding[] bindings,AnimationCurve[] curves)
         {
             for(var i=0;i<bindings.Length;i++) SetEditorCurve(clip,bindings[i],curves[i]);
@@ -35,7 +35,7 @@ namespace UnityEditor
     {
         public static bool IsMainAsset(UnityEngine.Object obj)=>false;
         public static bool IsSubAsset(UnityEngine.Object obj)=>false;
-        public static string[] FindAssets(string filter,string[] folders)=>[];
+        public static string[] FindAssets(string filter,string[] folders)=>MofuRun.SceneBinding.Active?.FindAssets(filter,folders)??[];
     }
     public partial class Editor
     {
@@ -56,7 +56,12 @@ namespace UnityEngine
             set => overrides[clip]=value;
         }
     }
-    public class AnimationEvent {}
+    public class AnimationEvent
+    {
+        public float time,floatParameter;
+        public int intParameter,messageOptions;
+        public string functionName="",stringParameter="";
+    }
     public partial class AnimationClip
     {
         public AnimationEvent[] events=[];

@@ -8,7 +8,7 @@ internal sealed partial class AvatarPlayback
     // Some editor curves reference components which aren't in Unilacrum's
     // default player subset. Use the regular sampler and retain their typed
     // bindings so MA can convert or retarget them during the build.
-    void PrepareClip(Entry entry)
+    void PrepareClip(Entry entry,int level)
     {
         var original=entry.Fields;
         var standard=new List<V>();
@@ -43,17 +43,44 @@ internal sealed partial class AvatarPlayback
             extra.Add(Row("Curve",Text("path",Str(curve,"path")),Text("property",property),target.Target(),
                 F.Scalar("keys","float4[]",Pack(samples))));
         }
-        if(extra.Count==0)
+        var settings=original["m_AnimationClipSettings"];
+        var pose=Pointer(Field(settings,"m_AdditiveReferencePoseClip"),entry.Id.Guid);
+        var events=List(original,"m_Events").ToArray();
+        if(extra.Count==0 && pose.Local==0 && events.Length==0)
         {
             Asset(entry.Id,"AnimationClip",entry);
             return;
         }
         string key="AvatarClip."+keys.Count;
         keys.Add(entry.Id,(key,"AnimationClip"));
-        var fields=V.Mapping(original.Entries.Select(p=>(p.Key.Scalar,
-            p.Key.Scalar=="m_FloatCurves"?V.Sequence(standard.ToArray()):p.Value)).ToArray());
+        // The player table stores sampled additive values and omits events.
+        // Keep the editor fields separately for NDMF's clip cloning pass.
+        var fields=V.Mapping(original.Entries.Select(p=>(p.Key.Scalar,p.Key.Scalar switch
+        {
+            "m_FloatCurves"=>V.Sequence(standard.ToArray()),"m_Events"=>V.Sequence(),_=>p.Value
+        })).ToArray());
         var clip=Clip(entry with {Fields=fields},key);
         var curves=clip["curves"].Children.Concat(extra);
-        root.AddSnapshot(new(key,clip.TypeName,clip.Fields.Select(f=>f.Name=="curves"?Items(f.Name,"Curve",curves):f)));
+        var output=clip.Fields.Select(f=>f.Name=="curves"?Items(f.Name,"Curve",curves):f).ToList();
+        if(pose.Local!=0)
+        {
+            if(!keys.ContainsKey(pose))Prepare(Read(pose,"AnimationClip"),level+1);
+            output.Add(Ref("additiveReferencePoseClip","AnimationClip",keys[pose].Key));
+            output.Add(Float("additiveReferencePoseTime",Num(settings,"m_AdditiveReferencePoseTime")));
+            output.Add(Flag("hasAdditiveReferencePose",Bool(settings,"m_HasAdditiveReferencePose")));
+        }
+        if(events.Length!=0)
+        {
+            F Event(V value)
+            {
+                if(Pointer(Field(value,"objectReferenceParameter"),entry.Id.Guid).Local!=0)
+                    throw new NotSupportedException("Animation event with an object reference");
+                return Row("AnimationEvent",Float("time",Num(value,"time")),Text("functionName",Str(value,"functionName")),
+                    Text("stringParameter",Str(value,"data")),Float("floatParameter",Num(value,"floatParameter")),
+                    Number("intParameter",Int(value,"intParameter")),Number("messageOptions",Int(value,"messageOptions")));
+            }
+            output.Add(Items("events","AnimationEvent",events.Select(Event)));
+        }
+        root.AddSnapshot(new(key,clip.TypeName,output));
     }
 }

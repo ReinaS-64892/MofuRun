@@ -94,7 +94,18 @@ internal sealed partial class SceneBinding
             Vec("materialCurves","MaterialCurve",clip.objectCurves.Where(p=>p.Value.Length>0).Select(p=>WriteObjectCurve(p.Key,p.Value))),
             B("m_UseHighQualityCurve",clip.m_UseHighQualityCurve)
         };
-        fields.AddRange(source.Where(f=>fields.All(x=>x.Name!=f.Name)));
+        if(clip.settings.additiveReferencePoseClip)
+        {
+            fields.Add(Link("additiveReferencePoseClip","AnimationClip",AssetKey(clip.settings.additiveReferencePoseClip)));
+            fields.Add(N("additiveReferencePoseTime",clip.settings.additiveReferencePoseTime));
+            fields.Add(B("hasAdditiveReferencePose",clip.settings.hasAdditiveReferencePose));
+        }
+        if(clip.events.Length!=0)
+            fields.Add(Vec("events","AnimationEvent",clip.events.Select(e=>Row("AnimationEvent",
+                N("time",e.time),S("functionName",e.functionName),S("stringParameter",e.stringParameter),
+                N("floatParameter",e.floatParameter),I("intParameter",e.intParameter),I("messageOptions",e.messageOptions)))));
+        fields.AddRange(source.Where(f=>f.Name is not ("events" or "hasAdditiveReferencePose" or "additiveReferencePoseClip" or
+            "additiveReferencePoseTime") && fields.All(x=>x.Name!=f.Name)));
         foreach(var name in new[]{"orientation","level","cycle"})
             if(fields.Find(f=>f.Name==name)==null)fields.Add(N(name,0));
         foreach(var name in new[]{"mirror","blend","blendOrientation","blendY","blendXZ","keepOrientation","keepY","keepXZ",

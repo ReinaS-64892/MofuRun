@@ -6,15 +6,8 @@ using nadena.dev.ndmf.platform;
 
 namespace nadena.dev.ndmf
 {
-    public static partial class ObjectRegistry
+    public static class EntityIdentifiers
     {
-        public static bool TryRegisterReplacedObject(ObjectReference before,Object after)
-        {
-            if(before==null || !after) return false;
-            if(ReferenceEquals(before.Object,after))return true;
-            RegisterReplacedObject(before.Object,after);
-            return true;
-        }
         public static int GetEntityId(this Object obj)=>obj.GetInstanceID();
     }
     public class AssetSaver

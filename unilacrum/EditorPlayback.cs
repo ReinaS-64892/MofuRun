@@ -7,6 +7,7 @@ namespace Unilacrum.Prefabs;
 
 internal sealed partial class AvatarPlayback
 {
+    internal IReadOnlyDictionary<string,Type> ExtraBehaviours {get;init;}=new Dictionary<string,Type>();
     readonly HashSet<Id> visited=new();
     readonly HashSet<Id> buildingOverrides=new();
 
@@ -47,11 +48,19 @@ internal sealed partial class AvatarPlayback
                 foreach(var child in List(fields,"m_Childs"))Visit(child["m_Motion"]);
                 break;
             case "AnimationClip":
-                PrepareClip(entry);
+                PrepareClip(entry,level);
                 break;
             case "MonoBehaviour":
                 var script=Target(entry,"m_Script");
                 string key="AvatarBehaviour."+keys.Count;
+                if(script.Local==11500000 && ExtraBehaviours.TryGetValue(script.Guid,out var extraType))
+                {
+                    keys.Add(entry.Id,(key,"StateMachineBehaviour"));
+                    root.AddSnapshot(new(key,extraType.Name,fields.Entries
+                        .Where(p=>!p.Key.Scalar.StartsWith("m_",StringComparison.Ordinal))
+                        .Select(p=>Captured(p.Key.Scalar,p.Value)),extraType.Namespace??"",extraType.Assembly.GetName().Name??""));
+                    break;
+                }
                 if(script==new Id("d1d979d3cedd4ddd969f414e2ea04fb8",11500000))
                 {
                     keys.Add(entry.Id,(key,"StateMachineBehaviour"));

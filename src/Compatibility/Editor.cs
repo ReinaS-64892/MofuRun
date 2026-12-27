@@ -19,6 +19,13 @@ namespace UnityEngine.Assertions
 {
     public static class Assert
     {
+        public static void AreEqual<T>(T expected,T actual,string message=null)=>IsTrue(
+            System.Collections.Generic.EqualityComparer<T>.Default.Equals(expected,actual),message??$"Expected {expected}, got {actual}");
+        public static void AreNotEqual<T>(T expected,T actual,string message=null)=>IsFalse(
+            System.Collections.Generic.EqualityComparer<T>.Default.Equals(expected,actual),message);
+        public static void IsNull(object value,string message=null)=>IsTrue(value==null || value is Object obj && !obj,message);
+        public static void IsNotNull(object value,string message=null)=>IsTrue(value!=null && (value is not Object obj || obj),message);
+        public static void IsFalse(bool value,string message=null)=>IsTrue(!value,message);
         public static void IsTrue(bool condition,string message=null)
         {
             if(!condition) throw new InvalidOperationException(message ?? "Assertion failed");
@@ -97,6 +104,7 @@ namespace UnityEditor
     {
         public bool isDiscreteCurve, isSerializeReferenceCurve;
         public bool isPPtrCurve {get;internal set;}
+        public static EditorCurveBinding DiscreteCurve(string path,Type type,string property)=>new(path,type,property){isDiscreteCurve=true};
         public static EditorCurveBinding FloatCurve(string path,Type type,string property)=>new(path,type,property);
         public static EditorCurveBinding PPtrCurve(string path,Type type,string property)=>new(path,type,property){isPPtrCurve=true};
     }
@@ -110,11 +118,6 @@ namespace UnityEditor
 }
 namespace nadena.dev.ndmf
 {
-    public record ObjectReference(Object Object);
-    public static partial class ObjectRegistry
-    {
-        public static ObjectReference GetReference(Object value) => new(value);
-    }
     public interface IErrorContext { IEnumerable<ObjectReference> ContextReferences {get;} }
 }
 namespace Unity.Collections.LowLevel.Unsafe
@@ -160,7 +163,7 @@ namespace UnityEditor
     }
     public static partial class AnimationUtility
     {
-        public static ObjectReferenceKeyframe[] GetObjectReferenceCurve(AnimationClip clip,EditorCurveBinding binding) => clip.objectCurves.GetValueOrDefault(binding);
+        public static ObjectReferenceKeyframe[] GetObjectReferenceCurve(AnimationClip clip,EditorCurveBinding binding) => clip.objectCurves.GetValueOrDefault(binding with {isPPtrCurve=true})?.ToArray();
     }
     public class AssetImporter : Object
     {

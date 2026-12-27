@@ -65,8 +65,8 @@ internal class Build
             if (step.Kind == BuildStepKind.ActivateExtension) { ctx.Activate(step.ExtensionType); continue; }
             if (step.Kind == BuildStepKind.DeactivateExtension) { ctx.Deactivate(step.ExtensionType); continue; }
             var pass = step.Pass;
-            Console.Error.WriteLine($"{step.PhaseName} / {pass.Description}");
             if (pass.Skipped) continue;
+            if(Debug.Verbose)Debug.Log($"{step.PhaseName} / {pass.Description}");
             if(pass.InstantiatedPass is EditSkinnedMeshComponentProcessor)binding.TrackShapeRenames(ctx);
             var previousPlugin=ErrorReport.ActivePlugin;
             ErrorReport.ActivePlugin=pass.Plugin as PluginBase;

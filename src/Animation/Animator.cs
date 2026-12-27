@@ -24,6 +24,8 @@ namespace UnityEngine
     }
     public partial class AnimatorOverrideController : RuntimeAnimatorController
     {
+        public AnimatorOverrideController() {}
+        public AnimatorOverrideController(RuntimeAnimatorController controller)=>runtimeAnimatorController=controller;
         internal readonly Dictionary<AnimationClip,AnimationClip> overrides=new();
         public RuntimeAnimatorController runtimeAnimatorController;
         public void GetOverrides(List<KeyValuePair<AnimationClip,AnimationClip>> target)
@@ -65,8 +67,9 @@ namespace UnityEditor
         }
         public static void SetObjectReferenceCurve(AnimationClip clip,EditorCurveBinding binding,ObjectReferenceKeyframe[] curve)
         {
+            binding.isPPtrCurve=true;
             if(curve==null) clip.objectCurves.Remove(binding);
-            else clip.objectCurves[binding]=curve;
+            else clip.objectCurves[binding]=curve.ToArray();
         }
     }
     namespace Animations
@@ -161,6 +164,12 @@ namespace UnityEditor
                 if(index<0)ArrayUtility.Add(ref m_StateMachineTransitions,edge);
                 else m_StateMachineTransitions[index]=edge;
             }
+            public AnimatorStateMachine AddStateMachine(string name,Vector3 position=default)
+            {
+                var machine=new AnimatorStateMachine{name=name};
+                ArrayUtility.Add(ref stateMachines,new ChildAnimatorStateMachine(machine,position));
+                return machine;
+            }
             public AnimatorState AddState(string name)=>AddState(name,default);
             public AnimatorState AddState(string name,Vector3 position)
             {
@@ -193,6 +202,12 @@ namespace UnityEditor
             public bool writeDefaultValues=true,iKOnFeet,mirror,speedParameterActive,cycleOffsetParameterActive,mirrorParameterActive,timeParameterActive;
             public float speed=1,cycleOffset;
             public string tag="",speedParameter="",cycleOffsetParameter="",mirrorParameter="",timeParameter="";
+            public AnimatorStateTransition AddTransition(AnimatorStateMachine destination)
+            {
+                var t=new AnimatorStateTransition{destinationStateMachine=destination};
+                ArrayUtility.Add(ref transitions,t);
+                return t;
+            }
             public AnimatorStateTransition AddTransition(AnimatorState destination)
             {
                 var t=new AnimatorStateTransition{destinationState=destination};
@@ -201,7 +216,7 @@ namespace UnityEditor
             }
             public AnimatorStateTransition AddExitTransition()
             {
-                var t=AddTransition(null);
+                var t=AddTransition((AnimatorState)null);
                 t.isExit=true;
                 return t;
             }
