@@ -6,8 +6,6 @@ using Unilacrum;
 using Unilacrum.Prefabs;
 using V=Unilacrum.ComponentValue;
 using YamlDotNet.RepresentationModel;
-using UnityEngine;
-using Wire=Unilacrum.Wire;
 
 namespace MofuRun;
 
@@ -164,32 +162,6 @@ internal sealed partial class SceneBinding
             var model=LoadModel(guid.Scalar).Scene.Roots.Single();
             node.HumanoidAvatar=model.HumanoidAvatar;
             node.GenericAvatar=model.GenericAvatar;
-        }
-    }
-
-    void AddModelMaterials(Wire.Scene data)
-    {
-        var materials=data.Materials.Select(m=>m.Id).ToHashSet();
-        var textures=data.Textures.Select(t=>t.Id).ToHashSet();
-        foreach(var (guid,model) in models)
-        {
-            foreach(var source in model.Scene.Data.Textures)
-            {
-                var copy=source.Clone();
-                copy.Id=guid+"-"+source.Id;
-                if(textures.Add(copy.Id))data.Textures.Add(copy);
-                inputTextures.Add(copy.Id);
-            }
-            foreach(var source in model.Scene.Data.Materials)
-            {
-                if(source.External!=null)continue;
-                var copy=source.Clone();
-                copy.Id=guid+"-"+source.Id;
-                foreach(var slot in copy.Textures)
-                    if(slot.Embedded)slot.Id=guid+"-"+slot.Id;
-                if(materials.Add(copy.Id))data.Materials.Add(copy);
-                inputMaterials.Add(copy.Id);
-            }
         }
     }
 }

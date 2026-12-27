@@ -91,11 +91,6 @@ internal sealed partial class SceneBinding
             IndexAssetDirectory(assets);
             scene=ExpandPrefabs(scene);
             BindModelRigs(scene);
-            if(models.Count!=0)
-            {
-                AddModelMaterials(scene.Data);
-                scene=new SceneDocument(scene.Manifest,scene.Data);
-            }
         }
         RegisterProxies();
         Scene = scene;
@@ -115,6 +110,9 @@ internal sealed partial class SceneBinding
         Root = Objects[scene.Roots.Single().Id];
         foreach (var obj in Objects.Values)
             obj.transform.parent?.gameObject.Children.Add(obj);
+        foreach(var (guid,model) in models)
+            foreach(var source in model.Scene.Materials.Values)
+                if(source.External==null)AddModelMaterial(guid,source,guid+"-"+source.Id);
         CaptureRenderResources();
         BindMeshes();
         var schemas = scene.MonoBehaviours.Where(b => b.Resolved).ToDictionary(b => b.Component,b => b.TypeName);
@@ -175,6 +173,7 @@ internal sealed partial class SceneBinding
             templates.Clear();
             models.Clear();
             modelIds.Clear();
+            modelMaterials.Clear();
         }
     }
 

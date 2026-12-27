@@ -41,6 +41,7 @@ internal sealed partial class SceneBinding
         }
         if(type.IsAssignableFrom(typeof(Texture2D)) && resourceFiles.ContainsKey(guid))return TextureAsset(ReadTextureAsset(guid));
         if(type==typeof(Material) && HasMaterialFile(reference))return ReadMaterialAsset(reference);
+        if(type==typeof(Material) && ModelMaterial(reference) is {} source)return BindModelMaterial(reference,source);
         throw new InvalidDataException($"Missing {type.Name} resource {guid}:{reference.FileId}");
     }
 
@@ -61,6 +62,11 @@ internal sealed partial class SceneBinding
         {
             if(input.External is {} external)
             {
+                if(ModelMaterial(external) is {} model)
+                {
+                    BindModelMaterial(external,model,input.Id);
+                    continue;
+                }
                 externalMaterials.TryAdd((external.Guid,external.FileId),input.Id);
                 if(HasMaterialFile(external) && !Root.Node.Snapshots.ContainsKey("AvatarMaterial."+input.Id))
                 {
@@ -89,7 +95,7 @@ internal sealed partial class SceneBinding
             mat.SetFloat("_BumpScale",input.NormalScale??1);
             if(input.EmissionColor is {} emission) mat.SetVector("_EmissionColor",emission);
             if(input.EmitsLight)mat.keywords.Add("_EMISSION");
-            if(input.Textures.Any(t=>mat.shader.FindPropertyIndex(TextureKey(t.Property))<0))
+            if(input.Textures.Any(t=>!Scene.Textures.ContainsKey(t.Id) || mat.shader.FindPropertyIndex(TextureKey(t.Property))<0))
                 mat.shader=Shader.Find("External");
         }
         foreach(var binding in input.Textures)

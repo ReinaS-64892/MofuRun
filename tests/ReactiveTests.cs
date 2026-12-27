@@ -50,9 +50,34 @@ static class ReactiveTests
             check(guid==standard?result.Smoothness==.5f && result.BaseColor==Vector3.One:result.External?.Guid==guid,"External MA material "+guid);
             if(guid==standard)PlaybackTests.Bundle(scene);
         }
+        {
+            var (root,body,_)=Model();
+            // Hair is file ID 2100000 in the model, remapped to an external Standard material.
+            root.AddMonoBehaviour(SetMaterial,("m_objects",Sequence(Mapping(("Object",Ref(body)),
+                ("Material",Reference(2100000,"1418fcab2d94f9d4982cd714b598900f",3))))));
+            var scene=run(root.Scene,true,["--assets",Path.Combine(UpstreamTests.Source,"modular-avatar/UnitTests~")]);
+            var result=scene.Materials[scene.Roots.Single().Find("Body").MaterialId];
+            check(result.Smoothness==.5f && result.BaseColor==Vector3.One && result.External==null,"MA FBX material remap");
+            PlaybackTests.Bundle(scene);
+        }
         var dir=Directory.CreateTempSubdirectory();
         try
         {
+            var source=Path.Combine(UpstreamTests.Source,"ndmf/UnitTests~/AnimationServices/_CommonAssets/shapell.fbx");
+            var fbx=Path.Combine(dir.FullName,"mapped.fbx");
+            File.Copy(source,fbx);
+            File.WriteAllText(fbx+".meta",File.ReadAllText(source+".meta").Replace(
+                "internalIDToNameTable: []","internalIDToNameTable:\n  - first: {21: -6123456789}\n    second: Hair"));
+            const string model="a834fed7e9986dc4499cbde908741a82";
+            {
+                var (rig,part,_)=Model();
+                rig.Scene.AddExternalMaterial("piece",model,-6123456789,3);
+                part.MaterialId="piece";
+                var missing=run(rig.Scene,true,["--assets",dir.FullName,"--trace-and-optimize"]);
+                var hair=missing.Materials[missing.Nodes.Single(n=>n.MeshId!="").MaterialId];
+                check(hair.External==null && hair.Textures.Single().FileName=="shapell_hair.png" && missing.Textures.Count==0,
+                    "FBX subasset ID and unresolved image dependency");
+            }
             string path=Path.Combine(dir.FullName,"test.mat");
             File.WriteAllText(path+".meta","guid: "+standard+"\n");
             File.WriteAllText(path,"""

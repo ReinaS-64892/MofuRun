@@ -33,7 +33,8 @@ internal sealed partial class SceneBinding
             }
         }
         else if(HasMaterialFile(link) || externalMaterials.ContainsKey((link.Guid,link.FileId)) ||
-            Materials.ContainsKey(id) || Materials.ContainsKey(link.Guid) || Materials.ContainsKey(link.Guid+":"+link.FileId))
+            Materials.ContainsKey(id) || Materials.ContainsKey(link.Guid) || Materials.ContainsKey(link.Guid+":"+link.FileId) ||
+            ModelMaterial(link)!=null)
             result=(Material)ResolveRenderingAsset(typeof(Material),link);
         else
         {
