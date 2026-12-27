@@ -54,6 +54,7 @@ internal static class NativeDependencyTests
             check(go.GetComponentsInChildren<FixedJoint>().Single().connectedBody?.name=="Body","Joint rigidbody link");
         }
         VerifyMetrics(check);
+        VerifyBuildMarkers(run,check);
         var clothScene = new SceneDocument();
         root = clothScene.CreateGameObject("Avatar");
         var capsule = root.CreateChild("Capsule").AddComponent(136,"CapsuleCollider");
@@ -64,6 +65,44 @@ internal static class NativeDependencyTests
         var cloth = new MofuRun.SceneBinding(clothScene).Root.GetComponent<Cloth>();
         check(!cloth.enabled && cloth.capsuleColliders.Single().name=="Capsule" &&
             cloth.sphereColliders.Single().first.name=="Sphere","Read native cloth dependencies");
+    }
+
+    static void VerifyBuildMarkers(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        var scene=new SceneDocument();
+        var avatar=scene.CreateGameObject("Avatar");
+        var armature=avatar.CreateChild("Armature");
+        var strand=armature.CreateChild("Hair");
+        strand.AddBoxCollider(System.Numerics.Vector3.One);
+        armature.AddMonoBehaviour("a8d5b07828ba4eefb9acc305478369d0",("m_groupedBones",Sequence(strand.GameObjectReference)));
+        avatar.AddMonoBehaviour("1895bf16884f4064f8e9550e7493c205",("armatureRoot",armature.TransformReference));
+        var collider=armature.AddMonoBehaviour("718f4be58b24469b954a517d5adafdbf",
+            ("m_root",armature.TransformReference),("m_colliderType",Text("1")),("m_radius",Text(".15")));
+        ComponentValue Override(ComponentValue v)=>Mapping(("m_override",Text("1")),("m_value",v));
+        strand.AddMonoBehaviour("88fc3a5ff09b438f81fadf9e76c432d1",("m_root",strand.TransformReference),
+            ("m_baseRadius",Override(Text(".05"))),("m_colliders",Override(Sequence(collider.Reference))));
+        var binding=new MofuRun.SceneBinding(scene);
+        var bone=binding.Root.GetComponentsInChildren<nadena.dev.ndmf.multiplatform.components.PortableDynamicBone>().Single();
+        check(bone.Root.name=="Hair" && bone.Colliders.Override && bone.Colliders.Value.Single().Radius==.15f &&
+            bone.BaseRadius.Value==.05f,"Portable dynamics overrides");
+        var result=run(scene,true,[]);
+        check(result.Nodes.SelectMany(n=>n.Components).Single().ClassId==65 &&
+            result.Roots.Single().Find("Armature/Hair")!=null,"Remove MA and NDMF editor-only markers");
+
+        foreach(bool detect in new[]{false,true})
+        {
+            var legacy=new SceneDocument();
+            avatar=legacy.CreateGameObject("Root");
+            var unused=avatar.CreateChild("Unused");
+            unused.CreateChild("Extra").AddBoxCollider(System.Numerics.Vector3.One);
+            legacy.AddMaterial("mat",System.Numerics.Vector3.One);
+            legacy.AddMesh("mesh",[System.Numerics.Vector3.Zero,System.Numerics.Vector3.UnitX,System.Numerics.Vector3.UnitY],[0,1,2]);
+            PlaybackTests.Skin(unused,"Part","Smile").Tag="EditorOnly";
+            avatar.AddMonoBehaviour("7b270464bef14d6dbb216759c19a83a6",("detectExtraChild",Text(detect?"1":"0")));
+            var output=run(legacy,true,[]).Roots.Single();
+            check((output.Find("Unused/Extra")!=null)==detect && output.Find("Unused/Part")==null,
+                "Legacy AAO bone collection honors extra children");
+        }
     }
 
     static void VerifyMetrics(Action<bool,string> check)
