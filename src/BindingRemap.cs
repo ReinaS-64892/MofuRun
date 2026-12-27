@@ -219,14 +219,18 @@ internal sealed partial class SceneBinding
     {
         if(value.Kind==Kind.Mapping)
         {
-            if(Field(value,"fileID") is {} ptr)
+            if(Field(value,"fileID")!=null || Field(value,"$snapshot")!=null)
             {
-                if(Field(value,"guid")?.Scalar is null or "00000000000000000000000000000000" &&
-                    long.TryParse(ptr.Scalar,out long id) && Local.TryGetValue(id,out var original))
+                if(LocalTarget(value) is not {} original)return;
+                var target=Replacement(original);
+                if(ReferenceEquals(original,target))return;
+                var (key,ptr)=value.Entries.First(p=>p.Key.Scalar is "fileID" or "$snapshot");
+                if(key.Scalar=="$snapshot" || target is Component c && snapshots.ContainsKey(c))
                 {
-                    var target=Replacement(original);
-                    if(!ReferenceEquals(original,target)) ptr.Scalar=LocalFileId(target).ToString(Invariant);
+                    key.Scalar="$snapshot";
+                    ptr.Scalar=AssetKey(target);
                 }
+                else ptr.Scalar=LocalFileId(target).ToString(Invariant);
                 return;
             }
             foreach(var (_,child) in value.Entries) RemapLocal(child);

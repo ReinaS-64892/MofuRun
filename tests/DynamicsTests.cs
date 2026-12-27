@@ -136,6 +136,46 @@ static class DynamicsTests
                 check(output.Nodes.SelectMany(n=>n.Components).Any(c=>c.Properties.Values("colliders").Any(f=>f.Items.Count()==1)),
                     "AAO accepts identical PhysBone collider lists");
         }
+        foreach(bool typedBone in new[]{false,true})
+        {
+            var scene=new SceneDocument();
+            var avatar=scene.CreateGameObject("Avatar");
+            var hair=avatar.CreateChild("Hair");
+            var left=hair.CreateChild("Left");
+            var right=hair.CreateChild("Right");
+            left.CreateChild("Tip");
+            right.CreateChild("Tip");
+            var collider=avatar.CreateChild("Collider");
+            const string colliderKey="AvatarComponent.8";
+            const string rightKey="AvatarComponent.9";
+            collider.AddSnapshot(new ObjectSnapshot(colliderKey,"VRCPhysBoneCollider",[]));
+            ComponentValue Key(string id)=>Mapping(("$snapshot",Text(id)));
+            ComponentValue Bone(SceneNode node)=>node.AddMonoBehaviour(Physics,1661641543,
+                ("spring",Text(".3")),("colliders",Sequence(Key(colliderKey)))).Reference;
+            var a=Bone(left);
+            var b=typedBone?Key(rightKey):Bone(right);
+            if(typedBone)right.AddSnapshot(new ObjectSnapshot(rightKey,"VRCPhysBone",[
+                F.Scalar("spring","float",.3f),
+                F.Group("colliders","vector",[F.Reference("data","PPtr<$VRCPhysBoneColliderBase>",colliderKey)],"PPtr<$VRCPhysBoneColliderBase>")]));
+            avatar.CreateChild("Merged").AddMonoBehaviour(Merge,("componentsSet",Mapping(("mainSet",Sequence(a,b)))));
+            avatar.AddMonoBehaviour("25ae99b4e0fa4588bb8961d5ca7921ba",("inputs",Sequence(a,b)));
+            var result=run(run(scene,true),true);
+            var root=result.Roots.Single();
+            var links=root.Components.Single().Properties["inputs"].Items.ToArray();
+            var merged=root.Find("Merged");
+            if(typedBone)
+            {
+                var snapshot=merged.Snapshots.Values.Single(s=>s.TypeName=="VRCPhysBone");
+                check(snapshot["colliders"].Children.Single().GetValue<string>()==colliderKey &&
+                    links.All(ptr=>ptr["$snapshot"].Scalar==snapshot.Key),"mixed PhysBone merge preserves references to snapshots");
+            }
+            else
+            {
+                var raw=merged.Components.Single();
+                check(raw.Properties["colliders"].Items.Single()["$snapshot"].Scalar==colliderKey &&
+                    links.All(ptr=>ptr["fileID"].Scalar==raw.Reference["fileID"].Scalar),"raw PhysBone merge preserves snapshot colliders");
+            }
+        }
         foreach(bool auto in new[]{true,false})
         {
             var scene=new SceneDocument();

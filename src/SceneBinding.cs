@@ -216,13 +216,22 @@ internal sealed partial class SceneBinding
         return value == null ? 0 : long.Parse(value["fileID"].Scalar,System.Globalization.CultureInfo.InvariantCulture);
     }
 
-    internal static IEnumerable<long> LocalReferences(ComponentValue value)
+    Object LocalTarget(ComponentValue value)
+    {
+        if(Field(value,"$snapshot") is {} key)
+            return (Object)snapshotTargets.GetValueOrDefault(key.Scalar) ?? Objects.GetValueOrDefault(key.Scalar);
+        if(Field(value,"fileID") is {} ptr && (Field(value,"guid")?.Scalar is null or "00000000000000000000000000000000") &&
+            long.TryParse(ptr.Scalar,out long id) && id!=0)return Local.GetValueOrDefault(id);
+        return null;
+    }
+
+    IEnumerable<Object> LocalReferences(ComponentValue value)
     {
         if (value.Kind == Kind.Mapping)
         {
-            if (Field(value,"fileID") is {} ptr && (Field(value,"guid")?.Scalar is null or "00000000000000000000000000000000"))
+            if (Field(value,"fileID")!=null || Field(value,"$snapshot")!=null)
             {
-                if (long.TryParse(ptr.Scalar, out long id) && id != 0) yield return id;
+                if (LocalTarget(value) is {} target) yield return target;
                 yield break;
             }
             foreach (var (key,child) in value.Entries)

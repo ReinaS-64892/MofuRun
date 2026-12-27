@@ -53,8 +53,7 @@ internal sealed partial class SceneBinding
             Int("m_PreInfinity",2),Int("m_PostInfinity",2),Int("m_RotationOrder",4)]);
     }
 
-    // A generated SDK component must use the same reference domain as its inputs.
-    F SdkField(string name,Type type,object value,bool snapshot)
+    F SdkField(string name,Type type,object value)
     {
         if(type==typeof(Vector3)) return PositionField(name,(Vector3)value);
         if(type==typeof(AnimationCurve)) return CurveField(name,(AnimationCurve)value);
@@ -65,25 +64,25 @@ internal sealed partial class SceneBinding
         if(typeof(Component).IsAssignableFrom(type))
         {
             var item=(Component)value;
-            if(!snapshot) return F.Reference(name,"fileID",LocalFileId(item).ToString(Invariant));
-            string target=!item ? "" : item is Transform or Renderer ? item.gameObject.Node.Id : snapshots[item].Key;
-            return F.Reference(name,"PPtr<$"+type.Name+">",target);
+            if(item && snapshots.TryGetValue(item,out var data))return F.Reference(name,"$snapshot",data.Key);
+            return F.Reference(name,"fileID",LocalFileId(item).ToString(Invariant));
         }
         if(type.IsGenericType && type.GetGenericTypeDefinition()==typeof(List<>))
         {
             var element=type.GenericTypeArguments.Single();
-            var entries=((IEnumerable)value).Cast<object>().Select(v=>SdkField("data",element,v,snapshot));
+            var entries=((IEnumerable)value).Cast<object>().Select(v=>SdkField("data",element,v));
             var elementType=typeof(Component).IsAssignableFrom(element) ? "PPtr<$"+element.Name+">" : element.Name;
             return F.Group(name,"vector",entries,elementType);
         }
         if(type.IsValueType)
             return F.Group(name,type.Name,type.GetFields(BindingFlags.Public|BindingFlags.Instance)
-                .Select(f=>SdkField(f.Name,f.FieldType,f.GetValue(value),snapshot)));
+                .Select(f=>SdkField(f.Name,f.FieldType,f.GetValue(value))));
         throw new NotSupportedException("Cannot serialize SDK field "+name);
     }
 
     static V RawValue(F f)
     {
+        if(f.IsReference && f.TypeName=="$snapshot") return V.Mapping(("$snapshot",V.Text((string)f.Value)));
         if(f.IsReference) return V.Reference(long.Parse((string)f.Value,Invariant));
         if(f.IsArray) return V.Sequence(f.Children.Select(RawValue).ToArray());
         if(f.Value is bool b) return V.Text(b?"1":"0");
@@ -118,12 +117,10 @@ internal sealed partial class SceneBinding
         {
             if(!output) continue;
             bool useSnapshot=sources.Any(snapshots.ContainsKey);
-            if(useSnapshot && !sources.All(snapshots.ContainsKey))
-                throw new InvalidDataException("Cannot merge snapshot and file-ID PhysBones in one component.");
             var node=output.gameObject.Node;
             if(useSnapshot)
             {
-                var template=snapshots[sources[0]];
+                var template=snapshots[sources.First(snapshots.ContainsKey)];
                 var data=ScriptData(NextComponentKey(),nameof(VRCPhysBone),
                     ScriptMembers(output).Append(("m_Enabled",ScriptValue(output.enabled))));
                 var fields=data.Fields.ToDictionary(f=>f.Name);
@@ -140,7 +137,7 @@ internal sealed partial class SceneBinding
             else
             {
                 var fields=typeof(VRCPhysBoneBase).GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.DeclaredOnly)
-                    .Select(f=>SdkField(f.Name,f.FieldType,f.GetValue(output),false)).ToList();
+                    .Select(f=>SdkField(f.Name,f.FieldType,f.GetValue(output))).ToList();
                 var data=fields.Select(f=>(f.Name,RawValue(f))).ToList();
                 if(sources.FirstOrDefault()?.Source is {} template)
                     foreach(var (key,value) in template.Properties.Entries)

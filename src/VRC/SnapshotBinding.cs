@@ -88,6 +88,7 @@ namespace MofuRun
             }
             V LocalPointer(Component item)
             {
+                if(snapshots.TryGetValue(item,out var data))return V.Mapping(("$snapshot",V.Text(data.Key)));
                 if (item is Transform t && t.gameObject.Node.UnityIds() is {} ids) return V.Reference(ids.Transform);
                 return item.Source?.Reference ?? throw new InvalidDataException($"No local identity for {item.name}");
             }
@@ -96,8 +97,7 @@ namespace MofuRun
                 var targetType="PPtr<$"+type+">";
                 Watch(name,()=>read().Where(item=>item).Cast<Component>().ToArray(),
                     values=>V.Sequence(values.Select(LocalPointer).ToArray()),
-                    values=>F.Group(name,"vector",values.Select(item=>F.Reference("data",targetType,
-                        item is Transform ? item.gameObject.Node.Id : snapshots[item].Key)),targetType));
+                    values=>F.Group(name,"vector",values.Select(item=>F.Reference("data",targetType,AssetKey(item))),targetType));
             }
             if(c is VRC.SDK3.Avatars.Components.VRCRaycast ray)
                 Watch("parameter",()=>ray.Parameter,V.Text,v=>F.Scalar("parameter","string",v));

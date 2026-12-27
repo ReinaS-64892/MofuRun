@@ -124,8 +124,7 @@ internal sealed partial class SceneBinding
                 foreach(var component in go.Components.Where(c=>c.Source!=null && c is MeshRenderer or SkinnedMeshRenderer or MeshFilter))
                 {
                     referenced.Add(component);
-                    foreach(var id in LocalReferences(component.Source.Properties))
-                        if(Local.TryGetValue(id,out var target))referenced.Add(target);
+                    referenced.UnionWith(LocalReferences(component.Source.Properties));
                 }
             foreach(var lod in n.Lods) foreach(var id in lod.RendererIds)
                 if(Objects[id].GetComponent<Renderer>() is {} renderer)referenced.Add(renderer);
@@ -138,7 +137,7 @@ internal sealed partial class SceneBinding
             foreach(var snapshot in n.Snapshots.Values)
                 foreach(var f in OpaqueFields(snapshot)) Snapshot(f);
             foreach(var c in go.GetComponents<StoredComponent>())
-                c.references=LocalReferences(c.Source.Properties).Select(id=>Local.GetValueOrDefault(id)).Where(o=>o).ToArray();
+                c.references=LocalReferences(c.Source.Properties).ToArray();
         }
         Root.AddComponent<SceneReferences>().references=referenced.ToArray();
     }
