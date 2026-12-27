@@ -31,6 +31,27 @@ static class DynamicsTests
                   - name: Custom[0-9]+
                     matchMode: 1
                 """);
+            var options=Path.Combine(dir.FullName,"settings.asset");
+            File.WriteAllText(options+".meta","guid: f88c024a2bc746bab58d053be7cf641a\n");
+            File.WriteAllText(options,"""
+                %YAML 1.1
+                %TAG !u! tag:unity3d.com,2011:
+                --- !u!114 &11400000
+                MonoBehaviour:
+                  m_Script: {fileID: 11500000, guid: 5b939ba61a614579a09f92f8eec938cd, type: 3}
+                  platformQualifiedName: org.example.fixture
+                  experimentalPlatformSettingsVersion: 1
+                  removeUnusedObjects: 0
+                """);
+            foreach(var target in new[]{"org.example.fixture","org.example.other","nadena.dev.ndmf.generic"})
+            {
+                var scene=new SceneDocument();
+                var root=scene.CreateGameObject("Avatar");
+                root.CreateChild("Unused").AddMonoBehaviour("80f1b8067b0760e4bb45023bc2e9de66",-1450912254,("parameter",Text("Unused")));
+                var output=run(scene,true,[target,"--trace-and-optimize","--assets",dir.FullName]);
+                check((output.Roots.Single().Find("Unused")!=null)==(target=="org.example.fixture"),
+                    "T&O platform settings "+target);
+            }
             foreach(bool external in new[]{false,true,false})
             {
                 var input=new SceneDocument();

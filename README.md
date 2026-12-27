@@ -34,6 +34,8 @@ FBX 内のアニメーションは、`.meta` の `internalIDToNameTable`、`file
 
 外部 Animator Controller を解決できない場合、元の参照を維持してアニメーションの対象になり得るオブジェクトや BlendShape を保護します。未解決レイヤーへ MA Merge Animator で追記するには `--assets` が必要です。明示的な置換は元のコントローラーを読み込まずに行えます。
 
+AAO の `AssetDescription` はパッケージ内の定義に加え、`--assets` に含まれる `.asset` も読み取ります。Generic と VRChat 以外のプラットフォーム ID を指定した場合は、AAO の実験的な `TraceAndOptimizePlatformSettings` を同じディレクトリから検索します。プラットフォーム固有の外部 NDMF プラグインは実行しません。
+
 Trace and Optimize の対象には未使用オブジェクトの削除、BlendShape の固定、PhysBone の整理、Animator の最適化、スキンメッシュとマテリアルスロットの統合、テクスチャの最適化があります。実行条件は [上流の設定](upstream/AvatarOptimizer/Runtime/TraceAndOptimize.cs) と各パスの解析結果に従います。入力に特定の設定を持たせる場合は、Unilacrum の `SceneNode` にコンポーネントのシリアライズ済みフィールドを追加できます。
 
 ```csharp

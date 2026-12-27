@@ -109,8 +109,7 @@ namespace UnityEditor
     public static partial class AssetDatabase
     {
         public static string[] FindAssets(string filter) =>
-            filter=="t:AssetDescription" && MofuRun.SceneBinding.Active is {} scene ?
-                System.Linq.Enumerable.ToArray(scene.AssetDescriptions.Keys) : [];
+            MofuRun.SceneBinding.Active?.FindOptimizerAssets(filter)??[];
         public static string GUIDToAssetPath(string guid) => guid=="488c994003974b3ab2796371cf627bca" ?
             System.IO.Path.Combine(AppContext.BaseDirectory,"Localization","MA") : MofuRun.SceneBinding.Active?.AssetPath(guid)??guid;
         public static string GetAssetPath(Object obj) => MofuRun.SceneBinding.Active?.AssetPath(obj) ?? (obj is Shader shader ? shader.Guid : "");
