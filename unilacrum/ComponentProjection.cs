@@ -36,3 +36,8 @@ internal sealed partial class ComponentLayout
         Layouts.TryGetValue(name,out var layout) && layout.Managed ? layout :
             throw new NotSupportedException($"No managed layout for {name}");
 }
+
+internal sealed partial class TypeTree
+{
+    internal static IReadOnlyList<PlayerField> AvatarFields=>Rig;
+}

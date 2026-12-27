@@ -24,6 +24,11 @@ internal static class UpstreamTests
             var body=result.Roots.Single().Find("Body");
             check(result.Meshes[body.MeshId].Vertices.Count==0 && body.Deformation.Frames.Count==113,
                 "Empty mesh preserves all named shape channels");
+            var avatar=result.Roots.Single().HumanoidAvatar;
+            check(avatar is {Name:"HAOLANAvatar",CullUpdateTransforms:true,HasExtraRoot:true} &&
+                avatar.Human.Count==49 && avatar.Skeleton.Count==177 &&
+                avatar.Human.Single(b=>b.HumanName=="LeftUpperLeg").BoneName=="UpperLeg_L",
+                "read humanoid description from a text Avatar subasset");
             var mask=result.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="AvatarMask");
             check(mask.Fields.Rows("body").Count==13 && mask.Fields.Rows("body").All(row=>row.GetValue<bool>()),
                 "SDK all-parts mask");
@@ -31,6 +36,19 @@ internal static class UpstreamTests
             var descriptor=optimized.Roots.Single().Components.Single(c=>c.ClassId==114 &&
                 c.ScriptReference["fileID"].Scalar=="542108242");
             check(descriptor.Properties["lipSync"].Scalar=="4","AAO remaps missing viseme mesh to parameter-only mode");
+            var projected=run(optimized,true,["--project-components","--trace-and-optimize"]);
+            foreach(var output in new[]{projected,run(projected,true,[])})
+            {
+                var rig=output.Roots.Single().Snapshots["Animator.avatar"];
+                var table=rig["m_Avatar"];
+                check(rig["m_AvatarSize"].GetValue<ulong>()==29164 &&
+                    table["m_AvatarSkeleton"]["data"]["m_ID"].Children[1].GetValue<ulong>()==0x7d6c8db2 &&
+                    table["m_HumanSkeletonReverseIndexArray"].Children[0].GetValue<long>()==-1 &&
+                    table["m_DefaultPose"]["data"]["m_X"].Children.Count==175 &&
+                    rig["m_TOS"].Children.Any(p=>p.Children.TextOf("second")=="Armature/Hips") &&
+                    rig["m_HumanDescription"]["m_Human"].Children.Count==49,"retain stripped rig after AAO");
+                PlaybackTests.Bundle(output);
+            }
         }
         foreach(bool staged in new[]{false,true})
         {

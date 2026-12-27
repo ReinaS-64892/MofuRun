@@ -157,8 +157,14 @@ internal sealed partial class SceneBinding
             var animator=node.Components.FirstOrDefault(c=>c.ClassId==95);
             if(node.GenericAvatar!=null || node.HumanoidAvatar!=null ||
                 Field(animator?.Properties,"m_Avatar") is not {} pointer || Field(pointer,"guid") is not {} guid ||
-                !resourceFiles.TryGetValue(guid.Scalar,out var file) || !file.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))
+                !resourceFiles.TryGetValue(guid.Scalar,out var file))
                 continue;
+            if(file.EndsWith(".asset",StringComparison.OrdinalIgnoreCase))
+            {
+                BindAvatarAsset(node,file,new ResourceReference(pointer).FileId,Number(animator.Properties,"m_CullingMode")==1);
+                continue;
+            }
+            if(!file.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))continue;
             var model=LoadModel(guid.Scalar).Scene.Roots.Single();
             node.HumanoidAvatar=model.HumanoidAvatar;
             node.GenericAvatar=model.GenericAvatar;

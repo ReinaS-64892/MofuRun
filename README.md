@@ -97,6 +97,7 @@ MofuRun --help
 - 既定では元のコンポーネント形式を維持し、ビルド済みのアニメーション等は Unilacrum のスナップショットとして保存します。`--project-components` は対応する残存コンポーネントも Unilacrum のプレイヤー向けスキーマに変換します。スキーマにない型や解決できない参照がある場合は失敗します。出力形式はどちらも `.ulac` です。
 - TrailRenderer と LineRenderer では色と幅の設定、マテリアル、線の頂点などを投影します。MA の Fingerpen では、保存後に CPU で軌跡の有効化と描画の切り替えをテストしています。軌跡の描画自体は行いません。外部マテリアルを含むデータはバンドル化する前に参照の解決が必要です。
 - [VRCRaycast](https://creators.vrchat.com/avatars/avatar-components/raycast/) では、始点と結果の Transform、衝突レイヤー、MA が変更したパラメーター名を投影できます。MA のサンプルと公開プロパティーに基づく追加の型定義を [MofuRun 内の Unilacrum ライター](unilacrum/ComponentProjection.cs) で使います。追加定義のないライターではこの型を書き出せません。
+- `--assets` で Animator から参照されたテキスト形式の Avatar（クラス ID 90 の `.asset`）を読み込めます。ヒューマノイドのボーン、基準姿勢、パス表を保存し、シーンの階層が省略されたアバターでも既存の `Animator.avatar` を利用します。
 - `--project-components` では、専用のルートモーションボーンがない Generic リグについて、既存の `Animator.avatar` がなければビルド後の階層から実験的に生成します。MofuRun が生成した骨格表は再ビルドの際に更新し、外部から与えられた Generic リグのスナップショットは維持します。検証範囲は Unilacrum の書き出しまでです。
 - PhysBone の統合で、スナップショットとファイル ID 形式のコライダーが混在する場合は、参照が必要な PhysBone とコライダーを Unilacrum のスナップショットに揃えます。この変換ではプレイヤーのスキーマにあるフィールドを保存します。
 - `--list-components` はビルド用スクリプトの GUID と完全修飾型名をタブ区切りで表示します。登録は [ScriptCatalog.cs](src/ScriptCatalog.cs) で確認できます。
