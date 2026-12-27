@@ -11,6 +11,7 @@ using nadena.dev.modular_avatar.core;
 using nadena.dev.modular_avatar.core.editor;
 using Anatawa12.AvatarOptimizer;
 using Anatawa12.AvatarOptimizer.Processors;
+using Anatawa12.AvatarOptimizer.ndmf;
 
 namespace MofuRun;
 
@@ -23,10 +24,16 @@ internal class HierarchyPlugin : Plugin<HierarchyPlugin>
             .Then.Run("Early Make Children", ctx => new MakeChildrenProcessor(true).Process(ctx));
         InPhase(BuildPhase.Transforming).Run(MoveToPluginPass.Instance).Then.Run(RemoveVertexColorPass.Instance);
         InPhase(BuildPhase.Optimizing)
-            .Run(LoadTraceAndOptimizeConfiguration.Instance)
-            .Then.Run("Make Children", ctx => new MakeChildrenProcessor(false).Process(ctx))
-            .Then.Run(ConfigureRemoveZeroSizedPolygon.Instance)
-            .Then.Run(RemoveZeroSizedPolygonProcessor.Instance);
+            .Run("Index animation bindings", ctx => {
+                ctx.GetState<AAOEnabled>().Enabled = ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>().Length != 0;
+                if (ctx.GetState<AAOEnabled>().Enabled) ctx.GetState<AnimationIndex>().Index(ctx);
+            })
+            .Then.Run(LoadTraceAndOptimizeConfiguration.Instance)
+            .Then.WithRequiredExtension(typeof(GCComponentInfoContext), seq =>
+                seq.Run("Make Children", ctx => new MakeChildrenProcessor(false).Process(ctx))
+                    .Then.Run(SweepComponentsOrGameObjects.Instance)
+                    .Then.Run(ConfigureRemoveZeroSizedPolygon.Instance)
+                    .Then.Run(RemoveZeroSizedPolygonProcessor.Instance));
     }
 }
 
@@ -36,12 +43,19 @@ internal class Build
     internal Build(SceneDocument scene) => binding = new SceneBinding(scene);
     internal void Run(string platform)
     {
+        binding.Enter();
+        try { Execute(platform); }
+        finally { binding.Exit(); }
+    }
+    private void Execute(string platform)
+    {
         var ctx = new BuildContext { AvatarRootObject = binding.Root, Scene = binding, PlatformProvider = new Platform(platform) };
         var resolver = new PluginResolver(new IPluginInternal[] { InternalPasses.Instance, HierarchyPlugin.Instance }, ctx.PlatformProvider);
         foreach (var step in new BuildStepPlan(resolver).Steps)
         {
             if (step.Kind == BuildStepKind.Complete) break;
-            if (step.Kind != BuildStepKind.ExecutePass) throw new NotSupportedException(step.DisplayName);
+            if (step.Kind == BuildStepKind.ActivateExtension) { ctx.Activate(step.ExtensionType); continue; }
+            if (step.Kind == BuildStepKind.DeactivateExtension) { ctx.Deactivate(step.ExtensionType); continue; }
             var pass = step.Pass;
             Console.Error.WriteLine($"{step.PhaseName} / {pass.Description}");
             if (pass.Skipped) throw new NotSupportedException(pass.Description);

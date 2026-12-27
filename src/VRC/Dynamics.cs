@@ -25,6 +25,22 @@ namespace VRC.Dynamics
             public DynamicsUsageFlags contentTypes;
         }
 
+        public int maxBoneChainIndex
+        {
+            get
+            {
+                int depth = 0;
+                var queue = new Queue<(Transform node,int level)>();
+                queue.Enqueue((rootTransform ? rootTransform : transform,0));
+                while (queue.TryDequeue(out var item))
+                {
+                    depth = Math.Max(depth,item.level);
+                    foreach (var child in item.node)
+                        if (!ignoreTransforms.Contains(child)) queue.Enqueue((child,item.level+1));
+                }
+                return depth;
+            }
+        }
         public Version version;
         public IntegrationType integrationType;
         public Transform rootTransform;
@@ -50,6 +66,7 @@ namespace VRC.Dynamics
     {
         public enum ShapeType { Sphere, Capsule, Plane }
         public Transform rootTransform;
+        public Transform GetRootTransform() => rootTransform ? rootTransform : transform;
         public ShapeType shapeType;
         public bool insideBounds, bonesAsSpheres;
         public float radius = .5f, height = 2;

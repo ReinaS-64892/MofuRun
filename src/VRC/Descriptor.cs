@@ -29,3 +29,29 @@ namespace VRC.SDK3.Avatars.Components
         public CustomEyeLookSettings customEyeLookSettings = new();
     }
 }
+namespace VRC.SDKBase
+{
+    public class VRC_PlayableLayerControl : ScriptableObject
+    {
+        public enum BlendableLayer { Action, FX, Gesture, Additive }
+    }
+    public class VRC_AnimatorLayerControl : ScriptableObject
+    {
+        public enum BlendableLayer { Action, FX, Gesture, Additive }
+    }
+}
+namespace VRC.SDK3.Avatars.Components
+{
+    public partial class VRCAvatarDescriptor
+    {
+        public enum AnimLayerType { Base, Deprecated0, Additive, Gesture, Action, FX, Sitting, TPose, IKPose }
+        public struct CustomAnimLayer
+        {
+            public AnimLayerType type;
+            public bool isDefault, isEnabled;
+            public RuntimeAnimatorController animatorController;
+        }
+        public bool customizeAnimationLayers;
+        public CustomAnimLayer[] specialAnimationLayers = [], baseAnimationLayers = [];
+    }
+}

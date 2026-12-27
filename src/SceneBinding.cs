@@ -13,10 +13,22 @@ namespace MofuRun;
 
 internal sealed partial class SceneBinding
 {
+    [ThreadStatic] private static SceneBinding current;
+    internal static SceneBinding Current => current ?? throw new InvalidOperationException("No active scene");
+    internal void Enter() => current = this;
+    internal void Exit() => current = null;
     internal readonly SceneDocument Scene;
     internal readonly Dictionary<string,GameObject> Objects = new();
     internal readonly Dictionary<long,Object> Local = new();
     internal readonly GameObject Root;
+    internal void Register(GameObject obj)
+    {
+        if (obj.Node.UnityIds() is {} ids)
+        {
+            Local.Add(ids.GameObject,obj);
+            Local.Add(ids.Transform,obj.transform);
+        }
+    }
     internal SceneBinding(SceneDocument scene)
     {
         Scene = scene;
@@ -26,11 +38,7 @@ internal sealed partial class SceneBinding
         {
             var obj = new GameObject(node, Objects);
             Objects.Add(node.Id,obj);
-            if (node.UnityIds() is {} ids)
-            {
-                Local.Add(ids.GameObject,obj);
-                Local.Add(ids.Transform,obj.transform);
-            }
+            Register(obj);
         }
         Root = Objects[scene.Roots.Single().Id];
         foreach (var obj in Objects.Values)
@@ -67,6 +75,7 @@ internal sealed partial class SceneBinding
             }
     }
 
+    internal readonly Dictionary<(Type,string,string),Object> Assets = new();
     private void Bind(Component component,ComponentValue fields)
     {
         if (component is Behaviour behaviour) behaviour.enabled = Flag(fields,"m_Enabled",true);

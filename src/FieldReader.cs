@@ -73,6 +73,12 @@ internal sealed partial class SceneBinding
         }
         if (typeof(Object).IsAssignableFrom(type))
         {
+            if (typeof(RuntimeAnimatorController).IsAssignableFrom(type) && Field(value,"guid") is {} guid)
+            {
+                var key = (type,guid.Scalar,value["fileID"].Scalar);
+                if (!Assets.ContainsKey(key)) Assets[key] = new RuntimeAnimatorController { name = guid.Scalar };
+                return Assets[key];
+            }
             long id = LocalId(value);
             if (id == 0) return null;
             if (Local.TryGetValue(id,out var target) && type.IsInstanceOfType(target)) return target;

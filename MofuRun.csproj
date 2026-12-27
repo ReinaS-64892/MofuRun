@@ -3,7 +3,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
     <OutputType>Exe</OutputType>
-    <DefineConstants>$(DefineConstants);UNITY_EDITOR;UNITY_2022_3_OR_NEWER;AAO_VRCSDK3_AVATARS;AAO_VRCSDK3_AVATARS_IGNORE_OTHER_PHYSBONE;MA_VRCSDK3_AVATARS</DefineConstants>
+    <DefineConstants>$(DefineConstants);UNITY_EDITOR;UNITY_2022_3_OR_NEWER;AAO_VRCSDK3_AVATARS;AAO_VRCSDK3_AVATARS_IGNORE_OTHER_PHYSBONE;AAO_VRCSDK3_AVATARS_PHYSBONE_GLOBAL_COLLIDER;AAO_VRCSDK3_AVATARS_PHYSBONE_GLOBAL_COLLIDER_PERMISSION_FILTERS;MA_VRCSDK3_AVATARS</DefineConstants>
     <Nullable>annotations</Nullable>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Uni Condition="'$(Uni)' == ''">$(HOME)/Unilacrum</Uni>
@@ -29,6 +29,11 @@
     <Compile Include="$(MA)/Runtime/ModularAvatarMoveTo.cs;$(MA)/Runtime/ModularAvatarPlatformFilter.cs;$(MA)/Editor/MoveToProcessor.cs;$(MA)/Editor/PlatformFilterPass.cs" />
     <Compile Include="$(AA)/Runtime/**/*.cs;$(AA)/Internal/Localization/Runtime/Runtime.cs" />
     <Compile Include="$(AA)/Internal/TraceAndOptimizeBase/TraceAndOptimizeProcessor.cs;$(AA)/Editor/Processors/TraceAndOptimize/ConfigureRemoveZeroSizedPolygon.cs" />
+    <Compile Include="$(AA)/Editor/GCComponentInfo/GCComponentInfoContext.cs;$(AA)/Editor/GCComponentInfo/RequireComponentCache.cs;$(AA)/Editor/ObjectMapping/DependantMap.cs" />
+    <Compile Include="$(AA)/Editor/Utils/VRCSDKUtils.cs;$(AA)/Editor/Utils/AnimatorLayerMap.cs;$(AA)/Internal/Utils/CachedGuidLoader.cs;$(AA)/Internal/Utils/RoundError.cs" />
+    <Compile Include="$(AA)/Internal/Utils/Utils.TransformParentEnumerable.cs;$(AA)/Internal/Utils/Utils.TransformDirectChildrenEnumerable.cs" />
+    <Compile Include="$(AA)/Editor/Processors/TraceAndOptimize/FindUnusedObjectsProcessor.cs;$(AA)/Editor/Processors/TraceAndOptimize/OptimizePhysBone.cs" />
+    <Compile Include="$(AA)/Editor/Processors/ClearEndpointPositionProcessor.cs;$(AA)/Editor/Processors/ReplaceEndBoneWithEndpointPositionProcessor.cs" />
     <Compile Include="$(AA)/Editor/Processors/RemoveZeroSizedPolygonProcessor.cs" />
     <Compile Include="$(AA)/Editor/Processors/MakeChildrenProcessor.cs" />
   </ItemGroup>

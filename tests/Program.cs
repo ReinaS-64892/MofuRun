@@ -89,6 +89,19 @@ try
     manual.Roots.Single().Find("ExcludedBody").AddMonoBehaviour("b87714a042f7485184e185edd88fec6c");
     var explicitOutput = Run(manual,true);
     Check(explicitOutput.Meshes[explicitOutput.Roots.Single().Find("ExcludedBody").MeshId].Triangles.Count == 9,"manual polygon removal");
+    var traced = new SceneDocument();
+    var tracedRoot = traced.CreateGameObject("Avatar");
+    var unused = tracedRoot.CreateChild("Unused");
+    unused.CreateChild("AlsoUnused");
+    var referenced = tracedRoot.CreateChild("Anchor");
+    var keepExplicitly = tracedRoot.CreateChild("KeepExplicitly");
+    tracedRoot.AddMonoBehaviour("000000000000000000000000000000ab",("handle",referenced.TransformReference));
+    tracedRoot.AddMonoBehaviour(trace,("preserveEndBone",Text("1")),
+        ("debugOptions",Mapping(("exclusions",Sequence(keepExplicitly.GameObjectReference)))));
+    tracedRoot.CreateChild("Loose_end");
+    var kept = Run(traced,true).Roots.Single();
+    Check(kept.Find("Unused") == null && kept.Find("Anchor") != null && kept.Find("KeepExplicitly") != null &&
+          kept.Find("Loose_end") != null && kept.Components.Count == 1, "trace dependencies and sweep");
     var bad = new SceneDocument();
     bad.CreateGameObject("Unsupported").AddMonoBehaviour("2df373bf91cf30b4bbd495e11cb1a2ec");
     Run(bad,false);

@@ -32,7 +32,12 @@ namespace UnityEngine
     {
         public static Mesh Instantiate(Mesh mesh) => mesh.Copy();
         internal bool destroyed;
-        public static implicit operator bool(Object obj) => obj != null && !obj.destroyed;
+        public static implicit operator bool(Object obj) => obj is not null && !obj.destroyed;
+        public static bool operator ==(Object a,Object b) =>
+            ReferenceEquals(a,b) || (a is null && b.destroyed) || (b is null && a.destroyed);
+        public static bool operator !=(Object a,Object b) => !(a == b);
+        public override bool Equals(object other) => ReferenceEquals(this,other);
+        public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
         public static void DestroyImmediate(Object obj)
         {
             if (!obj) return;
@@ -77,6 +82,11 @@ namespace UnityEngine
         internal readonly Dictionary<string, GameObject> Objects;
         internal readonly List<GameObject> Children = new();
         public Transform transform { get; }
+        public GameObject(string name) : this(MofuRun.SceneBinding.Current.Scene.CreateGameObject(name),MofuRun.SceneBinding.Current.Objects)
+        {
+            Objects.Add(Node.Id,this);
+            MofuRun.SceneBinding.Current.Register(this);
+        }
         internal GameObject(SceneNode node, Dictionary<string, GameObject> objects)
         {
             Node = node;
@@ -152,21 +162,32 @@ namespace UnityEngine
         public Transform parent
         {
             get => Node.ParentId is string id ? gameObject.Objects[id].transform : null;
-            set
-            {
+            set => SetParent(value,true);
+        }
+        public void SetParent(Transform value,bool worldPositionStays=true)
+        {
                 if (parent == value) return;
-                if (!parent) throw new InvalidOperationException("Cannot reparent avatar root");
+                if (gameObject == MofuRun.SceneBinding.Current.Root) throw new InvalidOperationException("Cannot reparent avatar root");
+                if (!worldPositionStays)
+                {
+                    SetParentLink(value);
+                    return;
+                }
                 var local = (value?.worldToLocalMatrix ?? Matrix4x4.identity) * localToWorldMatrix;
                 if (!N.Matrix4x4.Decompose(local.Value, out var scale, out var rot, out var pos))
                     throw new InvalidOperationException("Cannot decompose transform: " + Node.Id);
-                var oldParent = parent;
-                Node.SetParent(value?.Node);
-                oldParent.gameObject.Children.Remove(gameObject);
-                value?.gameObject.Children.Add(gameObject);
+                SetParentLink(value);
                 Node.LocalPosition = pos;
                 Node.LocalRotation = rot;
                 Node.LocalScale = scale;
-            }
+        }
+        private void SetParentLink(Transform target)
+        {
+            var previous = parent;
+            Node.SetParent(target?.Node);
+            previous?.gameObject.Children.Remove(gameObject);
+            target?.gameObject.Children.Add(gameObject);
+            nadena.dev.modular_avatar.core.AvatarObjectReference.InvalidateAll();
         }
     }
 }

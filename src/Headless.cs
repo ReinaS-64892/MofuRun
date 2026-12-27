@@ -24,7 +24,10 @@ namespace UnityEngine
     public class SerializeField : Attribute { }
     public class ExecuteInEditMode : Attribute { }
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
-    public class RequireComponent : Attribute { public RequireComponent(Type type) { } }
+    public class RequireComponent(Type type,Type second=null,Type third=null) : Attribute
+    {
+        public readonly Type m_Type0=type, m_Type1=second, m_Type2=third;
+    }
     public class DisallowMultipleComponent : Attribute { }
     public class AddComponentMenu : Attribute { public AddComponentMenu(string name) { } }
     public class HelpURL : Attribute { public HelpURL(string url) { } }
@@ -92,7 +95,18 @@ namespace nadena.dev.ndmf
             if (!state.TryGetValue(typeof(T), out var obj)) state.Add(typeof(T), obj = new T());
             return (T)obj;
         }
-        public T Extension<T>() where T : new() => GetState<T>();
+        private readonly Dictionary<Type,IExtensionContext> extensions = new();
+        internal void Activate(Type type)
+        {
+            var instance = (IExtensionContext)System.Activator.CreateInstance(type,true);
+            extensions.Add(type,instance);
+            instance.OnActivate(this);
+        }
+        internal void Deactivate(Type type)
+        {
+            if (extensions.Remove(type,out var instance)) instance.OnDeactivate(this);
+        }
+        public T Extension<T>() where T : IExtensionContext => (T)extensions[typeof(T)];
     }
     internal enum ErrorSeverity { Error }
     internal static class ErrorReport
@@ -134,16 +148,14 @@ namespace nadena.dev.modular_avatar.core
 }
 namespace Anatawa12.AvatarOptimizer
 {
-    internal class GCComponentInfoContext
-    {
-        public void SetParent(Transform child, Transform parent) => child.parent = parent;
-    }
     internal static class DestroyTracker
     {
         internal static void DestroyImmediate(UnityEngine.Object component) => UnityEngine.Object.DestroyImmediate(component);
     }
     internal static class BuildLog
     {
+        internal static void LogError(string message, params object[] args) =>
+            throw new InvalidOperationException(message + " " + string.Join(", ",args));
         internal static void LogInfo(string message, params object[] args) => Debug.Log(message + " " + string.Join(", ",args));
         internal static void LogWarning(string message, params object[] args) => Debug.LogWarning(message + " " + string.Join(", ",args));
     }
