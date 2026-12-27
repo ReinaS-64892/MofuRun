@@ -30,4 +30,4 @@ dotnet run -c Release --project tests
 
 ## ライセンス
 
-MofuRun は AGPL-3.0-only です。第三者のソースは各配布元のライセンスに従います。NDMF、MA の使用コード、AAO は MIT、Unilacrum は MPL-2.0 です。ビルド時に各プロジェクトのライセンス文書を出力先の licenses にコピーします。
+MofuRun は AGPL-3.0-or-later です。第三者のソースは各配布元のライセンスに従います。NDMF、MA の使用コード、AAO は MIT、Unilacrum は MPL-2.0 です。ビルド時に各プロジェクトのライセンス文書を出力先の licenses にコピーします。
