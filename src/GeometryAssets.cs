@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Unilacrum;
 using Unilacrum.Yaml;
+using Unilacrum.AssetBundle;
 using UnityEngine;
 using UnityEngine.Rendering;
 using N=System.Numerics;
@@ -83,25 +84,29 @@ internal sealed partial class SceneBinding
     }
 
     // The channel and shape fields correspond to Unilacrum's RenderingTree.
-    // Only text mesh assets and their declared vertex streams are read.
+    // YAML and binary assets share all channel, skin and topology checks.
     internal Mesh ReadMeshAsset(string file,long id)
     {
         using var input=File.OpenRead(file);
         Span<byte> header=stackalloc byte[5];
-        if(input.Read(header)!=header.Length || !header.SequenceEqual("%YAML"u8))
-            throw new NotSupportedException("Expected a text YAML mesh");
-        input.Position=0;
-        var document=UnityYamlFile.Read(input).Documents.SingleOrDefault(d=>d.FileId==id && d.ClassId==43)
-            ?? throw new InvalidDataException("Missing Mesh subasset");
-        var fields=V.FromDocument(YamlProtobuf.ToDocument(document))["Mesh"];
+        SerializedAsset binary=null;
+        V fields;
+        if(input.Read(header)==header.Length && header.SequenceEqual("%YAML"u8))
+        {
+            input.Position=0;
+            var document=UnityYamlFile.Read(input).Documents.SingleOrDefault(d=>d.FileId==id && d.ClassId==43)
+                ?? throw new InvalidDataException("Missing Mesh subasset");
+            fields=V.FromDocument(YamlProtobuf.ToDocument(document))["Mesh"];
+        }
+        else fields=(binary=SerializedAsset.Read(input,id,43)).Fields;
         var packed=Field(fields,"m_CompressedMesh");
         var positions=new PackedChannel(packed,"m_Vertices");
         var mesh=new Mesh {name=fields["m_Name"].Scalar,isReadable=Field(fields,"m_IsReadable")?.Scalar!="0",indexFormat=(IndexFormat)Number(fields,"m_IndexFormat")};
         if(positions.Count>0)ReadPackedMesh(mesh,packed,positions);
-        else ReadVertexData(mesh,fields["m_VertexData"],file,Field(fields,"m_StreamData"));
+        else ReadVertexData(mesh,fields["m_VertexData"],file,Field(fields,"m_StreamData"),binary?.VertexBuffer);
         mesh.bounds=Field(fields,"m_LocalAABB") is {} aabb ? (Bounds)Read(typeof(Bounds),aabb) : BoundsOf(mesh.vertices);
         var triangles=new PackedChannel(packed,"m_Triangles");
-        byte[] indices=triangles.Count==0 ? Convert.FromHexString(fields["m_IndexBuffer"].Scalar) : null;
+        byte[] indices=triangles.Count==0 ? binary?.Indices??Convert.FromHexString(fields["m_IndexBuffer"].Scalar) : null;
         int width=mesh.indexFormat switch {IndexFormat.UInt16=>2,IndexFormat.UInt32=>4,_=>throw new InvalidDataException("Invalid index format")};
         int available=triangles.Count==0 ? indices.Length/width : triangles.Count;
         var submeshes=Items(fields["m_SubMeshes"]).ToArray();
@@ -142,7 +147,7 @@ internal sealed partial class SceneBinding
         ReadVariableWeights(mesh,Field(Field(fields,"m_VariableBoneCountWeights"),"m_Data"));
         if(mesh.Weights.Any(w=>(uint)w.boneIndex>=mesh.bindposes.Length))
             throw new InvalidDataException("Mesh skin weight references an invalid bind pose");
-        if(Field(fields,"m_Shapes") is {} shapes)ReadMeshShapes(mesh,shapes);
+        if(Field(fields,"m_Shapes") is {} shapes)ReadMeshShapes(mesh,shapes,binary?.ShapeVertices??default);
         return mesh;
     }
 
@@ -172,10 +177,10 @@ internal sealed partial class SceneBinding
         _=>throw new InvalidDataException("Unsupported vertex format")
     };
 
-    byte[] VertexBuffer(V data,string file,V info)
+    byte[] VertexBuffer(V data,string file,V info,byte[] buffer)
     {
         int size=int.Parse(Field(info,"size")?.Scalar??"0",Invariant);
-        if(size==0)return Convert.FromHexString(data["_typelessdata"].Scalar);
+        if(size==0)return buffer??Convert.FromHexString(data["_typelessdata"].Scalar);
         long offset=long.Parse(info["offset"].Scalar,Invariant);
         var path=info["path"].Scalar.Replace('\\','/');
         if(size<0 || offset<0 || assetRoot==null || Path.IsPathRooted(path))
@@ -199,10 +204,10 @@ internal sealed partial class SceneBinding
         return bytes;
     }
 
-    void ReadVertexData(Mesh mesh,V data,string file,V info)
+    void ReadVertexData(Mesh mesh,V data,string file,V info,byte[] buffer)
     {
         int count=int.Parse(data["m_VertexCount"].Scalar,Invariant);
-        var bytes=VertexBuffer(data,file,info);
+        var bytes=VertexBuffer(data,file,info,buffer);
         // A zero-vertex mesh can still carry named blend shape channels.
         if(count==0 && bytes.Length==0)return;
         var channels=Items(data["m_Channels"]).Select((c,index)=>new
@@ -265,7 +270,7 @@ internal sealed partial class SceneBinding
         mesh.Weights=weights.ToArray();
     }
 
-    void ReadMeshShapes(Mesh mesh,V data)
+    void ReadMeshShapes(Mesh mesh,V data,ReadOnlyMemory<byte> deltas)
     {
         var vertices=Items(Field(data,"vertices")).ToArray();
         var shapes=Items(Field(data,"shapes")).ToArray();
@@ -284,7 +289,23 @@ internal sealed partial class SceneBinding
                 var positions=new Vector3[mesh.vertexCount];
                 var normals=new Vector3[mesh.vertexCount];
                 var tangents=new Vector3[mesh.vertexCount];
-                foreach(var v in vertices.AsSpan(start,size))
+                if(!deltas.IsEmpty)
+                {
+                    static Vector3 Vector(ReadOnlySpan<byte> row)=>new(ReadSingleLittleEndian(row),
+                        ReadSingleLittleEndian(row[4..]),ReadSingleLittleEndian(row[8..]));
+                    var range=deltas.Span.Slice(checked(start*40),checked(size*40));
+                    bool n=Flag(shape,"hasNormals"),t=Flag(shape,"hasTangents");
+                    for(int j=0;j<size;j++)
+                    {
+                        var v=range[(j*40)..];
+                        int index=ReadInt32LittleEndian(v[36..]);
+                        if((uint)index>=mesh.vertexCount)throw new InvalidDataException("Invalid blend shape vertex");
+                        positions[index]=Vector(v);
+                        if(n)normals[index]=Vector(v[12..]);
+                        if(t)tangents[index]=Vector(v[24..]);
+                    }
+                }
+                else foreach(var v in vertices.AsSpan(start,size))
                 {
                     int index=int.Parse(v["index"].Scalar,Invariant);
                     positions[index]=(Vector3)Read(typeof(Vector3),v["vertex"]);

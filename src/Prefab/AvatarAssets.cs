@@ -17,19 +17,23 @@ namespace MofuRun;
 
 internal sealed partial class SceneBinding
 {
-    // A text Avatar may describe more nodes than the prefab contains.
+    // An Avatar may describe more nodes than the prefab contains.
     // Keep its binding tables and poses, even on a stripped hierarchy.
     static void BindAvatarAsset(SceneNode node,string file,long id,bool cull)
     {
         using var input=File.OpenRead(file);
         Span<byte> header=stackalloc byte[5];
-        if(input.Read(header)!=header.Length || !header.SequenceEqual("%YAML"u8))return;
-        input.Position=0;
         try
         {
-            var doc=UnityYamlFile.Read(input).Documents.SingleOrDefault(d=>d.FileId==id && d.ClassId==90)
-                ?? throw new InvalidDataException("Missing Avatar subasset");
-            var data=V.FromDocument(YamlProtobuf.ToDocument(doc))["Avatar"];
+            V data;
+            if(input.Read(header)==header.Length&&header.SequenceEqual("%YAML"u8))
+            {
+                input.Position=0;
+                var doc=UnityYamlFile.Read(input).Documents.SingleOrDefault(d=>d.FileId==id && d.ClassId==90)
+                    ?? throw new InvalidDataException("Missing Avatar subasset");
+                data=V.FromDocument(YamlProtobuf.ToDocument(doc))["Avatar"];
+            }
+            else data=SerializedAsset.Read(input,id,90).Fields;
             var rig=new ObjectSnapshot("Animator.avatar","Avatar",TypeTree.AvatarFields.Select(f=>AvatarField(f,data[f.Name])));
             var description=rig["m_HumanDescription"].Children;
             var name=rig["m_Name"].GetValue<string>();

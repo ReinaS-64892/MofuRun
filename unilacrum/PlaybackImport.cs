@@ -61,6 +61,16 @@ internal sealed partial class AvatarPlayback
             }
             if(Path.GetExtension(path).ToLowerInvariant() is not (".controller" or ".overridecontroller" or ".anim" or ".asset" or ".mask"))
                 continue;
+            // A .asset reference can denote geometry or an Avatar. The
+            // playback reader accepts YAML only, so let the model loader
+            // handle standalone serialized files with embedded type trees.
+            if(Path.GetExtension(path).Equals(".asset",StringComparison.OrdinalIgnoreCase))
+            {
+                using var file=File.OpenRead(path);
+                var header=new byte[12];
+                if(file.ReadAtLeast(header,header.Length,false)==header.Length &&
+                    System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(8))==22)continue;
+            }
             try
             {
                 if(Path.GetExtension(path).ToLowerInvariant() is ".controller" or ".overridecontroller")

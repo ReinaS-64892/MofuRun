@@ -10,7 +10,7 @@ namespace MofuRun;
 
 internal sealed partial class SceneBinding
 {
-    // Text asset schema also used by Unilacrum.AssetBundle.RenderingTree.
+    // Mesh asset schema also used by Unilacrum.AssetBundle.RenderingTree.
     // Format references (packed attributes, signs and UV channel layout)
     // https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/Mesh.cs
     // https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/AnimationClip.cs
