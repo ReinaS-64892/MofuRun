@@ -10,13 +10,4 @@
     <ProjectReference Include="$(Uni)/src/Unilacrum.Prefabs/Unilacrum.Prefabs.csproj" />
     <Compile Include="../tests/PsdFixture.cs" Link="PsdFixture.cs" />
   </ItemGroup>
-  <!-- The host also builds the external Unilacrum project graph. Let its
-       nested references inherit Release/Legacy when building the solution. -->
-  <Target Name="PassUnilacrumConfiguration" AfterTargets="IncludeTransitiveProjectReferences"
-          Condition="'$(BuildingSolutionFile)' == 'true'">
-    <ItemGroup>
-      <ProjectReference Update="@(ProjectReference)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('Unilacrum.'))"
-                        AdditionalProperties="ShouldUnsetParentConfigurationAndPlatform=false" />
-    </ItemGroup>
-  </Target>
 </Project>

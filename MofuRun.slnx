@@ -12,6 +12,7 @@
     <File Path="README.md" />
     <File Path="LICENSE" />
     <File Path="Directory.Build.props" />
+    <File Path="Directory.Build.targets" />
     <File Path="BuildProfile.props" />
     <File Path="fetch.sh" />
     <File Path="build-ufbx.sh" />

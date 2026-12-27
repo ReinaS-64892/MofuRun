@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project>
+  <!-- Apply the same configuration to direct and transitive Unilacrum
+       references, including projects outside the solution. -->
+  <Target Name="MofuRunPassUnilacrumConfiguration" AfterTargets="IncludeTransitiveProjectReferences"
+          Condition="'$(BuildingSolutionFile)' == 'true'">
+    <ItemGroup>
+      <ProjectReference Update="@(ProjectReference)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('Unilacrum'))"
+                        AdditionalProperties="ShouldUnsetParentConfigurationAndPlatform=false" />
+    </ItemGroup>
+  </Target>
+</Project>

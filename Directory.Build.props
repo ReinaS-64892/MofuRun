@@ -6,5 +6,9 @@
     <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
     <Uni Condition="'$(Uni)' == '' and !Exists('$(HOME)/Unilacrum/src/Unilacrum.Importers/Unilacrum.Importers.csproj') and Exists('$(MSBuildThisFileDirectory)../Unilacrum/src/Unilacrum.Importers/Unilacrum.Importers.csproj')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../Unilacrum'))</Uni>
     <Uni Condition="'$(Uni)' == ''">$(HOME)/Unilacrum</Uni>
+    <!-- NuGet needs the same path for direct and transitive project references.
+         A linked Unilacrum checkout otherwise gives Prefabs two project roots. -->
+    <_UniTarget Condition="Exists('$(Uni)/src')">$([System.IO.Directory]::GetParent('$(Uni)/src').ResolveLinkTarget(true))</_UniTarget>
+    <Uni Condition="'$(_UniTarget)' != ''">$(_UniTarget)</Uni>
   </PropertyGroup>
 </Project>
