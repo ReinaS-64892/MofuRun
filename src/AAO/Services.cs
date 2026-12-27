@@ -6,7 +6,6 @@ using Anatawa12.AvatarOptimizer.API;
 using Anatawa12.AvatarOptimizer.Processors;
 using Anatawa12.AvatarOptimizer.Processors.SkinnedMeshes;
 using nadena.dev.ndmf;
-using nadena.dev.ndmf.preview;
 using UnityEngine;
 using VRC.Dynamics;
 
@@ -34,13 +33,6 @@ namespace Anatawa12.AvatarOptimizer
                 Func<Renderer,MeshInfo2> mesh,IEnumerable<MaterialInformation> info,AnimatorAvatarRootState state);
             public abstract void AnimatorParserResult(BuildContext context,RootPropModNodeContainer modifications);
         }
-    }
-    namespace EditModePreview
-    {
-        internal class RemoveMeshByMaskRenderFilter:DisabledRenderFilter { public static readonly RemoveMeshByMaskRenderFilter Instance=new(); }
-        internal class RemoveMeshByBlendShapeRenderFilter:DisabledRenderFilter { public static readonly RemoveMeshByBlendShapeRenderFilter Instance=new(); }
-        internal class RemoveMeshInBoxRenderFilter:DisabledRenderFilter { public static readonly RemoveMeshInBoxRenderFilter Instance=new(); }
-        internal class RemoveMeshByUVTileRenderFilter:DisabledRenderFilter { public static readonly RemoveMeshByUVTileRenderFilter Instance=new(); }
     }
     internal abstract class AvatarTagComponentEditorBase:UnityEditor.Editor
     {

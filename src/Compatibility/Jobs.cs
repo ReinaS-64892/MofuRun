@@ -11,20 +11,33 @@ namespace Unity.Collections
     public enum NativeArrayOptions { ClearMemory, UninitializedMemory }
     public class ReadOnlyAttribute : Attribute {}
     public class WriteOnlyAttribute : Attribute {}
-    public partial struct NativeArray<T> : IEnumerable<T>, IDisposable
+    public partial struct NativeArray<T> : IEnumerable<T>, IDisposable, IEquatable<NativeArray<T>>
     {
-        T[] storage;
-        public NativeArray(int count, Allocator allocator, NativeArrayOptions options = NativeArrayOptions.ClearMemory) => storage = new T[count];
-        public NativeArray(T[] values, Allocator allocator) => storage = (T[])values.Clone();
-        public readonly int Length => storage?.Length ?? 0;
-        public readonly bool IsCreated => storage != null;
-        public T this[int index] { readonly get => storage[index]; set => storage[index] = value; }
-        public readonly ReadOnlySpan<T> AsReadOnlySpan() => storage;
-        public readonly Span<T> AsSpan() => storage;
-        public readonly T[] ToArray() => (T[])storage.Clone();
-        public readonly IEnumerator<T> GetEnumerator() => ((IEnumerable<T>)storage).GetEnumerator();
+        ArraySegment<T> segment;
+        public NativeArray(int count, Allocator allocator, NativeArrayOptions options = NativeArrayOptions.ClearMemory) => segment = new T[count];
+        public NativeArray(T[] values, Allocator allocator) => segment = (T[])values.Clone();
+        NativeArray(ArraySegment<T> view)=>segment=view;
+        public readonly int Length => segment.Count;
+        public readonly bool IsCreated => segment.Array != null;
+        public T this[int index] { readonly get => segment[index]; set => segment[index] = value; }
+        public readonly ReadOnlySpan<T> AsReadOnlySpan() => segment.AsSpan();
+        public readonly Span<T> AsSpan() => segment.AsSpan();
+        public readonly T[] ToArray() => AsReadOnlySpan().ToArray();
+        public readonly NativeArray<T> GetSubArray(int start,int length)=>new(segment.Slice(start,length));
+        public readonly NativeSlice<T> Slice(int start,int length)=>new(this,start,length);
+        public readonly void CopyFrom(T[] source)
+        {
+            if(source.Length!=Length)throw new ArgumentException("Array lengths do not match");
+            source.AsSpan().CopyTo(AsSpan());
+        }
+        public readonly IEnumerator<T> GetEnumerator() => segment.GetEnumerator();
         readonly IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-        public void Dispose() => storage = null;
+        public readonly bool Equals(NativeArray<T> other)=>segment.Equals(other.segment);
+        public readonly override bool Equals(object other)=>other is NativeArray<T> a && Equals(a);
+        public readonly override int GetHashCode()=>segment.GetHashCode();
+        public static bool operator ==(NativeArray<T> a,NativeArray<T> b)=>a.Equals(b);
+        public static bool operator !=(NativeArray<T> a,NativeArray<T> b)=>!a.Equals(b);
+        public void Dispose() => segment = default;
     }
 }
 namespace Unity.Jobs

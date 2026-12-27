@@ -97,7 +97,7 @@ internal sealed partial class SceneBinding
         if(Number(fields,"m_MeshCompression")!=0 || Number(Field(fields,"m_StreamData"),"size")!=0 ||
             Field(Field(fields,"m_VariableBoneCountWeights"),"m_Data")?.Scalar.Length>0)
             throw new NotSupportedException("Compressed, streamed or variable-weight mesh");
-        var mesh=new Mesh {name=fields["m_Name"].Scalar,indexFormat=(IndexFormat)Number(fields,"m_IndexFormat")};
+        var mesh=new Mesh {name=fields["m_Name"].Scalar,isReadable=Field(fields,"m_IsReadable")?.Scalar!="0",indexFormat=(IndexFormat)Number(fields,"m_IndexFormat")};
         ReadVertexData(mesh,fields["m_VertexData"]);
         mesh.bounds=Field(fields,"m_LocalAABB") is {} aabb ? (Bounds)Read(typeof(Bounds),aabb) : BoundsOf(mesh.vertices);
         var indices=Convert.FromHexString(fields["m_IndexBuffer"].Scalar);

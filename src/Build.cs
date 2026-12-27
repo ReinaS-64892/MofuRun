@@ -32,7 +32,8 @@ internal class Build
 
         // Register the upstream relative-path callbacks used during animator virtualization.
         foreach(var type in new[]{typeof(PlatformRegistry),typeof(VRChatPlatform),typeof(nadena.dev.ndmf.multiplatform.editor.VRChatPlatformExtensions),
-            typeof(HeuristicBoneMapper),typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(ConstraintConverterPass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry)})
+            typeof(HeuristicBoneMapper),typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(ConstraintConverterPass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry),
+            typeof(Anatawa12.AvatarOptimizer.APIInternal.MeshRemovalProviderImpl),typeof(Anatawa12.AvatarOptimizer.APIInternal.UVUsageCompabilityAPIImpl)})
             foreach(var method in type.GetMethods(System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic))
                 if(method.IsDefined(typeof(UnityEditor.InitializeOnLoadMethodAttribute),false)) method.Invoke(null,null);
     }

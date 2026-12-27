@@ -2,6 +2,9 @@ using System;
 using System.Linq;
 using System.Numerics;
 using Unilacrum;
+using Anatawa12.AvatarOptimizer.API;
+using Anatawa12.AvatarOptimizer.EditModePreview;
+using nadena.dev.ndmf.preview;
 using static Unilacrum.ComponentValue;
 using static MofuRun.PlaybackFields;
 using F=Unilacrum.SnapshotField;
@@ -40,6 +43,47 @@ static class MeshTests
     static SceneBlendFrame Frame(string name,float delta,float weight=0,float frame=100) =>
         new(name,frame,Enumerable.Range(0,6).Select(i=>i<3 ? Vector3.UnitZ*delta : Vector3.Zero),weight:weight);
     static ComponentValue Set(params ComponentValue[] items) => Mapping(("mainSet",Sequence(items)));
+    static void CheckRemoval(SceneDocument scene,string op,Action<bool,string> check)
+    {
+        var binding=new MofuRun.SceneBinding(scene);
+        try
+        {
+            binding.Enter();
+            var renderer=binding.Root.GetComponentInChildren<UnityEngine.SkinnedMeshRenderer>();
+            IRenderFilter filter=op switch
+            {
+                Box=>RemoveMeshInBoxRenderFilter.Instance,
+                ByShape=>RemoveMeshByBlendShapeRenderFilter.Instance,
+                ByTile=>RemoveMeshByUVTileRenderFilter.Instance,
+                Mask=>RemoveMeshByMaskRenderFilter.Instance,
+                _=>throw new ArgumentException(nameof(op))
+            };
+            var context=new ComputeContext("mesh removal");
+            var group=filter.GetTargetGroups(context).Single();
+            var proxy=UnityEngine.Object.Instantiate(renderer.gameObject).GetComponent<UnityEngine.SkinnedMeshRenderer>();
+            using var node=filter.Instantiate(group,[(renderer,proxy)],context).GetAwaiter().GetResult();
+            check(proxy.sharedMesh.triangles.SequenceEqual([3,4,5]) && renderer.sharedMesh.triangles.Length==6,
+                "AAO removal filter on copied mesh "+op);
+            bool needsUV=op==Mask || op==ByTile;
+            check(UVUsageCompabilityAPI.IsTexCoordUsed(renderer,0)==needsUV && !UVUsageCompabilityAPI.IsTexCoordUsed(renderer,7),
+                "AAO reports UV channels "+op);
+            if(needsUV)
+            {
+                var mesh=renderer.sharedMesh;
+                mesh.uv8=mesh.uv;
+                mesh.uv=[];
+                UVUsageCompabilityAPI.RegisterTexCoordEvacuation(renderer,0,7);
+                check(!UVUsageCompabilityAPI.IsTexCoordUsed(renderer,0) && UVUsageCompabilityAPI.IsTexCoordUsed(renderer,7),
+                    "AAO tracks UV evacuation "+op);
+            }
+            using var info=MeshRemovalProvider.GetForRenderer(renderer);
+            if(op==ByTile)check(info==null,"Upstream mesh removal provider excludes UV tile filtering");
+            else check(info!=null && info.WillRemovePrimitive(UnityEngine.MeshTopology.Triangles,0,[0,1,2]) &&
+                !info.WillRemovePrimitive(UnityEngine.MeshTopology.Triangles,0,[3,4,5]),"AAO primitive removal provider "+op);
+        }
+        finally {binding.Exit();}
+    }
+
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
         {
@@ -143,6 +187,7 @@ static class MeshTests
             var mesh=result.Meshes[node.MeshId];
             check(mesh.Vertices.Count==3 && mesh.Triangles.Count==3 && mesh.Vertices.Min(p=>p.X)==2 &&
                 node.Deformation.Influences.Count==3,"remove mesh "+op);
+            CheckRemoval(root.Scene,op,check);
         }
         {
             var root=Model(true);

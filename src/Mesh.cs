@@ -11,6 +11,7 @@ namespace UnityEngine
     public partial class Mesh : Object
     {
         internal bool Temporary = true;
+        public bool isReadable {get;internal set;}=true;
         internal string Id;
         public IndexFormat indexFormat;
         public Bounds bounds;
@@ -30,6 +31,13 @@ namespace UnityEngine
         internal (MeshTopology topology,int[] indices)[] parts = [];
         internal int[] baseVertices=[];
         public Vector2[] uv {get=>UV2(0).ToArray();set=>SetUVs(0,value);}
+        public Vector2[] uv2 {get=>UV2(1).ToArray();set=>SetUVs(1,value);}
+        public Vector2[] uv3 {get=>UV2(2).ToArray();set=>SetUVs(2,value);}
+        public Vector2[] uv4 {get=>UV2(3).ToArray();set=>SetUVs(3,value);}
+        public Vector2[] uv5 {get=>UV2(4).ToArray();set=>SetUVs(4,value);}
+        public Vector2[] uv6 {get=>UV2(5).ToArray();set=>SetUVs(5,value);}
+        public Vector2[] uv7 {get=>UV2(6).ToArray();set=>SetUVs(6,value);}
+        public Vector2[] uv8 {get=>UV2(7).ToArray();set=>SetUVs(7,value);}
         int[] indexBuffer;
         public int[] triangles
         {
@@ -91,7 +99,6 @@ namespace UnityEngine
         {
             indexBuffer=null;
             pendingBoneWidth=0;
-            indexBuffer=null;
             baseVertices=[];
             vertices=[]; normals=[]; tangents=[]; vertexColors=[]; parts=[]; bindposes=[]; Counts=[]; Weights=[];
             for(int i=0;i<channels.Length;i++) channels[i]=Array.Empty<Vector2>();
@@ -139,6 +146,8 @@ namespace UnityEngine
             if(parts[index].topology!=MeshTopology.Triangles)throw new InvalidOperationException("Expected triangle topology");
             return GetIndices(index,applyBaseVertex);
         }
+        public void SetTriangles(List<int> indices,int index,bool calculateBounds=true,int baseVertex=0)=>
+            SetTriangles(indices.ToArray(),index,calculateBounds,baseVertex);
         public void SetTriangles(int[] indices,int index,bool calculateBounds=true,int baseVertex=0)
         {
             SetIndices(indices,0,indices.Length,MeshTopology.Triangles,index,baseVertex);

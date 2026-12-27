@@ -76,6 +76,7 @@ internal sealed partial class SceneBinding
             tangents=source.Tangents.Select(v=>(Vector4)v).ToArray(),
             colors=source.Colors.Select(c=>new Color(c.X,c.Y,c.Z,c.W)).ToArray(),
             subMeshCount=source.SubMeshIndexCounts.Count,
+            isReadable=source.IsReadable,
             indexFormat=source.Uses32BitIndices ? IndexFormat.UInt32 : IndexFormat.UInt16
         };
         var bounds=skin?.StaticMeshBounds ?? skin?.Renderer?.MeshBounds;

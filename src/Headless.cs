@@ -12,6 +12,7 @@ namespace JetBrains.Annotations
     public class MeansImplicitUseAttribute:Attribute {public MeansImplicitUseAttribute(){} public MeansImplicitUseAttribute(ImplicitUseKindFlags kind,ImplicitUseTargetFlags target=ImplicitUseTargetFlags.Itself){} }
     public class BaseTypeRequiredAttribute:Attribute {public BaseTypeRequiredAttribute(Type type){}}
     public class CanBeNullAttribute : Attribute { }
+    public class NotNullAttribute : Attribute { }
 }
 namespace UnityEditor
 {

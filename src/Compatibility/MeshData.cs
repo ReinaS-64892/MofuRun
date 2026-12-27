@@ -18,21 +18,21 @@ namespace Unity.Collections
     public struct NativeSlice<T>
     {
         NativeArray<T> source;
-        int start;
-        public int Length {get;}
-        public NativeSlice(NativeArray<T> source,int start,int length)=>(this.source,this.start,Length)=(source,start,length);
+        public readonly int Length=>source.Length;
+        public NativeSlice(NativeArray<T> source,int start,int length)=>this.source=source.GetSubArray(start,length);
+        public readonly ReadOnlySpan<T>.Enumerator GetEnumerator()=>source.AsReadOnlySpan().GetEnumerator();
         public static implicit operator NativeSlice<T>(NativeArray<T> source)=>new(source,0,source.Length);
-        public T this[int i]{get=>source[start+i];set=>source[start+i]=value;}
+        public T this[int i]{get=>source[i];set=>source[i]=value;}
     }
     public partial struct NativeArray<T>
     {
-        public static void Copy(NativeArray<T> src,int start,NativeArray<T> dst,int offset,int length)=>Array.Copy(src.storage,start,dst.storage,offset,length);
+        public static void Copy(NativeArray<T> src,int start,NativeArray<T> dst,int offset,int length)=>src.AsReadOnlySpan().Slice(start,length).CopyTo(dst.AsSpan().Slice(offset,length));
         public U ReinterpretLoad<U>(int offset) where U : unmanaged =>
-            MemoryMarshal.Read<U>(((byte[])(object)storage).AsSpan(offset));
+            MemoryMarshal.Read<U>(((byte[])(object)segment.Array).AsSpan(segment.Offset,Length)[offset..]);
         public NativeArray<U> Reinterpret<U>(int size) where U : unmanaged
         {
-            if(size!=4 || storage is not float[] values) throw new NotSupportedException(typeof(T).Name);
-            return new(MemoryMarshal.Cast<float,U>(values.AsSpan()).ToArray(),Allocator.TempJob);
+            if(size!=4 || segment.Array is not float[] values) throw new NotSupportedException(typeof(T).Name);
+            return new(MemoryMarshal.Cast<float,U>(values.AsSpan(segment.Offset,Length)).ToArray(),Allocator.TempJob);
         }
     }
 }
