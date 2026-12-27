@@ -12,10 +12,18 @@ internal static class TexTransTests
     const string Decal = "a1fe9512200d12a42ac84c26758a7a36";
     const string Canvas = "5b0549e95c4c1e14ea359df5590398ea";
     const string Solid = "05986e499f490804085c6aeb35c24ebc";
+    const string Atlas = "aae1d1b9de0f6d54f94e6d13f5b17274";
+    const string Cloth = "a1c7e45e86cc43be91c0c7839c072797";
     const string MoveTo = "4e6bb6a99e499d2489ccf296662fa3cd";
     const string Target = "735ce60a5bd8447aa71fd0a377c7d91c";
     const string Source = "d57b86bec60547a7b7a32398ef1d351a";
     static ComponentValue Selector() => Mapping(("SelectTexture", Reference(2800000, Target, 3)));
+    static ComponentValue Rid(string id)=>Mapping(("rid",Text(id)));
+    static ComponentValue Setting(string id,string ns,string name,params (string,ComponentValue)[] fields)=>
+        Mapping(("rid",Text(id)),("type",Mapping(("class",Text(name)),("ns",Text("net.rs64.TexTransTool."+ns)),
+            ("asm",Text("net.rs64.tex-trans-tool.runtime")))),("data",Mapping(fields)));
+    static ComponentValue References(params ComponentValue[] entries)=>
+        Mapping(("version",Text("2")),("RefIds",Sequence(entries)));
 
     static SceneDocument Avatar(int width, int height)
     {
@@ -27,12 +35,12 @@ internal static class TexTransTests
             pixels[i+3]=255;
         }
         scene.AddTexture(Target, "Base", width, height, pixels);
-        scene.AddMaterial("cloth", Vector3.One, [new(Target, "DiffuseColor", "", "", Matrix3x2.Identity, embedded:true)]);
+        scene.AddMaterial(Cloth, Vector3.One, [new(Target, "DiffuseColor", "", "", Matrix3x2.Identity, embedded:true)]);
         scene.AddMesh("triangle", [Vector3.Zero,Vector3.UnitX,Vector3.UnitY], [0,1,2], null,null,null,
             [Vector2.Zero,Vector2.UnitX,Vector2.UnitY], [3], null);
         var obj=scene.CreateGameObject("Avatar").CreateChild("Surface");
         obj.MeshId="triangle";
-        obj.SetMaterials(["cloth"]);
+        obj.SetMaterials([Cloth]);
         return scene;
     }
 
@@ -123,6 +131,59 @@ internal static class TexTransTests
         var composite=Surface(run(layers,true,[]));
         check(composite.Rgba32[0]==0 && Math.Abs(composite.Rgba32[1]-128)<=1 &&
             Math.Abs(composite.Rgba32[2]-128)<=1 && composite.Rgba32[3]==255,"TTT canvas layer order and opacity");
+
+        var masked=Avatar(64,64);
+        var mask=new byte[64*64*4];
+        for(int i=0;i<64*64;i++)if(i%64>=32)mask.AsSpan(i*4,4).Fill(255);
+        masked.AddTexture(Source,"Mask",64,64,mask);
+        var stack=masked.Roots.Single().CreateChild("Canvas");
+        stack.AddMonoBehaviour(Canvas,("TargetTexture",Selector()));
+        stack.CreateChild("Top").AddMonoBehaviour(Solid,("Color",Mapping(("g",Text("1")))),("LayerMask",Rid("1")),
+            ("references",References(Setting("1","MultiLayerImage","LayerMask",("MaskTexture",Reference(2800000,Source,3))))));
+        stack.CreateChild("Bottom").AddMonoBehaviour(Solid,("Color",Mapping(("b",Text("1")))),("LayerMask",Rid("-2")));
+        var split=Surface(run(masked,true,[]));
+        check(split.Rgba32.Slice(8*4,4).SequenceEqual(new byte[]{0,0,255,255}) &&
+            split.Rgba32.Slice(56*4,4).SequenceEqual(new byte[]{0,255,0,255}),"TTT serialized alpha mask");
+
+        var invalid=Avatar(64,64);
+        invalid.Roots.Single().CreateChild("Layer").AddMonoBehaviour(Solid,("LayerMask",Rid("1")),
+            ("references",References(Setting("1","TextureAtlas.FineTuning","Resize"))));
+        run(invalid,false,[]);
+
+        var atlas=Skinned();
+        const string lining="5be4c66d81e14af1a3c8b320ee6f00a6";
+        var green=new byte[64*64*4];
+        for(int i=0;i<green.Length;i+=4)green[i+1]=green[i+3]=255;
+        atlas.AddTexture(Source,"Green",64,64,green);
+        atlas.AddMaterial(lining,Vector3.One,[new(Source,"DiffuseColor","","",Matrix3x2.Identity,embedded:true)]);
+        var second=atlas.Roots.Single().CreateChild("Second");
+        second.MeshId="triangle";
+        second.MaterialId=lining;
+        var materialRef=Reference(2100000,Cloth,2);
+        atlas.Roots.Single().CreateChild("Atlas").AddMonoBehaviour(Atlas,
+            ("AtlasTargetMaterials",Sequence(materialRef,Reference(2100000,lining,2))),
+            ("IslandSizePriorityTuner",Sequence(Rid("1"))),
+            ("AtlasSetting",Mapping(("AtlasTextureSize",Text("128")),("AtlasIslandRelocator",Rid("-2")),
+                ("TextureFineTuning",Sequence(Rid("2"),Rid("3"))))),
+            ("references",References(
+                Setting("1","TextureAtlas.IslandSizePriorityTuner","SetFromMaterial",("Materials",Sequence(materialRef))),
+                Setting("2","TextureAtlas.FineTuning","Resize",("Size",Text("32")),("Select",Text("0"))),
+                Setting("3","TextureAtlas.FineTuning","MipMap",("UseMipMap",Text("0"))))));
+        var resultAtlas=run(atlas,true,[]);
+        var sheet=Surface(resultAtlas);
+        check(sheet.Width==32 && sheet.MipCount==1,"TTT atlas and serialized texture tuning");
+        foreach(string name in new[]{"Surface","Second"})
+        {
+            var node=resultAtlas.Roots.Single().Find(name);
+            check(resultAtlas.Materials[node.MaterialIds.Single()].Textures.Single().Id==sheet.Id &&
+                (name=="Second" || node.Deformation.Bones.Count==1),"TTT shared atlas and skinned mesh");
+            var mesh=resultAtlas.Meshes[node.MeshId];
+            var uv=mesh.GetUVs(0);
+            var center=mesh.Triangles.Aggregate(Vector2.Zero,(total,i)=>total+uv[i])/3;
+            var pixel=sheet.Rgba32.Slice(((int)(center.Y*sheet.Height)*sheet.Width+(int)(center.X*sheet.Width))*4,4);
+            check(pixel.SequenceEqual(name=="Surface"?new byte[]{128,0,0,255}:new byte[]{0,255,0,255}),
+                $"TTT atlas UV on {name}, center {center}, sample {Convert.ToHexString(pixel)}");
+        }
 
         var input=Avatar(128,128);
         input.Roots.Single().CreateChild("Resize").AddMonoBehaviour(Configurator,("TargetTexture",Selector()),

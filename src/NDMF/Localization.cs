@@ -8,7 +8,7 @@ using UnityEngine.UIElements;
 
 namespace UnityEngine
 {
-    // NDMF and AAO ship singular gettext entries. Localizations are static
+    // NDMF, AAO and TTT ship singular gettext entries. Localizations are static
     // resources, independent of any avatar asset directory or active scene.
     public sealed class LocalizationAsset : Object
     {
@@ -47,6 +47,8 @@ namespace UnityEngine
                     key=text.ToString();
                     text.Clear();
                     line=line[6..].Trim();
+                    // Both pinned TTT catalogs terminate a quoted msgstr with a semicolon.
+                    if(line.EndsWith("\";",StringComparison.Ordinal))line=line[..^1];
                 }
                 if(line.Length==0)continue;
                 if(line.Length<2 || !line.StartsWith('"') || !line.EndsWith('"'))

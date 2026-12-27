@@ -33,10 +33,10 @@ internal sealed partial class SceneBinding
         return value.Items;
     }
 
-    // Read Unity YAML managed-reference tables as data for the concrete
-    // type declared by MA. Never resolve a CLR type from the supplied name.
+    // IDs are scoped to the host component, including nested fields. MA
+    // declares concrete types. TTT has a fixed set of polymorphic settings.
     readonly Dictionary<string,ComponentValue> managedData=new(StringComparer.Ordinal);
-    readonly Dictionary<(Type,string),object> managedInstances=new();
+    readonly Dictionary<string,object> managedInstances=new(StringComparer.Ordinal);
     void BeginManagedReferences(ComponentValue data)
     {
         managedData.Clear();
@@ -45,33 +45,32 @@ internal sealed partial class SceneBinding
         {
             string id=entry["rid"].Scalar;
             if(id is "-1" or "-2")continue;
-            managedData.Add(id,entry["data"]);
+            managedData.Add(id,entry);
         }
     }
 
-    object ReadManagedList(Type type,ComponentValue value)
+    object ReadManaged(Type type,ComponentValue value)
     {
-        if(!type.IsGenericType || type.GetGenericTypeDefinition()!=typeof(List<>))
-            throw new NotSupportedException("Expected a typed SerializeReference list");
-        var list=(IList)System.Activator.CreateInstance(type);
-        var element=type.GenericTypeArguments.Single();
-        foreach(var item in Items(value))
+        if(type.IsGenericType && type.GetGenericTypeDefinition()==typeof(List<>))
         {
-            if(Field(item,"rid") is not {} id){list.Add(Read(element,item));continue;}
-            if(id.Scalar is "-2" or "-1"){list.Add(null);continue;}
-            if(!managedInstances.TryGetValue((element,id.Scalar),out var obj))
-            {
-                if(!managedData.TryGetValue(id.Scalar,out var fields))
-                    throw new InvalidDataException($"Missing managed reference {id.Scalar}");
-                obj=System.Activator.CreateInstance(element,true);
-                managedInstances.Add((element,id.Scalar),obj);
-                if (long.TryParse(id.Scalar, NumberStyles.None, Invariant, out var rid))
-                    ManagedReferenceUtility.SetManagedReferenceIdForObject(null, obj, rid);
-                Populate(obj,fields);
-            }
-            list.Add(obj);
+            var list=(IList)System.Activator.CreateInstance(type);
+            var element=type.GenericTypeArguments.Single();
+            foreach(var item in Items(value))list.Add(ReadManaged(element,item));
+            return list;
         }
-        return list;
+        if(Field(value,"rid") is not {} id)return Read(type,value);
+        if(id.Scalar is "-2" or "-1")return null;
+        if(managedInstances.TryGetValue(id.Scalar,out var obj))
+            return type.IsInstanceOfType(obj)?obj:throw new InvalidDataException($"Incompatible managed reference {id.Scalar}");
+        if(!managedData.TryGetValue(id.Scalar,out var entry))
+            throw new InvalidDataException($"Missing managed reference {id.Scalar}");
+        if(type.IsInterface)type=TexTransSetting(type,entry["type"]);
+        obj=System.Activator.CreateInstance(type,true);
+        managedInstances.Add(id.Scalar,obj);
+        if(long.TryParse(id.Scalar,NumberStyles.None,Invariant,out var rid))
+            ManagedReferenceUtility.SetManagedReferenceIdForObject(null,obj,rid);
+        Populate(obj,entry["data"]);
+        return obj;
     }
 
     // Fields and types are selected by the compiled component, never by a serialized type name.
@@ -94,7 +93,7 @@ internal sealed partial class SceneBinding
                 try
                 {
                     var item=field.Name=="icon" && instance is Control or Control.Label ? MenuIcon(value) :
-                        managed ? ReadManagedList(field.FieldType,value) : Read(field.FieldType,value,field.GetValue(instance));
+                        managed ? ReadManaged(field.FieldType,value) : Read(field.FieldType,value,field.GetValue(instance));
                     field.SetValue(instance,item);
                 }
                 catch (Exception e) { throw new InvalidDataException($"{field.Name}: {e.Message}", e); }

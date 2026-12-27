@@ -207,7 +207,9 @@ internal sealed partial class SceneBinding
             if(node.MeshId.Length==0)node.RendererEnabled=renderer.OutputEnabled;
             WriteMaterialSlots(node,renderer,mesh.subMeshCount);
             WriteRendererSettings(node,renderer);
-            if (!mesh.Temporary)
+            // NDMF can persist a generated mesh as a build-local subasset.
+            // It still needs exporting, including the UVs assigned by AtlasTexture.
+            if (!mesh.Temporary && !localAssets.Contains(AssetPath(mesh)))
             {
                 if(renderer is SkinnedMeshRenderer skin && SkinChanged(node,skin,mesh)) ExportSkin(node,skin,mesh);
                 continue;

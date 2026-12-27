@@ -216,7 +216,7 @@ dotnet run -c Legacy --no-build -- android.ulac built-android.ulac --build-targe
 | --- | --- |
 | NDMF | プラグイン解決、BuildStepPlan、BuildContext、拡張コンテキストの有効化と終了、オブジェクト追跡、Animator Services、エラー報告 |
 | MA | Merge Armature、Bone Proxy、Scale Adjuster、Replace Object、Mesh Settings、Visible Head Accessory、移動・床・ワールド固定、制約変換、PB 関連、メニュー、パラメーター、Merge Animator、Merge Blend Tree、BlendShape Sync、リアクティブコンポーネント、Mesh Cutter、Native FT |
-| TTT | TextureBlender、TextureConfigurator、SimpleDecal、SingleGradationDecal、MultiLayerImageCanvas、SolidColorLayer |
+| TTT | TextureBlender、TextureConfigurator、SimpleDecal、SingleGradationDecal、MultiLayerImageCanvas、SolidColorLayer、LayerMask、AtlasTexture（UV 再配置、縮小、ミップマップ設定） |
 | AAO | Trace and Optimize、Merge Skinned Mesh、Merge Bone、Merge PhysBone、各種メッシュ除去、BlendShape 固定・改名、マテリアル統合、テクスチャ制限、Make Children |
 | VRCSDK スタブ | Avatar Descriptor、表情とパラメーター、Animator の振る舞い、PhysBone、Contact、Constraint、[Station](https://creators.vrchat.com/worlds/components/vrc_station/) の乗降位置と専用コントローラー、Head Chop、Raycast、Face Tracking などのビルド時データと参照 |
 
