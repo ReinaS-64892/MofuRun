@@ -14,7 +14,7 @@ namespace Anatawa12.AvatarOptimizer
 {
     static class OptimizationMetricsSettings { public static bool EnableOptimizationMetrics=>true; }
     static class AAOL10N {public static string Tr(string key)=>key; public static string TryTr(string key)=>null; }
-    static class AssetDescription { public static void Reload() {} }
+    static class AssetDescription { public static (string[] ExactMatch,System.Text.RegularExpressions.Regex[] RegexMatch) GetParametersReadByExternalTools()=>([],[]);public static Type[] GetMeaninglessComponents()=>[]; public static void Reload() {} }
     namespace CheckForUpdate
     {
         static class Checker
@@ -54,39 +54,6 @@ namespace Anatawa12.AvatarOptimizer
                 BuildLog.LogError("Invalid PhysBone merge roots",config.name);
             if(config.makeParent ? config.transform.childCount>0 : targets.Any(t=>t.parent!=targets[0].parent))
                 BuildLog.LogError("Incompatible PhysBone merge parents",config.name);
-        }
-    }
-    namespace APIInternal
-    {
-        static class ComponentInfoRegistry
-        {
-            static readonly MotionInfo dynamics=new();
-            static readonly SceneTracks sceneTracks=new();
-            sealed class SceneTracks:ComponentInformation<Transform>
-            {
-                protected override void CollectDependency(Transform transform,ComponentDependencyCollector collector) {}
-                protected override void CollectMutations(Transform transform,ComponentMutationsCollector collector)
-                {
-                    var binding=MofuRun.SceneBinding.Current;
-                    if(transform==binding.Root.transform) binding.AnimationIndex.Index(binding,collector);
-                }
-            }
-            public static bool TryGetInformation(Type type,out ComponentInformation info)
-            {
-                info=type==typeof(Transform)?sceneTracks:typeof(VRCPhysBoneBase).IsAssignableFrom(type)?dynamics:null;
-                return info!=null;
-            }
-            sealed class MotionInfo:ComponentInformation<VRCPhysBoneBase>
-            {
-                protected override void CollectDependency(VRCPhysBoneBase pb,ComponentDependencyCollector collector) =>
-                    collector.MarkHeavyBehaviour();
-                protected override void CollectMutations(VRCPhysBoneBase pb,ComponentMutationsCollector collector)
-                {
-                    if(!pb.enabled) return;
-                    foreach(var t in pb.GetAffectedTransforms())
-                        collector.ModifyProperties(t,new[]{"m_LocalRotation.x","m_LocalRotation.y","m_LocalRotation.z","m_LocalRotation.w"});
-                }
-            }
         }
     }
 }

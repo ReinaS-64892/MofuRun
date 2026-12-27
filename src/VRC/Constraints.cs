@@ -9,7 +9,7 @@ namespace VRC.Dynamics
         public float Weight;
         public Vector3 ParentPositionOffset,ParentRotationOffset;
     }
-    public abstract class VRCConstraintBase : Behaviour
+    public abstract class VRCConstraintBase : MonoBehaviour
     {
         public List<VRCConstraintSource> Sources=new();
         public Transform TargetTransform;
@@ -19,25 +19,41 @@ namespace VRC.Dynamics
         public bool SolveInLocalSpace;
     }
 }
-namespace VRC.SDK3.Dynamics.Constraint.Components
+namespace VRC.Dynamics.ManagedTypes
 {
-    public class VRCParentConstraint : VRC.Dynamics.VRCConstraintBase {}
-}
-namespace VRC.SDK3.Dynamics.Constraint.Components
-{
-    public class VRCPositionConstraint : VRC.Dynamics.VRCConstraintBase
+    public abstract class VRCWorldUpConstraintBase:VRCConstraintBase {public Transform WorldUpTransform;}
+    public abstract class VRCAimConstraintBase:VRCWorldUpConstraintBase {}
+    public abstract class VRCLookAtConstraintBase:VRCWorldUpConstraintBase {}
+    public abstract class VRCParentConstraintBase:VRCConstraintBase
+    {
+        public Vector3 PositionAtRest,RotationAtRest;
+        public bool AffectsPositionX=true,AffectsPositionY=true,AffectsPositionZ=true;
+        public bool AffectsRotationX=true,AffectsRotationY=true,AffectsRotationZ=true;
+    }
+    public abstract class VRCPositionConstraintBase : VRCConstraintBase
     {
         public Vector3 PositionAtRest,PositionOffset;
         public bool AffectsPositionX=true,AffectsPositionY=true,AffectsPositionZ=true;
     }
-    public class VRCRotationConstraint : VRC.Dynamics.VRCConstraintBase
+    public abstract class VRCRotationConstraintBase : VRCConstraintBase
     {
         public Vector3 RotationAtRest,RotationOffset;
         public bool AffectsRotationX=true,AffectsRotationY=true,AffectsRotationZ=true;
     }
-    public class VRCScaleConstraint : VRC.Dynamics.VRCConstraintBase
+    public abstract class VRCScaleConstraintBase : VRCConstraintBase
     {
         public Vector3 ScaleAtRest,ScaleOffset=Vector3.one;
         public bool AffectsScaleX=true,AffectsScaleY=true,AffectsScaleZ=true;
     }
+}
+
+namespace VRC.SDK3.Dynamics.Constraint.Components
+{
+    using VRC.Dynamics.ManagedTypes;
+    public class VRCPositionConstraint:VRCPositionConstraintBase {}
+    public class VRCRotationConstraint:VRCRotationConstraintBase {}
+    public class VRCScaleConstraint:VRCScaleConstraintBase {}
+    public class VRCParentConstraint:VRCParentConstraintBase {}
+    public class VRCAimConstraint:VRCAimConstraintBase {}
+    public class VRCLookAtConstraint:VRCLookAtConstraintBase {}
 }

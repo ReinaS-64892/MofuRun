@@ -121,7 +121,6 @@ namespace nadena.dev.ndmf
     }
     public interface IErrorContext { IEnumerable<ObjectReference> ContextReferences {get;} }
 }
-namespace VRC.SDK3.Avatars.Components { public class VRCStation : Behaviour {} }
 namespace Unity.Collections.LowLevel.Unsafe
 {
     public static class UnsafeUtility { public static int SizeOf<T>() => System.Runtime.CompilerServices.Unsafe.SizeOf<T>(); }

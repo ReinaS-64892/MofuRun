@@ -29,14 +29,14 @@ namespace UnityEngine
     public partial class RuntimeAnimatorController : Object {}
     public partial class AnimationClip : Motion {}
     public partial class Animator : Behaviour { public Transform avatarRoot => transform; public void Rebind(bool writeDefaultValues) {} public RuntimeAnimatorController runtimeAnimatorController; }
-    public class Cloth : Component { public bool enabled = true; }
+    public partial class Cloth : Component { public bool enabled = true; }
     public class Collider : Component { public bool enabled = true; }
     public class LODGroup : Component { public bool enabled = true; }
     public class CanvasRenderer : Component {}
-    public class Joint : Component {}
+    public class Joint : Component {public Rigidbody connectedBody;}
     public class OcclusionArea : Component {}
     public class OcclusionPortal : Component {}
-    public class ParticleSystem : Component {}
+    public partial class ParticleSystem : Component {}
     public class Rigidbody : Component {}
     public class Rigidbody2D : Component {}
     public class TextMesh : Component {}

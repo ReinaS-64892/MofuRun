@@ -19,7 +19,6 @@ namespace Unity.Mathematics
 }
 namespace UnityEngine
 {
-    namespace Animations { public interface IConstraint {} }
     public enum Space { World,Self }
     public partial class Transform
     {

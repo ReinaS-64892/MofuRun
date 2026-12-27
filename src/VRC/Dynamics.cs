@@ -94,7 +94,7 @@ namespace VRC.Dynamics
         public bool localOnly;
     }
     public class ContactSender : ContactBase { }
-    public class ContactReceiver : ContactBase
+    public partial class ContactReceiver : ContactBase
     {
         public enum ReceiverType {Constant,OnEnter,Proximity}
         public ReceiverType receiverType;
@@ -111,4 +111,32 @@ namespace VRC.SDK3.Dynamics.Contact.Components
 {
     public class VRCContactSender : VRC.Dynamics.ContactSender { }
     public class VRCContactReceiver : VRC.Dynamics.ContactReceiver { }
+}
+
+namespace VRC.Dynamics
+{
+    public partial class ContactReceiver
+    {
+        [System.Flags]
+        public enum AdvancedParameter
+        {
+            None=0, SenderType=1, SenderLocalPosition=2, SenderLossyScale=4, SenderVelocity=8,
+            PointSeparation=16,ProximitySpeed=32,CollisionTags=64,All=127
+        }
+        public AdvancedParameter advancedParameters;
+        public const string PARAM_SENDER_TYPE="_SenderType",PARAM_COLLISION_TAG_PREFIX="_CollisionTag_",
+            PARAM_SENDER_LOCAL_POSITION_X="_SenderLocalPositionX",PARAM_SENDER_LOCAL_POSITION_Y="_SenderLocalPositionY",
+            PARAM_SENDER_LOCAL_POSITION_Z="_SenderLocalPositionZ",PARAM_SENDER_LOSSY_SCALE_X="_SenderLossyScaleX",
+            PARAM_SENDER_LOSSY_SCALE_Y="_SenderLossyScaleY",PARAM_SENDER_LOSSY_SCALE_Z="_SenderLossyScaleZ",
+            PARAM_SENDER_VELOCITY_X="_SenderVelocityX",PARAM_SENDER_VELOCITY_Y="_SenderVelocityY",PARAM_SENDER_VELOCITY_Z="_SenderVelocityZ",
+            PARAM_SENDER_VELOCITY_MAGNITUDE="_SenderVelocityMagnitude",PARAM_POINT_SEPARATION="_PointSeparation",PARAM_PROXIMITY_SPEED="_ProximitySpeed";
+        public bool writeToMaterials;
+        public string separateShaderParameter="";
+        public Renderer[] shaderTargetRenderers=[];
+        // Include every assigned renderer when tracing material dependencies.
+        public const int SHADER_MAX_UPDATED_RENDERERS=int.MaxValue;
+        string ShaderProperty=>string.IsNullOrEmpty(separateShaderParameter)?parameter:separateShaderParameter;
+        public string ShaderPropertyNameTransforms=>ShaderProperty+"_Transforms";
+        public string ShaderPropertyNameData=>ShaderProperty+"_Data";
+    }
 }

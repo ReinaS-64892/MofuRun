@@ -12,7 +12,7 @@ namespace VRC.SDKBase.Validation.Performance
         PhysBoneComponentCount,PhysBoneTransformCount,PhysBoneColliderCount,PhysBoneCollisionCheckCount,
         ContactCount,AnimatorCount,BoneCount,LightCount,ParticleSystemCount,ParticleTotalCount,ParticleMaxMeshPolyCount,
         ParticleTrailsEnabled,ParticleCollisionEnabled,TrailRendererCount,LineRendererCount,ClothCount,ClothMaxVertices,
-        PhysicsColliderCount,PhysicsRigidbodyCount,AudioSourceCount,TextureMegabytes,ConstraintsCount,ConstraintDepth
+        PhysicsColliderCount,PhysicsRigidbodyCount,AudioSourceCount,TextureMegabytes,ConstraintsCount,ConstraintDepth,RaycastCount,ForwardedParametersCount,FaceTrackingOperations
     }
     public static class AvatarPerformance
     {
@@ -31,6 +31,7 @@ namespace VRC.SDKBase.Validation.Performance
             stats.boneCount=renderers.OfType<SkinnedMeshRenderer>().SelectMany(r=>r.bones).Distinct().Count();
             stats.animatorCount=Count<Animator>();
             stats.contactCount=Count<ContactBase>();
+            stats.raycastCount=Count<VRC.SDK3.VRCRaycast>();
             stats.lightCount=transforms.Count(t=>t.gameObject.Node.Light!=null);
             stats.constraintsCount=transforms.Sum(t=>t.gameObject.Node.Constraints.Count);
             stats.physBone.componentCount=bones.Length;
@@ -47,7 +48,7 @@ namespace VRC.SDKBase.Validation.Performance.Stats
         public int? downloadSizeBytes,uncompressedSizeBytes,polyCount,meshCount,skinnedMeshCount,materialCount,contactCount,
             animatorCount,boneCount,lightCount,particleSystemCount,particleTotalCount,particleMaxMeshPolyCount,
             trailRendererCount,lineRendererCount,clothCount,clothMaxVertices,physicsColliderCount,physicsRigidbodyCount,
-            audioSourceCount,constraintsCount,constraintDepth;
+            audioSourceCount,constraintsCount,constraintDepth,raycastCount,forwardedParametersCount,faceTrackingOperations;
         public bool? particleTrailsEnabled,particleCollisionEnabled;
         public float? textureMegabytes;
         public Bounds? aabb;

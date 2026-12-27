@@ -79,21 +79,6 @@ internal sealed class AnimationIndex
             foreach(var clip in local.animationClips)
                 foreach(var key in clip.curves.Keys.Concat(clip.objectCurves.Keys))
                     Add(key.path==""?root:root.transform.Find(key.path)?.gameObject,key.propertyName);
-        foreach (var descriptor in root.GetComponentsInChildren<VRCAvatarDescriptor>(true))
-        {
-            if (descriptor.VisemeSkinnedMesh)
-            {
-                foreach (var name in descriptor.VisemeBlendShapes.Append(descriptor.MouthOpenBlendShapeName))
-                    if (!string.IsNullOrEmpty(name)) Add(descriptor.VisemeSkinnedMesh.gameObject,"blendShape."+name);
-            }
-            var eyes = descriptor.customEyeLookSettings;
-            if (eyes.eyelidsSkinnedMesh)
-            {
-                var frames = eyes.eyelidsSkinnedMesh.gameObject.Node.Deformation?.Frames;
-                // Keep the channel order since the SDK stores numeric eyelid indices.
-                if (frames != null) foreach (var frame in frames) Add(eyes.eyelidsSkinnedMesh.gameObject,"blendShape."+frame.Name);
-            }
-        }
         if (OpaqueController)
         {
             foreach (var obj in objects.Values.Where(g=>g))

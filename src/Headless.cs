@@ -160,6 +160,8 @@ namespace Anatawa12.AvatarOptimizer
 {
     internal static class BuildLog
     {
+        internal sealed class Warning { public string AutoFixKey {get;set;} }
+        internal static Warning LogWarningWithAutoFix(string message,Action fix,params object[] args) {LogWarning(message,args);return new();}
         internal static void LogErrorWithAutoFix(string message,Action fix,params object[] args) => LogError(message,args);
         internal static void LogError(string message, params object[] args) =>
             throw new InvalidOperationException(message + " " + string.Join(", ",args));

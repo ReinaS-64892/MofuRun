@@ -64,7 +64,7 @@ namespace UnityEngine
     }
     public partial class AnimationCurve { internal Unilacrum.ComponentValue Data; }
     public record struct Vector2Int(int x, int y);
-    public record struct Rect(float x,float y,float width,float height);
+    public record struct Rect(float x,float y,float width,float height) { public float xMin=>x; public float yMin=>y; }
     public enum TextureFormat
     {
         Alpha8=1, ARGB4444=2, RGB24=3, RGBA32=4, ARGB32=5, RGB565=7, R16=9, DXT1=10, DXT5=12, RGBA4444=13,

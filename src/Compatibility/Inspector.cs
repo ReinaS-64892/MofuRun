@@ -31,7 +31,7 @@ namespace UnityEditor
 }
 namespace UnityEngine
 {
-    public class GUIContent {public static GUIContent none=new();}
+    public class GUIContent {public GUIContent(string text=""){} public static GUIContent none=new();}
     public static class GUILayout { public static bool Button(string label)=>throw new NotSupportedException("Inspector UI");}
     public static class GUIUtility { public static string systemCopyBuffer; }
     public static class GUI { public static void Label(Rect bounds,string label)=>throw new NotSupportedException("Inspector UI");}

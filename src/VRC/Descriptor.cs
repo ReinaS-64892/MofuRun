@@ -18,12 +18,12 @@ namespace VRC.SDK3.Avatars.Components
 {
     public partial class VRCAvatarDescriptor : SDKBase.VRC_AvatarDescriptor
     {
-        public enum EyelidType { None, Bones, Blendshapes }
+        public enum EyelidType { None, Bones, Blendshapes, FaceTracking }
         public class CustomEyeLookSettings
         {
-            public enum EyeGazeMode { Default, FaceTracking, Both }
+            public enum EyeGazeMode { BoneRotation, FaceTracking, Both }
             public EyeGazeMode eyeGazeMode;
-            public Transform leftEye, rightEye;
+            public Transform leftEye, rightEye, upperLeftEyelid, upperRightEyelid, lowerLeftEyelid, lowerRightEyelid;
             public EyelidType eyelidType;
             public SkinnedMeshRenderer eyelidsSkinnedMesh;
             public int[] eyelidsBlendshapes = [];
