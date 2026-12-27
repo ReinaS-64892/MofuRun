@@ -30,6 +30,8 @@ internal sealed partial class AvatarPlayback
                 {
                     Visit(Field(layer,"m_StateMachine"));
                     foreach(var motion in List(layer,"m_Motions"))Visit(Field(motion,"m_Motion"));
+                    foreach(var row in List(layer,"m_Behaviours"))
+                        foreach(var scriptRef in List(row,"m_StateMachineBehaviours"))Visit(scriptRef);
                 }
                 break;
             case "AnimatorStateMachine":
@@ -86,6 +88,8 @@ internal sealed partial class AvatarPlayback
         {
             var controller=Read(id,"AnimatorController");
             Prepare(controller);
+            var layers=List(controller.Fields,"m_AnimatorLayers").ToArray();
+            if(layers.Any(l=>Int(l,"m_SyncedLayerIndex",-1)>=0))return ControllerWithOverrides(controller,layers);
             return Asset(id,"AnimatorController",controller);
         }
         if(buildingOverrides.Count>=128 || !buildingOverrides.Add(id))throw new InvalidDataException("Invalid override controller chain");

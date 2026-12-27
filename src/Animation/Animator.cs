@@ -113,6 +113,7 @@ namespace UnityEditor
             struct StateBehaviourPair { public AnimatorState m_State; public ScriptableObject[] m_Behaviours; }
             StateMotionPair[] m_Motions=[];
             StateBehaviourPair[] m_Behaviours=[];
+            internal bool HasOverrideMotion(AnimatorState state)=>m_Motions.Any(p=>p.m_State==state);
             public Motion GetOverrideMotion(AnimatorState state)=>m_Motions.FirstOrDefault(p=>p.m_State==state).m_Motion;
             public void SetOverrideMotion(AnimatorState state,Motion motion)
             {
@@ -121,8 +122,9 @@ namespace UnityEditor
                 if(i<0) ArrayUtility.Add(ref m_Motions,pair);
                 else m_Motions[i]=pair;
             }
+            internal bool HasOverrideBehaviours(AnimatorState state)=>m_Behaviours.Any(p=>p.m_State==state);
             public StateMachineBehaviour[] GetOverrideBehaviours(AnimatorState state)=>
-                m_Behaviours.FirstOrDefault(p=>p.m_State==state).m_Behaviours?.Cast<StateMachineBehaviour>().ToArray();
+                m_Behaviours.FirstOrDefault(p=>p.m_State==state).m_Behaviours?.Cast<StateMachineBehaviour>().ToArray() ?? [];
             public void SetOverrideBehaviours(AnimatorState state,StateMachineBehaviour[] values)
             {
                 int i=Array.FindIndex(m_Behaviours,p=>p.m_State==state);

@@ -17,14 +17,16 @@ internal sealed partial class SceneBinding
         var clips=new List<F>();
         var parameters=controller.parameters.Select(p=>Row("Parameter",S("name",p.name),I("type",(int)p.type),
             N("float",p.defaultFloat),I("int",p.defaultInt),B("bool",p.defaultBool)));
-        var layers=controller.layers.Select(l=>WriteLayer(l,clips)).ToArray();
+        var layers=controller.layers.Select(l=>WriteLayer(l,controller.layers,clips)).ToArray();
         return new(key,"AnimatorController",[S("name",controller.name),Vec("parameters","Parameter",parameters),
             Vec("layers","Layer",layers),Vec("clips","PPtr<AnimationClip>",clips)]);
     }
 
-    F WriteLayer(AnimatorControllerLayer layer,List<F> clips)
+    F WriteLayer(AnimatorControllerLayer layer,AnimatorControllerLayer[] layers,List<F> clips)
     {
-        if(layer.syncedLayerIndex>=0)throw new NotSupportedException("Synchronized layers cannot be saved in AvatarPlayback");
+        bool sync=layer.syncedLayerIndex>=0;
+        var source=sync?layers.At(layer.syncedLayerIndex,"synchronized layer"):layer;
+        if(source.syncedLayerIndex>=0)throw new InvalidDataException("Chained synchronized layers");
         var machines=new List<(AnimatorStateMachine Machine,int Parent,string Path)>();
         var states=new List<(AnimatorState State,int Parent)>();
         var stateIds=new Dictionary<AnimatorState,int>();
@@ -41,7 +43,7 @@ internal sealed partial class SceneBinding
             }
             foreach(var child in m.stateMachines) Visit(child.stateMachine,i,path+"."+child.stateMachine.name,depth+1);
         }
-        Visit(layer.stateMachine,-1,layer.name,0);
+        Visit(source.stateMachine,-1,layer.name,0);
 
         F Behaviours(StateMachineBehaviour[] items)=>Vec("behaviours","PPtr<StateMachineBehaviour>",
             // MA MMD layer markers have already been consumed by MMDRelayPass.
@@ -81,16 +83,24 @@ internal sealed partial class SceneBinding
         F State((AnimatorState State,int Parent) row)
         {
             var s=row.State;
-            var motions=WriteMotion(s.motion,clips,out bool loop);
-            return Row("State",S("name",s.name),I("machine",row.Parent),S("tag",s.tag),N("speed",s.speed),N("cycle",s.cycleOffset),
+            bool changeMotion=sync && layer.HasOverrideMotion(s);
+            var behaviourOverride=sync && layer.HasOverrideBehaviours(s)?layer.GetOverrideBehaviours(s):null;
+            var motions=WriteMotion(changeMotion?layer.GetOverrideMotion(s):s.motion,clips,out bool loop);
+            var state=Row("State",S("name",s.name),I("machine",row.Parent),S("tag",s.tag),N("speed",s.speed),N("cycle",s.cycleOffset),
                 B("mirror",s.mirror),B("ik",s.iKOnFeet),B("writeDefault",s.writeDefaultValues),
                 S("speedParam",s.speedParameterActive?s.speedParameter:""),S("timeParam",s.timeParameterActive?s.timeParameter:""),
                 S("mirrorParam",s.mirrorParameterActive?s.mirrorParameter:""),S("cycleParam",s.cycleOffsetParameterActive?s.cycleOffsetParameter:""),
-                B("loop",loop),motions,Transitions("transitions",s.transitions),Behaviours(s.behaviours));
+                B("loop",loop),motions,Transitions("transitions",s.transitions),Behaviours(behaviourOverride??s.behaviours));
+            if(!sync)return state;
+            return F.Group("data","State",state.Children.Append(B("motionOverride",changeMotion))
+                .Append(B("behaviourOverride",behaviourOverride!=null)));
         }
-        return Row("Layer",S("name",layer.name),N("weight",layer.defaultWeight),I("mode",(int)layer.blendingMode),B("ik",layer.iKPass),
+        var result=Row("Layer",S("name",layer.name),N("weight",layer.defaultWeight),I("mode",(int)layer.blendingMode),B("ik",layer.iKPass),
             Link("mask","AvatarMask",AssetKey(layer.avatarMask)),
             Vec("machines","Machine",machines.Select(Machine)),Vec("states","State",states.Select(State)));
+        if(!sync)return result;
+        return F.Group("data","Layer",result.Children.Append(I("syncedLayerIndex",layer.syncedLayerIndex))
+            .Append(B("syncedLayerAffectsTiming",layer.syncedLayerAffectsTiming)));
     }
 
     F WriteMotion(Motion motion,List<F> clips,out bool loop)

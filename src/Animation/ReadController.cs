@@ -17,13 +17,33 @@ internal sealed partial class SceneBinding
             name=p.Children.TextOf("name"),type=(AnimatorControllerParameterType)p.Children.IntOf("type"),
             defaultBool=p.Children.FlagOf("bool"),defaultFloat=p.Children.FloatOf("float"),defaultInt=p.Children.IntOf("int")
         }).ToArray();
-        controller.layers=data.Rows("layers").Select(row=>ReadLayer(row.Children)).ToArray();
+        var layers=data.Rows("layers");
+        controller.layers=new AnimatorControllerLayer[layers.Count];
+        var tables=new AnimatorState[layers.Count][];
+        for(int i=0;i<layers.Count;i++)controller.layers[i]=ReadLayer(layers[i].Children,out tables[i]);
+        for(int i=0;i<layers.Count;i++)
+        {
+            var layer=controller.layers[i];
+            int source=layer.syncedLayerIndex;
+            if(source<0)continue;
+            if(source>=layers.Count || controller.layers[source].syncedLayerIndex>=0 || tables[source].Length!=tables[i].Length)
+                throw new InvalidDataException("Invalid synchronized layer source or state count");
+            var states=layers[i].Children.Rows("states");
+            for(int j=0;j<states.Count;j++)
+            {
+                var fields=states[j].Children;
+                if(fields.FlagOf("motionOverride"))layer.SetOverrideMotion(tables[source][j],tables[i][j].motion);
+                if(fields.FlagOf("behaviourOverride"))layer.SetOverrideBehaviours(tables[source][j],tables[i][j].behaviours);
+            }
+            layer.stateMachine=new AnimatorStateMachine{name=layer.name};
+        }
     }
 
-    AnimatorControllerLayer ReadLayer(IReadOnlyList<F> data)
+    AnimatorControllerLayer ReadLayer(IReadOnlyList<F> data,out AnimatorState[] table)
     {
         var layer=new AnimatorControllerLayer
         {
+            syncedLayerIndex=data.IntOf("syncedLayerIndex",-1),syncedLayerAffectsTiming=data.FlagOf("syncedLayerAffectsTiming"),
             name=data.TextOf("name"),defaultWeight=data.FloatOf("weight"),iKPass=data.FlagOf("ik"),
             blendingMode=(AnimatorLayerBlendingMode)data.IntOf("mode"),avatarMask=PlaybackAsset<AvatarMask>(data.TextOf("mask"))
         };
@@ -104,6 +124,7 @@ internal sealed partial class SceneBinding
                 machines[entry.IntOf("parent")].SetStateMachineTransitions(m,Transitions<AnimatorTransition>(entry.Rows("exit")));
         }
         for(int i=0;i<nodes.Length;i++) nodes[i].transitions=Transitions<AnimatorStateTransition>(states[i].Children.Rows("transitions"));
+        table=nodes;
         return layer;
     }
 

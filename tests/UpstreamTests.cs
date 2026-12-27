@@ -56,6 +56,36 @@ internal static class UpstreamTests
                 && new[]{"OptIn","L0","L1","L2"}.All(names.Contains) &&
                 !root.Snapshots.Values.Any(s=>s.TypeName=="ModularAvatarMMDLayerControl"),"MA MMD layer controls");
         }
+        foreach(var name in new[]{"BaseController","MergedController","MergedController_AC2"})
+        foreach(bool trace in new[]{false,true})
+        {
+            var input=Read(Path.Combine(fixtures,"SyncedLayerHandling",name+".prefab"));
+            if(trace)input.Roots.Single().AddMonoBehaviour("8ad67726f6714ccbbb27913837ce7b15");
+            var result=run(input,true,["--assets",fixtures]);
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass>0)result=run(result,true,[]);
+                var assets=result.Roots.Single().Snapshots;
+                var layers=assets.Values.Single(s=>s.TypeName=="AnimatorController" &&
+                    s.Fields.Rows("layers").Any(l=>l.Children.TextOf("name")=="sync")).Fields.Rows("layers");
+                var sync=layers.Single(l=>l.Children.TextOf("name")=="sync");
+                int index=sync.Children.IntOf("syncedLayerIndex",-1);
+                check(index>=0 && layers[index].Children.TextOf("name")=="main","MA synchronized layer index");
+                var main=layers[index];
+                foreach(int i in new[]{1,2})
+                {
+                    SnapshotField State(SnapshotField layer)=>layer.Children.Rows("states").Single(s=>s.Children.TextOf("name")=="m"+i);
+                    string Clip(SnapshotField layer)=>assets[State(layer).Children.Rows("motions").Single().Children.TextOf("clip")].Fields.TextOf("name");
+                    check(Clip(main).Contains("m"+i) && Clip(sync).Contains("m"+(i+2)) &&
+                        State(sync).Children.FlagOf("motionOverride"),"MA synchronized motion overrides");
+                }
+                var state=sync.Children.Rows("states").Single(s=>s.Children.FlagOf("behaviourOverride"));
+                var driver=assets[state.Children.Rows("behaviours").Single().GetValue<string>()];
+                int expected=name=="MergedController_AC2"?index:1;
+                check(driver.TypeName=="VRCAnimatorLayerControl" && driver.Fields.IntOf("layer")==expected,
+                    $"MA synchronized behaviour {name} expected layer {expected}, got {driver.Fields.IntOf("layer")}");
+            }
+        }
         foreach(var test in new[]{"RenamesTransitionParameters","RaycastAndPhysBone/RaycastAndPhysBone"})
         {
             var input=Read(Path.Combine(rename,test+".prefab"));
