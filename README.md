@@ -44,6 +44,8 @@ ScenePackage.Write(file, scene);
 
 この例は設定だけを持つ最小シーンです。メッシュとコントローラーを組み立て、最適化前後の状態と Blend Tree を検査する例は [ControllerTests.cs](tests/ControllerTests.cs) にあります。
 
+AAO の最適化ログでは、メッシュ、PhysBone、パーティクル、制約、Face Tracking などについて、互換 API で集計できる値の変化を確認できます。[VRChat の統計項目](https://creators.vrchat.com/avatars/avatar-performance-ranking-system/) を参考にしたビルド時の概算です。クライアントの Performance Rank は算出しません。ネイティブ制約を含む場合や循環がある場合は制約の深さを省略します。
+
 ### 入出力とオプション
 
 ```text

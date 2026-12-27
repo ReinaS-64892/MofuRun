@@ -1,6 +1,10 @@
 using System;
 using System.Linq;
 using UnityEngine;
+using VRC.SDKBase.Validation.Performance;
+using VRC.SDKBase.Validation.Performance.Stats;
+using VRC.SDK3.Avatars.Components;
+using VRC.SDK3.Dynamics.Constraint.Components;
 using Unilacrum;
 using static Unilacrum.ComponentValue;
 
@@ -42,8 +46,14 @@ internal static class NativeDependencyTests
                 ps.collision.GetPlane(0)?.name=="Plane" && ps.trigger.GetCollider(0)?.name=="Trigger" &&
                 ps.lights.light?.name=="Light" && ps.subEmitters.GetSubEmitterSystem(0)?.name=="Secondary" &&
                 ps.GetComponent<ParticleSystemRenderer>() && ps.trails.enabled,"Retain particle module targets");
+            var stats = new AvatarPerformanceStats(false);
+            AvatarPerformance.CalculatePerformanceStats("Root",go,stats,false);
+            check(stats.particleSystemCount==2 && stats.particleTotalCount==1024 && stats.particleTrailsEnabled==true &&
+                stats.particleCollisionEnabled==true && stats.physicsRigidbodyCount==2 && stats.lightCount==1,
+                "Particle and physics metrics");
             check(go.GetComponentsInChildren<FixedJoint>().Single().connectedBody?.name=="Body","Joint rigidbody link");
         }
+        VerifyMetrics(check);
         var clothScene = new SceneDocument();
         root = clothScene.CreateGameObject("Avatar");
         var capsule = root.CreateChild("Capsule").AddComponent(136,"CapsuleCollider");
@@ -54,5 +64,32 @@ internal static class NativeDependencyTests
         var cloth = new MofuRun.SceneBinding(clothScene).Root.GetComponent<Cloth>();
         check(!cloth.enabled && cloth.capsuleColliders.Single().name=="Capsule" &&
             cloth.sphereColliders.Single().first.name=="Sphere","Read native cloth dependencies");
+    }
+
+    static void VerifyMetrics(Action<bool,string> check)
+    {
+        var scene = new SceneDocument();
+        var root = scene.CreateGameObject("Root");
+        root.CreateChild("A");
+        root.CreateChild("B");
+        root.CreateChild("C");
+        var model = new MofuRun.SceneBinding(scene).Root;
+        var first = model.transform.Find("A").gameObject.AddComponent<VRCPositionConstraint>();
+        var second = model.transform.Find("B").gameObject.AddComponent<VRCRotationConstraint>();
+        var last = model.transform.Find("C").gameObject.AddComponent<VRCParentConstraint>();
+        second.Sources.Add(new(first.transform,1,default,default));
+        last.Sources.Add(new(second.transform,1,default,default));
+        var descriptor = model.AddComponent<VRCAvatarDescriptor>();
+        descriptor.enableFaceTracking = true;
+        descriptor.faceTrackingParameterBehaviors.Add(new() {
+            combineMode = VRCAvatarDescriptor.ParameterBehaviorCombineMode.Custom,
+            outputParameterName = "Blink", customExpression = "max(EyeClosedLeft, EyeClosedRight) * 0.5" });
+        var stats = new AvatarPerformanceStats(false);
+        AvatarPerformance.CalculatePerformanceStats("Root",model,stats,false);
+        check(stats.constraintsCount==3 && stats.constraintDepth==3 &&
+            stats.faceTrackingOperations==4 && stats.forwardedParametersCount==1,"VRChat dependency and expression counts");
+        first.Sources.Add(new(last.transform,1,default,default));
+        AvatarPerformance.CalculatePerformanceStats("Root",model,stats,false);
+        check(stats.constraintDepth==null,"Cyclic constraints have no depth");
     }
 }

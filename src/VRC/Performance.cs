@@ -1,4 +1,11 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
+using UnityEngine.Animations;
+using VRC.SDK3.Avatars.Components;
+using VRC.Dynamics.ManagedTypes;
+using static VRC.SDK3.Avatars.Components.VRCAvatarDescriptor;
 using UnityEngine;
 using VRC.Dynamics;
 using VRC.SDKBase.Validation.Performance.Stats;
@@ -16,27 +23,128 @@ namespace VRC.SDKBase.Validation.Performance
     }
     public static class AvatarPerformance
     {
-        // Counts derived from the built scene. No client performance rating is inferred.
+        // AAO uses changes in these counts, not a client rating.
+        // https://creators.vrchat.com/avatars/avatar-performance-ranking-system/
         public static void CalculatePerformanceStats(string name,GameObject root,AvatarPerformanceStats stats,bool mobile)
         {
-            var renderers=root.GetComponentsInChildren<Renderer>(true);
-            var transforms=root.GetComponentsInChildren<Transform>(true);
-            var bones=root.GetComponentsInChildren<VRCPhysBoneBase>(true);
-            int Count<T>() where T:Component => root.GetComponentsInChildren<T>(true).Length;
-            stats.polyCount=renderers.Where(r=>r.sharedMesh).Sum(r=>r.sharedMesh.parts.Sum(p=>
-                p.topology==MeshTopology.Quads?p.indices.Length/2:p.indices.Length/3));
-            stats.meshCount=Count<MeshRenderer>();
-            stats.skinnedMeshCount=Count<SkinnedMeshRenderer>();
+            T[] All<T>() where T:Component => root.GetComponentsInChildren<T>(true);
+            var renderers=All<Renderer>();
+            var particles=All<ParticleSystem>();
+            var transforms=All<Transform>();
+            var cloth=All<Cloth>();
+            var skinned=renderers.OfType<SkinnedMeshRenderer>().ToArray();
+            var meshes=renderers.Select(r=>r is MeshRenderer ? r.GetComponent<MeshFilter>()?.sharedMesh : r.sharedMesh);
+            stats.polyCount=meshes.Where(m=>m).Sum(m=>m.parts.Sum(p=>p.topology switch
+            {
+                MeshTopology.Quads=>p.indices.Length/2,MeshTopology.Triangles=>p.indices.Length/3,_=>0
+            }));
+            stats.meshCount=renderers.OfType<MeshRenderer>().Count();
+            stats.skinnedMeshCount=skinned.Length;
             stats.materialCount=renderers.Sum(r=>r.sharedMaterials.Length);
-            stats.boneCount=renderers.OfType<SkinnedMeshRenderer>().SelectMany(r=>r.bones).Distinct().Count();
-            stats.animatorCount=Count<Animator>();
-            stats.contactCount=Count<ContactBase>();
-            stats.raycastCount=Count<VRC.SDK3.Avatars.Components.VRCRaycast>();
-            stats.lightCount=transforms.Count(t=>t.gameObject.Node.Light!=null);
-            stats.constraintsCount=transforms.Sum(t=>t.gameObject.Node.Constraints.Count);
-            stats.physBone.componentCount=bones.Length;
-            stats.physBone.colliderCount=Count<VRCPhysBoneColliderBase>();
-            stats.physBone.transformCount=bones.Sum(b=>b.GetAffectedTransforms().Count());
+            stats.boneCount=skinned.SelectMany(r=>r.bones).Where(b=>b).Distinct().Count();
+            stats.animatorCount=Math.Max(1,All<Animator>().Length);
+            stats.contactCount=All<ContactBase>().Count(c=>c is not ContactReceiver {localOnly:true});
+            stats.raycastCount=All<VRCRaycast>().Length;
+            stats.lightCount=transforms.Count(t=>t.gameObject.Node.Light!=null || t.GetComponent<Light>());
+            stats.audioSourceCount=All<AudioSource>().Length;
+            stats.particleSystemCount=particles.Length;
+            stats.particleTotalCount=particles.Sum(p=>p.main.maxParticles);
+            stats.particleTrailsEnabled=particles.Any(p=>p.trails.enabled);
+            stats.particleCollisionEnabled=particles.Any(p=>p.collision.enabled);
+            stats.lineRendererCount=renderers.OfType<LineRenderer>().Count();
+            stats.trailRendererCount=renderers.OfType<TrailRenderer>().Count();
+            stats.physicsColliderCount=All<Collider>().Length;
+            stats.physicsRigidbodyCount=All<Rigidbody>().Length;
+            stats.clothCount=cloth.Length;
+            stats.clothMaxVertices=cloth.Select(c=>c.GetComponent<SkinnedMeshRenderer>()?.sharedMesh?.vertexCount??0)
+                .DefaultIfEmpty().Max();
+            // Size of the distinct decoded images in this host, including mip levels.
+            stats.textureMegabytes=renderers.SelectMany(r=>r.sharedMaterials).Where(m=>m)
+                .SelectMany(m=>m.textures.Values).Where(t=>t).Distinct().Sum(t=>t.pixels?.LongLength??0)*4f/(1024*1024);
+
+            var constraints=All<VRCConstraintBase>();
+            int native=All<Constraint>().Length;
+            stats.constraintsCount=native+constraints.Length;
+            stats.constraintDepth=native==0?ConstraintDepth(constraints):null;
+            CountPhysBones(All<VRCPhysBoneBase>(),All<VRCPhysBoneColliderBase>(),stats.physBone);
+            CountFacialTracking(root.GetComponent<VRCAvatarDescriptor>(),stats);
+        }
+
+        static void CountPhysBones(VRCPhysBoneBase[] bones,VRCPhysBoneColliderBase[] colliders,
+            AvatarPerformanceStats.PhysBoneStats result)
+        {
+            result.componentCount=bones.Length;
+            result.colliderCount=colliders.Length;
+            var globals=colliders.Where(c=>c.globalCollision==VRCPhysBoneBase.AdvancedBool.True ||
+                c.globalCollision==VRCPhysBoneBase.AdvancedBool.Other && c.globalCollisionAllowSelf).ToArray();
+            var roots=bones.ToLookup(b=>b.GetRootTransform());
+            int total=0,checks=0;
+            foreach(var bone in bones)
+            {
+                var ignored=new HashSet<Transform>(bone.ignoreTransforms);
+                if(bone.ignoreOtherPhysBones)
+                    foreach(var root in roots)
+                        if(root.Key!=bone.GetRootTransform()) ignored.Add(root.Key);
+                int count=bone.GetAffectedTransforms(ignored).Count();
+                total+=count;
+                checks+=count*bone.colliders.Where(c=>c)
+                    .Union(globals.Where(c=>!c.globalIgnoredPhysBones.Contains(bone))).Count();
+            }
+            result.transformCount=total;
+            result.collisionCheckCount=checks;
+        }
+
+        // Longest chain in the constraint dependency graph. A mixed native
+        // graph or a cycle has no reliable build-time depth.
+        static int? ConstraintDepth(VRCConstraintBase[] constraints)
+        {
+            var targets=constraints.ToLookup(c=>c.TargetTransform?c.TargetTransform:c.transform);
+            var degrees=new Dictionary<VRCConstraintBase,int>();
+            var dependants=new Dictionary<VRCConstraintBase,List<VRCConstraintBase>>();
+            var ready=new Queue<(VRCConstraintBase,int)>();
+            foreach(var constraint in constraints)
+            {
+                var sources=constraint.Sources.Select(s=>s.SourceTransform);
+                if(constraint is VRCWorldUpConstraintBase world) sources=sources.Append(world.WorldUpTransform);
+                var dependencies=new HashSet<VRCConstraintBase>();
+                foreach(var source in sources)
+                    for(var t=source;t;t=t.parent) dependencies.UnionWith(targets[t]);
+                degrees[constraint]=dependencies.Count;
+                if(dependencies.Count==0)ready.Enqueue((constraint,1));
+                foreach(var dep in dependencies)
+                {
+                    if(!dependants.TryGetValue(dep,out var users))dependants.Add(dep,users=new());
+                    users.Add(constraint);
+                }
+            }
+            int maximum=0,visited=0;
+            while(ready.TryDequeue(out var node))
+            {
+                visited++;
+                maximum=node.Item2;
+                if(!dependants.TryGetValue(node.Item1,out var users))continue;
+                foreach(var next in users)
+                    if(--degrees[next]==0)ready.Enqueue((next,maximum+1));
+            }
+            return visited==constraints.Length?maximum:null;
+        }
+
+        // Token counts only. The expressions are never evaluated.
+        static readonly Regex ExpressionToken=new(@"[A-Za-z_][A-Za-z_0-9]*|[+*/-]", RegexOptions.NonBacktracking);
+        static void CountFacialTracking(VRCAvatarDescriptor avatar,AvatarPerformanceStats stats)
+        {
+            stats.forwardedParametersCount=stats.faceTrackingOperations=0;
+            if(!avatar || !avatar.enableFaceTracking)return;
+            var behaviours=avatar.faceTrackingParameterBehaviors.Where(b=>b!=null).ToArray();
+            stats.forwardedParametersCount=behaviours.Where(b=>b.targetMode==ParameterBehaviorTargetMode.ForwardToAnimator)
+                .Select(b=>b.outputParameterName).Where(n=>!string.IsNullOrEmpty(n)).Distinct().Count();
+            var shapes=avatar.faceTrackingMeshes.Where(r=>r && r.sharedMesh)
+                .SelectMany(r=>r.sharedMesh.Shapes.Select(s=>s.Name)).ToLookup(n=>n);
+            int mappings=avatar.faceTrackingBlendshapesSetList.Where(s=>s!=null)
+                .SelectMany(s=>s.faceTrackingBlendshapeNames.Concat(s.visemeBlendshapeNames))
+                .Where(n=>!string.IsNullOrEmpty(n)).Sum(n=>shapes[n].Count());
+            stats.faceTrackingOperations=mappings+behaviours.Sum(b=>b.combineMode==ParameterBehaviorCombineMode.Custom?
+                ExpressionToken.Count(b.customExpression??""):b.inputTrackingKeys.Length);
         }
     }
 }
