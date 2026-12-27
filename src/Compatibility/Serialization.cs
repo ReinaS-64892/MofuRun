@@ -51,11 +51,23 @@ namespace UnityEditor
             }
             return field;
         }
-        internal bool changed;
-        public bool ApplyModifiedPropertiesWithoutUndo() => ApplyModifiedProperties();
-        public bool ApplyModifiedProperties()
+        bool changed;
+        Action record;
+        internal void BeforeChange()
+        {
+            if(changed)return;
+            changed=true;
+            // Serialized fields are live. Capture before the first write and
+            // commit the undo record only when Apply requests it.
+            foreach(var obj in targetObjects)record+=Undo.PrepareRecord(obj);
+        }
+        public bool ApplyModifiedPropertiesWithoutUndo()=>Apply(false);
+        public bool ApplyModifiedProperties()=>Apply(true);
+        bool Apply(bool undo)
         {
             if(!changed)return false;
+            if(undo)record?.Invoke();
+            record=null;
             changed=false;
             foreach(var obj in targetObjects)EditorUtility.SetDirty(obj);
             return true;
@@ -169,7 +181,7 @@ namespace UnityEditor
             get=>properties?.Count ?? ((IList)boxedValue).Count;
             set
             {
-                serializedObject.changed=true;
+                serializedObject.BeforeChange();
                 if(properties==null && boxedValue is IList list)
                 {
                     var resized=Resize(list,value);
@@ -215,7 +227,7 @@ namespace UnityEditor
         public bool MoveArrayElement(int from,int to)
         {
             if((uint)from>=arraySize || (uint)to>=arraySize)return false;
-            serializedObject.changed=true;
+            serializedObject.BeforeChange();
             IList entries=properties ?? (IList)boxedValue;
             object item=entries[from];
             int step=Math.Sign(to-from);
@@ -227,7 +239,7 @@ namespace UnityEditor
         }
         public void DeleteArrayElementAtIndex(int i)
         {
-            serializedObject.changed=true;
+            serializedObject.BeforeChange();
             remove(properties[i]);
             properties.RemoveAt(i);
         }
@@ -253,7 +265,7 @@ namespace UnityEditor
             get=>read!=null ? read() : Get(serializedObject.targetObject);
             set
             {
-                serializedObject.changed=true;
+                serializedObject.BeforeChange();
                 if(write!=null)write(value);
                 else foreach(var root in serializedObject.targetObjects)Set(root,value);
                 foreach(var root in serializedObject.targetObjects)PrefabUtility.TrackOverride(root,propertyPath);

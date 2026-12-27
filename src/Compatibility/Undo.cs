@@ -52,29 +52,35 @@ public static class Undo
         child.SetParent(parent);
     }
     public static void RegisterCompleteObjectUndo(Object obj,string name)=>RecordObject(obj,name);
-    public static void RecordObject(Object obj,string name)
+    public static void RecordObject(Object obj,string name)=>PrepareRecord(obj)?.Invoke();
+
+    internal static Action PrepareRecord(Object obj)
     {
-        if(changes==null || changes.ContainsKey(obj))return;
+        var pending=changes;
+        if(pending==null || pending.ContainsKey(obj))return null;
+        Action restore;
         if(obj is Transform t)
         {
             var parent=t.parent;
             var position=t.localPosition;
             var rotation=t.localRotation;
             var scale=t.localScale;
-            changes[obj]=()=>{t.SetParent(parent,false);t.localPosition=position;t.localRotation=rotation;t.localScale=scale;};
+            restore=()=>{t.SetParent(parent,false);t.localPosition=position;t.localRotation=rotation;t.localScale=scale;};
         }
         else if(obj is Component component)
         {
             var copy=(Component)Activator.CreateInstance(component.GetType(),true);
             copy.gameObject=component.gameObject;
             AssetGraph.Copy(component,copy);
-            changes[obj]=()=>AssetGraph.Copy(copy,component);
+            restore=()=>AssetGraph.Copy(copy,component);
         }
         else if(obj is GameObject go)
         {
             var original=go.name;
-            changes[obj]=()=>go.name=original;
+            restore=()=>go.name=original;
         }
+        else return null;
+        return ()=>pending.TryAdd(obj,restore);
     }
     public static void DestroyObjectImmediate(Object obj)
     {

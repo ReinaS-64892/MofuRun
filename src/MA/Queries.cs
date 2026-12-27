@@ -1,7 +1,5 @@
-using System;
-using System.Collections.Immutable;
+using UnityEngine.UIElements;
 using UnityEngine;
-using nadena.dev.ndmf.preview;
 
 namespace UnityEditor
 {
@@ -20,20 +18,14 @@ namespace Unity.Profiling
 }
 namespace nadena.dev.modular_avatar.core.editor
 {
-    namespace Simulator
+    // The inspector hosts a serialized property tree, with no GUI display or layout.
+    public abstract class MAEditorBase : UnityEditor.Editor
     {
-        internal class ROSimulator:UnityEditor.EditorWindow
-        {
-            public static void OpenDebugger(GameObject obj)=>throw new NotSupportedException("Editor UI");
-            internal static readonly PublishedValue<ImmutableDictionary<string,float>> PropertyOverrides=new(null,"ROSimulator.PropertyOverrides");
-            internal static readonly PublishedValue<ImmutableDictionary<string,ModularAvatarMenuItem>> MenuItemOverrides=new(null,"ROSimulator.MenuItemOverrides");
-        }
+        protected virtual VisualElement CreateInnerInspectorGUI()=>null;
+        public sealed override VisualElement CreateInspectorGUI()=>CreateInnerInspectorGUI();
+        public sealed override void OnInspectorGUI()=>OnInnerInspectorGUI();
+        protected abstract void OnInnerInspectorGUI();
     }
-    internal sealed class MeshDeleterPreview : DisabledRenderFilter {}
-    internal sealed class ShapeChangerPreview : DisabledRenderFilter {}
-    internal sealed class ObjectSwitcherPreview : DisabledRenderFilter {}
-    internal sealed class MaterialSetterPreview : DisabledRenderFilter {}
-    internal sealed class RemoveVertexColorPreview : DisabledRenderFilter {}
     internal static class LogoDisplay {public static Texture2D LOGO_ASSET=>null;}
 }
 namespace nadena.dev.ndmf.preview

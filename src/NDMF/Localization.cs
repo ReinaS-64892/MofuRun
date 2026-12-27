@@ -82,7 +82,6 @@ namespace nadena.dev.ndmf.localization
     {
         static string language=Environment.GetEnvironmentVariable("MOFURUN_LANGUAGE")??CultureInfo.CurrentUICulture.Name;
         static readonly HashSet<string> registered=new(StringComparer.OrdinalIgnoreCase);
-        static readonly Dictionary<Type,Action<string>> changed=new();
         public static string Language
         {
             get=>language;
@@ -90,16 +89,14 @@ namespace nadena.dev.ndmf.localization
             {
                 if(language==value)return;
                 language=value;
-                foreach(var notify in changed.Values)notify(value);
+                foreach(var control in controls)foreach(var action in control.Value.ToArray())action();
             }
         }
         public static void RegisterLanguage(string code)=>registered.Add(code);
-        public static void RegisterLanguageChangeCallback(Type owner,Action<string> callback)=>changed[owner]=callback;
-    }
-    internal class UIElementLocalizer
-    {
-        public UIElementLocalizer(Localizer localizer) {}
-        public void Localize(VisualElement root)=>throw new NotSupportedException("Editor UI");
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object,List<Action>> controls=new();
+        public static void RegisterLanguageChangeCallback<T>(T owner,Action<T> callback) where T:class=>
+            controls.GetOrCreateValue(owner).Add(()=>callback(owner));
+        public static void ApplyFontPreferences(VisualElement element) {}
     }
 }
 namespace nadena.dev.ndmf.ui
@@ -111,9 +108,9 @@ namespace nadena.dev.ndmf.ui
 }
 namespace nadena.dev.modular_avatar.core.editor
 {
-    internal class UIElementLocalizer
+    internal class UIElementLocalizer : ndmf.localization.UIElementLocalizer
     {
-        public UIElementLocalizer(ndmf.localization.Localizer localizer) {}
+        public UIElementLocalizer(ndmf.localization.Localizer localizer) : base(localizer) {}
     }
 }
 namespace UnityEditor

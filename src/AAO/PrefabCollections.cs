@@ -26,6 +26,7 @@ namespace UnityEditor
     public sealed class GenericMenu
     {
         public void AddDisabledItem(UnityEngine.GUIContent label)=>throw new NotSupportedException("Editor UI");
+        public void AddItem(UnityEngine.GUIContent label,bool selected,Action callback)=>throw new NotSupportedException("Editor UI");
         public void AddItem(UnityEngine.GUIContent label,bool selected,Action<object> callback,object data)=>throw new NotSupportedException("Editor UI");
     }
     public static class L10n

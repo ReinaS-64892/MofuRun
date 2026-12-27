@@ -9,7 +9,7 @@ namespace MofuRun;
 internal sealed class SceneRegistry(Transform root):IObjectRegistry
 {
     readonly IObjectRegistry registry=new ObjectRegistry(root);
-    public ObjectReference GetReference(Object value,bool create=true)=>registry.GetReference(value,create);
+    public ObjectReference GetReference(Object value,bool create=true)=>value is null ? null : registry.GetReference(value,create);
     public ObjectReference RegisterReplacedObject(Object before,Object after)=>RegisterReplacedObject(GetReference(before),after);
     public ObjectReference RegisterReplacedObject(ObjectReference before,Object after)
     {

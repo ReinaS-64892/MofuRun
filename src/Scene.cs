@@ -238,7 +238,18 @@ namespace UnityEngine
                 }
                 var local = (value?.worldToLocalMatrix ?? Matrix4x4.identity) * localToWorldMatrix;
                 if (!N.Matrix4x4.Decompose(local.Value, out var scale, out var rot, out var pos))
-                    throw new InvalidOperationException("Cannot decompose transform: " + Node.Id);
+                {
+                    // Rotating below a nonuniformly scaled ancestor can shear
+                    // the local matrix. A TRS cannot store shear, but can keep
+                    // the world pose and the signed lengths of all three axes.
+                    rot=value ? Quaternion.Inverse(value.rotation)*rotation : rotation;
+                    var basis=((value?.localToWorldMatrix??Matrix4x4.identity)
+                        * Matrix4x4.TRS(Vector3.zero,rot,Vector3.one)).lossyScale;
+                    var target=lossyScale;
+                    static float Ratio(float target,float basis)=>basis==0 ? 0 : target/basis;
+                    scale=new(Ratio(target.x,basis.x),Ratio(target.y,basis.y),Ratio(target.z,basis.z));
+                    pos=local.Value.Translation;
+                }
                 SetParentLink(value);
                 Node.LocalPosition = pos;
                 Node.LocalRotation = rot;

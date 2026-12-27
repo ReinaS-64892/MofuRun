@@ -73,6 +73,7 @@ namespace UnityEngine
     }
     public static partial class GUI
     {
+        public static bool Toggle(Rect rect,bool value,GUIContent content,GUIStyle style)=>throw new NotSupportedException("Editor UI");
         public static GUISkin skin=>throw new NotSupportedException("Editor UI");
         public static void Box(Rect rect,GUIContent content,GUIStyle style)=>throw new NotSupportedException("Editor UI");
         public static void DrawTexture(Rect rect,Texture texture)=>throw new NotSupportedException("Editor UI");

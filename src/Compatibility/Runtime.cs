@@ -106,6 +106,8 @@ namespace UnityEditor
     public class InitializeOnLoadMethodAttribute : Attribute { }
     public static class EditorApplication
     {
+        static readonly System.Diagnostics.Stopwatch clock=System.Diagnostics.Stopwatch.StartNew();
+        public static double timeSinceStartup=>clock.Elapsed.TotalSeconds;
         public static bool isPlayingOrWillChangePlaymode=>false;
         public delegate void CallbackFunction();
         public static bool isFocused=>true;
@@ -119,6 +121,7 @@ namespace UnityEditor
             delayCall=null;
             pending?.Invoke();
             update?.Invoke();
+            UIElements.PropertyTracking.Refresh();
         }
     }
     public static partial class AssetDatabase
@@ -132,6 +135,8 @@ namespace UnityEditor
         public static T LoadAssetAtPath<T>(string path) where T : Object
         {
             if(MofuRun.SceneBinding.Active?.MainAsset(path) is T cached)return cached;
+            if(typeof(T)==typeof(UnityEngine.UIElements.VisualTreeAsset) || typeof(T)==typeof(UnityEngine.UIElements.StyleSheet))
+                return UnityEngine.UIElements.VisualTreeAsset.Load(path) as T;
             if(typeof(T)==typeof(LocalizationAsset))return LocalizationAsset.Load(path) as T;
             path=AssetPathToGUID(path);
             if(typeof(T)==typeof(Anatawa12.AvatarOptimizer.AssetDescription) && MofuRun.SceneBinding.Active is {} scene)

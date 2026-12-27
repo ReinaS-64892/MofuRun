@@ -56,7 +56,9 @@ namespace UnityEditor
 {
     public static class Selection
     {
-        [ThreadStatic] public static Object activeObject;
+        [ThreadStatic] static Object active;
+        [ThreadStatic] public static Action selectionChanged;
+        public static Object activeObject {get=>active;set{if(active==value)return;active=value;selectionChanged?.Invoke();}}
         public static GameObject activeGameObject {get=>activeObject as GameObject;set=>activeObject=value;}
         public static Object[] objects=>activeObject ? [activeObject] : [];
     }

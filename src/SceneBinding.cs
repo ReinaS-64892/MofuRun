@@ -59,6 +59,7 @@ internal sealed partial class SceneBinding
         nadena.dev.ndmf.cs.ObjectWatcher.Instance.PropertyMonitor=new();
         nadena.dev.ndmf.preview.ComputeContext.FlushInvalidates();
         UnityEditor.EditorApplication.delayCall=null;
+        if(previous==null)UnityEditor.Undo.ClearAll();
         ReleaseShaderProviders();
         ReleaseDefaultControllers();
         registry?.Dispose();

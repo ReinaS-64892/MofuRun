@@ -4,58 +4,22 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-// AAO's optional unknown-component auto-fix dialog is compiled with its
-// dependency collector. No inspector or interactive auto-fix is run.
-namespace UnityEngine.UIElements
-{
-    public enum DisplayStyle { Flex }
-    public enum FlexDirection { Column, Row }
-    public enum Justify { SpaceBetween }
-    public enum Wrap { Wrap }
-    public enum WhiteSpace { Normal }
-    public sealed class Style
-    {
-        public DisplayStyle display;
-        public FlexDirection flexDirection;
-        public Justify justifyContent;
-        public Wrap flexWrap;
-        public WhiteSpace whiteSpace;
-        public float paddingLeft,paddingRight,paddingTop,paddingBottom,fontSize;
-    }
-    public class VisualElement
-    {
-        public readonly Style style=new();
-        public T Q<T>(string name=null,string className=null) where T:VisualElement=>throw new NotSupportedException("Editor UI");
-        public void Focus()=>throw new NotSupportedException("Editor UI");
-        public void SendEvent(NavigationSubmitEvent evt)=>throw new NotSupportedException("Editor UI");
-        public VisualElement this[int index]=>throw new NotSupportedException("Editor UI");
-        public void Add(VisualElement e)=>throw new NotSupportedException("Editor UI");
-    }
-    public class NavigationSubmitEvent:IDisposable
-    {
-        public static NavigationSubmitEvent GetPooled()=>new();
-        public void Dispose() {}
-    }
-    public class Label:VisualElement {public Label(string text) {}}
-    public class Button:VisualElement
-    {
-        public class Selection {public bool isSelectable;}
-        public readonly Selection selection=new();
-        public string text;
-        public Button(Action action) {}
-    }
-}
 namespace UnityEditor
 {
     public class EditorWindow:ScriptableObject
     {
-        public static T GetWindow<T>(string title=null) where T:EditorWindow=>throw new NotSupportedException("Editor UI");
+        public static T GetWindow<T>(string title=null) where T:EditorWindow
+        {
+            var window=CreateInstance<T>();
+            if(title!=null)window.titleContent=new GUIContent(title);
+            return window;
+        }
         public Rect position;
         public Vector2 minSize,maxSize;
         public GUIContent titleContent;
-        public VisualElement rootVisualElement=>throw new NotSupportedException("Editor UI");
+        public VisualElement rootVisualElement {get;}=new();
         public void ShowModal()=>throw new NotSupportedException("Editor UI");
-        public void Close() {}
+        public void Close()=>DestroyImmediate(this);
     }
     public static partial class EditorGUIUtility {public static Rect GetMainWindowPosition()=>default;}
     public static class TypeCache

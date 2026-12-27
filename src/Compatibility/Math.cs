@@ -44,6 +44,7 @@ public partial record struct Quaternion(float x, float y, float z, float w)
         set=>this=Euler(value);
     }
     public static Quaternion identity => new(0,0,0,1);
+    public static float Dot(Quaternion a,Quaternion b)=>a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w;
     public static float Angle(Quaternion a,Quaternion b)
     {
         // atan2 on the relative rotation retains precision for nearly

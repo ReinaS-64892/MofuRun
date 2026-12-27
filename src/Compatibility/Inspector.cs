@@ -64,7 +64,18 @@ namespace UnityEditor
 {
     public partial class Editor
     {
-        public SerializedObject serializedObject=>new(target);
+        Object[] selected;
+        public Object[] targets=>selected??[target];
+        public SerializedObject serializedObject=>new(targets);
+        public virtual UnityEngine.UIElements.VisualElement CreateInspectorGUI()=>null;
+        public static Editor CreateEditor(Object obj,Type type)=>CreateEditor([obj],type);
+        public static Editor CreateEditor(Object[] objects,Type type)
+        {
+            var editor=(Editor)Activator.CreateInstance(type,true);
+            editor.selected=(Object[])objects.Clone();
+            editor.target=objects[0];
+            return editor;
+        }
     }
     public static partial class EditorStyles
     {
@@ -153,12 +164,5 @@ namespace UnityEditor
     public static partial class EditorGUILayout
     {
         public static void ObjectField(SerializedProperty obj,Type type,GUIContent label)=>throw new NotSupportedException("Inspector UI");
-    }
-}
-namespace nadena.dev.modular_avatar.core.editor
-{
-    internal abstract class MAEditorBase:UnityEditor.Editor
-    {
-        protected abstract void OnInnerInspectorGUI();
     }
 }

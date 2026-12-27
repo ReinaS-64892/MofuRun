@@ -270,6 +270,7 @@ try
     SyncParameterTests.Verify(RunOptions,Check,dir.FullName);
     ControllerTests.Verify(Run,Check);
     SerializedPropertyTests.Verify(Check);
+    HeadlessEditingTests.Verify(Check);
     DynamicsTests.Verify(Run,Check);
     NativeDependencyTests.Verify(RunOptions,Check);
     DynamicsTests.ExternalInputs(RunOptions,Check);
