@@ -1,6 +1,8 @@
 # MofuRun
 
-Unilacrum の ScenePackage（`.ulac`）を読み、NDMF のビルドパスを通したアバターを新しい `.ulac` に書き出す CLI です。Unity、UnityEditor、VRCSDK のインストールや DLL は必要ありません。互換 API は OSS の C# ソース、公開仕様、テスト用アセットに基づき実装しています。
+MofuRun は **NDMF と OSS の NDMF ツールを使ってアバターをビルドするための CLI** です。Unilacrum の ScenePackage（`.ulac`）を読み、NDMF が各ツールのビルドパスを実行した結果を新しい `.ulac` に書き出します。現在は Modular Avatar（MA）と Avatar Optimizer（AAO）、特に AAO の Trace and Optimize を重点的にサポートしています。
+
+UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソースを無改変でコンパイルし、ビルド結果を生成・保存・検証するのに必要な範囲に限ります。OSS の C# ソース、公開仕様、テスト用アセットに基づいて実装しており、Unity、UnityEditor、VRCSDK のインストールや DLL は必要ありません。対応機能と制約は [実装範囲](#実装範囲)、開発時の判断基準は [AGENTS.md](AGENTS.md) を参照してください。
 
 ## ビルドと実行
 

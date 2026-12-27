@@ -1,0 +1,37 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
+# MofuRun の開発方針
+
+MofuRun の目的は **NDMF と OSS の NDMF ツールによるアバタービルド** に限る。Unilacrum の ScenePackage（`.ulac`）を読み、上流のビルドパスを実行し、結果を新しい `.ulac` に書き出す。この往復を本リポジトリの責務とする。
+
+## 実装範囲の判断
+
+- 機能を追加する前に、必要とする上流のパスやコンポーネント、または解決したい入出力・検証上の問題を特定する。現在の重点は Modular Avatar（MA）と Avatar Optimizer（AAO）で、特に AAO の Trace and Optimize を優先する。
+- UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流ソースを無改変でコンパイルし、ビルド結果を生成・保存・検証するのに必要な範囲で実装する。例えば AAO が削除の可否を判断するために PhysBone の参照を扱う。揺れの物理演算を再現する必要はない。
+- 既存のプレビュー、Inspector、アニメーション評価も上記の目的に限定する。汎用の Unity 実行環境やエディター、VRChat クライアント、汎用アセット変換器の開発は対象外とする。バンドル作成は Unilacrum 側に任せ、MofuRun では出力の互換性検証に利用する。
+- 実行する NDMF ツールは OSS に限る。入力に含まれる未知のスクリプトや外部 DLL は実行しない。未解決の参照は可能な限り保持し、解析できないことを理由に未使用と判定しない。安全に出力できない場合は原因を報告する。
+
+## 上流と互換実装
+
+- `fetch.sh` で固定した `upstream/` のビルド関連ソースを `MofuRun.csproj` から直接、無改変でコンパイルする。上流へのパッチやビルド時のソース書き換えは行わない。パスの順序や最適化の判断は上流に任せ、互換 API やデータ変換は MofuRun 側で実装する。
+- 調査・実装・テストに Unity や UnityEditor 本体を使用しない。これらのバイナリを逆アセンブル、逆コンパイルするなど、直接リバースエンジニアリングしない。Unity・UnityEditor・VRCSDK の DLL に依存せず、OSS ソース、公開仕様、利用権限のあるテストデータを用いる。
+- Unilacrum の参照先は既定で `~/Unilacrum`。別のチェックアウトを使う場合は環境変数 `Uni` に絶対パスを指定する。MofuRun の変更のために参照先の作業ツリーを変更しない。
+- MofuRun のライセンスは **AGPL-3.0-or-later**。第三者のライセンス、著作権表示、入力に付随するライセンス表記を維持する。
+
+## 検証
+
+- [README のビルド手順](README.md#ビルドと実行) に従い、変更に応じて [検証手順](README.md#検証) を選ぶ。文書だけの変更では記述と差分を確認する。
+- ビルド処理の変更は、実際の上流パスを通し、出力した `.ulac` を再読込して結果と参照を確認する。CLI と往復のテストは `tests/`、上流のテストは `verification/` にある。
+- Trace and Optimize に影響する場合は、通常時と有効時の両方で、削除・統合の対象と残すべき参照を確認する。`dotnet run -c Release --project tests -- --corpus` で両条件の再ビルドを検査できる。失敗、スキップ、未検証の範囲は区別して報告する。
+
+## コミット
+
+- 作業開始時とコミット前に `git status --short` を確認する。自分の変更だけをファイルまたは差分単位でステージし、`git diff --cached` と `git diff --cached --check` で確認する。既存の作業や生成物を巻き込まない。
+- 実装と関連するテスト・文書を意味のある単位にまとめ、検証できた区切りごとにローカルでコミットする。変更内容が分かる件名を付け、次の著者・コミッター情報を使う。
+
+  ```sh
+  git -c user.name='OpenAI Codex' -c user.email='codex@openai.com' -c commit.gpgSign=false \
+    commit --author='OpenAI Codex <codex@openai.com>' -m '変更内容を表す件名'
+  ```
+
+- `git fetch` と `git pull` は必要に応じて行ってよい。`git push` など外部への送信はユーザーに委ねる。GitHub や `gh` でユーザー本人の認証情報を使わない。
