@@ -20,6 +20,56 @@ public sealed class SamplingTests:TestBase
     }
 
     [Test]
+    public void MaskedLayerControlFadesFromAuthoredValues()
+    {
+        var root=CreateRoot("Avatar");
+        var bone=CreateChild(root,"Bone");
+        var other=CreateChild(root,"Other");
+        bone.transform.localPosition=new(4,0,0);
+        var animator=root.GetComponent<Animator>();
+        var controller=Single(null);
+        var descriptor=root.GetComponent<VRCAvatarDescriptor>();
+        descriptor.baseAnimationLayers=[new(){type=VRCAvatarDescriptor.AnimLayerType.FX,animatorController=controller}];
+        var state=controller.layers[0].stateMachine.defaultState;
+        var control=state.AddStateMachineBehaviour<VRCAnimatorLayerControl>();
+        control.playable=VRCAnimatorLayerControl.BlendableLayer.FX;
+        control.layer=1;
+        control.blendDuration=1;
+        control.goalWeight=1;
+        var unrelated=state.AddStateMachineBehaviour<VRCAnimatorLayerControl>();
+        unrelated.playable=VRCAnimatorLayerControl.BlendableLayer.Gesture;
+        unrelated.layer=1;
+        unrelated.goalWeight=0;
+        var layer=new AnimatorControllerLayer{name="Masked",stateMachine=new(),avatarMask=new(){transformCount=2}};
+        layer.avatarMask.SetTransformPath(0,"Bone");
+        layer.avatarMask.SetTransformActive(0,true);
+        layer.avatarMask.SetTransformPath(1,"Other");
+        var clip=new AnimationClip();
+        clip.SetCurve("Bone",typeof(Transform),"m_LocalPosition.x",AnimationCurve.Constant(0,1,8));
+        clip.SetCurve("Bone",typeof(Transform),"m_LocalScale.y",AnimationCurve.Constant(0,1,5));
+        clip.SetCurve("Other",typeof(Transform),"m_LocalPosition.x",AnimationCurve.Constant(0,1,8));
+        layer.stateMachine.AddState("Move").motion=clip;
+        controller.AddLayer(layer);
+        animator.runtimeAnimatorController=controller;
+        Assert.That(animator.GetLayerIndex("Masked"),Is.EqualTo(1));
+        Assert.That(animator.GetLayerIndex("Missing"),Is.EqualTo(-1));
+        animator.Update(.25f);
+        Assert.That(animator.GetLayerWeight(1),Is.EqualTo(.25f));
+        Assert.That(bone.transform.localPosition.x,Is.EqualTo(5));
+        Assert.That(bone.transform.localScale.y,Is.EqualTo(2));
+        Assert.That(other.transform.localPosition.x,Is.Zero);
+        animator.Update(1);
+        Assert.That(bone.transform.localPosition.x,Is.EqualTo(8));
+        animator.SetLayerWeight(1,0);
+        animator.SetLayerWeight(0,0);
+        animator.Update(1);
+        Assert.That(animator.GetLayerWeight(0),Is.EqualTo(1));
+        Assert.That(bone.transform.localPosition.x,Is.EqualTo(4));
+        Assert.That(bone.transform.localScale.y,Is.EqualTo(1));
+        Assert.That(layer.defaultWeight,Is.Zero);
+    }
+
+    [Test]
     public void LocalParameterDriverRunsInListOrderAndRespectsExpressionRanges()
     {
         var root=CreateRoot("Avatar");

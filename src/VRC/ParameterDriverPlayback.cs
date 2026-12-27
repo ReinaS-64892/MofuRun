@@ -32,6 +32,7 @@ internal sealed partial class ControllerSampler
             var behaviours=clock[i]==i ? state.behaviours : layer.GetOverrideBehaviours(state);
             foreach(var behaviour in behaviours)
                 if(behaviour is VRC_AvatarParameterDriver driver)Drive(driver);
+                else if(behaviour is VRC_AnimatorLayerControl control)ControlLayer(control);
         }
     }
 

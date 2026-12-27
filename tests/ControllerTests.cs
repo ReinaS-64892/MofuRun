@@ -106,8 +106,28 @@ internal static class ControllerTests
             check(states.Length==(optimize?1:2),"AAO two-state optimization, enabled="+optimize+", count="+states.Length);
             if(optimize)check(states.Single().Children.Rows("motions").Any(m=>m.Children.TextOf("x")=="Happy" &&
                 m.Children.Rows("children").Count>=2),"AAO converted boolean parameter to a blend tree");
-            PlaybackTests.Bundle(output);
-            PlaybackTests.Bundle(run(output,true));
+            foreach(var model in new[]{output,run(output,true)})
+            {
+                PlaybackTests.Bundle(model);
+                var binding=new MofuRun.SceneBinding(model);
+                binding.Enter();
+                try
+                {
+                    var animator=binding.Root.GetComponent<UnityEngine.Animator>();
+                    animator.runtimeAnimatorController=binding.Root.GetComponent<Descriptor>().baseAnimationLayers
+                        .Single(l=>l.type==Descriptor.AnimLayerType.FX).animatorController;
+                    var face=binding.Root.GetComponentsInChildren<UnityEngine.SkinnedMeshRenderer>(true)
+                        .Single(r=>r.sharedMesh && r.sharedMesh.GetBlendShapeIndex("Smile")>=0);
+                    foreach(bool happy in new[]{false,true,true,false,true})
+                    {
+                        animator.SetBool("Happy",happy);
+                        animator.Update(1f/60);
+                        check(face.GetBlendShapeWeight(face.sharedMesh.GetBlendShapeIndex("Smile"))==(happy?100:0),
+                            $"AAO optimized replay, optimizeAnimator={optimize}, Happy={happy}");
+                    }
+                }
+                finally {binding.Exit();}
+            }
         }
         foreach(bool trace in new[]{false,true})
         {

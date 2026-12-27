@@ -82,6 +82,9 @@ internal sealed partial class ControllerSampler
         controller=source as AnimatorController;
         if(!controller && source)throw new NotSupportedException("Sampling controller "+source.GetType().Name);
         int count=controller?.layers.Length??0;
+        LayerWeights=new float[count];
+        fades=new Fade[count];
+        masks=new HashSet<string>[count];
         states=new AnimatorState[count];
         graphs=new StateGraph[count];
         entered=new bool[count];
@@ -92,7 +95,11 @@ internal sealed partial class ControllerSampler
         layers=new List<Sample>[count];
         for(int i=0;i<count;i++)
         {
-            int main=controller.layers[i].syncedLayerIndex;
+            var layer=controller.layers[i];
+            LayerWeights[i]=i==0?1:layer.defaultWeight;
+            if(layer.avatarMask is {transformCount:>0} mask)
+                masks[i]=mask.m_Elements.Where(e=>e.m_Weight>0).Select(e=>e.m_Path??"").ToHashSet(StringComparer.Ordinal);
+            int main=layer.syncedLayerIndex;
             if(main>=count || main>=0 && controller.layers[main].syncedLayerIndex>=0)
                 throw new InvalidOperationException("Invalid synchronized layer");
             clock[i]=main>=0?main:i;
@@ -116,6 +123,7 @@ internal sealed partial class ControllerSampler
             foreach(var curve in clip.curves.Keys)
                 if(curve.type==typeof(Animator) && curve.path=="")
                     parameterDefaults.TryAdd(curve,Parameters.GetValueOrDefault(curve.propertyName));
+                else if(!authored.ContainsKey(curve))authored.Add(curve,AuthoredValue(curve));
             foreach(var key in clip.objectCurves.Keys)
                 if(TrySlot(key,out var renderer,out int index))objectDefaults.TryAdd(key,renderer.sharedMaterials[index]);
         }
@@ -162,6 +170,7 @@ internal sealed partial class ControllerSampler
         // synchronized layer may precede its source in the layer list.
         AdvanceStates();
         EnterStates();
+        AdvanceLayers(delta);
         for(int i=0;i<states.Length;i++)
         {
             var state=states[i];
@@ -182,7 +191,7 @@ internal sealed partial class ControllerSampler
         {
             var layer=controller.layers[i];
             if(clock[i]!=i && layer.syncedLayerAffectsTiming)
-                durations[clock[i]]=Mathf.Lerp(durations[clock[i]],durations[i],layer.defaultWeight);
+                durations[clock[i]]=Mathf.Lerp(durations[clock[i]],durations[i],LayerWeights[i]);
         }
         for(int i=0;i<states.Length;i++)
             if(clock[i]==i)times[i]+=delta*speeds[i]/(durations[i]>0 ? durations[i] : 1);
@@ -220,26 +229,25 @@ internal sealed partial class ControllerSampler
                 if(c.Clip.settings.loopTime)childPhase=Mathf.Repeat(childPhase,1);
                 var time=childPhase*c.Clip.length;
                 foreach(var (binding,curve) in c.Clip.curves)
-                    layerValues[binding]=layerValues.GetValueOrDefault(binding)+curve.Evaluate(time)*c.Weight;
+                    if(Included(i,binding))layerValues[binding]=layerValues.GetValueOrDefault(binding)+curve.Evaluate(time)*c.Weight;
 
                 // Object references are discrete. Select the last key at
                 // or before the sample and the strongest contributing motion.
                 foreach(var (binding,keys) in c.Clip.objectCurves)
                 {
-                    if(keys.Length==0 || c.Weight<layerObjects.GetValueOrDefault(binding).Weight)continue;
+                    if(!Included(i,binding) || keys.Length==0 || c.Weight<layerObjects.GetValueOrDefault(binding).Weight)continue;
                     int key=keys.Length-1;
                     while(key>0 && keys[key].time>time)key--;
                     layerObjects[binding]=(c.Weight,keys[key].value);
                 }
             }
-            float weight=i==0?1:layer.defaultWeight;
-            if(weight==0)continue;
+            float weight=LayerWeights[i];
             if(weight>=.5f)
                 foreach(var (binding,sample) in layerObjects)
                     objects[binding]=sample.Value;
             foreach(var (binding,value) in layerValues)
             {
-                float previous=frame.GetValueOrDefault(binding);
+                float previous=frame.GetValueOrDefault(binding,authored.GetValueOrDefault(binding));
                 frame[binding]=layer.blendingMode==AnimatorLayerBlendingMode.Additive ? previous+value*weight :
                     weight==1 ? value : previous+(value-previous)*weight;
             }
