@@ -60,6 +60,16 @@ internal sealed partial class SceneBinding
         if (type == typeof(string)) return value.Scalar;
         if (type.IsEnum) return Enum.Parse(type,value.Scalar);
         if (type.IsPrimitive) return Convert.ChangeType(value.Scalar,type,Invariant);
+        if (type == typeof(Bounds))
+        {
+            var center=Field(value,"m_Center") ?? Field(value,"center");
+            var extents=Field(value,"m_Extent") ?? Field(value,"extents");
+            return new Bounds(center!=null?(Vector3)Read(typeof(Vector3),center):default,
+                extents!=null?(Vector3)Read(typeof(Vector3),extents)*2:default);
+        }
+        if (type == typeof(Vector2)) return new Vector2(Number(value,"x"),Number(value,"y"));
+        if (type == typeof(Vector4)) return new Vector4(Number(value,"x"),Number(value,"y"),Number(value,"z"),Number(value,"w"));
+        if (type == typeof(Color)) return new Color(Number(value,"r"),Number(value,"g"),Number(value,"b"),Number(value,"a",1));
         if (type == typeof(Vector3)) return new Vector3(Number(value,"x"),Number(value,"y"),Number(value,"z"));
         if (type == typeof(Quaternion)) return new Quaternion(Number(value,"x"),Number(value,"y"),Number(value,"z"),Number(value,"w",1));
         if (type == typeof(Vector2Int)) return new Vector2Int((int)Number(value,"x"),(int)Number(value,"y"));

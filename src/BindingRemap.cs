@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using Anatawa12.AvatarOptimizer;
 using Google.Protobuf.Collections;
+using nadena.dev.ndmf.animator;
 using UnityEngine;
 using Unilacrum;
 using Wire=Unilacrum.Wire;
@@ -36,7 +37,31 @@ internal sealed partial class SceneBinding
         }
     }
 
-    internal GameObject OriginalPath(string path) => oldPaths.GetValueOrDefault(path);
+    Dictionary<string,GameObject> virtualObjects;
+    internal void BeginObjectRemapping(ObjectPathRemapper paths)
+    {
+        virtualObjects=Root.GetComponentsInChildren<Transform>(true)
+            .ToDictionary(t=>paths.GetVirtualPathForObject(t),t=>t.gameObject);
+    }
+
+    // Save the upstream remapper's replacements before NDMF closes the context.
+    // This also handles duplicate sibling names, which receive virtual suffixes.
+    internal void EndObjectRemapping(ObjectPathRemapper paths)
+    {
+        foreach(var (path,original) in virtualObjects)
+        {
+            var target=paths.GetObjectForPath(path);
+            if(!target || target==original) continue;
+            replacements[original]=target;
+            foreach(var group in original.Components.GroupBy(c=>c.GetType()))
+                foreach(var (before,after) in group.Zip(target.GetComponents(group.Key)))
+                    replacements[before]=after;
+        }
+        virtualObjects=null;
+    }
+
+    internal GameObject OriginalPath(string path) => Replacement(oldPaths.GetValueOrDefault(path)) as GameObject;
+    internal GameObject RemapNode(string id) => Replacement(Objects.GetValueOrDefault(id)) as GameObject;
     internal static string ShapeProperty(string name) => "blendShape."+name;
     internal static string MaterialProperty(int index) => $"m_Materials.Array.data[{index}]";
 
@@ -89,7 +114,13 @@ internal sealed partial class SceneBinding
     {
         foreach(var clip in Scene.Data.Animations.Concat(Scene.Data.AnimationPreviews))
         {
-            Retain(clip.Transforms,t=>Objects.GetValueOrDefault(t.NodeId));
+            Retain(clip.Transforms,t=>
+            {
+                var target=RemapNode(t.NodeId);
+                if(!target)return false;
+                t.NodeId=target.Node.Id;
+                return true;
+            });
             Retain(clip.BlendShapes,t=>
             {
                 var (target,property)=MapRenderer(t.NodeId,ShapeProperty(t.ShapeName));
@@ -107,7 +138,13 @@ internal sealed partial class SceneBinding
             });
             Retain(clip.Properties,t=>
             {
-                if(!t.HasMaterialSlot) return Objects.GetValueOrDefault(t.NodeId);
+                if(!t.HasMaterialSlot)
+                {
+                    var node=RemapNode(t.NodeId);
+                    if(!node)return false;
+                    t.NodeId=node.Node.Id;
+                    return true;
+                }
                 var (target,property)=MapRenderer(t.NodeId,MaterialProperty(t.MaterialSlot));
                 if(!target || !TrySlot(property,out int slot)) return false;
                 t.NodeId=target.Node.Id;
@@ -148,6 +185,7 @@ internal sealed partial class SceneBinding
         if(!oldPaths.TryGetValue(path,out var go)) return true;
         if(renderer || property.StartsWith("blendShape.",StringComparison.Ordinal) || TrySlot(property,out _))
             (go,newProperty)=MapRenderer(go.Node.Id,property);
+        else go=Replacement(go) as GameObject;
         if(!go) return false;
         newPath=Utils.RelativePath(Root.transform,go.transform);
         return newPath!=null;
@@ -200,6 +238,7 @@ internal sealed partial class SceneBinding
             {
                 if(field.TypeName.Contains("Renderer") && originalRenderers.TryGetValue(field.Reference,out var original))
                     go=(Replacement(original) as Renderer)?.gameObject;
+                else go=Replacement(go) as GameObject;
                 field.Reference=go ? go.Node.Id : "";
             }
             else if(snapshotTargets.TryGetValue(field.Reference,out var target) && !target)

@@ -106,6 +106,7 @@ namespace nadena.dev.ndmf
                 extensions.Add(type,instance=(IExtensionContext)System.Activator.CreateInstance(type,true));
             instance.OnActivate(this);
             active.Add(type,instance);
+            if(instance is animator.AnimatorServicesContext asc) Scene?.BeginObjectRemapping(asc.ObjectPathRemapper);
             return instance;
         }
         public T ActivateExtensionContextRecursive<T>() where T : IExtensionContext => (T)ActivateRecursive(typeof(T));
@@ -116,7 +117,9 @@ namespace nadena.dev.ndmf
         }
         internal void Deactivate(Type type)
         {
-            if (active.Remove(type,out var instance)) instance.OnDeactivate(this);
+            if(!active.Remove(type,out var instance)) return;
+            if(instance is animator.AnimatorServicesContext asc) Scene?.EndObjectRemapping(asc.ObjectPathRemapper);
+            instance.OnDeactivate(this);
         }
         public T Extension<T>() where T : IExtensionContext => (T)active[typeof(T)];
     }

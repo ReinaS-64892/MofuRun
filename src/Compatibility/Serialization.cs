@@ -15,7 +15,14 @@ namespace UnityEditor
         public Object targetObject => targetObjects[0];
         public SerializedObject(params Object[] owners) => targetObjects=owners;
         public void Dispose() {}
-        public SerializedProperty FindProperty(string name) => SerializedProperty.Field(this,null,name);
+        public SerializedProperty FindProperty(string name)
+        {
+            var field=SerializedProperty.Field(this,null,name);
+            if(field!=null || !name.Contains('.')) return field;
+            var it=GetIterator();
+            while(it.Next(true)) if(it.propertyPath==name) return it;
+            return null;
+        }
         public bool ApplyModifiedPropertiesWithoutUndo() => true;
         public bool ApplyModifiedProperties() => true;
         public void Update() {}

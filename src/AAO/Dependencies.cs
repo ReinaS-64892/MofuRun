@@ -62,15 +62,16 @@ internal class ComponentDependencyRetriever(BuildContext context,bool preserveEn
                     }
                     if (n.MeshCollider) entry.AddDependency(go.GetComponent<Renderer>());
                     break;
-                case Renderer:
+                case Renderer renderer:
                     // A typed renderer is part of its node in Unilacrum. Preserve it if its transform is retained.
                     entry.MarkEntrypoint();
                     info.GetInfo(go.transform).AddDependency(c);
                     entry.AddDependency(go.GetComponent<MeshFilter>());
-                    if (n.Deformation is {} skin)
+                    entry.AddDependency(renderer.probeAnchor);
+                    if(renderer is SkinnedMeshRenderer skin)
                     {
-                        Use(skin.RootBoneId);
-                        foreach (var bone in skin.Bones) Use(bone.NodeId,Dependency.Bone);
+                        entry.AddDependency(skin.rootBone);
+                        foreach(var bone in skin.bones) entry.AddDependency(bone,Dependency.Bone);
                     }
                     break;
                 case MeshFilter:
@@ -91,7 +92,7 @@ internal class ComponentDependencyRetriever(BuildContext context,bool preserveEn
                     root.AddDependency(c);
                     if (c.Source != null)
                         foreach (var id in SceneBinding.LocalReferences(c.Source.Properties))
-                            if (scene.Local.TryGetValue(id,out var target) && target)
+                            if (scene.Local.TryGetValue(id,out var source) && scene.Replacement(source) is {} target)
                                 entry.AddDependency(target is GameObject targetGo ? targetGo.transform : target as Component);
                     break;
             }

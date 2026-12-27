@@ -125,7 +125,11 @@ internal sealed partial class SceneBinding
             var slots=renderer.sharedMaterials.Select(ExportMaterial).ToList();
             if (mesh.subMeshCount==0 && slots.Count==0 && node.MaterialIds.Count!=0) slots.Add(node.MaterialIds[0]);
             if (!node.MaterialIds.SequenceEqual(slots)) node.SetMaterials(slots);
-            if (!mesh.Temporary) continue;
+            if (!mesh.Temporary)
+            {
+                if(renderer is SkinnedMeshRenderer skin && SkinChanged(node,skin,mesh)) ExportSkin(node,skin,mesh);
+                continue;
+            }
             if (!outputMeshes.TryGetValue(mesh,out var id))
             {
                 id=ExportMesh(node,mesh);
@@ -197,6 +201,20 @@ internal sealed partial class SceneBinding
         }
     }
 
+    static bool SkinChanged(SceneNode node,SkinnedMeshRenderer renderer,Mesh mesh)
+    {
+        var old=node.Deformation;
+        if(old==null || (renderer.rootBone?renderer.rootBone.gameObject.Node.Id:null)!=old.RootBoneId ||
+           !renderer.bones.Select(b=>b.gameObject.Node.Id).SequenceEqual(old.Bones.Select(b=>b.NodeId))) return true;
+        var bounds=old.Renderer?.LocalBounds;
+        var original=bounds is {} b?new Bounds(b.Center,b.Extents*2):mesh.bounds;
+        if(renderer.localBounds!=original) return true;
+        int i=0;
+        foreach(var shape in old.Frames.GroupBy(f=>(f.Name,f.NameOccurrence)))
+            if(shape.First().Weight!=renderer.GetBlendShapeWeight(i++)) return true;
+        return false;
+    }
+
     static void ExportSkin(SceneNode node,SkinnedMeshRenderer renderer,Mesh mesh)
     {
         var old=node.Deformation;
@@ -219,7 +237,7 @@ internal sealed partial class SceneBinding
                 }
         }
         var render=old?.Renderer;
-        if (render!=null || weights.Count==0)
+        if (render!=null || weights.Count==0 || renderer.localBounds!=mesh.bounds)
             render=new SceneSkinnedRenderer(new(mesh.bounds.center,mesh.bounds.extents),
                 new(renderer.localBounds.center,renderer.localBounds.extents),renderer.updateWhenOffscreen,
                 renderer.skinnedMotionVectors,(SceneSkinQuality)renderer.quality);
