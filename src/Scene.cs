@@ -17,6 +17,7 @@ namespace UnityEngine
         public static bool operator !=(Object? a,Object? b) => !(a == b);
         public override bool Equals(object other) => ReferenceEquals(this,other);
         public override int GetHashCode() => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
+        public static void Destroy(Object obj)=>UnityEditor.EditorApplication.delayCall+=()=>DestroyImmediate(obj);
         public static void DestroyImmediate(Object obj)
         {
             if (!obj) return;

@@ -164,6 +164,7 @@ public static partial class Mathf
 {
     public static float Sign(float v) => v < 0 ? -1 : 1;
     public static float Max(params float[] values) => System.Linq.Enumerable.Max(values);
+    public static float Repeat(float value,float length)=>Clamp(value-MathF.Floor(value/length)*length,0,length);
     public static float Exp(float value)=>MathF.Exp(value);
     public static float HalfToFloat(ushort v) => (float)BitConverter.UInt16BitsToHalf(v);
     public static bool Approximately(float a,float b) => Abs(a-b) < Max(1e-6f*Max(Abs(a),Abs(b)),float.Epsilon*8);

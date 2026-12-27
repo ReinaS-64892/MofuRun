@@ -18,7 +18,7 @@
     <ProjectReference Include="Runtime/AAOTestRuntime.csproj" />
     <Compile Remove="Runtime/**/*.cs" />
     <PackageReference Include="NUnitLite" Version="3.14.0" />
-    <Compile Include="$(AA)/E2E/*.cs;$(AA)/AnimatorOptimizer/UnityBehaviorChecks/AvatarRootBehaviorChecks.cs" />
+    <Compile Include="$(AA)/E2E/*.cs;$(AA)/AnimatorOptimizer/UnityBehaviorChecks/*.cs" />
     <Compile Include="$(ND)/AsyncProfilerTest.cs;$(ND)/NodeControllerTest.cs;$(ND)/PreviewExclusionTests.cs;$(ND)/TargetSetTest.cs" />
     <Compile Include="$(ND)/ShadowBoneManagerTest.cs;$(MG)/ReactiveObjectAnalyzerAnalyzeConstantsTest.cs;$(MG)/ReactiveMovePreviewTests.cs;$(MG)/BlendshapeSyncEditorUpdateTest.cs;$(MG)/ScaleAdjusterTests/ScaleAdjusterTests.cs" />
     <Compile Include="$(ND)/RQ-EditorTests/ShadowHierarchyTest.cs;$(MV)/VRCFuryCompatibilityTest.cs;$(MV)/MenuItem/MenuItemSerializationTest.cs;$(MG)/SerializationTests/SerializationTests.cs" />

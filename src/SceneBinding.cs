@@ -91,7 +91,8 @@ internal sealed partial class SceneBinding
         }
     }
     readonly IReadOnlyDictionary<string,Type> extraBehaviours;
-    internal SceneBinding(SceneDocument scene,string assets=null,IReadOnlyDictionary<string,Type> behaviours=null)
+    internal SceneBinding(SceneDocument scene,string assets=null,IReadOnlyDictionary<string,Type> behaviours=null,
+        IReadOnlyDictionary<string,Type> components=null)
     {
         Build.EnsureInitialized();
         extraBehaviours=behaviours??new Dictionary<string,Type>();
@@ -142,6 +143,17 @@ internal sealed partial class SceneBinding
                 try
                 {
                     var type = ScriptCatalog.Resolve(source,schemas.GetValueOrDefault(source));
+                    // A host can supply already compiled component types for
+                    // .cs script IDs. Never discover or load code from --assets.
+                    if(type==typeof(StoredComponent) && source.ClassId==114 && components!=null &&
+                        Field(source.ScriptReference,"fileID")?.Scalar=="11500000" &&
+                        Field(source.ScriptReference,"guid") is {} guid &&
+                        components.TryGetValue(guid.Scalar,out var known))
+                    {
+                        if(!typeof(MonoBehaviour).IsAssignableFrom(known) || known.IsAbstract)
+                            throw new ArgumentException("Expected a concrete behaviour type");
+                        type=known;
+                    }
                     if(type==typeof(MergeSkinnedMesh) && !obj.GetComponent<Renderer>()) obj.AddComponent<SkinnedMeshRenderer>();
                     Component component = source.ClassId==137
                         ? obj.GetComponent<SkinnedMeshRenderer>() ?? obj.AddComponent<SkinnedMeshRenderer>()

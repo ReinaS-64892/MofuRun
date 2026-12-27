@@ -108,7 +108,13 @@ public class AssetSetup
         if(!prefab)scene.CreateGameObject("Controller").AddComponent(95,"Animator",
             ("m_Controller",V.Reference(9100000,Fixtures.Guid(path),2)));
         SceneBinding library;
-        try { library=new SceneBinding(scene,Folder); }
+        try
+        {
+            library=new SceneBinding(scene,Folder,components:new Dictionary<string,Type>
+            {
+                [Fixtures.Guid(Path.Combine(Folder,"Runtime","CheckEnabled.cs"))]=typeof(Runtime.CheckEnabled)
+            });
+        }
         catch(InvalidDataException ex) when(ex.Message.EndsWith(
             "Missing playback dependency 41bb6b2c6d143428e9d37199e4eb0e72",StringComparison.Ordinal))
         {

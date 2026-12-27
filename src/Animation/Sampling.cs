@@ -52,7 +52,8 @@ internal sealed class ControllerSampler
     readonly MofuRun.ConstraintSampler constraints;
     readonly AnimatorController controller;
     readonly AnimatorState[] states;
-    readonly float[] times;
+    readonly float[] times,durations,speeds;
+    readonly List<(AnimationClip Clip,float Weight,float Scale,float Offset)> clips=new();
     readonly Dictionary<EditorCurveBinding,float> frame=new(),layerValues=new();
 
     internal ControllerSampler(Animator owner,RuntimeAnimatorController source)
@@ -65,6 +66,8 @@ internal sealed class ControllerSampler
         int count=controller?.layers.Length??0;
         states=new AnimatorState[count];
         times=new float[count];
+        durations=new float[count];
+        speeds=new float[count];
         foreach(var p in controller?.parameters??[])Parameters[p.name]=p.type switch
         {
             AnimatorControllerParameterType.Float=>p.defaultFloat,
@@ -77,7 +80,13 @@ internal sealed class ControllerSampler
                     parameterDefaults.TryAdd(curve,Parameters.GetValueOrDefault(curve.propertyName));
     }
 
-    internal AnimatorStateInfo State(int layer)=>new(states[layer] ? Animator.StringToHash(states[layer].name) : 0);
+    static AnimatorState Default(AnimatorStateMachine machine)=>machine.defaultState??machine.states.FirstOrDefault().state;
+
+    internal AnimatorStateInfo State(int layer)
+    {
+        var state=states[layer]??Default(controller.layers[layer].stateMachine);
+        return new(state ? Animator.StringToHash(state.name) : 0,durations[layer],times[layer],speeds[layer]);
+    }
 
     bool Applies(AnimatorTransitionBase transition)
     {
@@ -105,7 +114,7 @@ internal sealed class ControllerSampler
         for(int depth=0;machine && depth<128;depth++)
         {
             var entry=machine.entryTransitions.FirstOrDefault(Applies);
-            if(!entry)return machine.defaultState;
+            if(!entry)return Default(machine);
             if(entry.destinationState)return entry.destinationState;
             machine=entry.destinationStateMachine;
         }
@@ -114,14 +123,14 @@ internal sealed class ControllerSampler
 
     AnimatorState Step(int index,AnimatorStateMachine machine)
     {
-        var current=states[index];
-        if(!current)return Enter(machine);
+        var current=states[index]??Enter(machine);
+        if(!current)return null;
         foreach(var edge in machine.anyStateTransitions.Concat(current.transitions))
         {
             if(!edge.canTransitionToSelf && edge.destinationState==current)continue;
-            if(edge.hasExitTime && times[index]<edge.exitTime*(current.motion is AnimationClip clip ? clip.length : 1))continue;
+            if(edge.hasExitTime && times[index]<edge.exitTime)continue;
             if(!Applies(edge))continue;
-            times[index]=0;
+            times[index]=edge.offset;
             if(edge.isExit)return Enter(machine);
             return edge.destinationState ? edge.destinationState : Enter(edge.destinationStateMachine);
         }
@@ -143,12 +152,28 @@ internal sealed class ControllerSampler
             if(!layer.stateMachine)continue;
             var state=states[i]=Step(i,layer.stateMachine);
             if(!state)continue;
-            float speed=state.speed*(state.speedParameterActive?Parameters.GetValueOrDefault(state.speedParameter):1);
-            times[i]+=delta*speed;
-            var time=state.timeParameterActive && state.motion is AnimationClip timed
-                ? Parameters.GetValueOrDefault(state.timeParameter)*timed.length : times[i];
+            clips.Clear();
+            Collect(state.motion,1,1,0,0);
+
+            // All children share a single normalized clock. In a direct
+            // tree even a constant clip contributes its weighted length.
+            float length=0;
+            foreach(var c in clips)
+                if(c.Scale!=0)length+=c.Weight*c.Clip.length/MathF.Abs(c.Scale);
+            durations[i]=length;
+            float speed=speeds[i]=state.speed*(state.speedParameterActive?Parameters.GetValueOrDefault(state.speedParameter):1);
+            times[i]+=delta*speed/(length>0 ? length : 1);
+            float phase=state.timeParameterActive ? Parameters.GetValueOrDefault(state.timeParameter) : times[i];
+            phase+=state.cycleOffsetParameterActive ? Parameters.GetValueOrDefault(state.cycleOffsetParameter) : state.cycleOffset;
             layerValues.Clear();
-            Sample(state.motion,time,1,0);
+            foreach(var c in clips)
+            {
+                var childPhase=(c.Scale<0 ? 1-phase : c.Scale==0 ? 0 : phase)+c.Offset;
+                if(c.Clip.settings.loopTime)childPhase=Mathf.Repeat(childPhase,1);
+                var time=childPhase*c.Clip.length;
+                foreach(var (binding,curve) in c.Clip.curves)
+                    layerValues[binding]=layerValues.GetValueOrDefault(binding)+curve.Evaluate(time)*c.Weight;
+            }
             float weight=i==0?1:layer.defaultWeight;
             if(weight==0)continue;
             foreach(var (binding,value) in layerValues)
@@ -162,21 +187,20 @@ internal sealed class ControllerSampler
         constraints.Evaluate(delta);
     }
 
-    void Sample(Motion motion,float time,float weight,int depth)
+    void Collect(Motion motion,float weight,float scale,float offset,int depth)
     {
         if(!motion || weight==0)return;
         if(depth>128)throw new InvalidOperationException("Nested blend tree limit exceeded");
         if(motion is AnimationClip clip)
         {
-            if(clip.settings.loopTime && clip.length>0)time%=clip.length;
-            foreach(var (binding,curve) in clip.curves)
-                layerValues[binding]=layerValues.GetValueOrDefault(binding)+curve.Evaluate(time)*weight;
+            clips.Add((clip,weight,scale,offset));
             return;
         }
         var tree=(BlendTree)motion;
         var children=tree.children;
         if(children.Length==0)return;
-        void Child(ChildMotion child,float factor)=>Sample(child.motion,time*child.timeScale,weight*factor,depth+1);
+        void Child(ChildMotion child,float factor)=>Collect(child.motion,weight*factor,scale*child.timeScale,
+            offset+child.cycleOffset,depth+1);
         if(tree.blendType==BlendTreeType.Direct)
         {
             float Factor(ChildMotion child)=>Math.Max(0,Parameters.GetValueOrDefault(child.directBlendParameter??""));

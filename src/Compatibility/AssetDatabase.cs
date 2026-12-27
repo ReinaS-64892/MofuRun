@@ -189,5 +189,5 @@ namespace UnityEditor
 }
 namespace UnityEngine
 {
-    public readonly record struct AnimatorStateInfo(int shortNameHash);
+    public readonly record struct AnimatorStateInfo(int shortNameHash,float length=0,float normalizedTime=0,float speed=1);
 }
