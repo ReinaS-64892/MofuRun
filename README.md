@@ -26,6 +26,8 @@ dotnet run -c Release --no-build -- avatar.ulac optimized.ulac \
 
 `--assets` は外部参照がある場合に、アセット本体と対応する `.meta` があるディレクトリを指定します。サブディレクトリも検索します。ファイル名だけで依存先を推定せず、GUID とファイル ID で解決します。プレハブの入れ子や FBX、メッシュ、マテリアル、画像、アニメーション、コントローラー、アバターマスク、表情メニューなどが対象です。DLL は参照しません。
 
+テキスト形式のメッシュ `.asset` では、通常の頂点ウェイト、ボーン番号だけを記録した重み 1 の頂点、`m_VariableBoneCountWeights.m_Data` を読み取ります。可変長の表がある場合は、1 頂点あたり最大 255 本のウェイトを MA と AAO に渡します。
+
 画像は PNG、JPEG、TGA、BMP と、[StbImageSharp](https://github.com/StbSharp/StbImageSharp) が読み取れる PSD の合成画像に対応します。PSD のレイヤーは展開しません。`.meta` にあるミップマップやフィルター、ストリーミングなどの設定を SceneTexture と `AvatarTexture.*` に格納します。画像はビルド中に RGBA32 として読み取ります。
 
 [マテリアルバリアント](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Material-parent.html) は `.mat` の親子関係をたどり、保存されたシェーダープロパティーの上書きを反映します。親が見つからない場合や `m_ModifiedSerializedProperties` が 0 以外の場合は外部参照として残します。循環参照はエラーにします。

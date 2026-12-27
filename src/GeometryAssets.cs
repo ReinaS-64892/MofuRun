@@ -94,9 +94,8 @@ internal sealed partial class SceneBinding
         var document=UnityYamlFile.Read(input).Documents.SingleOrDefault(d=>d.FileId==id && d.ClassId==43)
             ?? throw new InvalidDataException("Missing Mesh subasset");
         var fields=V.FromDocument(YamlProtobuf.ToDocument(document))["Mesh"];
-        if(Number(fields,"m_MeshCompression")!=0 || Number(Field(fields,"m_StreamData"),"size")!=0 ||
-            Field(Field(fields,"m_VariableBoneCountWeights"),"m_Data")?.Scalar.Length>0)
-            throw new NotSupportedException("Compressed, streamed or variable-weight mesh");
+        if(Number(fields,"m_MeshCompression")!=0 || Number(Field(fields,"m_StreamData"),"size")!=0)
+            throw new NotSupportedException("Compressed or streamed mesh");
         var mesh=new Mesh {name=fields["m_Name"].Scalar,isReadable=Field(fields,"m_IsReadable")?.Scalar!="0",indexFormat=(IndexFormat)Number(fields,"m_IndexFormat")};
         ReadVertexData(mesh,fields["m_VertexData"]);
         mesh.bounds=Field(fields,"m_LocalAABB") is {} aabb ? (Bounds)Read(typeof(Bounds),aabb) : BoundsOf(mesh.vertices);
@@ -130,6 +129,9 @@ internal sealed partial class SceneBinding
                 At("e01"),At("e11"),At("e21"),At("e31"),At("e02"),At("e12"),At("e22"),At("e32"),
                 At("e03"),At("e13"),At("e23"),At("e33")));
         }).ToArray();
+        ReadVariableWeights(mesh,Field(Field(fields,"m_VariableBoneCountWeights"),"m_Data"));
+        if(mesh.Weights.Any(w=>(uint)w.boneIndex>=mesh.bindposes.Length))
+            throw new InvalidDataException("Mesh skin weight references an invalid bind pose");
         if(Field(fields,"m_Shapes") is {} shapes)ReadMeshShapes(mesh,shapes);
         return mesh;
     }
@@ -194,8 +196,9 @@ internal sealed partial class SceneBinding
         }
         var range=Enumerable.Range(0,count);
         Vector3[] Vectors(int index)=>range.Select(i=>new Vector3(Value(index,i,0),Value(index,i,1),Value(index,i,2))).ToArray();
+        bool implicitWeight=Size(12)==0 && Size(13)==1;
         if(Size(0)!=3 || Size(1) is not (0 or 3) || Size(2) is not (0 or 4) || Size(3) is not (0 or 3 or 4) ||
-            Size(12)!=Size(13))throw new NotSupportedException("Unsupported vertex dimensions");
+            (!implicitWeight && Size(12)!=Size(13)))throw new NotSupportedException("Unsupported vertex dimensions");
         mesh.vertices=Vectors(0);
         if(Size(1)!=0)mesh.normals=Vectors(1);
         if(Size(2)!=0)mesh.tangents=range.Select(i=>new Vector4(Value(2,i,0),Value(2,i,1),Value(2,i,2),Value(2,i,3))).ToArray();
@@ -213,11 +216,11 @@ internal sealed partial class SceneBinding
         }
         mesh.Counts=new byte[count];
         var weights=new List<BoneWeight1>();
-        int influences=Size(12);
+        int influences=Size(13);
         for(int i=0;i<count;i++)
             for(int axis=0;axis<influences;axis++)
             {
-                float weight=Value(12,i,axis);
+                float weight=implicitWeight ? 1 : Value(12,i,axis);
                 if(weight==0)continue;
                 mesh.Counts[i]++;
                 weights.Add(new BoneWeight1 {weight=weight,boneIndex=checked((int)Value(13,i,axis))});

@@ -262,6 +262,7 @@ try
     PrefabTests.Verify(RunOptions,Check);
     MeshTests.Verify(Run,Check);
     ExtendedUvTests.Verify(RunOptions,Check,dir.CreateSubdirectory("extended-uv").FullName);
+    WeightTests.Verify(RunOptions,Check,dir.CreateSubdirectory("weights").FullName);
     ModularAvatarTests.Verify(Run,Check);
     MenuExtractionTests.Verify(Check);
     ReactiveTests.Verify(Run,Check);
