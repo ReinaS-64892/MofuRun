@@ -75,21 +75,27 @@ internal sealed partial class SceneBinding
     Material BindMaterial(SceneMaterial input)
     {
         string id=input.Id;
-        var mat=Materials[id]=new Material { Id=id,name=id };
+        var mat=Materials[id]=new Material { Id=id,name=id,Imported=true };
         if(input.External!=null)
         {
             mat.shader=Shader.Find("External");
             return mat;
         }
-        mat.SetVector("_Color",new(input.BaseColor.X,input.BaseColor.Y,input.BaseColor.Z,input.Opacity));
-        mat.SetFloat("_Glossiness",input.Smoothness??0.5f);
-        mat.SetFloat("_BumpScale",input.NormalScale??1);
-        if(input.EmissionColor is {} emission) mat.SetVector("_EmissionColor",emission);
-        if(input.EmitsLight)mat.keywords.Add("_EMISSION");
+        bool captured=LoadCapturedMaterial(mat);
+        if(!captured)
+        {
+            mat.SetVector("_Color",new(input.BaseColor.X,input.BaseColor.Y,input.BaseColor.Z,input.Opacity));
+            mat.SetFloat("_Glossiness",input.Smoothness??0.5f);
+            mat.SetFloat("_BumpScale",input.NormalScale??1);
+            if(input.EmissionColor is {} emission) mat.SetVector("_EmissionColor",emission);
+            if(input.EmitsLight)mat.keywords.Add("_EMISSION");
+            if(input.Textures.Any(t=>mat.shader.FindPropertyIndex(TextureKey(t.Property))<0))
+                mat.shader=Shader.Find("External");
+        }
         foreach(var binding in input.Textures)
         {
             if(!Scene.Textures.ContainsKey(binding.Id)) continue;
-            var key=TextureKey(binding.Property);
+            var key=captured?binding.Property:TextureKey(binding.Property);
             mat.SetTexture(key,TextureAsset(binding.Id));
             if(key=="_BumpMap")mat.keywords.Add("_NORMALMAP");
             var uv=binding.MaterialUVTransform;
@@ -120,12 +126,14 @@ internal sealed partial class SceneBinding
         {
             if(material.Modified)
             {
+                bool captured=material.Origin?.TypeName=="Material";
+                if(captured)SaveCapturedMaterial(material);
                 var source=Scene.Data.Materials.First(m=>m.Id==material.Id);
                 for(int i=source.Textures.Count-1;i>=0;i--)
                 {
                     var dest=source.Textures[i];
-                    var key=TextureKey(dest.Property);
-                    if(!material.HasTexture(key)) continue;
+                    var key=captured?dest.Property:TextureKey(dest.Property);
+                    if(!Scene.Textures.ContainsKey(dest.Id)) continue;
                     var changed=material.GetTexture(key);
                     if(!changed) source.Textures.RemoveAt(i);
                     else

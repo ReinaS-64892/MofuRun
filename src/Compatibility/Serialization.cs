@@ -72,8 +72,9 @@ namespace UnityEditor
             var target=new SerializedProperty{serializedObject=root,name=key};
             void Bind<T>(Dictionary<int,T> map)
             {
-                target.properties=map.Keys.ToList();
-                target.remove=k=>map.Remove(k);
+                target.properties=map.Keys.Where(k=>key!="m_SavedProperties.m_Colors" ||
+                    !Shader.IDToProperty(k).EndsWith("_ST",StringComparison.Ordinal)).ToList();
+                target.remove=k=>{if(map.Remove(k))material.Modified=true;};
             }
             switch(key)
             {

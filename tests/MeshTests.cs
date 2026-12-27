@@ -3,6 +3,8 @@ using System.Linq;
 using System.Numerics;
 using Unilacrum;
 using static Unilacrum.ComponentValue;
+using static MofuRun.PlaybackFields;
+using F=Unilacrum.SnapshotField;
 
 static class MeshTests
 {
@@ -170,6 +172,38 @@ static class MeshTests
             var result=run(root.Scene,true);
             var image=result.Textures[result.Materials["uniform"].Textures.Single().Id];
             check(result.Textures.Count==1 && image.Width==1 && image.Height==1 && image.Rgba32[0]==127,"T&O constant texture");
+        }
+        foreach(var mode in new[]{"declared","opaque","skip"})
+        {
+            var root=Model();
+            var scene=root.Scene;
+            foreach(var name in new[]{"custom","leftover"})
+                scene.AddTexture(name,name,1,1,[255,255,255,255]);
+            scene.AddMaterial("outfit",Vector3.One,[
+                new("custom","_ActiveTexture","","",Matrix3x2.Identity,embedded:true),
+                new("leftover","_UnusedTexture","","",Matrix3x2.Identity,embedded:true)]);
+            Skin(root,"Clothes").MaterialId="outfit";
+            root.AddSnapshot(new("AvatarMaterial.outfit","Material",[
+                F.Reference("shader","Shader","AvatarShader.0"),
+                Vec("textureSlots","TextureSlot",[
+                    Row("TextureSlot",S("property","_ActiveTexture")),
+                    Row("TextureSlot",S("property","_UnusedTexture"))]),
+                Vec("m_Floats","pair",[
+                    Row("pair",S("first","_UnusedScalar"),N("second",14)),
+                    Row("pair",S("first","_ActiveScalar"),N("second",5))])]));
+            root.AddSnapshot(new("AvatarShader.0","Shader",mode=="opaque"?[]:[
+                F.Group("m_PropInfo","SerializedProperties",[
+                    Vec("m_Props","SerializedProperty",[
+                        Row("SerializedProperty",S("m_Name","_ActiveTexture"),I("m_Type",4)),
+                        Row("SerializedProperty",S("m_Name","_ActiveScalar"),I("m_Type",2))])])]));
+            root.AddMonoBehaviour(Trace,("debugOptions",Mapping(("skipRemoveMaterialUnusedProperties",Text(mode=="skip"?"1":"0")))));
+            var result=run(scene,true);
+            int count=mode=="declared"?1:2;
+            var snapshot=result.Roots.Single().Snapshots["AvatarMaterial.outfit"].Fields;
+            check(result.Textures.Count==count && result.Textures.ContainsKey("custom") &&
+                result.Materials["outfit"].Textures.Count==count && snapshot.Rows("textureSlots").Count==count &&
+                snapshot.Rows("m_Floats").Count==count && snapshot.Rows("m_Floats").Last().Children.FloatOf("second")==5,
+                $"T&O captured shader {mode} textures={result.Textures.Count} floats={snapshot.Rows("m_Floats").Count}");
         }
         foreach (bool auto in new[]{true,false})
         {

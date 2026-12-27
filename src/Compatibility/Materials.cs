@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using Property=UnityEngine.Rendering.ShaderPropertyType;
 namespace UnityEngine
 {
     public enum TextureWrapMode {Repeat,Clamp,Mirror,MirrorOnce}
@@ -19,14 +20,36 @@ namespace UnityEngine
     {
         private static readonly Dictionary<string,int> ids=new();
         private static readonly List<string> names=new();
-        public static string IDToProperty(int id)=>names[id-1];
-        public int GetPropertyCount()=>names.Count;
-        public string GetPropertyName(int index)=>names[index];
-        public int FindPropertyIndex(string name) => ids.TryGetValue(name,out var id) ? id : -1;
+        // IDs are process-wide. Property *indices* belong to the declared
+        // shader, independent of materials seen by this or previous builds.
+        readonly List<(string Name,Property Type)> properties=new();
+        readonly Dictionary<string,int> indices=new(StringComparer.Ordinal);
+        internal bool HasDeclarations=>properties.Count!=0;
+        internal void Declare(string key,Property type)
+        {
+            if(indices.TryAdd(key,properties.Count)) properties.Add((key,type));
+        }
+        public int GetPropertyCount()=>properties.Count;
+        public string GetPropertyName(int index)=>properties[index].Name;
+        public int GetPropertyNameId(int index)=>PropertyToID(GetPropertyName(index));
+        public Property GetPropertyType(int index)=>properties[index].Type;
+        public int FindPropertyIndex(string name)
+        {
+            // An opaque shader cannot establish that an animated property is unused.
+            if(!HasDeclarations)return PropertyToID(name)-1;
+            return indices.GetValueOrDefault(name,-1);
+        }
+        public static string IDToProperty(int id)
+        {
+            lock(ids)return names[id-1];
+        }
         public static int PropertyToID(string name)
         {
-            if(!ids.TryGetValue(name,out int value)) {ids[name]=value=ids.Count+1; names.Add(name);}
-            return value;
+            lock(ids)
+            {
+                if(!ids.TryGetValue(name,out int value)) {ids[name]=value=ids.Count+1; names.Add(name);}
+                return value;
+            }
         }
     }
     public partial class Material
@@ -53,8 +76,23 @@ namespace UnityEngine
         public string Guid {get;private set;}="";
         public static Shader Find(string id)
         {
-            if (!shaders.TryGetValue(id,out var s)) shaders[id]=s=new Shader{name=id};
-            return s;
+            if(shaders.TryGetValue(id,out var s))return s;
+            s=new Shader{name=id};
+            if(id is "Standard" or "VRChat/Mobile/Toon Lit" or "Mobile/VertexLit")
+            {
+                s.Declare("_MainTex",Property.Texture);
+                s.Declare("_Color",Property.Color);
+            }
+            if(id=="Standard")
+            {
+                foreach(var prop in new[]{"_BumpMap","_EmissionMap","_MetallicGlossMap","_OcclusionMap","_ParallaxMap",
+                    "_DetailMask","_DetailAlbedoMap","_DetailNormalMap"})s.Declare(prop,Property.Texture);
+                foreach(var prop in new[]{"_Glossiness","_Metallic","_BumpScale","_Cutoff","_SmoothnessTextureChannel",
+                    "_GlossMapScale","_SpecularHighlights","_GlossyReflections","_OcclusionStrength","_Parallax",
+                    "_DetailNormalMapScale","_UVSec","_Mode","_SrcBlend","_DstBlend","_ZWrite"})s.Declare(prop,Property.Float);
+                s.Declare("_EmissionColor",Property.Color);
+            }
+            return shaders[id]=s;
         }
         internal static Shader FromGuid(string guid)
         {
@@ -92,8 +130,10 @@ namespace UnityEngine
             textures=new(source.textures);
             matrices=new(source.matrices);
             keywords=new(source.keywords);
+            tags=new(source.tags);
         }
-        public string GetTag(string name,bool searchFallbacks,string defaultValue="")=>defaultValue;
+        internal readonly Dictionary<string,string> tags=new();
+        public string GetTag(string name,bool searchFallbacks,string defaultValue="")=>tags.GetValueOrDefault(name,defaultValue);
         public bool IsKeywordEnabled(string key)=>keywords.Contains(key);
         public bool HasTexture(string key)=>textures.ContainsKey(Shader.PropertyToID(key));
         public Texture GetTexture(string key)=>GetTexture(Shader.PropertyToID(key));
@@ -145,16 +185,5 @@ namespace UnityEngine
     {
         public Material parent;
         public void GetTexturePropertyNames(List<string> target) {target.Clear();target.AddRange(GetTexturePropertyNames());}
-    }
-    public partial class Shader
-    {
-        public int GetPropertyNameId(int index)=>PropertyToID(GetPropertyName(index));
-        public Rendering.ShaderPropertyType GetPropertyType(int index) => GetPropertyName(index) switch
-        {
-            "_Color" or "_EmissionColor"=>Rendering.ShaderPropertyType.Color,
-            "_Glossiness" or "_BumpScale"=>Rendering.ShaderPropertyType.Float,
-            var p when p.EndsWith("_ST")=>Rendering.ShaderPropertyType.Vector,
-            _=>Rendering.ShaderPropertyType.Texture
-        };
     }
 }

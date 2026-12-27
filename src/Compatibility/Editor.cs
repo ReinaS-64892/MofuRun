@@ -87,7 +87,7 @@ namespace UnityEditor
     public static partial class EditorUtility
     {
         public static Object InstanceIDToObject(int id) => MofuRun.SceneBinding.Current.FindEntity(id);
-        public static bool IsPersistent(Object obj) => obj && (obj.Imported || obj is Mesh {Temporary:false} or Material {Id:not null} or Texture {Id:not null});
+        public static bool IsPersistent(Object obj) => obj && (obj.Imported || obj is Mesh {Temporary:false} or Texture {Id:not null});
     }
     public partial class SerializedProperty
     {

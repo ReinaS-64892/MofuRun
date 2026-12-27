@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Unilacrum;
+using static MofuRun.PlaybackFields;
+
+namespace MofuRun;
+
+internal sealed partial class SceneBinding
+{
+    // A captured shader is opaque to the CPU texture optimizer. Its serialized
+    // property list is still enough to identify stale material properties.
+    // Do not inspect, execute or synthesize shader programs.
+    readonly Dictionary<string,Shader> capturedShaders=new(StringComparer.Ordinal);
+    Shader CapturedShader(string key)
+    {
+        if(capturedShaders.TryGetValue(key,out var shader))return shader;
+        shader=capturedShaders[key]=new Shader{name=key,Imported=true};
+        if(!Root.Node.Snapshots.TryGetValue(key,out var data) || data.TypeName!="Shader")return shader;
+        shader.name=data.Fields.TextOf("name",key);
+        foreach(var prop in data.Fields.Rows("m_PropInfo").Rows("m_Props"))
+        {
+            string name=prop.Children.TextOf("m_Name");
+            int type=prop.Children.IntOf("m_Type",-1);
+            if(name.Length==0 || type is <0 or >5)
+                return capturedShaders[key]=new Shader{name=shader.name,Imported=true};
+            shader.Declare(name,(ShaderPropertyType)type);
+        }
+        return shader;
+    }
+
+    bool LoadCapturedMaterial(Material mat)
+    {
+        if(!Root.Node.Snapshots.TryGetValue("AvatarMaterial."+mat.Id,out var data) || data.TypeName!="Material")
+            return false;
+        var fields=data.Fields;
+        mat.Origin=data;
+        mat.name=fields.TextOf("name",mat.Id);
+        mat.shader=CapturedShader(fields.TextOf("shader"));
+        foreach(var tag in fields.Rows("stringTagMap"))
+            mat.tags[tag.Children.TextOf("first")]=tag.Children.TextOf("second");
+        foreach(var value in fields.Rows("m_Floats"))
+            mat.SetFloat(value.Children.TextOf("first"),value.Children.FloatOf("second"));
+        foreach(var value in fields.Rows("m_Ints"))
+            mat.SetInt(Shader.PropertyToID(value.Children.TextOf("first")),value.Children.IntOf("second"));
+        foreach(var value in fields.Rows("m_Colors"))
+        {
+            var rgba=value.Children.Rows("second");
+            mat.SetVector(value.Children.TextOf("first"),
+                new(rgba.FloatOf("r"),rgba.FloatOf("g"),rgba.FloatOf("b"),rgba.FloatOf("a")));
+        }
+        foreach(var slot in fields.Rows("textureSlots"))
+        {
+            string name=slot.Children.TextOf("property");
+            var scale=slot.Children.Rows("m_Scale");
+            var offset=slot.Children.Rows("m_Offset");
+            mat.SetTexture(name,null);
+            mat.SetVector(name+"_ST",new(scale.FloatOf("x",1),scale.FloatOf("y",1),offset.FloatOf("x"),offset.FloatOf("y")));
+        }
+        return true;
+    }
+
+    void SaveCapturedMaterial(Material material)
+    {
+        var data=material.Origin.Data.Clone();
+        foreach(var field in data.Fields)
+        {
+            var key=field.Name switch
+            {
+                "textureSlots"=>"property",
+                "m_Floats" or "m_Colors"=>"first",
+                _=>null
+            };
+            if(key==null)continue;
+            Retain(field.Children,row=>
+            {
+                string name=row.Children.Single(f=>f.Name==key).Text;
+                return field.Name switch
+                {
+                    "textureSlots"=>material.HasTexture(name),
+                    "m_Floats"=>material.HasFloat(name),
+                    _=>material.HasVector(name)
+                };
+            });
+        }
+        Store(new(data));
+    }
+}
