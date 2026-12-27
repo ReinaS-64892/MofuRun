@@ -36,6 +36,8 @@ FBX 内のアニメーションは、`.meta` の `internalIDToNameTable`、`file
 
 重み付きの `.anim` カーブは、Unilacrum の再生用にフレーム境界でサンプリングし、MA などの再ビルド用に元のキーフレームと重みを `mofuRunWeightedKeys` に残します。
 
+AudioSource と [VRC Animator Play Audio](https://creators.vrchat.com/avatars/state-behaviors/) から参照する WAV は、`--assets` で解決した場合に PCM16 の `AvatarAudio.*` として収録します。対応形式はモノラルまたはステレオの 4–192 kHz、整数 PCM（8、16、24、32 ビット）と 32 ビット浮動小数点です。AudioSource と VRCSpatialAudioSource はプレイヤー向けの投影にも対応します。現在の Unilacrum のバンドルライターは `VRCAnimatorPlayAudio` の書き出しに未対応です。
+
 子オブジェクトの Animator や旧形式の Animation に割り当てられたコントローラーとクリップも、解決できれば出力に収録します。旧形式の `.anim` は Animation ごとの相対パスを追跡し、対象が移動した場合は必要に応じて共有クリップを分けます。これらの子コンポーネントの保持には既定の出力を使います。プレイヤー向けの `--project-components` はルートの Animator に対応します。
 
 外部 Animator Controller を解決できない場合、元の参照を維持してアニメーションの対象になり得るオブジェクトや BlendShape を保護します。未解決レイヤーへ MA Merge Animator で追記するには `--assets` が必要です。明示的な置換は元のコントローラーを読み込まずに行えます。

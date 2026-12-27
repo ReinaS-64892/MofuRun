@@ -136,6 +136,8 @@ internal sealed partial class SceneBinding
                 string assetId=assetGuid.Scalar;
                 if((assetAliases.TryGetValue(assetId+":"+value["fileID"].Scalar,out var candidate) || assetAliases.TryGetValue(assetId,out candidate)) && type.IsInstanceOfType(candidate))return candidate;
             }
+            // Unknown audio formats retain their original external pointers.
+            if(type==typeof(AudioClip))return null;
             if ((type==typeof(Material) || typeof(Texture).IsAssignableFrom(type)) && Field(value,"guid")!=null)
                 return ResolveRenderingAsset(type,new ResourceReference(value));
             if (typeof(RuntimeAnimatorController).IsAssignableFrom(type) && Field(value,"guid") is {} guid)

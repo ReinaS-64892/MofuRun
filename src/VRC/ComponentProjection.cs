@@ -68,6 +68,11 @@ internal sealed partial class SceneBinding
             {
                 ("Quaternionf","w") or ("Rigidbody","m_Mass" or "m_UseGravity" or "m_ImplicitCom" or "m_ImplicitTensor")=>"1",
                 ("Rigidbody","m_AngularDrag")=>"0.05",
+                ("AudioSource","m_PlayOnAwake" or "m_Volume" or "m_Pitch" or "DopplerLevel" or "MinDistance")=>"1",
+                ("AudioSource","Priority")=>"128",
+                ("AudioSource","MaxDistance")=>"500",
+                ("AnimationCurve","m_PreInfinity" or "m_PostInfinity")=>"2",
+                ("AnimationCurve","m_RotationOrder")=>"4",
                 (_,"m_Enabled")=>enabled?"1":"0",
                 _=>source=="string"?"":"0"
             };
@@ -183,7 +188,7 @@ internal sealed partial class SceneBinding
                     var layout=source.ClassId==114 ? ComponentLayout.ManagedLayout(component.GetType().Name) :
                         ComponentLayout.Native(source.ClassId) ?? throw new NotSupportedException("Unknown player class "+source.ClassId);
                     data=ProjectLayout(key,layout,fields,Flag(fields,"m_Enabled",true),Resolve,
-                        layout.Managed || source.ClassId is 54 or 65,component as ParticleSystemRenderer);
+                        layout.Managed || source.ClassId is 54 or 65 or 82,component as ParticleSystemRenderer);
                 }
                 node.AddSnapshot(data);
                 node.Remove(source);

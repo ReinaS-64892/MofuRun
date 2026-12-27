@@ -67,6 +67,7 @@ namespace MofuRun
                     "AnimatorController"=>new AnimatorController(),
                     "AvatarMask"=>new AvatarMask(),
                     "AnimationClip"=>new AnimationClip(),
+                    "AudioClip" when source.Key.StartsWith("AvatarAudio.",StringComparison.Ordinal)=>ReadAudio(source),
                     "VRCExpressionParameters"=>new VRCExpressionParameters(),
                     "VRCExpressionsMenu"=>new VRCExpressionsMenu(),
                     "VRCAvatarParameterDriver"=>new VRCAvatarParameterDriver(),
@@ -103,6 +104,7 @@ namespace MofuRun
                 var f=asset.Origin.Fields;
                 switch(asset)
                 {
+                    case AudioClip: break;
                     case AnimationClip clip: ReadClip(clip,f);break;
                     case AvatarMask mask:
                         mask.body=f.Rows("body").Select(x=>x.GetValue<bool>()).ToArray();

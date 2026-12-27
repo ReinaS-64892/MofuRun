@@ -20,7 +20,6 @@ namespace UnityEditor
 namespace UnityEngine
 {
     public class MissingComponentException: Exception {}
-    public class AudioSource:Behaviour {}
     public static partial class Mathf {public static float Round(float v)=>MathF.Round(v);}
     public partial class Transform
     {

@@ -146,6 +146,7 @@ internal sealed partial class SceneBinding
             }
         }
         LoadPlaybackDirectory(assets);
+        ImportAudio();
         BindSnapshots();
         BindConstraints();
         foreach(var obj in Objects.Values)

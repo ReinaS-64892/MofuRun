@@ -14,6 +14,20 @@ namespace HarmonyLib
 }
 namespace UnityEngine
 {
+    public class AudioClip:Object
+    {
+        public int channels { get; internal set; }
+        public int frequency { get; internal set; }
+        public int samples { get; internal set; }
+        public float length=>frequency==0?0:samples/(float)frequency;
+    }
+    public class AudioSource:Behaviour
+    {
+        public AudioClip m_audioClip,m_Resource;
+        public AudioClip clip { get=>m_Resource??m_audioClip; set=>m_Resource=m_audioClip=value; }
+        public float m_Volume=1,m_Pitch=1;
+        public bool m_PlayOnAwake=true,Loop,Mute;
+    }
     public enum WrapMode { Default, Once, Loop, PingPong=4, ClampForever=8 }
     public partial class AnimationClip { public WrapMode wrapMode; }
 }
@@ -109,7 +123,15 @@ namespace VRC.SDK3.Avatars.Components
 }
 namespace VRC.SDKBase
 {
-    public class VRC_AnimatorPlayAudio : StateMachineBehaviour {public string SourcePath="";}
+    public class VRC_AnimatorPlayAudio : StateMachineBehaviour
+    {
+        public string SourcePath="",ParameterName="";
+        public AudioClip[] Clips=[];
+        public Vector2 Volume=Vector2.one,Pitch=Vector2.one;
+        public int PlaybackOrder,VolumeApplySettings,PitchApplySettings,ClipsApplySettings,LoopApplySettings;
+        public bool Loop,PlayOnEnter,StopOnEnter,PlayOnExit,StopOnExit;
+        public float DelayInSeconds;
+    }
 }
 namespace UnityEngine
 {

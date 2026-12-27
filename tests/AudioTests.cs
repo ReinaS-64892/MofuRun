@@ -1,0 +1,100 @@
+using System;
+using System.IO;
+using System.Linq;
+using Unilacrum;
+using static Unilacrum.ComponentValue;
+using static MofuRun.PlaybackFields;
+
+internal static class AudioTests
+{
+    const string Guid="3800dbab66994affb8a921e0023dbc29";
+    static readonly ComponentValue Wave=Reference(8300000,Guid);
+
+    static void Write(string path,int encoding,int bits,byte[] bytes)
+    {
+        using var stream=File.Create(path);
+        using var w=new BinaryWriter(stream);
+        w.Write("RIFF"u8);
+        w.Write(46+bytes.Length);
+        w.Write("WAVEJUNK"u8);
+        w.Write(1);
+        w.Write((short)5);
+        w.Write("fmt "u8);
+        w.Write(16);
+        w.Write((short)encoding);
+        w.Write((short)2);
+        w.Write(44100);
+        int stride=bits/4;
+        w.Write(44100*stride);
+        w.Write((short)stride);
+        w.Write((short)bits);
+        w.Write("data"u8);
+        w.Write(bytes.Length);
+        w.Write(bytes);
+    }
+
+    internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        var dir=Directory.CreateTempSubdirectory();
+        try
+        {
+            string path=Path.Combine(dir.FullName,"test.wav");
+            File.WriteAllText(path+".meta","guid: "+Guid+"\n");
+            var source=new SceneDocument();
+            var node=source.CreateGameObject("Avatar").CreateChild("Sound");
+            node.AddComponent(82,"AudioSource",("m_audioClip",Wave),("m_Volume",Text(".5")));
+            node.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",1610797297,("Near",Text(".05")),("Far",Text("10")));
+            byte[] pcm16=[0,128,0,64,0,0,0,192];
+            foreach(var (format,bits,data) in new (int,int,byte[])[]
+            {
+                (1,8,[0,192,128,64]),(1,16,pcm16),(1,24,[0,0,128,0,0,64,0,0,0,0,0,192]),
+                (1,32,[0,0,0,128,0,0,0,64,0,0,0,0,0,0,0,192]),
+                (3,32,[0,0,128,191,0,0,0,63,0,0,0,0,0,0,0,191])
+            })
+            {
+                Write(path,format,bits,data);
+                var package=run(source,true,["--assets",dir.FullName,"--trace-and-optimize"]);
+                var voice=package.Nodes.Single(n=>n.Id==node.Id);
+                var id=voice.Components.Single(c=>c.ClassId==82).Properties["m_audioClip"]["$snapshot"].Scalar;
+                var clip=package.Roots.Single().Snapshots[id].Fields;
+                check(clip.IntOf("frequency")==44100 && clip.IntOf("channels")==2 &&
+                    clip.Find("pcm16").GetValue<ReadOnlyMemory<byte>>().Span.SequenceEqual(pcm16),
+                    "WAV interleaved conversion "+(format,bits));
+                var projected=run(package,true,["--project-components"]);
+                var settings=projected.Nodes.Single(n=>n.Id==node.Id).Snapshots.Values;
+                var audio=settings.Single(s=>s.TypeName=="AudioSource").Fields;
+                check(audio.TextOf("m_audioClip")==id && audio.FloatOf("m_Volume")==.5f &&
+                    settings.Single(s=>s.TypeName=="VRCSpatialAudioSource").Fields.FloatOf("Far")==10,
+                    "Projected audio and spatial settings");
+                PlaybackTests.Bundle(projected);
+                PlaybackTests.Bundle(run(projected,true,["--trace-and-optimize"]));
+            }
+            var root=PlaybackTests.Fixture();
+            var group=root.CreateChild("Group");
+            group.CreateChild("Voice").AddComponent(82,"AudioSource",("m_audioClip",Wave));
+            group.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
+            root.AddSnapshot(new("AvatarBehaviour.Audio","VRCAnimatorPlayAudio",[
+                S("SourcePath","Voice"),S("ParameterName","Index"),
+                Vec("Clips","Record",[Row("Record",S("fileID","8300000"),S("guid",Guid))])]));
+            root.AddSnapshot(new("AvatarController.1","AnimatorController",[
+                S("name","Audio"),Vec("layers","Layer",[Row("Layer",S("name","Voice"),N("weight",1),
+                    Vec("machines","Machine",[Row("Machine",I("parent",-1),I("default",0),S("path","Voice"))]),
+                    Vec("states","State",[Row("State",S("name","Cue"),I("machine",0),
+                        Vec("behaviours","PPtr<StateMachineBehaviour>",[Link("data","StateMachineBehaviour","AvatarBehaviour.Audio")]))]))])]));
+            var result=run(root.Scene,true,["--assets",dir.FullName]);
+            result=run(result,true,["--trace-and-optimize"]);
+            var built=result.Roots.Single();
+            var behaviour=built.Snapshots.Values.Single(s=>s.TypeName=="VRCAnimatorPlayAudio").Fields;
+            var key=built.Snapshots.Values.Single(s=>s.TypeName=="AudioClip").Key;
+            var player=built.Find(behaviour.TextOf("SourcePath")).Components.Single(c=>c.ClassId==82);
+            check(behaviour.Rows("Clips").Single().GetValue<string>()==key && behaviour.TextOf("ParameterName")=="Index" &&
+                player.Properties["m_audioClip"]["$snapshot"].Scalar==key,"PlayAudio and AudioSource share the remapped WAV");
+            Write(path,1,16,[0,0]);
+            run(source,false,["--assets",dir.FullName]);
+            var unresolved=run(source,true,[]);
+            check(unresolved.Nodes.Single(n=>n.Id==node.Id).Components.Single(c=>c.ClassId==82)
+                .Properties["m_audioClip"]["guid"].Scalar==Guid,"Unresolved sound retains its external pointer");
+        }
+        finally {dir.Delete(true);}
+    }
+}

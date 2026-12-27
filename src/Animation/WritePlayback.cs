@@ -249,7 +249,12 @@ internal sealed partial class SceneBinding
                     (clip,original)=>clip?LocalAsset(clip):original).ToArray()));
             }
         }
-        if(!updated && controller=="" && previous==null && playbackAssets.Count==0 && pendingAssets.Count==0)return;
+        if(!updated && controller=="" && previous==null && pendingAssets.Count==0 &&
+            playbackAssets.Values.All(a=>a is AudioClip))
+        {
+            if(playbackInputs.Count!=0)PrunePlaybackInputs();
+            return;
+        }
         var localFields=previous?.Fields.Where(f=>f.Name!="controller")??[];
         Store(new("AvatarPlayback","PlayableLayers",localFields.Append(Link("controller","RuntimeAnimatorController",controller))));
         while(pendingAssets.TryDequeue(out var value))

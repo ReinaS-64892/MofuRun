@@ -7,7 +7,11 @@ namespace VRC.Core
 }
 namespace VRC.SDKBase
 {
-    public class VRC_SpatialAudioSource:MonoBehaviour {}
+    public class VRC_SpatialAudioSource:MonoBehaviour
+    {
+        public float Gain,Far,Near,VolumetricRadius;
+        public bool EnableSpatialization,UseAudioSourceVolumeCurve;
+    }
     public class VRCStation:MonoBehaviour
     {
         public Transform stationEnterPlayerLocation,stationExitPlayerLocation;

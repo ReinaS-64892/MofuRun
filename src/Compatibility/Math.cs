@@ -111,6 +111,7 @@ public partial record struct Matrix4x4
 public partial record struct Vector2(float x,float y)
 {
     public static Vector2 zero=>default;
+    public static Vector2 one=>new(1,1);
     public override string ToString()=>$"({x:G}, {y:G})";
     public static implicit operator Vector3(Vector2 v) => new(v.x,v.y,0);
     public static implicit operator Vector4(Vector2 v) => new(v.x,v.y,0,0);
