@@ -32,7 +32,9 @@ namespace UnityEngine
     public struct ClothSphereColliderPair {public SphereCollider first,second;}
     public partial class Cloth
     {
+        [Serialization.FormerlySerializedAs("m_SphereColliders")]
         public ClothSphereColliderPair[] sphereColliders=[];
+        [Serialization.FormerlySerializedAs("m_CapsuleColliders")]
         public CapsuleCollider[] capsuleColliders=[];
     }
     public class LineRenderer:Renderer {}
@@ -48,7 +50,13 @@ namespace UnityEngine
     }
     public partial class ParticleSystem
     {
-        public struct MainModule {public ParticleSystemSimulationSpace simulationSpace;public Transform customSimulationSpace;}
+        public struct MainModule
+        {
+            public ParticleSystemSimulationSpace simulationSpace;
+            public Transform customSimulationSpace;
+            public int maxParticles;
+        }
+        public struct TrailsModule { public bool enabled; }
         public struct ShapeModule
         {
             public bool enabled;
@@ -81,6 +89,7 @@ namespace UnityEngine
         }
         public struct LightsModule {public bool enabled; public Light light;}
         public MainModule main;
+        public TrailsModule trails;
         public ShapeModule shape;
         public CollisionModule collision;
         public TriggerModule trigger;

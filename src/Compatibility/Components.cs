@@ -36,7 +36,11 @@ namespace UnityEngine
     public class Collider : Component { public bool enabled = true; }
     public class LODGroup : Component { public bool enabled = true; }
     public class CanvasRenderer : Component {}
-    public class Joint : Component {public Rigidbody connectedBody;}
+    public class Joint : Component
+    {
+        [Serialization.FormerlySerializedAs("m_ConnectedBody")]
+        public Rigidbody connectedBody;
+    }
     public class OcclusionArea : Component {}
     public class OcclusionPortal : Component {}
     public partial class ParticleSystem : Component {}

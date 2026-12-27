@@ -208,6 +208,7 @@ internal sealed partial class SceneBinding
         if(component is ModularAvatarMenuItem item && Field(fields,"Control")==null)item.InitSettings();
         if(component is ModularAvatarNativeFT)BeginManagedReferences(fields);
         Populate(component,fields);
+        BindNativeDependencies(component,fields);
         if(component is ISerializationCallbackReceiver receiver)receiver.OnAfterDeserialize();
         if(component is ModularAvatarMergeAnimator ma && ma.animator && ma.animator.Origin==null)
             throw new InvalidDataException("Merge Animator requires an embedded AnimatorController snapshot");

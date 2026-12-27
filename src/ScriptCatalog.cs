@@ -113,10 +113,13 @@ internal static class ScriptCatalog
         [1818360608]=typeof(PositionConstraint),[1818360609]=typeof(RotationConstraint),[1818360610]=typeof(ScaleConstraint),
         [1773428102]=typeof(ParentConstraint),[895512359]=typeof(AimConstraint),[1183024399]=typeof(LookAtConstraint)
     };
+    // https://docs.unity3d.com/2022.3/Documentation/Manual/ClassIDReference.html
     internal static readonly Dictionary<int,Type> NativeComponents=new()
     {
         [20]=typeof(Camera),[54]=typeof(Rigidbody),[64]=typeof(MeshCollider),[65]=typeof(BoxCollider),
         [82]=typeof(AudioSource),[96]=typeof(TrailRenderer),[108]=typeof(Light),[120]=typeof(LineRenderer),
+        [59]=typeof(HingeJoint),[138]=typeof(FixedJoint),[144]=typeof(CharacterJoint),[145]=typeof(SpringJoint),
+        [153]=typeof(ConfigurableJoint),[183]=typeof(Cloth),[124]=typeof(FlareLayer),[111]=typeof(Animation),
         [135]=typeof(SphereCollider),[136]=typeof(CapsuleCollider),[198]=typeof(ParticleSystem),[199]=typeof(ParticleSystemRenderer)
     };
     internal static Type SnapshotType(string name)=>NativeComponents.Values.FirstOrDefault(t=>t.Name==name) ?? SdkType(name) ?? NativeConstraints.Values.FirstOrDefault(t=>t.Name==name);

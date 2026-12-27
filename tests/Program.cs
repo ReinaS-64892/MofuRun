@@ -240,6 +240,7 @@ try
     ControllerTests.Verify(Run,Check);
     SerializedPropertyTests.Verify(Check);
     DynamicsTests.Verify(Run,Check);
+    NativeDependencyTests.Verify(RunOptions,Check);
     DynamicsTests.ExternalInputs(RunOptions,Check);
     DescriptorTests.Verify(Run,Check);
     ProjectionTests.Verify(RunOptions,Check);
