@@ -152,11 +152,19 @@ internal static class PrefabTests
         var source=Path.Combine(UpstreamTests.Source,"modular-avatar/UnitTests~");
         var avatar=new SceneDocument();
         avatar.AddPrefabInstance(4891,model);
-        var built=run(avatar,true,["--assets",source]);
+        var built=run(avatar,true,["--assets",source,"--project-components"]);
+        var rig=built.Roots.Single().Snapshots["Animator.avatar"];
+        check(rig["m_HumanDescription"]["m_Human"].Children.Count==0 &&
+            rig["m_Avatar"]["m_AvatarSkeleton"]["data"]["m_Node"].Children.Count==built.Nodes.Count &&
+            rig["m_TOS"].Children.Any(p=>p.Children.TextOf("second")=="Body"),"Project the generic FBX hierarchy");
+        PlaybackTests.Bundle(built);
         var mesh=built.Nodes.Single(n=>n.MeshId!="");
         check(mesh.MaterialIds.Count>=5 && mesh.MaterialIds.Distinct().Count()==1 &&
             built.Materials[mesh.MaterialIds[0]].External==null,"Share FBX material remaps across all slots");
         var again=run(built,true,["--trace-and-optimize"]);
+        check(again.Roots.Single().Snapshots["Animator.avatar"]["m_TOS"].Children.Count==again.Nodes.Count &&
+            again.Nodes.Count<built.Nodes.Count,"Rebuild the generated rig after removing unused bones");
+        PlaybackTests.Bundle(again);
         check(again.Materials.Count==1 && again.Nodes.Single(n=>n.MeshId!="").MaterialIds.Distinct().Count()==1,
             "Keep material identity after optimizing without the FBX");
     }

@@ -122,6 +122,7 @@ internal class Build
         if(projectComponents)binding.ProjectComponents();
         binding.RefreshComponentOrder();
         binding.PruneReplacedResources();
+        Unilacrum.AssetBundle.HumanoidRigBuilder.UpdateGeneric(binding.Scene,projectComponents);
     }
 
     const string Usage="""
