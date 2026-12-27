@@ -121,6 +121,9 @@ namespace MofuRun
         internal void FlushSdkFields()
         {
             WriteConstraints();
+            foreach(var chop in Root.GetComponentsInChildren<VRC.SDK3.Avatars.Components.VRCHeadChop>(true))
+                if(chop.Source==null && !snapshots.ContainsKey(chop))
+                    StoreGeneratedComponent(chop,ProjectComponent(chop,NextComponentKey()));
             WriteGeneratedColliders();
             WriteGeneratedPhysBones();
             foreach (var save in saveSdkChanges) save();

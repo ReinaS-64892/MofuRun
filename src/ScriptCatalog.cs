@@ -27,7 +27,7 @@ internal static class ScriptCatalog
         typeof(ModularAvatarPBBlocker), typeof(ModularAvatarRenameVRChatCollisionTags),
         typeof(ModularAvatarMergeArmature),typeof(ModularAvatarBoneProxy),typeof(ModularAvatarScaleAdjuster),
         typeof(ModularAvatarMeshSettings),typeof(ModularAvatarReplaceObject),typeof(ModularAvatarFloorAdjuster),
-        typeof(ModularAvatarOutfitRoot),typeof(MAMoveIndependently),
+        typeof(ModularAvatarOutfitRoot),typeof(MAMoveIndependently),typeof(ModularAvatarVisibleHeadAccessory),
         typeof(ModularAvatarMenuItem),typeof(ModularAvatarMenuInstaller),typeof(ModularAvatarMenuGroup),
         typeof(ModularAvatarMenuInstallTarget),typeof(ModularAvatarMergeAnimator),typeof(ModularAvatarMergeBlendTree),
         typeof(ModularAvatarParameters),typeof(ModularAvatarVRChatSettings),typeof(ModularAvatarBlendshapeSync),

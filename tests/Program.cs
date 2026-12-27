@@ -183,6 +183,7 @@ try
     DynamicsTests.Verify(Run,Check);
     DescriptorTests.Verify(Run,Check);
     ConstraintTests.Verify(Run,Check);
+    HumanoidTests.Verify(Run,Check);
     var bad = new SceneDocument();
     bad.CreateGameObject("Unsupported").AddMonoBehaviour("88db121b9ca3f4245a63b3de7c28fa18");
     Run(bad,false);

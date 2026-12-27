@@ -139,18 +139,42 @@ namespace UnityEngine
             var input=gameObject.Node.HumanoidAvatar ?? gameObject.Node.CopiedHumanDescription;
             if(input==null) return;
             var output=avatar.humanDescription;
+            bool changed=false;
             var bones=output.human.Select(b=>(b.humanName,b.boneName)).ToHashSet();
             for(int i=input.Data.Human.Count-1;i>=0;i--)
             {
                 var b=input.Data.Human[i];
-                if(!bones.Contains((b.HumanName,b.BoneName))) input.Data.Human.RemoveAt(i);
+                if(!bones.Contains((b.HumanName,b.BoneName)))
+                {
+                    input.Data.Human.RemoveAt(i);
+                    changed=true;
+                }
             }
             for(int i=0;i<output.skeleton.Length;i++)
             {
                 var b=output.skeleton[i];
                 var source=input.Skeleton[i];
                 if(b.position!=(Vector3)source.Position || b.rotation!=(Quaternion)source.Rotation || b.scale!=(Vector3)source.Scale)
-                    input.Data.Skeleton[i]=new SceneSkeletonBone(b.name,b.position,b.rotation,b.scale,b.parentName).Data;
+                {
+                    var pose=new SceneSkeletonBone(b.name,b.position,b.rotation,b.scale,b.parentName).Data;
+                    input.Data.Skeleton[i]=pose;
+                    if(input.Data.DefaultPose.Count>0)input.Data.DefaultPose[i]=pose.Clone();
+                    changed=true;
+                }
+            }
+            var node=gameObject.Node;
+            if(node.HumanoidAvatar==null || transform.parent)return;
+            node.HumanoidAvatar=new SceneHumanoidAvatar(input.Data);
+            if(!changed && node.Snapshots.ContainsKey("Animator.avatar"))return;
+            try
+            {
+                var snapshot=Unilacrum.AssetBundle.HumanoidRigBuilder.Build(node.Scene);
+                if(node.Snapshots.TryGetValue(snapshot.Key,out var previous))node.RemoveSnapshot(previous);
+                node.AddSnapshot(snapshot);
+            }
+            catch(System.IO.InvalidDataException error) when(!node.Snapshots.ContainsKey("Animator.avatar"))
+            {
+                Debug.LogWarning("Retaining the humanoid description without a compiled rig: "+error.Message);
             }
         }
     }
