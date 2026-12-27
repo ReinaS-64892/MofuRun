@@ -58,6 +58,7 @@ namespace UnityEditor
 {
     public static partial class AnimationUtility
     {
+        public static string CalculateTransformPath(Transform target,Transform root)=>nadena.dev.ndmf.runtime.RuntimeUtil.RelativePath(root,target);
         public static EditorCurveBinding[] GetCurveBindings(AnimationClip clip)=>clip.curves.Keys.ToArray();
         public static EditorCurveBinding[] GetObjectReferenceCurveBindings(AnimationClip clip)=>clip.objectCurves.Keys.ToArray();
         public static void SetEditorCurve(AnimationClip clip,EditorCurveBinding binding,AnimationCurve curve)

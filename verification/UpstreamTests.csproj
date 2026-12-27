@@ -17,8 +17,8 @@
     <PackageReference Include="NUnitLite" Version="3.14.0" />
     <Compile Include="$(AA)/AnimatorParser/AnimationTest.cs;$(AA)/AnimatorParser/AnimatorTest.cs;$(AA)/AnimatorParser/TestUtil.cs" />
     <Compile Include="$(AA)/AnimatorOptimizer/Ranges/*.cs;$(AA)/AnimatorOptimizer/CompleteGraphToEntryExit/OptimizeConditionTest.cs;$(AA)/AnimatorOptimizer/ConditionsTest.cs;$(AA)/AnimatorOptimizer/IsTimeDependentClipTest.cs" />
-    <Compile Include="$(MA)/_SharedInterfaces/ITestSupport.cs;$(MA)/TestBase.cs" />
-    <Compile Include="$(MG)/ReactiveComponentIL/*.cs" Exclude="$(MG)/ReactiveComponentIL/ILBuildIntegrationTests.cs;$(MG)/ReactiveComponentIL/EffectLayerRuntimeTests.cs;$(MG)/ReactiveComponentIL/ReactiveComponentILTestSharedBaseTests.cs" />
+    <Compile Include="$(MA)/_SharedInterfaces/ITestSupport.cs;$(MA)/_SharedInterfaces/ReactiveComponentILTestSharedBase.cs;$(MA)/_SharedInterfacesImpl/ReactiveComponentILTestBase.cs;$(MA)/TestBase.cs" />
+    <Compile Include="$(MG)/ReactiveComponentIL/*.cs" />
     <Compile Include="$(MG)/CubicSolverTest.cs;$(MG)/ReactionRuleTest.cs;$(MG)/MoveToTest.cs;$(MG)/BoneProxyTest.cs;$(MG)/ModularAvatarPlatformFilterTests.cs;$(MG)/NaNimationFilterTest.cs;$(MG)/RemoveVerticesFromMeshTest.cs" />
     <Compile Include="$(MG)/AvatarObjectReferenceTest.cs;$(MG)/DuplicateObjectNameTest.cs;$(MG)/MeshRetargeterBoundsTest.cs;$(MG)/RetargetMeshesTest.cs" />
     <Compile Include="$(MG)/FloorAdjuster/*.cs;$(MG)/GameObjectGC/*.cs;$(MG)/MergeArmatureTests/*.cs;$(MG)/MeshSettingsTests/*.cs;$(MG)/ReactiveComponent/*.cs;$(MG)/ReplaceObject/*.cs" />
@@ -27,7 +27,7 @@
     <Compile Include="$(MV)/ActiveAnimationRetargeterTests/*.cs;$(MV)/AnimateAddedBones/*.cs;$(MV)/Animation/**/*.cs;$(MV)/SyncedLayerHandling/*.cs;$(MV)/DirectBlendTreeParameters/*.cs;$(MV)/MiscAnimationTests/*.cs" />
     <Compile Include="$(MV)/ExpressionMenuFixupTests/*.cs;$(MV)/FixupExpressionsMenuPassTests/*.cs;$(MV)/NullSubparameterTest.cs;$(MV)/VirtualMenuTests/*.cs" />
     <Compile Include="$(MV)/MergeAnimatorTests/**/*.cs;$(MV)/MergeDBT/*.cs;$(MV)/SyncParameterSequence/*.cs;$(MV)/RenameParametersTests/*.cs;$(MV)/ParamsUsage/*.cs" />
-    <Compile Include="$(MG)/EasySetupOutfit/*.cs;$(MV)/VisibleHeadAccessoryTest/*.cs;$(MV)/MenuItem/MenuItemDefaultOverrideWarningTests.cs;$(MV)/ReactiveComponent/**/*.cs" Exclude="$(MV)/ReactiveComponent/ReactiveDebugDumpTests.cs;$(MV)/ReactiveComponent/ReactiveObjectAnalyzerDefaultTests.cs;$(MV)/ReactiveComponent/ParameterAssignment/ParameterNameAssignmentTests.cs;$(MV)/ReactiveComponent/ReactiveMoveTests.cs;$(MV)/ReactiveComponent/MeshCutter/ModularAvatarMeshCutterTest.cs" />
+    <Compile Include="$(MG)/EasySetupOutfit/*.cs;$(MV)/VisibleHeadAccessoryTest/*.cs;$(MV)/MenuItem/MenuItemDefaultOverrideWarningTests.cs;$(MV)/ReactiveComponent/**/*.cs" Exclude="$(MV)/ReactiveComponent/ReactiveDebugDumpTests.cs;$(MV)/ReactiveComponent/ReactiveObjectAnalyzerDefaultTests.cs;$(MV)/ReactiveComponent/ParameterAssignment/ParameterNameAssignmentTests.cs" />
     <Compile Include="$(MA)/NativeFTTestBase.cs;$(MV)/NativeFT/*.cs" />
     <Compile Include="$(AA)/MeshInfo2/MeshInfo2Test.cs" />
     <Compile Include="$(AA)/Basic/EnumValues.cs;$(AA)/Basic/AutoMergeSkinnedMeshTest.cs;$(AA)/Basic/RemoveMeshByMaskAPITest.cs" />

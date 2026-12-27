@@ -88,6 +88,8 @@ internal sealed class ModularAvatarSupport:ITestSupport
             ".fbx"=>Model(file),
             _=>Playback(file)
         };
+        if(typeof(T)==typeof(Mesh) && asset is GameObject model)
+            asset=model.GetComponentsInChildren<MeshComponent>(true).Select(c=>c.sharedMesh).First(m=>m);
         scene.RegisterAssetPath(Fixtures.Guid(file),file,asset);
         return (T)asset;
     }

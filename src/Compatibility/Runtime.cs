@@ -56,6 +56,8 @@ namespace UnityEngine
             if (!typeof(Component).IsAssignableFrom(type) || type == typeof(Transform)) throw new ArgumentException(type.Name);
             var component = (Component)System.Activator.CreateInstance(type, true);
             component.gameObject = this;
+            // MA initializes the serialized control on its validation hook.
+            if(component is nadena.dev.modular_avatar.core.ModularAvatarMenuItem menu)menu.Control??=new();
             Components.Add(component);
             MofuRun.SceneBinding.Active?.RegisterEntity(component);
             return component;

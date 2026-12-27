@@ -18,6 +18,20 @@ namespace UnityEditor
         public void Dispose() {}
         public SerializedProperty FindProperty(string name)
         {
+            // The SDK serializes the first sixteen sources inline, followed
+            // by an overflow list. Expose both views of our single collection.
+            if(targetObject is VRC.Dynamics.VRCConstraintBase constraint && name.StartsWith("Sources.",StringComparison.Ordinal))
+            {
+                for(int i=0;i<constraint.Sources.Count;i++)
+                {
+                    string prefix=VRC.SDK3.Avatars.AvatarDynamicsSetup.SourcePath(i);
+                    if(name==prefix || name.StartsWith(prefix+".",StringComparison.Ordinal))
+                    {
+                        name=$"Sources.Array.data[{i}]"+name[prefix.Length..];
+                        break;
+                    }
+                }
+            }
             var field=SerializedProperty.Field(this,null,name);
             if(field!=null || !name.Contains('.')) return field;
             var path=name.Split('.');
@@ -52,11 +66,22 @@ namespace UnityEditor
         {
             if(root.targetObject is Material material && key.StartsWith("m_SavedProperties."))
                 return SavedProperties(root,material,key);
+            if(parent==null && root.targetObject is Transform transform && key is "m_LocalPosition" or "m_LocalScale")
+            {
+                bool scale=key=="m_LocalScale";
+                return new SerializedProperty
+                {
+                    serializedObject=root,name=key,propertyType=SerializedPropertyType.Vector3,
+                    read=()=>scale ? transform.localScale : transform.localPosition,
+                    write=value=>{if(scale)transform.localScale=(Vector3)value;else transform.localPosition=(Vector3)value;}
+                };
+            }
             var type=parent?.field?.FieldType ?? parent?.boxedValue?.GetType() ?? root.targetObject.GetType();
             var fieldName=key switch
             {
                 "m_Mesh" when typeof(MeshComponent).IsAssignableFrom(type)=>nameof(MeshComponent.Asset),
                 "m_StreamingMipmaps"=>nameof(Texture2D.streamingMipmaps),
+                "m_UpdateWhenOffscreen" when type==typeof(SkinnedMeshRenderer)=>nameof(SkinnedMeshRenderer.updateWhenOffscreen),
                 "m_StreamingMipmapsPriority"=>nameof(Texture2D.streamingMipmapsPriority),
                 "m_Enabled"=>nameof(Behaviour.enabled),
                 "m_Mask" when type==typeof(AvatarMask)=>nameof(AvatarMask.body),

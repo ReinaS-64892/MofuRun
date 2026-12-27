@@ -64,6 +64,7 @@ namespace UnityEngine
             if(i<0) return points[^1].value;
             var a=points[i-1];
             var b=points[i];
+            if(a.value==b.value && a.outTangent==0 && b.inTangent==0)return a.value;
             if(!float.IsFinite(a.outTangent) || !float.IsFinite(b.inTangent)) return a.value;
             float dt=b.time-a.time;
             float pos=(time-a.time)/dt;
