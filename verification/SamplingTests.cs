@@ -15,6 +15,47 @@ public sealed class SamplingTests:TestBase
         return controller;
     }
 
+    [TestCase(BlendTreeType.SimpleDirectional2D)]
+    [TestCase(BlendTreeType.FreeformDirectional2D)]
+    [TestCase(BlendTreeType.FreeformCartesian2D)]
+    public void TwoDimensionalWeights(BlendTreeType type)
+    {
+        var root=CreateRoot("Avatar");
+        var bone=CreateChild(root,"Bone");
+        ChildMotion Clip(float x,float y,float value)
+        {
+            var clip=new AnimationClip();
+            clip.SetCurve("Bone",typeof(Transform),"m_LocalPosition.x",AnimationCurve.Constant(0,1,value));
+            return new(){motion=clip,timeScale=1,position=new(x,y)};
+        }
+        var tree=new BlendTree {blendType=type,blendParameter="X",blendParameterY="Y",
+            children=[Clip(0,0,0),Clip(1,0,1),Clip(0,1,2),Clip(-1,0,3),Clip(0,-1,4)]};
+        var animator=root.GetComponent<Animator>();
+        animator.runtimeAnimatorController=Single(tree);
+        void Sample(float x,float y,float expected)
+        {
+            animator.SetFloat("X",x);
+            animator.SetFloat("Y",y);
+            animator.Update(1f/60);
+            Assert.That(bone.transform.localPosition.x,Is.EqualTo(expected).Within(.00001f));
+        }
+        Sample(1,0,1);
+        Sample(0,0,0);
+        Sample(0,-1,4);
+        if(type==BlendTreeType.SimpleDirectional2D)
+        {
+            Sample(.25f,.25f,.75f);
+            Sample(-2,-2,3.5f);
+        }
+        else
+        {
+            tree.children=[Clip(2,0,2),Clip(1,0,1),Clip(0,0,0)];
+            Sample(.5f,0,.5f);
+            Sample(1.75f,0,1.75f);
+            Sample(5,0,2);
+        }
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public void SyncedMotionContributesItsOwnClipsAndSharesNormalizedTime(bool affectsTiming)

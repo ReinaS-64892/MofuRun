@@ -289,8 +289,15 @@ internal sealed class ControllerSampler
             foreach(var child in children)Child(child,Factor(child)/total);
             return;
         }
-        if(tree.blendType!=BlendTreeType.Simple1D)throw new NotSupportedException("Sampling "+tree.blendType);
-        float x=Parameters.GetValueOrDefault(tree.blendParameter);
+        float x=Parameters.GetValueOrDefault(tree.blendParameter??"");
+        if(tree.blendType!=BlendTreeType.Simple1D)
+        {
+            float y=Parameters.GetValueOrDefault(tree.blendParameterY??"");
+            Span<float> weights=children.Length<=64?stackalloc float[children.Length]:new float[children.Length];
+            BlendSpace.Evaluate(tree.blendType,children,new(x,y),weights);
+            for(int i=0;i<children.Length;i++)Child(children[i],weights[i]);
+            return;
+        }
         if(x<=children[0].threshold){Child(children[0],1);return;}
         for(int i=1;i<children.Length;i++)
         {
