@@ -1,0 +1,84 @@
+; FBX 7.4.0 project file
+FBXHeaderExtension:  {
+    FBXHeaderVersion: 1003
+    FBXVersion: 7400
+}
+GlobalSettings:  {
+    Version: 1000
+    Properties70:  {
+        P: "UpAxis", "int", "Integer", "",1
+        P: "UpAxisSign", "int", "Integer", "",1
+        P: "FrontAxis", "int", "Integer", "",2
+        P: "FrontAxisSign", "int", "Integer", "",-1
+        P: "CoordAxis", "int", "Integer", "",0
+        P: "CoordAxisSign", "int", "Integer", "",1
+        P: "UnitScaleFactor", "double", "Number", "",1
+        P: "TimeMode", "enum", "", "",6
+    }
+}
+Objects:  {
+    Model: 11, "Model::Swatch", "Mesh" {
+        Version: 232
+    }
+    Geometry: 12, "Geometry::Swatch", "Mesh" {
+        Vertices: *9 {
+            a: 0,0,0,100,0,0,0,100,0
+        }
+        PolygonVertexIndex: *3 {
+            a: 0,1,-3
+        }
+        LayerElementUV: 0 {
+            Version: 101
+            Name: "UV"
+            MappingInformationType: "ByPolygonVertex"
+            ReferenceInformationType: "Direct"
+            UV: *6 {
+                a: 0,0,1,0,0,1
+            }
+        }
+        LayerElementMaterial: 0 {
+            Version: 101
+            Name: ""
+            MappingInformationType: "AllSame"
+            ReferenceInformationType: "IndexToDirect"
+            Materials: *1 {
+                a: 0
+            }
+        }
+        Layer: 0 {
+            Version: 100
+            LayerElement:  {
+                Type: "LayerElementMaterial"
+                TypedIndex: 0
+            }
+            LayerElement:  {
+                Type: "LayerElementUV"
+                TypedIndex: 0
+            }
+        }
+    }
+    Material: 13, "Material::Ink", "" {
+        Version: 102
+        ShadingModel: "phong"
+    }
+    Texture: 14, "Texture::Color", "" {
+        Type: "TextureVideoClip"
+        Version: 202
+        Media: "Video::Color"
+        FileName: "Ink.tga"
+        RelativeFilename: "Ink.tga"
+    }
+    Video: 15, "Video::Color", "Clip" {
+        Type: "Clip"
+        Filename: "Ink.tga"
+        RelativeFilename: "Ink.tga"
+        Content: , "AAACAAAAAAAAAAAAAgACABgAAAD/AP8A/wAA////"
+    }
+}
+Connections:  {
+    C: "OO",11,0
+    C: "OO",12,11
+    C: "OO",13,11
+    C: "OP",14,13,"DiffuseColor"
+    C: "OO",15,14
+}

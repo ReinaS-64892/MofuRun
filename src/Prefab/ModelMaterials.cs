@@ -17,18 +17,38 @@ internal sealed partial class SceneBinding
     {
         internal readonly Dictionary<long,SceneMaterial> Materials=new();
         internal readonly Dictionary<string,string> Images=new(StringComparer.Ordinal);
+        internal readonly Dictionary<string,byte[]> Embedded=new(StringComparer.Ordinal);
     }
     readonly Dictionary<string,ModelResources> modelResources=new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string,string> imageGuids=new(StringComparer.Ordinal);
 
-    // UfbxBackend exports the material index as material-N. Resolve names only
-    // when a fileID actually addresses an FBX material. Never infer the index
-    // from the order of the importer's ID table.
+    // UfbxBackend exports the material index as material-N. Resolve each
+    // imported name independently of the order in the importer's ID table.
     SceneMaterial ModelMaterial(ResourceReference link)
     {
         if(link.Guid==null || !resourceFiles.TryGetValue(link.Guid,out var path) ||
             !path.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))return null;
         return ResourcesForModel(link.Guid).Materials.GetValueOrDefault(link.FileId);
+    }
+
+    [DllImport("mofurun_ufbx",CallingConvention=CallingConvention.Cdecl)]
+    static extern IntPtr mofu_texture_content(IntPtr scene,int index,out nuint length);
+
+    static byte[] EmbeddedImage(IntPtr handle,int index)
+    {
+        try
+        {
+            var pointer=mofu_texture_content(handle,index,out var length);
+            if(pointer==IntPtr.Zero || length is 0 or >268435456)
+                throw new InvalidDataException($"Invalid embedded FBX texture {index}");
+            var buffer=new byte[(int)length];
+            Marshal.Copy(pointer,buffer,0,buffer.Length);
+            return buffer;
+        }
+        catch(Exception e) when(e is DllNotFoundException or EntryPointNotFoundException)
+        {
+            throw new NotSupportedException("Embedded FBX images require ./build-ufbx.sh and a rebuild of MofuRun.",e);
+        }
     }
 
     ModelResources ResourcesForModel(string guid)
@@ -59,7 +79,12 @@ internal sealed partial class SceneBinding
                 {
                     int image=UfbxNative.ul_texture_transforms(handle,index,slot,out _,out var file,out _,out _,new float[10]);
                     string key="texture-"+image;
-                    if(image<0 || !source.Textures.Any(t=>t.Id==key && !t.Embedded))continue;
+                    if(image<0 || source.Textures.FirstOrDefault(t=>t.Id==key) is not {} binding)continue;
+                    if(binding.Embedded)
+                    {
+                        if(!resources.Embedded.ContainsKey(key))resources.Embedded[key]=EmbeddedImage(handle,image);
+                        continue;
+                    }
                     // Match the FBX connection exactly against the asset index.
                     // No filesystem access based on a path supplied by a model.
                     var relative=Marshal.PtrToStringUTF8(file)?.Replace('\\','/');
@@ -107,7 +132,20 @@ internal sealed partial class SceneBinding
         var bindings=source.Textures.Select(t=>
         {
             var slot=t.ToWire();
-            if(ResourcesForModel(guid).Images.TryGetValue(slot.Id,out var image))
+            var resources=ResourcesForModel(guid);
+            if(resources.Embedded.TryGetValue(slot.Id,out var bytes))
+            {
+                slot.Id=guid+"-"+slot.Id;
+                if(!Scene.Textures.ContainsKey(slot.Id))
+                {
+                    using var stream=new MemoryStream(bytes,false);
+                    DecodeTexture(slot.Id,t.FileName.Length>0?t.FileName:slot.Id,stream,new()
+                    {
+                        ["textureType"]=t.IsNormalMap?1:0,["wrapU"]=t.ClampU?1:0,["wrapV"]=t.ClampV?1:0
+                    });
+                }
+            }
+            else if(resources.Images.TryGetValue(slot.Id,out var image))
             {
                 slot.Id=ReadTextureAsset(image);
                 slot.Embedded=true;

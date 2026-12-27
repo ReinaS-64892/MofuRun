@@ -172,6 +172,20 @@ internal static class PrefabTests
 
     static void VerifyModelMaterials(Func<SceneDocument,bool,string[],SceneDocument> run, Action<bool,string> check)
     {
+        {
+            var fixture=new SceneDocument();
+            fixture.AddPrefabInstance(62312,"deb0147504bf4598aca1da921646225e");
+            string fixtures=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../Fixtures"));
+            var decoded=run(fixture,true,["--assets",fixtures]);
+            var material=decoded.Materials.Values.Single();
+            var slot=material.Textures.Single();
+            var image=decoded.Textures[slot.Id];
+            check(slot.Embedded && slot.FileName=="Ink.tga" && image.Width==2 && image.Height==2 &&
+                image.Rgba32.SequenceEqual(new byte[]{255,0,0,255,0,255,0,255,0,0,255,255,255,255,255,255}),
+                "Inline FBX texture bytes and orientation");
+            PlaybackTests.Bundle(decoded);
+            PlaybackTests.Bundle(run(decoded,true,["--trace-and-optimize"]));
+        }
         const string model="f82f1fb9ae1cd4a4f8e26246871a90d4";
         var source=Path.Combine(UpstreamTests.Source,"modular-avatar/UnitTests~");
         var avatar=new SceneDocument();
