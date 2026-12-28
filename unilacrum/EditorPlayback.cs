@@ -1,4 +1,3 @@
-using Unilacrum.Yaml;
 using F=Unilacrum.SnapshotField;
 using V=Unilacrum.ComponentValue;
 using Kind=Unilacrum.Yaml.Wire.Node.KindOneofCase;
@@ -23,7 +22,8 @@ internal sealed partial class AvatarPlayback
             if(pointer==null)return;
             var id=motion?MotionTarget(entry.Id,pointer):Pointer(pointer,entry.Id.Guid);
             if(id.Local==0 || visited.Contains(id) || keys.ContainsKey(id))return;
-            Prepare(Read(id),level+1);
+            var next=motion?ReadMotion(id):Read(id);
+            if(next!=null)Prepare(next,level+1);
         }
         switch(entry.Type)
         {
@@ -36,7 +36,12 @@ internal sealed partial class AvatarPlayback
                 break;
             case "AnimatorStateMachine":
                 foreach(var child in List(fields,"m_ChildStateMachines"))Visit(child["m_StateMachine"]);
-                foreach(var state in List(fields,"m_ChildStates"))Visit(state["m_State"]);
+                foreach(var state in Prefetch(List(fields,"m_ChildStates"),child=>
+                {
+                    var stateId=Pointer(child["m_State"],entry.Id.Guid);
+                    return documents.TryGetValue(stateId.Guid,out var states) && states.TryGetValue(stateId.Local,out var item)
+                        ? Target(item,"m_Motion") : default;
+                }))Visit(state["m_State"]);
                 foreach(var behaviour in List(fields,"m_StateMachineBehaviours"))Visit(behaviour);
                 break;
             case "AnimatorState":
@@ -44,7 +49,7 @@ internal sealed partial class AvatarPlayback
                 foreach(var behaviour in List(fields,"m_StateMachineBehaviours"))Visit(behaviour);
                 break;
             case "BlendTree":
-                foreach(var child in List(fields,"m_Childs"))Visit(child["m_Motion"],motion:true);
+                foreach(var child in Prefetch(List(fields,"m_Childs"),c=>Pointer(c["m_Motion"],entry.Id.Guid)))Visit(child["m_Motion"],motion:true);
                 break;
             case "AnimationClip":
                 PrepareClip(entry,level);
@@ -100,9 +105,8 @@ internal sealed partial class AvatarPlayback
             return ControllerWithOverrides(controller,layers);
         }
         if(buildingOverrides.Count>=128 || !buildingOverrides.Add(id))throw new InvalidDataException("Invalid override controller chain");
-        using var input=File.OpenRead(path);
-        var document=UnityYamlFile.Read(input).Documents.Single(d=>d.FileId==id.Local);
-        var fields=V.FromDocument(YamlProtobuf.ToDocument(document))["AnimatorOverrideController"];
+        var document=ReadDocuments(id,path).Documents.Single(d=>d.FileId==id.Local);
+        var fields=V.FromDocument(document)["AnimatorOverrideController"];
         var original=ImportController(Pointer(fields["m_Controller"],id.Guid));
         var data=root.Snapshots[original].Data.Clone();
         var replacements=new Dictionary<string,string>();
@@ -111,7 +115,11 @@ internal sealed partial class AvatarPlayback
             var source=Pointer(row["m_OriginalClip"],id.Guid);
             var target=Pointer(row["m_OverrideClip"],id.Guid);
             if(target.Local==0 || !keys.TryGetValue(source,out var asset))continue;
-            if(!keys.ContainsKey(target) && !PrepareExternalClip(target))Prepare(Read(target,"AnimationClip"));
+            if(!keys.ContainsKey(target) && !PrepareExternalClip(target) && ReadMotion(target) is {} replacement)
+            {
+                if(replacement.Type!="AnimationClip")throw new InvalidDataException("Expected an AnimationClip");
+                Prepare(replacement);
+            }
             replacements[asset.Key]=Asset(target,"AnimationClip");
         }
         void Replace(Wire.SnapshotField field)

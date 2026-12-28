@@ -96,7 +96,7 @@ public static class AvatarBuilder
         SceneDocument scene;
         using (var stream = File.OpenRead(input))
             scene = project && input.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)
-                ? Unilacrum.Yaml.SceneYaml.Import(Unilacrum.Yaml.UnityYamlFile.Read(stream)).Document
+                ? ImportCache.Yaml.ReadScene(stream)
                 : ScenePackage.Read(stream, ScenePackage.ExtendedAvatarSceneLimit);
         using var logging = new BuildLogging(options.Tracing, options.Dump == AvatarBuildDump.ReactiveObjects,
             target, options.Dump == AvatarBuildDump.AvatarOptimizer);

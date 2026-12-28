@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using Unilacrum;
 using Unilacrum.AssetBundle;
-using Unilacrum.Yaml;
 using UnityEngine;
 using static MofuRun.PlaybackFields;
 using V=Unilacrum.ComponentValue;
@@ -26,9 +25,9 @@ internal sealed partial class SceneBinding
         if(file.Read(header)==header.Length && header.SequenceEqual("%YAML"u8))
         {
             file.Position=0;
-            var doc=UnityYamlFile.Read(file).Documents.SingleOrDefault(d=>d.ClassId==28&&d.FileId==fileId)
+            var doc=ImportCache.Yaml.ReadDocuments(file).Documents.SingleOrDefault(d=>d.ClassId==28&&d.FileId==fileId)
                 ??throw new InvalidDataException($"No Texture2D {fileId} in {path}");
-            data=V.FromDocument(YamlProtobuf.ToDocument(doc))["Texture2D"];
+            data=V.FromDocument(doc)["Texture2D"];
         }
         else
         {

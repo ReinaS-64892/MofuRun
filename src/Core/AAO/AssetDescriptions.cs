@@ -5,7 +5,6 @@ using System.Linq;
 using Anatawa12.AvatarOptimizer;
 using UnityEngine;
 using Unilacrum;
-using Unilacrum.Yaml;
 
 namespace MofuRun;
 
@@ -31,8 +30,8 @@ internal sealed partial class SceneBinding
     {
         const string scriptId="a34c50150bcef4c5483293e67cdcd48d";
         using var stream=File.OpenRead(path);
-        var document=UnityYamlFile.Read(stream).Documents.Single();
-        var fields=Field(ComponentValue.FromDocument(YamlProtobuf.ToDocument(document)),"MonoBehaviour");
+        var document=ImportCache.Yaml.ReadDocuments(stream).Documents.Single();
+        var fields=Field(ComponentValue.FromDocument(document),"MonoBehaviour");
         if(Field(Field(fields,"m_Script"),"guid")?.Scalar!=scriptId || Field(fields,"ignoredComponents") is not {} ignored)
             throw new InvalidDataException("Expected a text AvatarOptimizerSettings.asset with ignoredComponents");
         foreach(var entry in Items(ignored))
@@ -66,9 +65,9 @@ internal sealed partial class SceneBinding
             descriptions=new(StringComparer.Ordinal);
             void Import(string path,Stream stream)
             {
-                foreach(var document in UnityYamlFile.Read(stream).Documents)
+                foreach(var document in ImportCache.Yaml.ReadDocuments(stream).Documents)
                 {
-                    var root=ComponentValue.FromDocument(YamlProtobuf.ToDocument(document));
+                    var root=ComponentValue.FromDocument(document);
                     var fields=Field(root,"MonoBehaviour");
                     string script=Field(Field(fields,"m_Script"),"guid")?.Scalar;
                     if(script==SettingsScript)

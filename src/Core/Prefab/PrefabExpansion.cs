@@ -5,7 +5,6 @@ using System.Linq;
 using Unilacrum;
 using Unilacrum.Importers;
 using Unilacrum.Prefabs;
-using Unilacrum.Yaml;
 using V=Unilacrum.ComponentValue;
 using Wire=Unilacrum.Wire;
 using Kind=Unilacrum.Yaml.Wire.Node.KindOneofCase;
@@ -33,8 +32,7 @@ internal sealed partial class SceneBinding
                 return templates[guid]=Importers.Import(file,guid);
             if(!file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("No registered prefab importer for "+Path.GetExtension(file));
-            using var input=File.OpenRead(file);
-            var doc=SceneYaml.Import(UnityYamlFile.Read(input)).Document;
+            var doc=pendingPrefabs.Remove(file,out var prepared)?prepared():ReadYamlPrefab(file);
             return templates[guid]=ExpandPrefabs(doc);
         }
         finally {resolving.Remove(guid);}
@@ -45,7 +43,7 @@ internal sealed partial class SceneBinding
     SceneDocument ExpandPrefabs(SceneDocument source)
     {
         if(source.PrefabInstances.Count==0)return source;
-        PrepareModels(source);
+        PreparePrefabs(source);
         var data=source.Data.Clone();
         data.PrefabInstances.Clear();
         var aliases=new Dictionary<long,long>();

@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `9762e9385ac3bee9146fb299c53842995ac8f622` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `8d348e6bd7fc29fa1a3c622de119c3a9d7c9cfa8` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
 
 ビルドと Local Test は環境変数 `Uni` に指定した絶対パスを最優先します。未指定なら MofuRun の隣の `../Unilacrum` を使い、そのディレクトリがない場合だけ `~/Unilacrum` を使います。隣の版が古い場合は、その版を更新するか `Uni` で別の場所を指定してください。`dotnet msbuild MofuRun.csproj -getProperty:Uni` でビルド時の参照先を確認できます。
 
@@ -182,11 +182,16 @@ var expanded = resolver.Flatten("Assets/Avatar.prefab");
 
 - Linux では `$XDG_CACHE_HOME/MofuRun/imports/v1`（未設定・相対パスなら `~/.cache/MofuRun/imports/v1`）。
   macOS は `~/Library/Caches/MofuRun/imports/v1`、Windows は `%LOCALAPPDATA%\MofuRun\imports\v1`。
-- `MFR_IMPORT_CACHE=0` で読み書きを無効化できます。自動削除は行いません。
+- YAML の解析結果、展開前の Prefab、単独で変換できる AnimationClip は Unilacrum が管理します。
+  同じユーザーキャッシュの `Unilacrum/yaml/v1` に保存します。`ULAC_YAML_CACHE=0` でこの部分だけを無効化できます。
+  キーとパスは読み込み時に割り当てます。マテリアルやスクリプト、加算参照ポーズに依存するクリップは
+  解析済み YAML からビルドごとに変換します。重み付き曲線とイベントなどのエディター用フィールドも保持します。
+- `MFR_IMPORT_CACHE=0` で上記の YAML を含めてインポートキャッシュの読み書きを無効化できます。自動削除は行いません。
   ビルド停止中にキャッシュを削除すれば次回生成されます。破損や書き込み不可の場合は原本を使います。
 - `MFR_IMPORT_WORKERS` は 1〜64、既定は利用可能な CPU 数と 8 の小さい方です。
   1 で逐次実行できます。リサイズと各ミップの行を分割し、同じマテリアルの独立した画像や
-  同じプレハブから直接参照する FBX はメモリ使用量を考慮して最大 4 件ずつ処理します。
+  同じプレハブから直接参照する FBX・Prefab はメモリ使用量を考慮して最大 4 件ずつ処理します。
+  アニメーション関連の YAML は参照をたどりながら独立したファイルを最大 8 件ずつ先読みします。
   シーンへの登録、TTT のインポーター実行と NDMF のパスは元の順序を維持します。
 
 ### VRChat の Local Test で確認する

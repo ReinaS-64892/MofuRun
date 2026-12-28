@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using UnityEngine;
 using Unilacrum;
-using Unilacrum.Yaml;
 using Unilacrum.AssetBundle;
 using N=System.Numerics;
 using V=Unilacrum.ComponentValue;
@@ -43,8 +42,8 @@ internal sealed partial class SceneBinding
         if(stream.Read(header)==header.Length && System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header[8..])==22)
             return SerializedAsset.Read(stream,id,21).Fields;
         stream.Position=0;
-        var document=UnityYamlFile.Read(stream).Documents.SingleOrDefault(d=>d.ClassId==21 && d.FileId==id);
-        return document==null?null:V.FromDocument(YamlProtobuf.ToDocument(document))["Material"];
+        var document=ImportCache.Yaml.ReadDocuments(stream).Documents.SingleOrDefault(d=>d.ClassId==21 && d.FileId==id);
+        return document==null?null:V.FromDocument(document)["Material"];
     }
 
     V MaterialFields(ResourceReference link)

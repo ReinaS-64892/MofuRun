@@ -21,7 +21,7 @@ internal sealed partial class AvatarPlayback
         var staging=new SceneDocument();
         root=staging.CreateGameObject("Assets");
         var standalone=new Dictionary<Id,(string Key,string Type)>();
-        foreach(var pointer in references)
+        foreach(var pointer in Prefetch(references,p=>Pointer(p)))
         {
             var id=Pointer(pointer);
             if(id.Local==0 || keys.ContainsKey(id) || standalone.ContainsKey(id))continue;
@@ -56,7 +56,8 @@ internal sealed partial class AvatarPlayback
                     ImportController(id);
                     continue;
                 }
-                var entry=Read(id);
+                var entry=ReadMotion(id);
+                if(entry==null)continue;
                 if(entry.Type is "AnimationClip" or "BlendTree")Prepare(entry);
                 string? type=entry.Type=="MonoBehaviour"?Script(Field(entry.Fields,"m_Script")):entry.Type;
                 if(type=="BlendTree")

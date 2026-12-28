@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System;
-using System.Buffers;
 using System.IO;
 using System.Security.Cryptography;
-using System.Text;
-using K4os.Compression.LZ4;
+using Unilacrum.Prefabs;
 
 namespace MofuRun;
 
@@ -12,33 +10,20 @@ namespace MofuRun;
 // editor objects or links resolved against a particular consuming scene.
 internal sealed class ImportCache
 {
-    const int Block=1<<20, Limit=1<<30;
-    readonly string path;
-    readonly byte[] key;
-    ImportCache(string path,byte[] key)=>(this.path,this.key)=(path,key);
+    internal static YamlAssetCache Yaml=>new(Environment.GetEnvironmentVariable("MFR_IMPORT_CACHE")!="0");
+    readonly ImportCacheEntry entry;
+    ImportCache(ImportCacheEntry entry)=>this.entry=entry;
 
-    internal static string Root
-    {
-        get
-        {
-            var home=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            var dir=OperatingSystem.IsWindows()?Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
-                :OperatingSystem.IsMacOS()?Path.Combine(home,"Library","Caches")
-                :Environment.GetEnvironmentVariable("XDG_CACHE_HOME");
-            if(!Path.IsPathFullyQualified(dir??""))dir=Path.Combine(home,".cache");
-            return Path.IsPathFullyQualified(dir)?Path.Combine(dir,"MofuRun","imports","v1"):null;
-        }
-    }
+    internal static string Root=>ImportCacheEntry.UserCache is {} dir?Path.Combine(dir,"MofuRun","imports","v1"):null;
 
     internal static ImportCache Open(string kind,string settings,Stream source)
     {
         if(Environment.GetEnvironmentVariable("MFR_IMPORT_CACHE")=="0" || Root is not {} root)return null;
-        using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(Encoding.UTF8.GetBytes($"{kind}\0{settings}\0{typeof(UnityEngine.Texture2D).Module.ModuleVersionId}\0{Environment.Version}\0"));
-        try { hash.AppendData(SHA256.HashData(source)); }
+        byte[] digest;
+        try { digest=SHA256.HashData(source); }
         finally { source.Position=0; }
-        var key=hash.GetHashAndReset();
-        return new(Path.Combine(root,kind,Convert.ToHexString(key)),key);
+        string version=$"{kind}\0{settings}\0{typeof(UnityEngine.Texture2D).Module.ModuleVersionId}\0{Environment.Version}\0";
+        return new(new ImportCacheEntry(Path.Combine(root,kind),version,digest));
     }
 
     internal static ImportCache FileAsset(string kind,string settings,string file)
@@ -55,78 +40,7 @@ internal sealed class ImportCache
         return Open(kind,$"{settings}\0{Path.GetFileName(file)}\0{digest}",input);
     }
 
-    // Independent LZ4 blocks keep temporary storage bounded even for 8K images.
-    // A failed read may have written part of the buffer; callers must fully refill it.
-    internal bool Read(Span<byte> buffer)=>Read(buffer,out _,false);
-    internal byte[] Read()=>Read(default,out var result,true)?result:null;
-    bool Read(Span<byte> buffer,out byte[] result,bool allocate)
-    {
-        result=null;
-        try
-        {
-            using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
-            using var reader=new BinaryReader(stream);
-            int size=reader.ReadInt32();
-            if(size<=0 || size>Limit || (!allocate && size!=buffer.Length) || size>stream.Length*256)return false;
-            if(allocate)buffer=result=new byte[size];
-            var temp=ArrayPool<byte>.Shared.Rent(LZ4Codec.MaximumOutputSize(Block));
-            try
-            {
-                for(int offset=0;offset<size;offset+=Block)
-                {
-                    var dest=buffer.Slice(offset,Math.Min(Block,size-offset));
-                    int n=reader.ReadInt32();
-                    if(n<=0 || n>LZ4Codec.MaximumOutputSize(dest.Length))return false;
-                    stream.ReadExactly(temp.AsSpan(0,n));
-                    if(LZ4Codec.Decode(temp.AsSpan(0,n),dest)!=dest.Length)return false;
-                }
-                return reader.ReadBytes(32).AsSpan().SequenceEqual(Checksum(buffer)) && stream.Position==stream.Length;
-            }
-            finally { ArrayPool<byte>.Shared.Return(temp); }
-        }
-        catch(Exception e) when(e is IOException or UnauthorizedAccessException) { return false; }
-    }
-
-    byte[] Checksum(ReadOnlySpan<byte> data)
-    {
-        using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        hash.AppendData(key);
-        hash.AppendData(data);
-        return hash.GetHashAndReset();
-    }
-
-    internal void Write(ReadOnlySpan<byte> data)
-    {
-        if(data.Length is 0 or >Limit)return;
-        string tmp=path+"."+Guid.NewGuid().ToString("N");
-        try
-        {
-            string dir=Path.GetDirectoryName(path);
-            if(OperatingSystem.IsWindows())Directory.CreateDirectory(dir);
-            else Directory.CreateDirectory(dir,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
-            try
-            {
-                using(var writer=new BinaryWriter(File.Open(tmp,FileMode.CreateNew,FileAccess.Write)))
-                {
-                    writer.Write(data.Length);
-                    var temp=ArrayPool<byte>.Shared.Rent(LZ4Codec.MaximumOutputSize(Block));
-                    try
-                    {
-                        for(int offset=0;offset<data.Length;offset+=Block)
-                        {
-                            int n=LZ4Codec.Encode(data.Slice(offset,Math.Min(Block,data.Length-offset)),temp);
-                            if(n<=0)return;
-                            writer.Write(n);
-                            writer.Write(temp,0,n);
-                        }
-                    }
-                    finally { ArrayPool<byte>.Shared.Return(temp); }
-                    writer.Write(Checksum(data));
-                }
-                File.Move(tmp,path,true);
-            }
-            finally { File.Delete(tmp); }
-        }
-        catch(Exception e) when(e is IOException or UnauthorizedAccessException) { }
-    }
+    internal bool Read(Span<byte> buffer)=>entry.Read(buffer);
+    internal byte[] Read()=>entry.Read();
+    internal void Write(ReadOnlySpan<byte> data)=>entry.Write(data);
 }

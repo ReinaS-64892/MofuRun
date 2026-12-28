@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using Unilacrum;
 using Unilacrum.AssetBundle;
-using Unilacrum.Yaml;
 using V=Unilacrum.ComponentValue;
 
 namespace MofuRun;
@@ -45,9 +44,9 @@ internal sealed partial class SceneBinding
         string key="AvatarRenderTexture."+link.Guid+":"+link.FileId.ToString(Invariant);
         if(Root.Node.Snapshots.ContainsKey(key))return key;
         using var input=File.OpenRead(path);
-        var doc=UnityYamlFile.Read(input).Documents.SingleOrDefault(d=>d.ClassId==84 && d.FileId==link.FileId)
+        var doc=ImportCache.Yaml.ReadDocuments(input).Documents.SingleOrDefault(d=>d.ClassId==84 && d.FileId==link.FileId)
             ??throw new InvalidDataException("Missing RenderTexture subasset.");
-        var fields=V.FromDocument(YamlProtobuf.ToDocument(doc))["RenderTexture"];
+        var fields=V.FromDocument(doc)["RenderTexture"];
         var target=ProjectLayout(key,ComponentLayout.RenderTarget,fields,true,
             _=>throw new InvalidDataException("Unexpected RenderTexture reference."));
         _=new RenderTargetAsset(target,0);

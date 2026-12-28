@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Unilacrum;
-using Unilacrum.Yaml;
 using Unilacrum.AssetBundle;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -154,9 +153,9 @@ internal sealed partial class SceneBinding
         if(input.Read(header)==header.Length && header.SequenceEqual("%YAML"u8))
         {
             input.Position=0;
-            var document=UnityYamlFile.Read(input).Documents.SingleOrDefault(d=>d.FileId==id && d.ClassId==43)
+            var document=ImportCache.Yaml.ReadDocuments(input).Documents.SingleOrDefault(d=>d.FileId==id && d.ClassId==43)
                 ?? throw new InvalidDataException("Missing Mesh subasset");
-            fields=V.FromDocument(YamlProtobuf.ToDocument(document))["Mesh"];
+            fields=V.FromDocument(document)["Mesh"];
         }
         else fields=(binary=SerializedAsset.Read(input,id,43)).Fields;
         var packed=Field(fields,"m_CompressedMesh");

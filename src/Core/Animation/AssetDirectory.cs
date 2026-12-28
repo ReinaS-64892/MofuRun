@@ -142,6 +142,7 @@ internal sealed partial class SceneBinding
         var assets=projectLayout?Path.Combine(assetRoot,"Assets"):assetRoot??"";
         var loader=new AvatarPlayback(assets,files,Resolve,Image,MaterialId)
             {
+                YamlCache=ImportCache.Yaml,Workers=ImportWorkers.Count,
                 ExtraBehaviours=extraBehaviours,FallbackMask=GestureMask,FallbackClip=ProxySnapshot,
                 ModelSource=guid=>(LoadModel(guid).Scene,ModelIdentities(files[guid])),
                 ResolveScript=BuiltinComponents.SdkScript,MissingMotion=projectLayout?MissingMotion:null

@@ -377,9 +377,10 @@ internal static class PrefabTests
             ("animator",Reference(9100000,"19d8bfd755e0f6b4581b4da4cfd2cc70",2)));
         var built=run(animated,true,["--assets",directory,"--project-components"]);
         byte[] first=null;
-        for(int pass=0;pass<2;pass++)
+        for(int pass=0;pass<3;pass++)
         {
-            if(pass==1)built=run(built,true,["--trace-and-optimize"]);
+            if(pass==1)built=run(animated,true,["--assets",directory,"--project-components"]);
+            if(pass==2)built=run(built,true,["--trace-and-optimize"]);
             var avatarRoot=built.Roots.Single();
             var curve=avatarRoot.Snapshots.Values.Where(s=>s.TypeName=="AnimationClip")
                 .SelectMany(s=>s.Fields.Rows("curves")).Single(row=>row.Children.TextOf("property")=="m_IsActive");

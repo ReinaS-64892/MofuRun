@@ -46,16 +46,24 @@ internal sealed partial class SceneBinding
         return scene;
     }
 
-    readonly Dictionary<string,Func<SceneDocument>> pendingModels=new(StringComparer.Ordinal);
+    static SceneDocument ReadYamlPrefab(string path)
+    {
+        using var input=File.OpenRead(path);
+        return ImportCache.Yaml.ReadScene(input);
+    }
 
-    void PrepareModels(SceneDocument source)
+    readonly Dictionary<string,Func<SceneDocument>> pendingPrefabs=new(StringComparer.Ordinal);
+
+    void PreparePrefabs(SceneDocument source)
     {
         // Only import actual sibling prefab dependencies. Each worker owns its
-        // ufbx handle. Defer exceptions and binding to the original traversal.
+        // own parser or ufbx handle. Expand nested prefabs and bind IDs only
+        // in the original traversal, preserving cycle checks and errors.
         if(ImportWorkers.Count==1)return;
         var paths=source.PrefabInstances.Select(p=>p.SourceGuid).Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(g=>!models.ContainsKey(g) && resourceFiles.TryGetValue(g,out var file) &&
-                file.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase) && !pendingModels.ContainsKey(file))
+                !pendingPrefabs.ContainsKey(file) && !templates.ContainsKey(g) &&
+                Path.GetExtension(file).ToLowerInvariant() is ".fbx" or ".prefab")
             .Select(g=>resourceFiles[g]).ToArray();
         if(paths.Length<2)return;
         var results=new Func<SceneDocument>[paths.Length];
@@ -63,7 +71,8 @@ internal sealed partial class SceneBinding
         {
             try
             {
-                var scene=ImportModel(paths[i],false);
+                var scene=paths[i].EndsWith(".fbx",StringComparison.OrdinalIgnoreCase)
+                    ? ImportModel(paths[i],false) : ReadYamlPrefab(paths[i]);
                 results[i]=()=>scene;
             }
             catch(Exception error)
@@ -72,6 +81,6 @@ internal sealed partial class SceneBinding
                 results[i]=()=>{ failure.Throw(); return null; };
             }
         });
-        for(int i=0;i<paths.Length;i++)pendingModels.Add(paths[i],results[i]);
+        for(int i=0;i<paths.Length;i++)pendingPrefabs.Add(paths[i],results[i]);
     }
 }

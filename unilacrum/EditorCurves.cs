@@ -99,6 +99,8 @@ internal sealed partial class AvatarPlayback
             }
             output.Add(Items("events","AnimationEvent",events.Select(Event)));
         }
-        root.AddSnapshot(new(key,clip.TypeName,output));
+        var snapshot=new ObjectSnapshot(key,clip.TypeName,output);
+        root.AddSnapshot(snapshot);
+        SaveClip(entry,snapshot);
     }
 }

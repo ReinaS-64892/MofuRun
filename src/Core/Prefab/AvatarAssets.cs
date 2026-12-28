@@ -5,7 +5,6 @@ using System.Linq;
 using System.Numerics;
 using Unilacrum;
 using Unilacrum.AssetBundle;
-using Unilacrum.Yaml;
 using static System.Buffers.Binary.BinaryPrimitives;
 using static MofuRun.PlaybackFields;
 using F=Unilacrum.SnapshotField;
@@ -29,9 +28,9 @@ internal sealed partial class SceneBinding
             if(input.Read(header)==header.Length&&header.SequenceEqual("%YAML"u8))
             {
                 input.Position=0;
-                var doc=UnityYamlFile.Read(input).Documents.SingleOrDefault(d=>d.FileId==id && d.ClassId==90)
+                var doc=ImportCache.Yaml.ReadDocuments(input).Documents.SingleOrDefault(d=>d.FileId==id && d.ClassId==90)
                     ?? throw new InvalidDataException("Missing Avatar subasset");
-                data=V.FromDocument(YamlProtobuf.ToDocument(doc))["Avatar"];
+                data=V.FromDocument(doc)["Avatar"];
             }
             else data=SerializedAsset.Read(input,id,90).Fields;
             var rig=new ObjectSnapshot("Animator.avatar","Avatar",TypeTree.AvatarFields.Select(f=>AvatarField(f,data[f.Name])));

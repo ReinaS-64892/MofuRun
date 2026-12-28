@@ -20,6 +20,7 @@
     <Compile Include="$(Models)/AvatarPlayback*.cs;$(Models)/Fbx*.cs;$(Models)/Ufbx*.cs" />
     <Compile Include="$(Models)/LilToon*.cs" />
     <Compile Include="$(Models)/PrefabImporters.cs" />
+    <Compile Include="$(Models)/ImportCacheEntry.cs;$(Models)/YamlAssetCache.cs" />
     <Compile Include="$(Models)/LegacyClipBounds.cs;$(Models)/SecondaryUV.cs;$(Models)/ModelImporter.cs" />
     <PackageReference Include="AssimpNetter" Version="6.0.6" ExcludeAssets="native" />
     <None Include="$(UfbxPath)/libunilacrum_ufbx.so" Condition="Exists('$(UfbxPath)/libunilacrum_ufbx.so')" Link="libunilacrum_ufbx.so" CopyToOutputDirectory="PreserveNewest" />
@@ -37,7 +38,7 @@
     <PackageReference Include="LZMA-SDK" Version="22.1.1" />
   </ItemGroup>
   <Target Name="CheckUnilacrumPlayback" BeforeTargets="CoreCompile">
-    <Error Condition="!Exists('$(Models)/AvatarPlayback.ClipReferences.cs')"
-           Text="Missing AvatarPlayback.ClipReferences.cs in $(Models). Update that checkout or set Uni to a compatible Unilacrum. See README.md for the tested revision." />
+    <Error Condition="!Exists('$(Models)/AvatarPlayback.Cache.cs')"
+           Text="Missing AvatarPlayback.Cache.cs in $(Models). Update that checkout or set Uni to a compatible Unilacrum. See README.md for the tested revision." />
   </Target>
 </Project>
