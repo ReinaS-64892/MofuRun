@@ -99,7 +99,8 @@ namespace UnityEngine
             InvalidateEncoding();
         }
         public Color[] GetPixels(int level=0)=>Array.ConvertAll(GetPixels32(level),p=>(Color)p);
-        Span<Color32> Level(int level)
+        Span<Color32> Level(int level)=>pixels.AsSpan()[LevelRange(level)];
+        Range LevelRange(int level)
         {
             if((uint)level>=mipmapCount)throw new ArgumentOutOfRangeException(nameof(level));
             int offset=0,w=width,h=height;
@@ -109,7 +110,7 @@ namespace UnityEngine
                 w=Math.Max(1,w/2);
                 h=Math.Max(1,h/2);
             }
-            return pixels.AsSpan(offset,w*h);
+            return offset..(offset+w*h);
         }
         int ByteOffset(int level)
         {
@@ -247,7 +248,7 @@ namespace UnityEngine
         {
             if(source.width!=target.width || source.height!=target.height || source.mipmapCount!=target.mipmapCount)
                 throw new ArgumentException("Texture dimensions must match");
-            source.pixels.CopyTo(target.pixels,0);
+            source.ReadPixelsSpan.CopyTo(target.pixels);
             if(target is Texture2D texture)texture.CopyEncoding(source as Texture2D);
         }
     }

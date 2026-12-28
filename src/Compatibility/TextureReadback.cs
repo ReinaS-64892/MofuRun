@@ -35,7 +35,7 @@ namespace UnityEngine.Rendering
             }
             var session = MofuRun.EditorContext.Current;
             int id = ++session.NextReadback;
-            session.Readbacks.Add(id, source.pixels.AsSpan(offset, width * height).ToArray());
+            session.Readbacks.Add(id, source.ReadPixelsSpan.Slice(offset, width * height).ToArray());
             return new(id);
         }
     }

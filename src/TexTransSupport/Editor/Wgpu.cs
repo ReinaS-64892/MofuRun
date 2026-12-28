@@ -41,7 +41,7 @@ internal sealed class MofuContext : TTCEWgpuWithTTT4Unity, ITexTransToolForUnity
     {
         var target = CreateRenderTexture(texture.width, texture.height);
         target.Name = texture.name;
-        UploadTexture<Color32>(target, texture.pixels.AsSpan(0, texture.width * texture.height), Format.Byte);
+        UploadTexture<Color32>(target, texture.ReadPixelsSpan.Slice(0, texture.width * texture.height), Format.Byte);
         if (!texture.isDataSRGB) this.LinearToGamma(target);
         return new RenderTextureAsDiskTexture(target);
     }
@@ -52,7 +52,7 @@ internal sealed class MofuContext : TTCEWgpuWithTTT4Unity, ITexTransToolForUnity
         var references = ((MofuDevice)_device)._referenceRenderTexture;
         var source = references.FirstOrDefault(pair => pair.Value == texture).Key;
         if (source != null) CopyRenderTexture(target, source);
-        else UploadTexture<Color32>(target, texture.pixels.AsSpan(0, texture.width * texture.height), Format.Byte);
+        else UploadTexture<Color32>(target, texture.ReadPixelsSpan.Slice(0, texture.width * texture.height), Format.Byte);
         return target;
     }
 

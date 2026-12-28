@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+using Google.Protobuf;
 using System;
 using System.Linq;
 using UnityEngine;
@@ -56,12 +58,38 @@ namespace UnityEngine
     public enum FilterMode { Point, Bilinear, Trilinear }
     public partial class Texture
     {
-        internal Color32[] pixels;
+        Color32[] writable;
+        ByteString frozen;
+        internal int PixelCount {get;private set;}
+        internal ReadOnlySpan<Color32> ReadPixelsSpan => frozen==null ? writable :
+            MemoryMarshal.Cast<byte,Color32>(frozen.Span);
+
+        // Only a fresh, unpublished import can transfer ownership. Raw native
+        // views always borrow writable storage, so they cannot mutate the scene.
+        internal void AdoptPixels(byte[] owned)
+        {
+            if(writable!=null || frozen!=null || owned.Length!=PixelCount*4)
+                throw new InvalidOperationException();
+            frozen=UnsafeByteOperations.UnsafeWrap(owned);
+        }
+        internal ByteString SnapshotPixels()=>frozen??ByteString.CopyFrom(MemoryMarshal.AsBytes(writable.AsSpan()));
+        internal Color32[] pixels
+        {
+            get
+            {
+                if(writable==null && PixelCount!=0)
+                {
+                    writable=frozen==null ? new Color32[PixelCount] : ReadPixelsSpan.ToArray();
+                    frozen=null;
+                }
+                return writable;
+            }
+        }
         internal string Id;
         public TextureWrapMode wrapModeU,wrapModeV;
         public TextureWrapMode wrapMode {get=>wrapModeU;set=>wrapModeU=wrapModeV=value;}
         public FilterMode filterMode=FilterMode.Bilinear;
-        internal void Allocate(int w,int h,int levels=1)
+        internal void Allocate(int w,int h,int levels=1,bool defer=false)
         {
             if(w<=0 || h<=0 || (long)w*h>67108864) throw new ArgumentOutOfRangeException(nameof(w),$"Invalid texture size {w}x{h}");
             width=w;
@@ -73,7 +101,9 @@ namespace UnityEngine
                 w=Math.Max(1,w/2);
                 h=Math.Max(1,h/2);
             }
-            pixels=new Color32[count];
+            PixelCount=count;
+            frozen=null;
+            writable=defer ? null : new Color32[count];
         }
         // Decode before filtering, encode only at the destination. Alpha
         // and data textures stay linear. See https://www.w3.org/TR/css-color-4/#predefined-sRGB
@@ -99,7 +129,7 @@ namespace UnityEngine
                 int j=((i%period)+period)%period;
                 return j<size? j:period-1-j;
             }
-            return pixels[width*Wrap(y,height,wrapModeV)+Wrap(x,width,wrapModeU)];
+            return ReadPixelsSpan[width*Wrap(y,height,wrapModeV)+Wrap(x,width,wrapModeU)];
         }
         internal Color Sample(float u,float v,bool rawBilinear=false)
         {
@@ -130,11 +160,13 @@ namespace UnityEngine
         public Texture2D(int width,int height,TextureFormat format=TextureFormat.RGBA32,bool mipChain=true,bool linear=false)
             :this(width,height,format,mipChain ? -1:1,linear) {}
         public Texture2D(int width,int height,TextureFormat format,int mipCount,bool linear)
+            :this(width,height,format,mipCount,linear,false) {}
+        internal Texture2D(int width,int height,TextureFormat format,int mipCount,bool linear,bool defer)
         {
             int levels=1+System.Numerics.BitOperations.Log2((uint)Math.Max(width,height));
             if(mipCount==-1) mipCount=levels;
             if(mipCount<1 || mipCount>levels) throw new ArgumentOutOfRangeException(nameof(mipCount));
-            Allocate(width,height,mipCount);
+            Allocate(width,height,mipCount,defer);
             this.format=format;
             mipmapCount=mipCount;
             isDataSRGB=!linear;

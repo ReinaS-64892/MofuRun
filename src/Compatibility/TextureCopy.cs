@@ -11,7 +11,7 @@ namespace UnityEngine
         {
             if (element != 0 || mip != 0 || dstElement != 0 || dstMip != 0 ||
                 source.width != destination.width || source.height != destination.height) throw new NotSupportedException();
-            source.pixels.AsSpan(0, source.width * source.height).CopyTo(destination.pixels);
+            source.ReadPixelsSpan.Slice(0, source.width * source.height).CopyTo(destination.pixels);
         }
     }
 }

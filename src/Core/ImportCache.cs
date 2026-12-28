@@ -41,6 +41,6 @@ internal sealed class ImportCache
     }
 
     internal bool Read(Span<byte> buffer)=>entry.Read(buffer);
-    internal byte[] Read()=>entry.Read();
+    internal byte[] Read(int? expectedSize=null)=>entry.Read(expectedSize);
     internal void Write(ReadOnlySpan<byte> data)=>entry.Write(data);
 }

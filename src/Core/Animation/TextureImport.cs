@@ -120,7 +120,7 @@ internal sealed partial class SceneBinding
         int Get(string key,int fallback,int limit)=>options.TryGetValue(key,out var n) && n>=0 && n<=limit?n:fallback;
         bool linear=Get("sRGBTexture",1,1)==0 || Get("textureType",0,100)==1;
         var (width,height)=TextureSize(info.Width,info.Height,Get("nPOTScale",0,3),Get("maxTextureSize",0,16384));
-        var texture=new Texture2D(width,height,TextureFormat.RGBA32,Get("enableMipMap",0,1)!=0,linear)
+        var texture=new Texture2D(width,height,TextureFormat.RGBA32,Get("enableMipMap",0,1)!=0?-1:1,linear,defer:true)
         {
             name=Path.GetFileNameWithoutExtension(path),Id=id,
             streamingMipmaps=Get("streamingMipmaps",0,1)!=0,
@@ -139,22 +139,23 @@ internal sealed partial class SceneBinding
         string settings=string.Join(";",options.OrderBy(p=>p.Key,StringComparer.Ordinal)
             .Select(p=>FormattableString.Invariant($"{p.Key.Length}:{p.Key}={p.Value}")));
         var cache=ImportCache.Open("texture",$"{typeof(ImageResult).Module.ModuleVersionId}:{settings}",stream);
-        var rgba=MemoryMarshal.AsBytes(texture.pixels.AsSpan());
-        if(cache?.Read(rgba)!=true)
+        if(cache?.Read(texture.PixelCount*4) is {} bytes)
         {
-            var data=ImageResult.FromStream(stream,ColorComponents.RedGreenBlueAlpha);
-            if(data.Width!=w || data.Height!=h)throw new InvalidDataException("Texture dimensions changed");
-            ConvertChannels(MemoryMarshal.Cast<byte,Color32>(data.Data.AsSpan()),options);
-            texture.ImportImage(data.Data,data.Width,data.Height);
-            texture.Apply();
-            cache?.Write(rgba);
+            texture.AdoptPixels(bytes);
+            return;
         }
+        var data=ImageResult.FromStream(stream,ColorComponents.RedGreenBlueAlpha);
+        if(data.Width!=w || data.Height!=h)throw new InvalidDataException("Texture dimensions changed");
+        ConvertChannels(MemoryMarshal.Cast<byte,Color32>(data.Data.AsSpan()),options);
+        texture.ImportImage(data.Data,data.Width,data.Height);
+        texture.Apply();
+        cache?.Write(MemoryMarshal.AsBytes(texture.ReadPixelsSpan));
     }
 
     void AddImage(Texture2D texture)
     {
         string id=texture.Id;
-        Scene.AddTexture(id,texture.name,texture.width,texture.height,MemoryMarshal.AsBytes(texture.pixels.AsSpan()),texture.mipmapCount,!texture.isDataSRGB,
+        Scene.AddFrozenTexture(id,texture.name,texture.width,texture.height,texture.SnapshotPixels(),texture.mipmapCount,!texture.isDataSRGB,
             (TextureWrap)texture.wrapModeU,(TextureWrap)texture.wrapModeV,(TextureFilter)texture.filterMode,texture.anisoLevel,texture.mipMapBias);
         inputTextures.Add(id);
         textures.Add(id,texture);

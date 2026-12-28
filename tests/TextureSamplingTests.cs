@@ -11,6 +11,17 @@ internal static class TextureSamplingTests
     internal static void Verify(Action<bool,string> check)
     {
         Color32 clear=new(0,0,0,0),white=new(255,255,255,255);
+        var imported=new Texture2D(2,1,TextureFormat.RGBA32,2,false,defer:true);
+        imported.AdoptPixels([1,2,3,4,5,6,7,8,9,10,11,12]);
+        var snapshot=imported.SnapshotPixels();
+        var sceneImage=new SceneDocument().AddFrozenTexture("sample","sample",2,1,snapshot,2);
+        check(imported.isReadable && imported.GetPixels32(1).Single().r==9 &&
+            ReferenceEquals(snapshot,imported.SnapshotPixels()),"read-only mip access preserves shared storage");
+        var borrowed=imported.GetRawTextureData<byte>();
+        borrowed[0]=42;
+        imported.SetPixels32([white],1);
+        check(imported.GetPixels32()[0].r==42 && sceneImage.Rgba32[0]==1 && sceneImage.Rgba32[8]==9,
+            "mutable native access detaches all imported mips");
         foreach(bool linear in new[]{true,false})
         {
             var image=new Texture2D(2,2,TextureFormat.RGBA32,true,linear);

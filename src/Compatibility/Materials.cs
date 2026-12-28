@@ -14,7 +14,7 @@ namespace UnityEngine
     public partial class Texture2D
     {
         private bool discarded;
-        public bool isReadable => pixels != null && !discarded;
+        public bool isReadable => PixelCount!=0 && !discarded;
         public void SetPixels32(Color32[] values,int level=0)
         {
             var target=Level(level);
@@ -22,7 +22,7 @@ namespace UnityEngine
             values.AsSpan().CopyTo(target);
             InvalidateEncoding();
         }
-        public Color32[] GetPixels32(int level=0)=>Level(level).ToArray();
+        public Color32[] GetPixels32(int level=0)=>ReadPixelsSpan[LevelRange(level)].ToArray();
     }
     public partial class Shader : Object
     {
