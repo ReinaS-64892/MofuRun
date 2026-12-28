@@ -241,7 +241,7 @@ internal sealed partial class SceneBinding : EditorContext
     }
 
     internal static ComponentValue Field(ComponentValue value,string name) =>
-        value?.Kind == Kind.Mapping ? value.Values(name).SingleOrDefault() : null;
+        value?.Kind == Kind.Mapping ? value.FieldOrDefault(name) : null;
 
     internal static bool Flag(ComponentValue value,string name,bool fallback = false) =>
         Field(value,name) is {} f ? ReadBool(f) : fallback;

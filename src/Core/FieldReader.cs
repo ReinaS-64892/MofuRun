@@ -20,11 +20,12 @@ namespace MofuRun;
 internal sealed partial class SceneBinding
 {
     static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
-    static bool ReadBool(ComponentValue value) => value.Scalar switch
+    static bool ReadBool(ComponentValue value) => ReadBoolText(value.Scalar);
+    static bool ReadBoolText(string text) => text switch
     {
         "0" or "false" or "False" => false,
         "1" or "true" or "True" => true,
-        _ => throw new InvalidDataException($"Expected a boolean, got '{value.Scalar}'")
+        _ => throw new InvalidDataException($"Expected a boolean, got '{text}'")
     };
     static float Number(ComponentValue v,string key,float fallback = 0) =>
         Field(v,key) is {} item ? float.Parse(item.Scalar, Invariant) : fallback;

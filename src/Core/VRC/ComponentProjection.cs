@@ -29,6 +29,25 @@ internal sealed partial class SceneBinding
     ObjectSnapshot ProjectLayout(string key,ComponentLayout layout,V data,bool enabled,Func<V,string> resolve,bool fill=false,Renderer renderer=null)
     {
         var type=layout.Identity.Name;
+        IEnumerable<F> Members(IEnumerable<PlayerField> specs,V mapping,string owner)
+        {
+            Dictionary<string,V> fields=null;
+            if(mapping?.Kind==Kind.Mapping && specs.TryGetNonEnumeratedCount(out var count) && count>=8)
+            {
+                fields=new(StringComparer.Ordinal);
+                foreach(var (k,v) in mapping.Entries)
+                    if(k.Kind==Kind.Scalar && !fields.TryAdd(k.Scalar,v))fields[k.Scalar]=null;
+            }
+            foreach(var spec in specs)
+            {
+                V value;
+                if(fields==null)value=Field(mapping,spec.Name);
+                else if(fields.TryGetValue(spec.Name,out value) && value==null)
+                    throw new InvalidOperationException("Duplicate field.");
+                yield return Project(spec,value,owner);
+            }
+        }
+
         F Project(PlayerField spec,V value,string owner)
         {
             var name=spec.Name;
@@ -71,7 +90,7 @@ internal sealed partial class SceneBinding
                 return F.Scalar(name,source,unchecked((int)long.Parse(bits,Invariant)));
             }
             if(spec.Members.Length>0)
-                return F.Group(name,source,spec.Members.Select(child=>Project(child,Field(value,child.Name),spec.Type)));
+                return F.Group(name,source,Members(spec.Members,value,spec.Type));
             // Player-only light baking data and rendering flags are absent
             // from older editor files. Keep authored fields strict.
             if(value==null && type=="Light")
@@ -100,14 +119,14 @@ internal sealed partial class SceneBinding
             };
             return source switch
             {
-                "bool"=>B(name,ReadBool(V.Text(text))), "string"=>S(name,text),
+                "bool"=>B(name,ReadBoolText(text)), "string"=>S(name,text),
                 "float"=>N(name,text switch { ".inf" or "+.inf"=>float.PositiveInfinity, "-.inf"=>float.NegativeInfinity, _=>float.Parse(text,Invariant) }),
                 "int" or "sbyte" or "short" or "Enum"=>F.Scalar(name,source,int.Parse(text,Invariant)),
                 "uint" or "ushort" or "unsigned int" or "byte" or "UInt8" or "UInt16"=>F.Scalar(name,source,uint.Parse(text,Invariant)),
                 _=>throw new NotSupportedException($"Unsupported {type}.{name} ({source})")
             };
         }
-        var fields=layout.Fields.Select(f=>Project(f,Field(data,f.Name),type));
+        var fields=Members(layout.Fields,data,type);
         if(layout.Managed)fields=fields.Prepend(B("m_Enabled",enabled));
         return new(key,type,fields,layout.Identity.Namespace,layout.Identity.Assembly);
     }

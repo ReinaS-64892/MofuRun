@@ -103,19 +103,14 @@ internal sealed partial class SceneBinding
 
     static void RemapPointers(V value,IReadOnlyDictionary<long,long> ids)
     {
-        if(value.Kind==Kind.Sequence)
-        {
-            foreach(var item in value.Items)RemapPointers(item,ids);
-        }
-        if(value.Kind!=Kind.Mapping)return;
-        if(Field(value,"fileID") is {} id)
+        if(value.Kind==Kind.Mapping && Field(value,"fileID") is {} id)
         {
             if(Field(value,"guid")?.Scalar is null or "00000000000000000000000000000000" &&
                 long.TryParse(id.Scalar,out long old) && ids.TryGetValue(old,out long replacement))
                 id.Scalar=replacement.ToString(Invariant);
             return;
         }
-        foreach(var (_,item) in value.Entries)RemapPointers(item,ids);
+        foreach(var item in value.NestedContainers())RemapPointers(item,ids);
     }
 
     void InstantiatePrefab(SceneDocument template,ScenePrefabInstance instance,Wire.Scene data,

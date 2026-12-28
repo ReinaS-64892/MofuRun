@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -176,7 +177,15 @@ internal sealed partial class SceneBinding
         }).ToArray();
         foreach (var group in skin.Frames.GroupBy(f=>(f.Name,f.NameOccurrence)))
         {
-            static Vector3[] Convert(IReadOnlyList<N.Vector3> values) => values.Select(v=>(Vector3)v).ToArray();
+            static Vector3[] Convert(IReadOnlyList<N.Vector3> values)
+            {
+                if(values.Count==0)return [];
+                var result=new Vector3[values.Count];
+                if(values is BlendDeltas sparse)
+                    sparse.CopyTo(MemoryMarshal.Cast<Vector3,N.Vector3>(result.AsSpan()));
+                else for(int i=0;i<result.Length;i++)result[i]=values[i];
+                return result;
+            }
             mesh.Shapes.Add(new(group.Key.Name,group.Select(f=>new Mesh.Frame(f.FrameWeight,Convert(f.DeltaVertices),
                 Convert(f.DeltaNormals),Convert(f.DeltaTangents))).ToList()));
         }
@@ -262,15 +271,17 @@ internal sealed partial class SceneBinding
         var occurrences=new Dictionary<string,int>();
         int i=0;
         bool empty=mesh.parts.All(p=>p.indices.Length==0);
-        IEnumerable<N.Vector3> Convert(Vector3[] data) => empty ? [] : data.Select(v=>(N.Vector3)v);
+        // Both vector types are sequential XYZ floats. Freeze into the scene before yielding.
+        ReadOnlySpan<N.Vector3> Convert(Vector3[] data) => empty ? [] : MemoryMarshal.Cast<Vector3,N.Vector3>(data.AsSpan());
         foreach (var shape in mesh.Shapes)
         {
             var name=DisplayChannel(shape.Name);
             int occurrence=occurrences.GetValueOrDefault(name);
             occurrences[name]=occurrence+1;
             foreach(var frame in shape.Frames)
-                yield return new SceneBlendFrame(name,occurrence,frame.Weight,Convert(frame.Positions),
-                    Convert(frame.Normals),Convert(frame.Tangents),renderer?.GetBlendShapeWeight(i) ?? 0);
+                yield return new SceneBlendFrame(name,occurrence,frame.Weight,renderer?.GetBlendShapeWeight(i) ?? 0,
+                    Convert(frame.Positions),
+                    Convert(frame.Normals),Convert(frame.Tangents));
             i++;
         }
     }
