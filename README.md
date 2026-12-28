@@ -6,7 +6,11 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `f820abc0e9c1ef6586e62b10412a76ab442e634c` です。既定の場所に `AvatarPlayback.ClipReferences.cs` がないときは隣の `../Unilacrum` を探します。環境変数 `Uni` に絶対パスを指定するとその場所を優先します。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `f820abc0e9c1ef6586e62b10412a76ab442e634c` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
+
+ビルドと Local Test は環境変数 `Uni` に指定した絶対パスを最優先します。未指定なら MofuRun の隣の `../Unilacrum` を使い、そのディレクトリがない場合だけ `~/Unilacrum` を使います。隣の版が古い場合は、その版を更新するか `Uni` で別の場所を指定してください。`dotnet msbuild MofuRun.csproj -getProperty:Uni` でビルド時の参照先を確認できます。
+
+CLI を直接使うときは実行ファイルから親ディレクトリをたどり、`MofuRun.slnx` のある場所を基準にします。実行ファイルをリポジトリ外に移した場合は `Uni` を指定するか、`~/Unilacrum` を用意してください。
 
 ```sh
 ./fetch.sh

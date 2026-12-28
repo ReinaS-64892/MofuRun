@@ -16,6 +16,21 @@ internal sealed partial class SceneBinding
     // leave a cubemap or missing Texture2D at its shader default.
     readonly bool previewMaterials;
 
+    // Direct CLI runs need the same checkout as Directory.Build.props. Look
+    // relative to the installed executable, never the input or working directory.
+    internal static string UnilacrumDirectory(string? configured,string baseDirectory,string home)
+    {
+        if(!string.IsNullOrEmpty(configured))return configured;
+        for(var dir=new DirectoryInfo(baseDirectory);dir.Parent!=null;dir=dir.Parent)
+        {
+            if(!File.Exists(Path.Combine(dir.FullName,"MofuRun.slnx")))continue;
+            var sibling=Path.Combine(dir.Parent.FullName,"Unilacrum");
+            if(Directory.Exists(sibling))return sibling;
+            break;
+        }
+        return Path.Combine(home,"Unilacrum");
+    }
+
     // Local Test is opt-in. Normal .ulac builds never invoke a shader compiler.
     // Use Unilacrum's material importer with the values AFTER the NDMF passes,
     // including texture IDs that have no corresponding source file.
@@ -32,11 +47,11 @@ internal sealed partial class SceneBinding
         string licenses=null;
         void Compile(string folder,int count)
         {
-            var uni=Environment.GetEnvironmentVariable("Uni") ??
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Unilacrum");
+            var uni=UnilacrumDirectory(Environment.GetEnvironmentVariable("Uni"),AppContext.BaseDirectory,
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
             var script=Path.Combine(uni,"checks","LocalAvatar","LilToon","compile.sh");
             if(!Path.IsPathFullyQualified(script) || !File.Exists(script))
-                throw new FileNotFoundException("Set Uni to the absolute path of the Unilacrum checkout.");
+                throw new FileNotFoundException($"Missing shader compiler at {script}. Set Uni to the absolute path of the Unilacrum checkout.");
             var info=new ProcessStartInfo("bash"){UseShellExecute=false};
             info.ArgumentList.Add(script);
             info.ArgumentList.Add(folder);

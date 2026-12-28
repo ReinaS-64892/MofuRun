@@ -25,8 +25,31 @@ internal static class LocalTestTests
         check(!test.Output.Nodes.SelectMany(n=>n.Components).Any() &&
             test.Output.Roots.Single().Snapshots.ContainsKey("AvatarDescriptor"),"Local Test player components");
         check(MofuRun.SceneBinding.BindingName("TTT:Image/1\\A")=="TTT_Image_1_A","generated texture label");
+        VerifyUnilacrumDirectory(check);
         VerifyGridSprites(run,check);
         VerifySurface(check);
+    }
+
+    static void VerifyUnilacrumDirectory(Action<bool,string> check)
+    {
+        var dir=Directory.CreateTempSubdirectory();
+        try
+        {
+            var home=dir.CreateSubdirectory("home");
+            var fallback=home.CreateSubdirectory("Unilacrum");
+            var workspace=dir.CreateSubdirectory("workspace");
+            var repo=workspace.CreateSubdirectory("MofuRun");
+            var bin=repo.CreateSubdirectory("bin/Release/net11.0");
+            File.WriteAllText(Path.Combine(repo.FullName,"MofuRun.slnx"),"<Solution/>");
+            string Locate(string configured=null)=>
+                MofuRun.SceneBinding.UnilacrumDirectory(configured,bin.FullName,home.FullName);
+            check(Locate()==fallback.FullName,"Use the home checkout only when there is no sibling");
+            var sibling=workspace.CreateSubdirectory("Unilacrum");
+            check(Locate()==sibling.FullName && Locate("")==sibling.FullName,
+                "Prefer the sibling even when it lacks a required source file");
+            check(Locate(fallback.FullName)==fallback.FullName,"An explicit Uni overrides the sibling");
+        }
+        finally {dir.Delete(true);}
     }
 
     static void VerifyGridSprites(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)

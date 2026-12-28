@@ -37,7 +37,7 @@
     <PackageReference Include="LZMA-SDK" Version="22.1.1" />
   </ItemGroup>
   <Target Name="CheckUnilacrumPlayback" BeforeTargets="CoreCompile">
-    <Error Condition="!Exists('$(Uni)/$(_UniPlayback)')"
-           Text="Set Uni to an Unilacrum checkout with AvatarPlayback.ClipReferences.cs. See README.md for the tested revision." />
+    <Error Condition="!Exists('$(Models)/AvatarPlayback.ClipReferences.cs')"
+           Text="Missing AvatarPlayback.ClipReferences.cs in $(Models). Update that checkout or set Uni to a compatible Unilacrum. See README.md for the tested revision." />
   </Target>
 </Project>
