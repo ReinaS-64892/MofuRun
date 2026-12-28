@@ -17,7 +17,8 @@ MofuRun の目的は **NDMF と OSS の NDMF ツールによるアバタービ�
 ## 上流と互換実装
 
 - `fetch.sh` で固定した `upstream/` のビルド関連ソースを `MofuRun.slnx` 内のライブラリから直接、無改変でコンパイルする。上流へのパッチやビルド時のソース書き換えは行わない。パスの順序や最適化の判断は上流に任せ、互換 API やデータ変換は MofuRun 側で実装する。
-- 調査・実装・テストに Unity や UnityEditor 本体を使用しない。これらのバイナリを逆アセンブル、逆コンパイルするなど、直接リバースエンジニアリングしない。Unity・UnityEditor・VRCSDK の DLL に依存せず、OSS ソース、公開仕様、利用権限のあるテストデータを用いる。
+- MofuRun の実装・ビルド・実行・通常のテストは Unity 本体や Unity・UnityEditor・VRCSDK の DLL に依存させない。OSS ソース、公開仕様、利用権限のあるテストデータを用いる。Unity や UnityEditor のバイナリを逆アセンブル、逆コンパイルするなど、直接リバースエンジニアリングしない。
+- 差分の原因を確かめる検証に限り、必要最小限の範囲で Unity Editor を起動し、公開 API で入力や出力を観測・キャプチャしてよい。小さな再現データと使い捨てのプロジェクトを優先し、入力の原本を変更しない。検証専用の依存関係やキャプチャを通常のビルドに含めない。
 - Unilacrum の参照先は既定で `~/Unilacrum`。そこに `Unilacrum.Importers` がない場合は同じ親ディレクトリの `../Unilacrum` も使える。環境変数 `Uni` で指定した絶対パスを優先する。Unilacrum の変更も依頼された場合を除き、参照先のソースは変更しない。
 - ScriptedImporter が生成した階層とサブアセットの ID は Unilacrum の `PrefabImportContext` に任せる。MofuRun で採番規則を複製せず、上流の識別子、名前、型、順序を渡す。インポーターの変更時は `dotnet run -c Release --project integration` で実際の Unilacrum ホストとの接続も検証する。
 - MofuRun のライセンスは **AGPL-3.0-or-later**。第三者のライセンス、著作権表示、入力に付随するライセンス表記を維持する。
