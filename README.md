@@ -26,6 +26,7 @@ FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。
 | [MofuRun](MofuRun.csproj) | CLI の引数、ヘルプ、出力、終了コード。Core を呼び出す |
 | [MofuRun.Core](src/Core/MofuRun.Core.csproj) | ScenePackage との変換、ビルドの実行、診断、公開 API、Unilacrum 用の PSD インポーター |
 | [MofuRun.Compatibility](src/Compatibility/MofuRun.Compatibility.csproj) | UnityEngine、UnityEditor、VRCSDK の互換 API とシーンごとの一時状態 |
+| [MofuRun.EditorSupport](src/EditorSupport/MofuRun.EditorSupport.csproj) | CLI で省略したツール固有の画面・プレビューや、旧版 MA のメモリ上のパラメータ記録 |
 | [MofuRun.NDMF](src/NDMF/MofuRun.NDMF.csproj) | NDMF のビルド処理、プラットフォーム、Animator Services |
 | [MofuRun.ModularAvatar](src/MA/MofuRun.ModularAvatar.csproj) | MA のコンポーネントとビルドパス |
 | [MofuRun.AvatarOptimizer](src/AAO/MofuRun.AvatarOptimizer.csproj) | AAO のコンポーネント、Trace and Optimize などのビルドパス |

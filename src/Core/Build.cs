@@ -22,6 +22,13 @@ namespace MofuRun;
 
 internal class Build
 {
+    // For CLI platform IDs without a registered provider, let NDMF apply
+    // its normal platform filters using the supplied qualified name.
+    private sealed record NamedPlatform(string QualifiedName) : INDMFPlatformProvider
+    {
+        public string DisplayName => QualifiedName;
+    }
+
     readonly SceneBinding binding;
     internal SceneBinding Binding => binding;
     static Build()
@@ -76,7 +83,7 @@ internal class Build
             if(!root.GetComponent<Animator>()) root.AddComponent<Animator>();
         }
         if(PlatformRegistry.GetPrimaryPlatformForAvatar(binding.Root)==null)binding.Root.AddComponent<NDMFAvatarRoot>();
-        var provider=PlatformRegistry.PlatformProviders.GetValueOrDefault(platform)??new Platform(platform);
+        var provider=PlatformRegistry.PlatformProviders.GetValueOrDefault(platform)??new NamedPlatform(platform);
         using var scope=new AmbientPlatform.Scope(provider);
         bool ttt=binding.Root.GetComponentsInChildren<net.rs64.TexTransTool.ITexTransToolTag>(true).Length!=0;
         try

@@ -2,9 +2,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageDir>../../upstream/ndmf</PackageDir>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
     <InternalsVisibleTo Include="MofuRun.Core" />
   </ItemGroup>
   <ItemGroup>

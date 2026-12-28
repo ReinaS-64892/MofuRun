@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 #if !MA_VRCSDK3_AVATARS_3_11_0_BETA_1_OR_NEWER
 using System;
 using System.Collections.Generic;

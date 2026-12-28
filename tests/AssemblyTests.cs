@@ -11,6 +11,7 @@ internal static class AssemblyTests
         var cli = typeof(CommandLine).Assembly;
         var core = typeof(AvatarBuilder).Assembly;
         var api = typeof(UnityEditor.Editor).Assembly;
+        var editor = typeof(nadena.dev.ndmf.localization.LanguagePrefs).Assembly;
         var ndmf = typeof(nadena.dev.ndmf.BuildContext).Assembly;
         var ma = typeof(nadena.dev.modular_avatar.core.ModularAvatarMoveTo).Assembly;
         var aao = typeof(Anatawa12.AvatarOptimizer.TraceAndOptimize).Assembly;
@@ -18,13 +19,18 @@ internal static class AssemblyTests
         var ttce = typeof(net.rs64.TexTransCore.ITTRenderTexture).Assembly;
         var scene = typeof(Unilacrum.SceneDocument).Assembly;
 
-        check(new[] { cli, core, api, ndmf, ma, aao, ttt, ttce, scene }.Distinct().Count() == 9,
+        check(new[] { cli, core, api, editor, ndmf, ma, aao, ttt, ttce, scene }.Distinct().Count() == 10,
             "Build, compatibility and tool assemblies must be separate");
         check(api == typeof(UnityEngine.GameObject).Assembly &&
             api == typeof(VRC.SDK3.Avatars.Components.VRCAvatarDescriptor).Assembly,
             "Unity and SDK types share one compatibility layer");
         check(core == typeof(SceneBinding).Assembly && core == typeof(TexTransToolPsdImporter).Assembly,
             "Core owns scene binding and the public importer");
+        check(editor == typeof(nadena.dev.ndmf.preview.NDMFPreviewSceneManager).Assembly &&
+            editor == typeof(nadena.dev.modular_avatar.core.editor.MAEditorBase).Assembly,
+            "The headless editor services are outside the upstream assemblies");
+        check(typeof(nadena.dev.ndmf.BuildContext).GetMethod("GetComponents") == null,
+            "BuildContext must not shadow Avatar Optimizer's GetComponents extension");
         check(BuildPackages.Tools.ToHashSet().SetEquals([ndmf, ma, aao, ttt]), "Bundled tool discovery");
 
         // Check the actual compiled dependencies, including references reached
@@ -38,11 +44,12 @@ internal static class AssemblyTests
                 $"Unexpected dependencies of {owner.GetName().Name} ({string.Join(", ", names)})");
         }
         Dependencies(cli, core);
-        Dependencies(core, api, scene, ndmf, ma, aao, ttt, ttce);
+        Dependencies(core, api, editor, scene, ndmf, ma, aao, ttt, ttce);
         Dependencies(api, scene);
-        Dependencies(ndmf, api);
-        Dependencies(ma, api, ndmf);
-        Dependencies(aao, api, ndmf);
+        Dependencies(editor, api);
+        Dependencies(ndmf, api, editor);
+        Dependencies(ma, api, editor, ndmf);
+        Dependencies(aao, api, editor, ndmf);
         Dependencies(ttt, api, ndmf, ma, aao, ttce);
         Dependencies(ttce);
         Dependencies(scene);

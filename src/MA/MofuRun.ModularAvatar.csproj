@@ -2,9 +2,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageDir>../../upstream/modular-avatar</PackageDir>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
     <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <InternalsVisibleTo Include="MofuRun.Core" />
@@ -26,6 +28,7 @@
   <ItemGroup>
     <Compile Include="$(PackageDir)/Editor/ErrorReporting/ErrorLog.cs" />
     <Compile Include="$(PackageDir)/Editor/Localization/Localization.cs" />
+    <Compile Include="$(PackageDir)/Editor/Localization/UIElementLocalizer.cs" />
     <Compile Include="$(PackageDir)/Editor/Inspector/NativeFacialTracking/*.cs" />
     <Compile Include="$(PackageDir)/Editor/Inspector/Parameters/AvatarParametersEditor.cs" />
     <Compile Include="$(PackageDir)/Editor/ReactiveObjects/Simulator/*.cs" />

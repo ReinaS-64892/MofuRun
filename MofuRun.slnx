@@ -31,6 +31,7 @@
   </Folder>
   <Folder Name="/Adapters/">
     <Project Path="src/Compatibility/MofuRun.Compatibility.csproj" />
+    <Project Path="src/EditorSupport/MofuRun.EditorSupport.csproj" />
     <Project Path="ttce/MofuRun.TTCE.csproj" />
     <Project Path="unilacrum/MofuRun.Unilacrum.csproj" />
   </Folder>

@@ -3,6 +3,7 @@
   <ItemGroup>
     <!-- The command line and importer hosts only compile against the public Core API. -->
     <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../AAO/MofuRun.AvatarOptimizer.csproj" PrivateAssets="compile" />

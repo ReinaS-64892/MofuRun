@@ -1,0 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Substitutes for package-specific editor services omitted in a CLI build.
+       This layer can use the editor API, but must not reference the packages. -->
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <InternalsVisibleTo Include="MofuRun.NDMF" />
+    <InternalsVisibleTo Include="MofuRun.ModularAvatar" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+  </ItemGroup>
+</Project>
