@@ -167,7 +167,7 @@ var expanded = resolver.Flatten("Assets/Avatar.prefab");
 
 ### VRChat の Local Test で確認する
 
-Linux で Win64 向けの Humanoid を試す場合は、上のビルド手順に加えて Wine、MinGW-w64 の `x86_64-w64-mingw32-gcc`、`flock`、curl、tar、sha256sum が必要です。プロジェクトの `Packages/jp.lilxyzw.liltoon` に lilToon 本体とライセンス文書を置きます。Unilacrum のコンパイルスクリプトに、スタンドアロンの x64 D3DCompiler_47 を `ULAC_D3DCOMPILER` で指定します。同スクリプトによるハッシュ検証付きの取得を許可する場合は、代わりに `ULAC_FETCH_D3DCOMPILER=1` を指定できます。ビルトインシェーダーのヘッダーもスクリプトが取得・検証します。手元の `Shaders/CGIncludes` と `license.txt` を使うにはその親ディレクトリを `ULAC_BUILTIN_SHADERS` で指定します。
+Linux で Win64 向けの Humanoid を試す場合は、上のビルド手順に加えて Python 3.8 以上、Wine、MinGW-w64 の `x86_64-w64-mingw32-gcc`、`flock`、curl、tar、sha256sum が必要です。プロジェクトの `Packages/jp.lilxyzw.liltoon` に lilToon 本体とライセンス文書を置きます。Unilacrum のコンパイルスクリプトに、スタンドアロンの x64 D3DCompiler_47 を `ULAC_D3DCOMPILER` で指定します。同スクリプトによるハッシュ検証付きの取得を許可する場合は、代わりに `ULAC_FETCH_D3DCOMPILER=1` を指定できます。ビルトインシェーダーのヘッダーもスクリプトが取得・検証します。手元の `Shaders/CGIncludes` と `license.txt` を使うにはその親ディレクトリを `ULAC_BUILTIN_SHADERS` で指定します。
 
 ```sh
 export ULAC_D3DCOMPILER=/path/to/d3dcompiler_47.dll
@@ -181,6 +181,13 @@ export ULAC_D3DCOMPILER=/path/to/d3dcompiler_47.dll
 既定では新規作成のみです。`--replace` は既存の通常ファイル 2 点を指定したときだけ使えます。ファイルをシンボリックリンクで公開している場合は、リンク先の実体を指定してください。ビルドとバンドル作成が成功した後に同じファイル名で差し替えるため、ビルド失敗時も前の版を使えます。
 
 このモードには Humanoid のリグ、Avatar Descriptor、プロジェクトから解決できる lilToon マテリアルが必要です。NDMF 処理後のテクスチャを使って D3D11 シェーダーをコンパイルします。`--local-test` は PC 向けの VRChat 用コンポーネント変換を有効にし、PipelineManager を取り除きます。未対応の MonoBehaviour は最適化まで保持し、最後の変換で件数を警告して除外します。通常の出力では保持し、`--project-components` のみを指定した場合は変換に失敗します。
+
+Unilacrum は未コンパイルのシェーダーを既定で最大 8 並列で処理します。
+`ULAC_SHADER_WORKERS`（1〜64）で並列度を指定できます。
+Linux では `$XDG_CACHE_HOME/Unilacrum/d3d11`（既定は `~/.cache/Unilacrum/d3d11`）に
+コンパイル結果を保存します。`ULAC_SHADER_CACHE=0` でキャッシュを無効にできます。
+Local Test 用の LZMA 圧縮は既定で速度を優先します。7-Zip を使う場合は
+`ULAC_LOCAL_LZMA=compact` で圧縮率を優先し、`classic` で従来設定に戻せます。
 
 Local Test での描画には次の制約があります。近似や代替を使った場合は標準エラーに件数を出します。
 
