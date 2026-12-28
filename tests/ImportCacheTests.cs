@@ -56,12 +56,17 @@ internal static class ImportCacheTests
             }
             finally { EditorUserBuildSettings.activeBuildTarget=original; }
             File.WriteAllText(file,"input");
-            ImportCache Open(string settings="a")=>ImportCache.FileAsset("sample",settings,file);
+            ImportCache Open(string settings="a",int revision=1)=>ImportCache.FileAsset("sample",revision,settings,file);
             var cache=Open();
             check(cache.Read()==null,"empty cache");
             Parallel.For(0,4,_=>cache.Write(source));
             var entry=Directory.GetFiles(Path.Combine(ImportCache.Root,"sample")).Single();
             check(Open().Read().AsSpan().SequenceEqual(source) && Open("b").Read()==null,"atomic cache and settings key");
+            var revised=Open(revision:2);
+            check(revised.Read()==null,"revision invalidates only the affected import product");
+            revised.Write([7]);
+            check(Open().Read().AsSpan().SequenceEqual(source) && Open(revision:2).Read().Single()==7,
+                "import revisions coexist");
             File.WriteAllText(file+".meta","meta");
             check(Open().Read()==null,"sidecar invalidates cache");
             File.Delete(file+".meta");

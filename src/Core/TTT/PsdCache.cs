@@ -22,7 +22,7 @@ public sealed partial class TexTransToolPsdImporter
     sealed record Canvas(byte[] Package,long Id,string Name,int Width,int Height,int Depth,bool Psb,List<Layer> Layers);
     static readonly JsonSerializerOptions json=new() { IncludeFields=true };
 
-    static ImportCache CanvasCache(PrefabImportContext context)=>ImportCache.FileAsset("psd",
+    static ImportCache CanvasCache(PrefabImportContext context)=>ImportCache.FileAsset("psd",ImportCache.PsdVersion,
         $"{context.AssetGuid}:{typeof(PrefabImportContext).Module.ModuleVersionId}:{typeof(TexTransToolPSDImporter).Module.ModuleVersionId}:"+
         $"{typeof(PSDImportedCanvasDescription).Module.ModuleVersionId}:{typeof(PSDLowLevelParser).Module.ModuleVersionId}",
         context.SourcePath);

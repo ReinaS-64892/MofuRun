@@ -136,9 +136,10 @@ internal sealed partial class SceneBinding
         var (texture,_,stream,w,h,options,_)=job;
         // Only effective importer options influence pixels. Name, GUID and
         // sampler metadata are rebound from the current asset even on a hit.
-        string settings=string.Join(";",options.OrderBy(p=>p.Key,StringComparer.Ordinal)
-            .Select(p=>FormattableString.Invariant($"{p.Key.Length}:{p.Key}={p.Value}")));
-        var cache=ImportCache.Open("texture",$"{typeof(ImageResult).Module.ModuleVersionId}:{settings}",stream);
+        var (swizzle,alpha,flip)=ChannelSettings(options);
+        string settings=FormattableString.Invariant(
+            $"{typeof(ImageResult).Module.ModuleVersionId}:{texture.width}:{texture.height}:{texture.mipmapCount}:{texture.isDataSRGB}:{swizzle}:{alpha}:{flip}");
+        var cache=ImportCache.Open("texture",ImportCache.TexturePixelsVersion,settings,stream);
         if(cache?.Read(texture.PixelCount*4) is {} bytes)
         {
             texture.AdoptPixels(bytes);
@@ -146,7 +147,7 @@ internal sealed partial class SceneBinding
         }
         var data=ImageResult.FromStream(stream,ColorComponents.RedGreenBlueAlpha);
         if(data.Width!=w || data.Height!=h)throw new InvalidDataException("Texture dimensions changed");
-        ConvertChannels(MemoryMarshal.Cast<byte,Color32>(data.Data.AsSpan()),options);
+        ConvertChannels(MemoryMarshal.Cast<byte,Color32>(data.Data.AsSpan()),swizzle,alpha,flip);
         texture.ImportImage(data.Data,data.Width,data.Height);
         texture.Apply();
         cache?.Write(MemoryMarshal.AsBytes(texture.ReadPixelsSpan));

@@ -29,7 +29,7 @@ internal sealed partial class SceneBinding
     static SceneDocument ImportModel(string path,bool meshSource)
     {
         var cache=bridgeVersion.Value is {} version
-            ? ImportCache.FileAsset("fbx",$"{typeof(UfbxBackend).Module.ModuleVersionId}:{version}:{meshSource}",path)
+            ? ImportCache.FileAsset("fbx",ImportCache.FbxVersion,$"{typeof(UfbxBackend).Module.ModuleVersionId}:{version}:{meshSource}",path)
             : null;
         // The backend creates a default manifest. Reconstruct a fresh document
         // on every hit; links to external materials are still resolved later.

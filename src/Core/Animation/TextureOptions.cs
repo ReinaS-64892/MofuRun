@@ -22,7 +22,7 @@ internal sealed partial class SceneBinding
         using var input=File.OpenRead(path);
         var cache=ImportCache.Yaml;
         var entry=cache.Entry("texture-settings",cache.Digest(input),
-            $"{typeof(SceneBinding).Module.ModuleVersionId}:{EditorUserBuildSettings.activeBuildTarget}");
+            $"{ImportCache.TextureSettingsVersion}:{EditorUserBuildSettings.activeBuildTarget}");
         if(entry?.Read() is {} bytes)
         {
             try
@@ -108,12 +108,17 @@ internal sealed partial class SceneBinding
         return(Fit(w),Fit(h));
     }
 
-    static void ConvertChannels(Span<Color32> pixels,Dictionary<string,int> options)
+    const int identity=0x03020100;
+    static (int swizzle,int alpha,bool flip) ChannelSettings(Dictionary<string,int> options)
     {
-        const int identity=0x03020100;
         int swizzle=options.GetValueOrDefault("swizzle",identity);
         int alpha=options.GetValueOrDefault("alphaUsage",options.GetValueOrDefault("grayScaleToAlpha")==1 ? 2 : 1);
         bool flip=options.GetValueOrDefault("textureType")==1 && options.GetValueOrDefault("flipGreenChannel")==1;
+        return(swizzle,alpha,flip);
+    }
+
+    static void ConvertChannels(Span<Color32> pixels,int swizzle,int alpha,bool flip)
+    {
         if(swizzle==identity && alpha==1 && !flip)return;
         static byte Component(int index,Color32 c)=>index switch
         {

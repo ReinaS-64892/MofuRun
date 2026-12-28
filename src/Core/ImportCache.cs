@@ -16,17 +16,21 @@ internal sealed class ImportCache
 
     internal static string Root=>ImportCacheEntry.UserCache is {} dir?Path.Combine(dir,"MofuRun","imports","v1"):null;
 
-    internal static ImportCache Open(string kind,string settings,Stream source)
+    // Bump the affected product when its conversion rules or wire layout change.
+    // Rebuilding editor emulation (jobs, animator etc.) must not evict imports.
+    internal const int TexturePixelsVersion=1, TextureSettingsVersion=1, FbxVersion=1, PsdVersion=1;
+
+    internal static ImportCache Open(string kind,int revision,string settings,Stream source)
     {
         if(Environment.GetEnvironmentVariable("MFR_IMPORT_CACHE")=="0" || Root is not {} root)return null;
         byte[] digest;
         try { digest=SHA256.HashData(source); }
         finally { source.Position=0; }
-        string version=$"{kind}\0{settings}\0{typeof(UnityEngine.Texture2D).Module.ModuleVersionId}\0{Environment.Version}\0";
+        string version=$"{kind}\0{settings}\0{revision}\0{Environment.Version}\0";
         return new(new ImportCacheEntry(Path.Combine(root,kind),version,digest));
     }
 
-    internal static ImportCache FileAsset(string kind,string settings,string file)
+    internal static ImportCache FileAsset(string kind,int revision,string settings,string file)
     {
         if(Environment.GetEnvironmentVariable("MFR_IMPORT_CACHE")=="0")return null;
         using var input=File.OpenRead(file);
@@ -37,7 +41,7 @@ internal sealed class ImportCache
             using var sidecar=File.OpenRead(meta);
             digest=Convert.ToHexString(SHA256.HashData(sidecar));
         }
-        return Open(kind,$"{settings}\0{Path.GetFileName(file)}\0{digest}",input);
+        return Open(kind,revision,$"{settings}\0{Path.GetFileName(file)}\0{digest}",input);
     }
 
     internal bool Read(Span<byte> buffer)=>entry.Read(buffer);

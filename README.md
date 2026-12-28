@@ -176,6 +176,9 @@ var expanded = resolver.Flatten("Assets/Avatar.prefab");
 | FBX | ufbx が生成したシーン | 原本、ファイル名、.meta、同梱のネイティブブリッジ、メッシュ専用か全体か |
 | TTT の PSD / PSB | キャンバスの ScenePackage、サブアセットの ID、レイヤーとマスクの参照情報 | 原本、ファイル名、.meta、GUID、TTT とパーサー |
 
+画像の画素、TextureImporter の設定、FBX、PSD はそれぞれ独立したキャッシュバージョンを持ちます。
+変換規則や保存形式を変更したときは `src/Core/ImportCache.cs` の該当バージョンを上げます。
+ジョブや Animator など互換 API のビルドだけでは再生成しません。
 ソースの内容を SHA-256 で照合します。画像の名前、GUID、サンプラー設定などは
 ビルドごとに割り当て、FBX の外部参照もその都度解決します。TTT は描画するレイヤーの
 画素を引き続き原本から読みます。NDMF の実行結果や合成済みの画像は保存しません。
@@ -226,7 +229,7 @@ dotnet publish MofuRun.csproj -c Release -r linux-x64 --no-self-contained \
 ```
 
 両方を試す場合は、発行した実行ファイルにも同じ環境変数を指定します。
-アセンブリが変わるとキャッシュが再生成されるため、同じ入力で各構成を一度実行してから計測してください。
+インポーターの依存ライブラリやキャッシュバージョンが変わると再生成されるため、同じ入力で各構成を一度実行してから計測してください。
 Server GC はピークメモリが増える場合があります。ReadyToRun は発行時間とディスク使用量が増えます。
 
 ### VRChat の Local Test で確認する
