@@ -18,27 +18,56 @@ internal static class LilToonUtilityTests
     const string Original = "ecca81ab93714f26aba5de38ce8f1fdb";
     const string ReferenceMat = "107460061d354f1f9cc0be65af86b0ed";
 
-    static SceneDocument Avatar()
+    static SceneDocument Avatar(bool gradation = false)
     {
         var scene = TexTransTests.Avatar(16, 16);
         var root = scene.Roots.Single();
         F Prop(string name, int type) => Row("SerializedProperty", S("m_Name", name), I("m_Type", type));
+        F Color(string name, float r, float g, float b, float a) => Row("pair", S("first", name),
+            F.Group("second", "ColorRGBA", [N("r", r), N("g", g), N("b", b), N("a", a)]));
         root.AddSnapshot(new(Shader, "Shader", [
             S("name", "lilToon"), F.Group("m_PropInfo", "SerializedProperties", [
                 Vec("m_Props", "SerializedProperty", [
                     Prop("_MainTex", 4), Prop("_UseShadow", 2), Prop("_ShadowColorTex", 4),
+                    Prop("_MainTexHSVG", 1), Prop("_MainGradationStrength", 3),
+                    Prop("_MainGradationTex", 4), Prop("_MainColorAdjustMask", 4),
+                    Prop("_UseBumpMap", 2), Prop("_BumpMap", 4), Prop("_UseBump2ndMap", 2), Prop("_Bump2ndMap", 4),
+                    Prop("_Main2ndTex", 4), Prop("_UseMain2ndTex", 2), Prop("_Color2nd", 0),
+                    Prop("_EmissionBlendMask", 4), Prop("_EmissionBlend", 3),
+                    Prop("_AlphaMask", 4), Prop("_AlphaMaskMode", 2), Prop("_AlphaMaskScale", 2), Prop("_AlphaMaskValue", 2),
                     Prop("_Color", 0), Prop("_LightMaxLimit", 3), Prop("_UseEmission", 2)])])]));
         scene.AddTexture("mask", "mask", 1, 1, [255, 255, 255, 255]);
+        scene.AddTexture("layer", "layer", 1, 1, [255, 255, 255, 255]);
+        scene.AddTexture("alpha", "alpha", 1, 1, [255, 255, 255, 255]);
+        scene.AddTexture("blend", "blend", 1, 1, [255, 255, 255, 255]);
+        if (gradation)
+        {
+            scene.AddTexture("gradient", "gradient", 1, 1, [0, 0, 255, 255]);
+            scene.AddTexture("adjust", "adjust", 16, 1, [..new byte[32], ..Enumerable.Repeat((byte)255, 32)]);
+        }
         void AddMaterial(string id, float limit)
         {
             scene.AddExternalMaterial(id, id, 2100000);
             root.AddSnapshot(new("AvatarMaterial." + id, "Material", [
                 Link("shader", "Shader", Shader), S("name", "Surface"), I("queue", 2451),
                 Vec("textureSlots", "TextureSlot", [
+                    Row("TextureSlot", S("property", "_MainGradationTex"), Link("texture", "Texture2D", gradation ? "gradient" : "")),
+                    Row("TextureSlot", S("property", "_MainColorAdjustMask"), Link("texture", "Texture2D", gradation ? "adjust" : "")),
                     Row("TextureSlot", S("property", "_ShadowColorTex"), Link("texture", "Texture2D", "mask")),
+                    Row("TextureSlot", S("property", "_Main2ndTex"), Link("texture", "Texture2D", "layer")),
+                    Row("TextureSlot", S("property", "_AlphaMask"), Link("texture", "Texture2D", "alpha")),
+                    Row("TextureSlot", S("property", "_EmissionBlendMask"), Link("texture", "Texture2D", "blend")),
                     Row("TextureSlot", S("property", "_MainTex"), Link("texture", "Texture2D", TexTransTests.Target),
                         F.Group("m_Offset", "Vector2", [N("x", .125f), N("y", 0)]))]),
+                Vec("m_Colors", "pair", [Color("_Color", 1, 1, 1, 1), Color("_MainTexHSVG", 1f/3, 1, 1, 1),
+                    Color("_Color2nd", .5f, 1, 0, .5f)]),
                 Vec("m_Floats", "pair", [
+                    Row("pair", S("first", "_MainGradationStrength"), N("second", gradation ? 1 : 0)),
+                    Row("pair", S("first", "_UseMain2ndTex"), N("second", 1)),
+                    Row("pair", S("first", "_AlphaMaskMode"), N("second", 1)),
+                    Row("pair", S("first", "_AlphaMaskScale"), N("second", .75f)),
+                    Row("pair", S("first", "_AlphaMaskValue"), N("second", -.25f)),
+                    Row("pair", S("first", "_EmissionBlend"), N("second", .25f)),
                     Row("pair", S("first", "_UseEmission"), N("second", 1)),
                     Row("pair", S("first", "_UseShadow"), N("second", 0)),
                     Row("pair", S("first", "_LightMaxLimit"), N("second", limit))])]));
@@ -87,6 +116,32 @@ internal static class LilToonUtilityTests
                 check(!output.Nodes.SelectMany(n => n.Components).Any(ScriptCatalog.IsBuildScript), "LNU purge");
             }
         }
+
+        var normal = Avatar();
+        normal.Roots.Single().AddMonoBehaviour(Script<lilToonMaterialNormalizer>());
+        var normalized = run(normal, true, []);
+        var result = normalized.Roots.Single();
+        var baked = result.Snapshots["AvatarMaterial." + result.Find("Surface").MaterialId];
+        byte[] Pixel(string slot) => normalized.Textures[Slot(baked, slot).Children.TextOf("texture")].Rgba32[..4].ToArray();
+        check(Pixel("_MainTex") is [0, 128, 0, 255] && Pixel("_Main2ndTex") is [128, 255, 0, 128],
+            "LNU bakes hue rotation and second layer tint into output textures");
+        check(Pixel("_AlphaMask") is [188, 188, 188, 128] && Pixel("_EmissionBlendMask") is [137, 137, 137, 64] &&
+            Float(baked, "_AlphaMaskScale") == 1 && Float(baked, "_AlphaMaskValue") == 0 && Float(baked, "_EmissionBlend") == 1,
+            "LNU normalizes alpha and emission masks in linear space");
+
+        var all = Avatar(gradation: true);
+        all.Roots.Single().AddMonoBehaviour(Script<lilToonMaterialNormalizer>(), ("NormalizeTargetDetectionMode", Text("1")));
+        var defaults = run(all, true, []);
+        var allRoot = defaults.Roots.Single();
+        var complete = allRoot.Snapshots["AvatarMaterial." + allRoot.Find("Surface").MaterialId];
+        var pixels = defaults.Textures[Slot(complete, "_MainTex").Children.TextOf("texture")].Rgba32;
+        check(pixels[..4] is [128, 0, 0, 255] && pixels[60..64] is [0, 0, 255, 255] &&
+            Float(complete, "_MainGradationStrength") == 0 && Slot(complete, "_MainColorAdjustMask").Children.TextOf("texture") == "",
+            "LNU applies the gradation map only inside the color mask");
+        var normalMap = Slot(complete, "_BumpMap").Children.TextOf("texture");
+        check(normalMap == Slot(complete, "_Bump2ndMap").Children.TextOf("texture") &&
+            defaults.Textures.TryGetValue(normalMap, out var map) && map.Width == 64 && map.Rgba32[2] == 255,
+            "LNU fills both missing bump slots with the supplied normal map");
 
         var afk = Avatar();
         afk.Roots.Single().AddMonoBehaviour(Script<StealingStopAFK>(),

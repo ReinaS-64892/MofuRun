@@ -52,7 +52,7 @@ VPM のパッケージに対応する OSS リポジトリから、ビルドに�
 - [P-Angel’s Stealers Utility](https://github.com/ReinaS-64892/ReinaS-P-Angels-Stealers-Utility)（MIT）は位置の反転、パーティクルの最大数・半径・放出レートの調整、設定のコピー、AFK 時のマテリアル切り替えを行います。コピーの検証対象は ParticleSystem 同士です。縮小テクスチャはデコード済みの RGBA 画素から作成します。クリップボード、サムネイル編集などのエディター拡張は含みません。
 - [FaceEmo](https://github.com/suzuryg/face-emo/tree/1.7.0) 1.7.0（MIT）はまばたきの無効化と、FX の目・口のトラッキング制御の解除に対応します。表情作成 UI やプロジェクトの書き換えは行いません。
 - [FaceTune](https://github.com/aoyonn/FaceTune/tree/ed60392bea9a8c37308321002ab9d29205ed80ab) 0.2.3（MPL-2.0）は表情、ジェスチャー、パラメーター、メニューを生成します。旧形式の Expression だけがある場合は、ビルド用のシーン上で上流の LegacyFaceTuneImporter を実行します。移行済みの Expression がある場合は二重生成を避けます。自動生成のメニューアイコンには CPU で変形後のメッシュ、ベースカラーとアルファを描画します。シェーダー固有の光源処理やエフェクトは含みません。
-- [ReinaS の lilToon NDMF Utility](https://github.com/ReinaS-64892/ReinaS-lilToonNDMFUtility) 1.0.0（MIT）はプロパティの統一と未使用テクスチャの除去に対応します。マテリアルの判定と除去には [lilToon](https://github.com/lilxyzw/lilToon) 2.4.1（MIT）の関数を使います。シェーダーが宣言していないプロパティの除去は AAO に任せます。
+- [ReinaS の lilToon NDMF Utility](https://github.com/ReinaS-64892/ReinaS-lilToonNDMFUtility) 1.0.0（MIT）はプロパティの統一、正規化、未使用テクスチャの除去に対応します。マテリアルの判定と除去には [lilToon](https://github.com/lilxyzw/lilToon) 2.4.1（MIT）の関数を使います。正規化パスが使う色補正、グラデーション、各種マスクのベイクは CPU 上で RGBA32 に書き出します。シェーダーが宣言していないプロパティの除去は AAO に任せます。
 
 生成したマテリアルにも元のシェーダーとテクスチャスロットを保持します。参照先の Texture2D が見つからないスロットには `externalTexture` として GUID、ファイル ID と型を残します。再ビルド時には同じ GUID の画像を再解決します。Local Test への書き出し時に未解決のままのスロットは件数を表示し、シェーダーの既定値を使います。
 

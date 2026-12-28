@@ -13,6 +13,7 @@
     <None Include="$(PackageDir)/LICENSE.md" Link="licenses/LilToonUtility.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(PackageDir)/ThirdPartyLicenses/*.md" Link="licenses/LNU-%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="$(PackageDir)/Runtime/**/*.cs.meta" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/DefaultTexture/NormalMapDefault.png" LogicalName="LNU.NormalMapDefault.png" />
     <Compile Include="$(PackageDir)/Runtime/*.cs" />
     <Compile Include="$(PackageDir)/Editor/NDMF-Processers/**/*.cs" />
   </ItemGroup>

@@ -30,6 +30,7 @@ internal sealed class BuildPackages : EditorPackages
         typeof(AnkletBraceletStealerScaler), typeof(MirroringTransform),
         typeof(CopyToSerializedComponentValue), typeof(StealingStopAFK),
         typeof(BlinkDisabler), typeof(TrackingControlDisabler),
+        typeof(lilToonNDMFUtility.lilToonMaterialNormalizer),
         typeof(lilToonNDMFUtility.lilToonMaterialOptimizer),
         typeof(lilToonNDMFUtility.lilToonMaterialPropertyUnificator),
         typeof(FT.ExpressionComponent), typeof(FT.ExpressionDataComponent),
@@ -121,6 +122,15 @@ internal sealed class BuildPackages : EditorPackages
 
     internal override Object LoadAsset(Type type, string path, string guid)
     {
+        if (type == typeof(Texture2D) && guid == "9892cfb7b24bda2bf927eeaf5c79939f")
+        {
+            using var source = OpenResource("LNU.NormalMapDefault.png");
+            using var buffer = new MemoryStream();
+            source.CopyTo(buffer);
+            var normal = new Texture2D(2, 2, TextureFormat.RGBA32, true, true) { name = "NormalMapDefault" };
+            if (!normal.LoadImage(buffer.ToArray())) throw new InvalidDataException("Invalid LNU default normal map.");
+            return normal;
+        }
         if (type == typeof(LocalizationAsset)) return LoadLocalization(path);
         if (type == typeof(VisualTreeAsset) || type == typeof(StyleSheet))
         {
