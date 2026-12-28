@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `693766c9b85fc3f9443f7b5fd80bf1e45af202de` です。既定の場所に `Unilacrum.Importers` がないときは隣の `../Unilacrum` を探します。環境変数 `Uni` に絶対パスを指定するとその場所を優先します。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。既定の参照先は `~/Unilacrum` で、検証したコミットは `f820abc0e9c1ef6586e62b10412a76ab442e634c` です。既定の場所に `AvatarPlayback.ClipReferences.cs` がないときは隣の `../Unilacrum` を探します。環境変数 `Uni` に絶対パスを指定するとその場所を優先します。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
 
 ```sh
 ./fetch.sh
@@ -231,7 +231,14 @@ jq '.configuration' report.json
 
 制約の参照先が Prefab や FBX の Transform の場合は、親まで含めて `AvatarConstraintSource.*` に保存します。アバター直下には複製されず、再ビルドでも同じ参照先を共有します。
 
-`--project` で AnimatorState や BlendTree の参照先が欠落した単体クリップ（fileID `7400000`）なら、モーションを空にして警告し、元のポインターと参照元を `MofuRun.MissingMotion.*` に記録します。AAO の参照解析は保守的になります。元の動作を戻すには依存ファイルを用意して原本から再ビルドしてください。`--assets`、存在するファイルの読み込み失敗、未解決のサブアセットはエラーになります。
+AnimatorState や BlendTree の Motion は Unilacrum の `AvatarPlayback` が GUID、fileID、参照の `type` で解決します。単体の `.anim`（`type: 2`）と FBX 内のクリップ（`type: 3`）は、同じ fileID `7400000` を持つ場合があります。元のファイル形式は fileID だけでは特定できません。
+
+`--project` で fileID が `7400000` のとき、次の 2 つの場合はビルド用のモーションを空にして警告します。`.ulac` の `MofuRun.MissingMotion.*` に理由、参照先の GUID と fileID、参照元ごとの ID と `type` を残し、AAO の参照解析は保守的に行います。
+
+- `MissingAsset` は GUID に対応するアセットを解決できなかった場合です。`Assets` または `Packages` に依存ファイルと元の `.meta` があるか確認してください。
+- `ReferenceTypeMismatch` は `type: 2` で FBX を参照した場合、または `type: 3` で `.anim` を参照した場合です。
+
+入力を修正した後は原本から再ビルドしてください。`--assets` での欠落や型の不一致、存在するファイルの読み込み失敗、FBX 内のクリップ ID の解決失敗はエラーになります。
 
 メッシュの `.asset` では、通常の頂点ウェイト、ボーン番号だけを記録した重み 1 の頂点、`m_VariableBoneCountWeights.m_Data` を読み取ります。可変長の表がある場合は、1 頂点あたり最大 255 本のウェイトを MA と AAO に渡します。`m_StreamData` で参照する頂点バッファーは `--assets` 内の `.resS` または `.resource` ファイルから読み込みます。相対パスをメッシュのディレクトリ、次にアセットルートから解決します。`archive:/` で始まる場合は接頭辞を除いた相対パスに展開済みのファイルが必要です。
 
@@ -251,7 +258,7 @@ Renderer が FBX のメッシュだけを参照するときは、Unilacrum の `
 
 FBX のマテリアルは `.meta` にある名前とファイル ID、外部マテリアルへの差し替えを参照します。画像は FBX 内の埋め込みデータ、または FBX からの相対パスと `--assets` 内の登録パスが一致したものを読み取ります。埋め込み画像のデコードには `./build-ufbx.sh` でビルドする追加の読み出しライブラリを使います。未解決の画像がある材質は AAO に対して不明なシェーダーとして扱い、元の画像名を残します。
 
-FBX の GameObject、Transform、コンポーネント、メッシュ、マテリアル、クリップの保存済み ID は Unilacrum の `FbxObjectIds` を参照します。クリップは `.meta` の `internalIDToNameTable`、`fileIDToRecycleName` またはクリップの `internalID` で解決します。登録にないテイクは名前と同名テイクの出現順から Unilacrum が生成する ID も照合します。登録がなく、クリップが 1 個だけの場合は従来の ID `7400000` にも対応します。Unilacrum のサンプル列からローカル座標、回転、スケール、BlendShape、表示状態などのカーブを生成します。元の FBX の補間ハンドルやヒューマノイドの筋肉カーブを復元する機能はありません。
+FBX の GameObject、Transform、コンポーネント、メッシュ、マテリアル、クリップの保存済み ID は Unilacrum の `FbxObjectIds` を参照します。クリップは `.meta` の `internalIDToNameTable`、`fileIDToRecycleName` またはクリップの `internalID` で解決します。登録にないテイクは名前と同名テイクの出現順から Unilacrum が生成する ID も照合します。GUID だけの簡易メタデータに限り、クリップが 1 個なら従来の ID `7400000` も使えます。ローカル座標、回転、スケール、BlendShape、表示状態などのカーブは Unilacrum がサンプル列から生成します。元の FBX の補間ハンドルやヒューマノイドの筋肉カーブを復元する機能はありません。
 
 重み付きの `.anim` カーブは、Unilacrum の再生用にフレーム境界でサンプリングし、MA などの再ビルド用に元のキーフレームと重みを `mofuRunWeightedKeys` に残します。
 

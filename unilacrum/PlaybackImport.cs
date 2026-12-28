@@ -6,28 +6,6 @@ namespace Unilacrum.Prefabs;
 // components using the same reader and snapshot schema as AvatarPrefab.
 internal sealed partial class AvatarPlayback
 {
-    internal Func<string,string,ObjectSnapshot?>? FallbackClip {get;init;}
-    internal Func<string,long,(SceneDocument Model, SceneAnimation Clip)?>? ModelClip {get;init;}
-    bool PrepareExternalClip(Id id,bool required=true)
-    {
-        if(keys.ContainsKey(id))return true;
-        string key="AvatarClip."+keys.Count;
-        ObjectSnapshot? clip;
-        if(files.TryGetValue(id.Guid,out var path))
-        {
-            if(!Path.GetExtension(path).Equals(".fbx",StringComparison.OrdinalIgnoreCase))return false;
-            clip=ModelClip?.Invoke(id.Guid,id.Local) is {} source
-                ? ProjectModelClip(key,Path.GetRelativePath(assets,path),source.Model,source.Clip):null;
-            if(clip==null && required)throw new InvalidDataException($"Missing animation clip in {path} ({id.Local})");
-        }
-        else clip=id.Local==7400000?FallbackClip?.Invoke(id.Guid,key):null;
-        if(clip==null)return false;
-        keys.Add(id,(key,"AnimationClip"));
-        looping[id]=clip.Fields.Any(f=>f.Name=="loop" && f.GetValue<bool>());
-        root.AddSnapshot(clip);
-        return true;
-    }
-
     internal Func<string,string,ObjectSnapshot?>? FallbackMask {get;init;}
     void PrepareMask(Id id)
     {

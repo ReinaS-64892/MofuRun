@@ -36,4 +36,8 @@
     <PackageReference Include="K4os.Compression.LZ4" Version="1.3.8" />
     <PackageReference Include="LZMA-SDK" Version="22.1.1" />
   </ItemGroup>
+  <Target Name="CheckUnilacrumPlayback" BeforeTargets="CoreCompile">
+    <Error Condition="!Exists('$(Uni)/$(_UniPlayback)')"
+           Text="Set Uni to an Unilacrum checkout with AvatarPlayback.ClipReferences.cs. See README.md for the tested revision." />
+  </Target>
 </Project>

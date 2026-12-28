@@ -91,12 +91,11 @@ internal sealed partial class SceneBinding
         const string missingPrefix="MofuRun.MissingMotion.";
         if(Root.Node.Snapshots.Keys.Any(key=>key.StartsWith(missingPrefix,StringComparison.Ordinal)))
             AnimationIndex.OpaqueController=true;
-        var missing=new Dictionary<(string asset,long clip),HashSet<(string owner,long state)>>();
-        void MissingMotion(string owner,long state,string asset,long clip)
+        var missing=new HashSet<UnresolvedMotion>();
+        void MissingMotion(UnresolvedMotion motion)
         {
             AnimationIndex.OpaqueController=true;
-            if(!missing.TryGetValue((asset,clip),out var owners))missing.Add((asset,clip),owners=new());
-            owners.Add((owner,state));
+            missing.Add(motion);
         }
         static IEnumerable<V> References(V value)
         {
@@ -140,9 +139,11 @@ internal sealed partial class SceneBinding
             Root.Node.Snapshots.TryGetValue("AvatarPlayback",out var legacy) && legacy.Fields.Any(f=>f.Name=="baseAnimationLayers"))
             roots=roots.Concat(DefaultControllers.Guids.Where(files.ContainsKey)
                 .Select(guid=>V.Reference(9100000,guid,2)));
-        var loader=new AvatarPlayback(directory==null?"":Path.GetFullPath(directory),files,Resolve,Image,MaterialId)
+        var assets=projectLayout?Path.Combine(assetRoot,"Assets"):assetRoot??"";
+        var loader=new AvatarPlayback(assets,files,Resolve,Image,MaterialId)
             {
-                ExtraBehaviours=extraBehaviours,FallbackMask=GestureMask,FallbackClip=ProxySnapshot,ModelClip=LoadModelClip,
+                ExtraBehaviours=extraBehaviours,FallbackMask=GestureMask,FallbackClip=ProxySnapshot,
+                ModelSource=guid=>(LoadModel(guid).Scene,ModelIdentities(files[guid])),
                 ResolveScript=BuiltinComponents.SdkScript,MissingMotion=projectLayout?MissingMotion:null
             };
         foreach(var asset in loader.ImportBuildAssets(roots))
@@ -151,15 +152,29 @@ internal sealed partial class SceneBinding
                 Root.Node.AddSnapshot(asset);
                 playbackInputs.Add(asset.Key);
             }
-        foreach(var ((asset,clip),owners) in missing)
+        foreach(var owners in missing.GroupBy(m=>(m.AssetGuid,m.FileId,m.Reason)))
         {
+            var (asset,clip,error)=owners.Key;
             string key=FormattableString.Invariant($"{missingPrefix}{asset}:{clip}");
             if(Root.Node.Snapshots.ContainsKey(key))continue;
-            Console.Error.WriteLine($"[MofuRun] Missing AnimationClip {asset}:{clip}. Keeping {owners.Count} empty motion binding(s).");
+            var reason=error==MotionReferenceError.ReferenceTypeMismatch?
+                $"reference type does not match {Path.GetExtension(files[asset])}":"GUID not found in Assets or Packages";
+            var types=string.Join(", ",owners.Select(o=>o.ReferenceType?.ToString(Invariant)??"unspecified").Distinct().Order());
+            Console.Error.WriteLine($"[MofuRun] Missing AnimationClip {asset}:{clip}. PPtr type {types}, {reason}. " +
+                $"Keeping {owners.Count()} empty motion binding(s) in {owners.Select(o=>o.OwnerGuid).Distinct().Count()} asset(s).");
+            static SnapshotField Source(UnresolvedMotion motion)
+            {
+                var fields=new List<SnapshotField>
+                {
+                    PlaybackFields.S("owner",motion.OwnerGuid),PlaybackFields.S("state",motion.OwnerId.ToString(Invariant))
+                };
+                if(motion.ReferenceType is int type)fields.Add(PlaybackFields.I("type",type));
+                return PlaybackFields.Row("Source",fields.ToArray());
+            }
             Root.Node.AddSnapshot(new ObjectSnapshot(key,"MissingMotion",[
                 PlaybackFields.S("asset",asset),PlaybackFields.S("fileID",clip.ToString(Invariant)),
-                PlaybackFields.Vec("sources","Source",owners.Select(o=>PlaybackFields.Row("Source",
-                    PlaybackFields.S("owner",o.owner),PlaybackFields.S("state",o.state.ToString(Invariant))))) ]));
+                PlaybackFields.S("reason",error.ToString()),
+                PlaybackFields.Vec("sources","Source",owners.Select(Source)) ]));
         }
     }
 }

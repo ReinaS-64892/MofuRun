@@ -16,6 +16,34 @@ GlobalSettings:  {
         P: "TimeMode", "enum", "", "",6
     }
 }
+Documents:  {
+    Count: 1
+    Document: 98766, "Scene", "Scene" {
+        RootNode: 0
+    }
+}
+Definitions:  {
+    Version: 100
+    Count: 7
+    ObjectType: "GlobalSettings" {
+        Count: 1
+    }
+    ObjectType: "Model" {
+        Count: 2
+    }
+    ObjectType: "AnimationStack" {
+        Count: 1
+    }
+    ObjectType: "AnimationLayer" {
+        Count: 1
+    }
+    ObjectType: "AnimationCurveNode" {
+        Count: 1
+    }
+    ObjectType: "AnimationCurve" {
+        Count: 1
+    }
+}
 Objects:  {
     Model: 11, "Model::Avatar", "Null" {
         Version: 232
@@ -40,6 +68,7 @@ Objects:  {
         }
     }
     AnimationCurve: 24, "AnimCurve::", "" {
+        Default: 0
         KeyVer: 4008
         KeyTime: *3 {
             a: 0,23093079000,46186158000

@@ -45,8 +45,8 @@ internal sealed partial class AvatarPlayback
             int State(V row)=>states[Pointer(row["m_State"],owner)];
             var motions=Overrides("m_Motions").ToDictionary(State,field=>
             {
-                var motion=Pointer(field["m_Motion"],owner);
-                if(motion.Local!=0 && !PrepareExternalClip(motion))Prepare(Read(motion));
+                var motion=MotionTarget(Pointer(field["m_State"],owner),field["m_Motion"]);
+                if(motion.Local!=0 && !keys.ContainsKey(motion))Prepare(Read(motion));
                 return EditorMotions(motion,Motions(motion,clips,out _));
             });
             F Script(V pointer)

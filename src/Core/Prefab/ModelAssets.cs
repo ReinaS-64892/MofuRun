@@ -22,13 +22,6 @@ internal sealed partial class SceneBinding
         return ids;
     }
 
-    (SceneDocument, SceneAnimation)? LoadModelClip(string guid,long local)
-    {
-        var model=LoadModel(guid).Scene;
-        var clip=ModelIdentities(resourceFiles[guid]).FindClip(model.Animations,local);
-        return clip==null?null:(model,clip);
-    }
-
     ModelAsset LoadModel(string guid,bool meshSource=false)
     {
         if(models.TryGetValue(guid,out var loaded))return loaded;

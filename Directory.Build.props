@@ -4,7 +4,8 @@
     <Configurations>Debug;Release;Legacy</Configurations>
     <!-- Keep the chosen configuration for Uni projects outside this solution. -->
     <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
-    <Uni Condition="'$(Uni)' == '' and !Exists('$(HOME)/Unilacrum/src/Unilacrum.Importers/Unilacrum.Importers.csproj') and Exists('$(MSBuildThisFileDirectory)../Unilacrum/src/Unilacrum.Importers/Unilacrum.Importers.csproj')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../Unilacrum'))</Uni>
+    <_UniPlayback>src/Unilacrum.Prefabs/AvatarPlayback.ClipReferences.cs</_UniPlayback>
+    <Uni Condition="'$(Uni)' == '' and !Exists('$(HOME)/Unilacrum/$(_UniPlayback)') and Exists('$(MSBuildThisFileDirectory)../Unilacrum/$(_UniPlayback)')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../Unilacrum'))</Uni>
     <Uni Condition="'$(Uni)' == ''">$(HOME)/Unilacrum</Uni>
     <!-- NuGet needs the same path for direct and transitive project references.
          A linked Unilacrum checkout otherwise gives Prefabs two project roots. -->

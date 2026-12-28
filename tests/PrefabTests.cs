@@ -161,9 +161,9 @@ internal static class PrefabTests
             if(i==1)result=run(result,true,["--trace-and-optimize"]);
             VerifyCurve(result,"Ball");
         }
-        void VerifyCurve(SceneDocument result,string expectedPath)
+        void VerifyCurve(SceneDocument result,string expectedPath,long clipId=id)
         {
-            var asset=result.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="AnimationClip" && s.Key=="AvatarClip."+guid+":"+id);
+            var asset=result.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="AnimationClip" && s.Key=="AvatarClip."+guid+":"+clipId);
             var curve=asset.Fields.Rows("curves").Single(c=>c.Children.TextOf("path")==expectedPath &&
                 c.Children.TextOf("property")=="m_LocalPosition.y");
             var samples=curve["keys"].GetValue<ReadOnlyMemory<byte>>().Span;
@@ -243,19 +243,56 @@ internal static class PrefabTests
         try
         {
             var assets=project.CreateSubdirectory("Assets");
-            foreach(var suffix in new[]{"",".meta"})
-                File.Copy(template+suffix,Path.Combine(assets.FullName,"missing.controller"+suffix));
+            var motionController=Path.Combine(assets.FullName,"motion.controller");
+            File.Copy(template+".meta",motionController+".meta");
+            const string nativeGuid="72c58dde7ac8c6741b333a51e1aff2c4";
+            var native=File.ReadAllText(template);
+            var modelRef=native.Replace(nativeGuid,guid);
+            string Imported(string text,string asset)=>text.Replace($"guid: {asset}, type: 2",$"guid: {asset}, type: 3");
+            void CheckMissing(SceneDocument output,string asset,int type,string reason)
+            {
+                var bindings=output.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="MissingMotion");
+                check(bindings.Fields.TextOf("asset")==asset && bindings.Fields.TextOf("fileID")=="7400000" &&
+                    bindings.Fields.TextOf("reason")==reason &&
+                    bindings.Fields.Rows("sources").Single().Children.IntOf("type")==type &&
+                    !output.Roots.Single().Snapshots.Values.Any(s=>s.TypeName=="AnimationClip"),
+                    "preserve missing motion source and pointer type without creating a clip");
+            }
+            File.WriteAllText(motionController,modelRef);
             run(scene,false,["--assets",assets.FullName]);
             var missing=run(scene,true,["--project",project.FullName]);
-            for(int pass=0;pass<2;pass++)
-            {
-                if(pass!=0)missing=run(missing,true,["--trace-and-optimize"]);
-                var bindings=missing.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="MissingMotion");
-                check(bindings.Fields.TextOf("asset")=="72c58dde7ac8c6741b333a51e1aff2c4" &&
-                    bindings.Fields.TextOf("fileID")=="7400000" && bindings.Fields.Rows("sources").Any() &&
-                    !missing.Roots.Single().Snapshots.Values.Any(s=>s.TypeName=="AnimationClip"),
-                    "preserve missing motion source without creating a clip");
-            }
+            CheckMissing(missing,guid,2,"MissingAsset");
+            CheckMissing(run(missing,true,["--trace-and-optimize"]),guid,2,"MissingAsset");
+
+            // An imported clip and a native .anim can share fileID 7400000.
+            // Verify the PPtr type separately from GUID and importer ID resolution.
+            var package=project.CreateSubdirectory("Packages").CreateSubdirectory("example.motion");
+            var model=Path.Combine(package.FullName,"Bounce.fbx");
+            File.Copy(Path.Combine(fixtures,"Bounce.fbx"),model);
+            string metadata=File.ReadAllText(Path.Combine(fixtures,"Bounce.fbx.meta"));
+            File.WriteAllText(model+".meta",metadata.Replace(id.ToString(),"7400000"));
+            CheckMissing(run(scene,true,["--project",project.FullName]),guid,2,"ReferenceTypeMismatch");
+            File.WriteAllText(motionController,Imported(modelRef,guid));
+            var restored=run(scene,true,["--project",project.FullName]);
+            VerifyCurve(restored,"Ball",7400000);
+            check(restored.Roots.Single().Snapshots[$"AvatarClip.{guid}:7400000"].Fields.TextOf("assetPath")==
+                "Packages/example.motion/Bounce.fbx","model motion retains its project-relative package path");
+            check(!restored.Roots.Single().Snapshots.Values.Any(s=>s.TypeName=="MissingMotion"),
+                "resolve an imported clip in Packages before missing motion fallback");
+            VerifyCurve(run(restored,true,["--trace-and-optimize"]),"Ball",7400000);
+            File.WriteAllText(model+".meta",metadata);
+            run(scene,false,["--project",project.FullName]);
+
+            foreach(var file in new[]{"test.anim","test.anim.meta"})
+                File.Copy(Path.Combine(Path.GetDirectoryName(template),file),Path.Combine(assets.FullName,file));
+            File.WriteAllText(motionController,Imported(native,nativeGuid));
+            run(scene,false,["--assets",assets.FullName]);
+            CheckMissing(run(scene,true,["--project",project.FullName]),nativeGuid,3,"ReferenceTypeMismatch");
+            File.WriteAllText(motionController,native);
+            var standalone=run(scene,true,["--project",project.FullName]);
+            check(standalone.Roots.Single().Snapshots[$"AvatarClip.{nativeGuid}:7400000"].Fields.TextOf("assetPath")==
+                "Assets/test.anim",
+                "resolve a native animation with the native pointer type");
         }
         finally { project.Delete(true); }
 
