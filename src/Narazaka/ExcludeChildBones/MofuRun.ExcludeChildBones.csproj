@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../../upstream/ExcludeChildBones</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(PackageDir)/Runtime/*.cs.meta" Link="Runtime/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/ExcludeChildBones.cs" />
+    <Compile Include="$(PackageDir)/Editor/ExcludeChildBonesPlugin.cs" />
+  </ItemGroup>
+  <Import Project="../Tool.targets" />
+</Project>

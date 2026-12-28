@@ -173,7 +173,7 @@ internal sealed partial class SceneBinding
         string id;
         int next=1;
         do id="material-mofu-"+next++; while(Scene.Materials.ContainsKey(id));
-        if(material.CopiedFromId is {} original && Scene.Materials[original].External is {} link)
+        if(material.CopiedFromId is {} original && (material.Origin!=null || Scene.Materials[original].External!=null))
         {
             // Clones referenced only by animation clips still need the full
             // material schema, including shader-specific texture slots.
@@ -182,7 +182,24 @@ internal sealed partial class SceneBinding
                 if(material.Modified)throw new InvalidDataException("Cannot serialize edits to an opaque external material.");
                 return material.Id=original;
             }
-            Scene.AddExternalMaterial(id,link.Guid,link.FileId,link.Type??2);
+            var input=Scene.Materials[original];
+            if(input.External is {} link)Scene.AddExternalMaterial(id,link.Guid,link.FileId,link.Type??2);
+            else
+            {
+                // Captured materials already embedded in a package use shader
+                // property names directly, even for non-standard texture slots.
+                var textures=material.textures.Where(p=>p.Value).Select(p=>
+                {
+                    var key=Shader.IDToProperty(p.Key);
+                    var scale=material.GetTextureScale(key);
+                    var offset=material.GetTextureOffset(key);
+                    return new SceneTextureBinding(ExportTexture(p.Value),key,BindingName(p.Value.name),"",
+                        new N.Matrix3x2(scale.x,0,0,scale.y,offset.x,offset.y),embedded:true);
+                });
+                var tint=material.HasColor("_Color")?material.GetColor("_Color"):
+                    new Color(input.BaseColor.X,input.BaseColor.Y,input.BaseColor.Z,input.Opacity);
+                Scene.AddHdrMaterial(id,new(tint.r,tint.g,tint.b),textures,Mathf.Clamp01(tint.a));
+            }
             material.Id=id;
             inputMaterials.Add(id);
             SaveCapturedMaterial(material);

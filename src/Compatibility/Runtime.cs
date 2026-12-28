@@ -52,7 +52,8 @@ namespace UnityEngine
             Node.Active=value;
             UnityEditor.EditorUtility.SetDirty(this);
         }
-        public T GetComponentInParent<T>() where T : Component => transform.GetComponentInParent<T>();
+        public T GetComponentInParent<T>(bool includeInactive=false) where T : Component =>
+            transform.GetComponentInParent<T>(includeInactive);
         public T GetComponent<T>() => Components.OfType<T>().FirstOrDefault();
         public T[] GetComponents<T>() => Components.OfType<T>().ToArray();
         public Component[] GetComponents(Type type) => Components.Where(type.IsInstanceOfType).ToArray();

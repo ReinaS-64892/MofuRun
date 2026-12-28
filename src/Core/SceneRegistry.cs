@@ -26,7 +26,14 @@ internal sealed class SceneRegistry(Transform root):IObjectRegistry
     static void Transfer(Object before,Object after)
     {
         if(before.Origin!=null)after.Origin=before.Origin;
-        if(before is Material source && after is Material clone)clone.Id=source.Id;
+        // An unmodified editing proxy can keep the package identity. Tools
+        // can also register several already edited variants of the same
+        // source (e.g. different queues for two slots). Each needs its own ID.
+        if(before is Material source && after is Material clone && clone.Id==null)
+        {
+            clone.CopiedFromId??=source.Id;
+            if(!clone.Modified)clone.Id=source.Id;
+        }
         if(before is Mesh original && after is Mesh updated)updated.Id=original.Id;
     }
 }

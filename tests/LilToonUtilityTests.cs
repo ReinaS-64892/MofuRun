@@ -16,9 +16,9 @@ internal static class LilToonUtilityTests
 {
     const string Shader = "ShaderProperties.f28aa2016af745e09def6b97bf9df0f1";
     const string Original = "ecca81ab93714f26aba5de38ce8f1fdb";
-    const string ReferenceMat = "107460061d354f1f9cc0be65af86b0ed";
+    internal const string ReferenceMat = "107460061d354f1f9cc0be65af86b0ed";
 
-    static SceneDocument Avatar(bool gradation = false, bool missingShadow = false)
+    internal static SceneDocument Avatar(bool gradation = false, bool missingShadow = false, bool embedded = false)
     {
         var scene = TexTransTests.Avatar(16, 16);
         var root = scene.Roots.Single();
@@ -47,7 +47,8 @@ internal static class LilToonUtilityTests
         }
         void AddMaterial(string id, float limit)
         {
-            scene.AddExternalMaterial(id, id, 2100000);
+            if (embedded) scene.AddHdrMaterial(id, Vector3.One);
+            else scene.AddExternalMaterial(id, id, 2100000);
             root.AddSnapshot(new("AvatarMaterial." + id, "Material", [
                 Link("shader", "Shader", Shader), S("name", "Surface"), I("queue", 2451),
                 Vec("textureSlots", "TextureSlot", [

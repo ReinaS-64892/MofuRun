@@ -73,7 +73,7 @@ internal sealed partial class SceneBinding
                 ? shader.Fields.TextOf("guid") : "";
             bool projectShader=resourceFiles.TryGetValue(guid,out var path) && Path.GetDirectoryName(path)==package;
             bool particle=particles.Contains(material.Id);
-            if(!previewShaders && (material.External==null || !projectShader && !particle))
+            if(!previewShaders && !projectShader && !(particle && material.External!=null))
                 throw new NotSupportedException("Expected a project lilToon shader. Use --preview-shaders for an unlit surface preview.");
             // Count only slots still unresolved after optimization, including
             // generated copies referenced by material animation curves.

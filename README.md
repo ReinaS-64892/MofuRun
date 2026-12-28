@@ -38,6 +38,7 @@ FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。
 | [MofuRun.FaceTune](src/FaceTune/MofuRun.FaceTune.csproj) | FaceTune の表情・メニュー・VRChat 向け FX 生成と旧形式の読み込み |
 | [MofuRun.LilToonUtility](src/LNU/MofuRun.LilToonUtility.csproj) | lilToon NDMF Utility のビルドパス |
 | [MofuRun.LilToon](src/LilToon/MofuRun.LilToon.csproj) | 上記が使用する lilToon のマテリアル処理 |
+| [Narazaka の各ツール](src/Narazaka/) | 1 パッケージごとにランタイムと NDMF パスを 1 つのアセンブリに収録 |
 | [MofuRun.TTCE](ttce/MofuRun.TTCE.csproj) | TexTransCore、TTCE-Wgpu、Rust ビルドで生成される C# バインディング |
 | [MofuRun.TexTrans.RuntimeSupport](src/TexTransSupport/Runtime/MofuRun.TexTrans.RuntimeSupport.csproj) | 互換 API と TexTransCore の間の型・テクスチャ変換 |
 | [MofuRun.TexTrans.EditorSupport](src/TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj) | TTT のプレビュー代替、TTCE-Wgpu の初期化・解放、テクスチャ入出力 |
@@ -57,6 +58,17 @@ VPM のパッケージに対応する OSS リポジトリから、ビルドに�
 生成したマテリアルにも元のシェーダーとテクスチャスロットを保持します。参照先の Texture2D が見つからないスロットには `externalTexture` として GUID、ファイル ID と型を残します。再ビルド時には同じ GUID の画像を再解決します。ツールが明示的に空にしたスロットの参照は破棄します。Local Test では最適化後のマテリアルに残った未解決スロットの数を表示し、シェーダーの既定値を使います。
 
 入力はビルドするアバターを直接指定します。VRChat SDK の [プラットフォーム別アップロード設定](https://creators.vrchat.com/avatars/per-platform-avatar-overrides/) はビルド後にエディター専用コンポーネントとして除去します。
+
+[Narazaka の VPM リポジトリ](https://vpm.narazaka.net/index.json) からは次のパッケージ（Zlib）に対応します。[往復テスト](tests/NarazakaTests.cs) で設定値や生成した参照を検証しています。
+
+| パッケージ | バージョン | 確認している処理 |
+|---|---|---|
+| [Set Active on Build](https://github.com/Narazaka/set-active-on-build) | 0.1.0 | Resolving と Optimizing でのオブジェクトと Renderer の切り替え |
+| [Add PB Collider](https://github.com/Narazaka/AddPBCollider) | 0.1.1 | 指定した PhysBone へのコライダー参照の追加 |
+| [Exclude Child Bones](https://github.com/Narazaka/ExcludeChildBones) | 1.0.1 | 子の移動、親とスケールの制約、同名オブジェクトの回避 |
+| [Add Material Slots](https://github.com/Narazaka/AddMaterialSlots) | 1.0.1 | アバター内のパスで指定した Renderer へのマテリアル枠の追加 |
+| [Change Render Queue](https://github.com/Narazaka/ChangeRenderQueue) | 1.1.0 | シェーダー情報を持つマテリアルの枠別の描画順、同じ素材から作った複数の設定の保持 |
+| [Floor Adjuster](https://github.com/Narazaka/FloorAdjuster) | 1.1.2 | Armature と Hips の補正、Skeletal Floor Adjuster による Humanoid のスケール変更、視点の調整 |
 
 ### NDMF の実行と Core の役割
 

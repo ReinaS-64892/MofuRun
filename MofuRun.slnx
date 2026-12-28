@@ -36,6 +36,15 @@
     <Project Path="src/PASU/MofuRun.PASU.csproj" />
     <Project Path="src/FaceEmo/MofuRun.FaceEmo.csproj" />
   </Folder>
+  <Folder Name="/NDMF Tools/Narazaka/">
+    <File Path="src/Narazaka/Tool.targets" />
+    <Project Path="src/Narazaka/SetActiveOnBuild/MofuRun.SetActiveOnBuild.csproj" />
+    <Project Path="src/Narazaka/AddPBCollider/MofuRun.AddPBCollider.csproj" />
+    <Project Path="src/Narazaka/ExcludeChildBones/MofuRun.ExcludeChildBones.csproj" />
+    <Project Path="src/Narazaka/AddMaterialSlots/MofuRun.AddMaterialSlots.csproj" />
+    <Project Path="src/Narazaka/ChangeRenderQueue/MofuRun.ChangeRenderQueue.csproj" />
+    <Project Path="src/Narazaka/FloorAdjuster/MofuRun.FloorAdjuster.csproj" />
+  </Folder>
   <Folder Name="/Adapters/">
     <Project Path="src/Compatibility/MofuRun.Compatibility.csproj" />
     <Project Path="src/EditorSupport/MofuRun.EditorSupport.csproj" />

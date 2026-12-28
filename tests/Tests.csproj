@@ -12,6 +12,12 @@
     <ProjectReference Include="../src/MA/MofuRun.ModularAvatar.csproj" />
     <ProjectReference Include="../src/AAO/MofuRun.AvatarOptimizer.csproj" />
     <ProjectReference Include="../src/TTT/MofuRun.TexTransTool.csproj" />
+    <ProjectReference Include="../src/Narazaka/SetActiveOnBuild/MofuRun.SetActiveOnBuild.csproj" />
+    <ProjectReference Include="../src/Narazaka/AddPBCollider/MofuRun.AddPBCollider.csproj" />
+    <ProjectReference Include="../src/Narazaka/ExcludeChildBones/MofuRun.ExcludeChildBones.csproj" />
+    <ProjectReference Include="../src/Narazaka/AddMaterialSlots/MofuRun.AddMaterialSlots.csproj" />
+    <ProjectReference Include="../src/Narazaka/ChangeRenderQueue/MofuRun.ChangeRenderQueue.csproj" />
+    <ProjectReference Include="../src/Narazaka/FloorAdjuster/MofuRun.FloorAdjuster.csproj" />
     <ProjectReference Include="../src/LNU/MofuRun.LilToonUtility.csproj" />
     <ProjectReference Include="../src/LilToon/MofuRun.LilToon.csproj" />
     <ProjectReference Include="../src/FaceTune/MofuRun.FaceTune.csproj" />

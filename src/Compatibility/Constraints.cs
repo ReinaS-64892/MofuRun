@@ -29,6 +29,11 @@ public abstract class Constraint:Behaviour,IConstraint
     public int AddSource(ConstraintSource source)
     {
         m_Sources.Add(source);
+        if(this is ParentConstraint parent)
+        {
+            System.Array.Resize(ref parent.m_TranslationOffsets,m_Sources.Count);
+            System.Array.Resize(ref parent.m_RotationOffsets,m_Sources.Count);
+        }
         return m_Sources.Count-1;
     }
     public bool constraintActive {get=>m_Active;set=>m_Active=value;}

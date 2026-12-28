@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor.Animations;
 using Unilacrum;
+using F=Unilacrum.SnapshotField;
 
 namespace UnityEngine
 {
@@ -119,6 +120,39 @@ namespace UnityEngine
         internal string rootMotionTransformName;
         public bool isValid => generic || isHuman;
         public bool isHuman=>humanDescription.human?.Length>0;
+        // Skeletal Floor Adjuster edits the compiled scale on a private copy
+        // of the root avatar. It does not change any bone in the T-pose.
+        [SerializeField] internal float? scaleOverride;
+        internal float HumanScale
+        {
+            get
+            {
+                if(scaleOverride is {} adjusted)return adjusted;
+                var root=MofuRun.EditorContext.Current.Root.Node;
+                var rig=root.Snapshots.TryGetValue("Animator.avatar",out var source)
+                    ? source : Unilacrum.AssetBundle.HumanoidRigBuilder.Build(root.Scene);
+                return rig["m_Avatar"]["m_Human"]["data"]["m_Scale"].GetValue<float>();
+            }
+            set
+            {
+                if(!float.IsFinite(value) || value<=0)throw new ArgumentOutOfRangeException(nameof(value));
+                scaleOverride=value;
+            }
+        }
+
+        internal ObjectSnapshot ApplyScale(ObjectSnapshot rig)
+        {
+            if(scaleOverride is not {} scale)return rig;
+            static F Replace(F group,F child)=>F.Group(group.Name,group.TypeName,
+                group.Children.Select(f=>f.Name==child.Name ? child : f));
+            var constant=rig["m_Avatar"];
+            var human=constant["m_Human"];
+            var data=human["data"];
+            var field=F.Scalar("m_Scale",data["m_Scale"].TypeName,scale);
+            var updated=Replace(constant,Replace(human,Replace(data,field)));
+            return new(rig.Key,rig.TypeName,rig.Fields.Select(f=>f==constant ? updated : f),
+                rig.TypeNamespace,rig.AssemblyName,rig.MonoScriptAssemblyName);
+        }
     }
     public static class AvatarBuilder
     {
@@ -246,7 +280,15 @@ namespace UnityEngine
             var node=gameObject.Node;
             if(node.HumanoidAvatar==null || transform.parent)return;
             node.HumanoidAvatar=new SceneHumanoidAvatar(input.Data);
-            if(!changed && node.Snapshots.ContainsKey("Animator.avatar"))return;
+            if(!changed && node.Snapshots.TryGetValue("Animator.avatar",out var existing))
+            {
+                if(avatar.scaleOverride!=null)
+                {
+                    node.RemoveSnapshot(existing);
+                    node.AddSnapshot(avatar.ApplyScale(existing));
+                }
+                return;
+            }
             try
             {
                 ObjectSnapshot snapshot;
@@ -259,7 +301,7 @@ namespace UnityEngine
                     snapshot=Unilacrum.AssetBundle.HumanoidRigBuilder.Build(model,node.HumanoidAvatar);
                 }
                 if(node.Snapshots.TryGetValue(snapshot.Key,out var previous))node.RemoveSnapshot(previous);
-                node.AddSnapshot(snapshot);
+                node.AddSnapshot(avatar.ApplyScale(snapshot));
             }
             catch(System.IO.InvalidDataException error) when(!node.Snapshots.ContainsKey("Animator.avatar"))
             {

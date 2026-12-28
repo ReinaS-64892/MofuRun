@@ -18,7 +18,12 @@ public partial class Shader
 public partial class Material
 {
     internal readonly HashSet<string> overrides = new();
-    public int renderQueue = -1;
+    int queue = -1;
+    public int renderQueue
+    {
+        get => queue;
+        set { Modified |= queue != value; queue = value; }
+    }
     public bool IsPropertyOverriden(string name) => overrides.Contains(name);
     public bool HasProperty(string name) => shader && shader.HasDeclarations && shader.FindPropertyIndex(name) >= 0;
     public int GetInt(int id) => (int)GetFloat(id);

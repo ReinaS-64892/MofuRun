@@ -83,7 +83,28 @@ namespace UnityEditor
     namespace Animations { public partial class AnimatorController : RuntimeAnimatorController {} }
     public static partial class EditorUtility
     {
-        public static int GetObjectEnabled(UnityEngine.Object obj) => obj is Behaviour b ? (b.enabled ? 1 : 0) : -1;
+        public static int GetObjectEnabled(UnityEngine.Object obj) => obj switch
+        {
+            Behaviour b => b.enabled ? 1 : 0,
+            Renderer r => r.enabled ? 1 : 0,
+            Collider c => c.enabled ? 1 : 0,
+            Cloth c => c.enabled ? 1 : 0,
+            LODGroup group => group.enabled ? 1 : 0,
+            _ => -1
+        };
+        public static void SetObjectEnabled(UnityEngine.Object obj,bool enabled)
+        {
+            switch(obj)
+            {
+                case Behaviour b: b.enabled=enabled; break;
+                case Renderer r: r.enabled=enabled; break;
+                case Collider c: c.enabled=enabled; break;
+                case Cloth c: c.enabled=enabled; break;
+                case LODGroup group: group.enabled=enabled; break;
+                default: throw new System.ArgumentException("Object has no enabled state.",nameof(obj));
+            }
+            SetDirty(obj);
+        }
         public static void SetDirty(UnityEngine.Object obj)
         {
             if(obj is null || MofuRun.EditorContext.Active==null)return;

@@ -231,6 +231,17 @@ internal sealed partial class SceneBinding
             node.LookAt=entry ? new SceneLookAt(ConstraintTarget(entry.GetSource(0).sourceTransform,look.TargetId),
                 ConstraintTarget(entry.worldUpObject,look.UpId),entry.m_Roll) : null;
         }
+        // Passes after MA's converter (e.g. Exclude Child Bones) can create
+        // native constraints that have no input component or typed record.
+        foreach(var c in Root.GetComponentsInChildren<Constraint>(true))
+        {
+            if(c.Source!=null || snapshots.ContainsKey(c) || nativeConstraints.ContainsKey(c) ||
+               c is LookAtConstraint look && nativeLookAt.Contains(look))continue;
+            int id=BuiltinComponents.NativeConstraints.Single(p=>p.Value==c.GetType()).Key;
+            var data=V.Mapping(ScriptMembers(c).Append(("m_Enabled",ScriptValue(c.enabled))).ToArray());
+            StoreGeneratedComponent(c,ProjectLayout(NextComponentKey(),ComponentLayout.Native(id),data,c.enabled,
+                ptr=>Field(ptr,"$snapshot")?.Scalar??""));
+        }
         foreach(var c in Root.GetComponentsInChildren<VRCConstraintBase>(true))
         {
             if(c.Source!=null || snapshots.ContainsKey(c))continue;

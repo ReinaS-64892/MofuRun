@@ -91,6 +91,13 @@ namespace UnityEditor
         const BindingFlags Flags=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
         internal static SerializedProperty Field(SerializedObject root,SerializedProperty parent,string key)
         {
+            if(parent==null && root.targetObject is Avatar avatar && key=="m_Avatar.m_Human.data.m_Scale")
+                return new SerializedProperty
+                {
+                    serializedObject=root,name=key,propertyType=SerializedPropertyType.Float,
+                    read=()=>avatar.HumanScale,
+                    write=value=>avatar.HumanScale=(float)value
+                };
             if(root.targetObject is Material material)
             {
                 if(key=="m_SavedProperties")return new SerializedProperty{serializedObject=root,name=key,read=()=>material};

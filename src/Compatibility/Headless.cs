@@ -83,6 +83,15 @@ namespace UnityEditor
 {
     public static class GameObjectUtility
     {
+        public static string GetUniqueNameForSibling(Transform parent,string name)
+        {
+            if(!parent)return name;
+            var names=parent.gameObject.Children.Select(child=>child.name).ToHashSet(StringComparer.Ordinal);
+            if(!names.Contains(name))return name;
+            int i=1;
+            while(names.Contains($"{name} ({i})"))i++;
+            return $"{name} ({i})";
+        }
         public static int GetMonoBehavioursWithMissingScriptCount(GameObject go)=>
             go.GetComponents<MofuRun.StoredComponent>().Count(c=>c.MissingScript);
         public static int RemoveMonoBehavioursWithMissingScript(GameObject go)

@@ -1,0 +1,14 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../../upstream/AddMaterialSlots</PackageDir>
+    <!-- Exclude the nested custom inspector when compiling runtime and pass together. -->
+    <DefineConstants>$(DefineConstants.Replace('UNITY_EDITOR;', ''))</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(PackageDir)/*.cs.meta" Link="Runtime/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/AddMaterialSlots.cs" />
+    <Compile Include="$(PackageDir)/Editor/AddMaterialSlotsPlugin.cs" />
+  </ItemGroup>
+  <Import Project="../Tool.targets" />
+</Project>

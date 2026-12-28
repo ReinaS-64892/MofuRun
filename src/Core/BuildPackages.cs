@@ -18,6 +18,7 @@ using UnityEngine.UIElements;
 using VRC.Dynamics;
 using Object = UnityEngine.Object;
 using FT = Aoyon.FaceTune;
+using NarazakaVR = Narazaka.VRChat;
 
 namespace MofuRun;
 
@@ -25,10 +26,16 @@ namespace MofuRun;
 internal sealed class BuildPackages : EditorPackages
 {
     // These plugins run only for avatars with one of the listed components.
-    internal static readonly Type[] OptionalScripts =
+    internal static readonly Type[] VRChatScripts =
     [
-        typeof(AnkletBraceletStealerScaler), typeof(MirroringTransform),
-        typeof(CopyToSerializedComponentValue), typeof(StealingStopAFK),
+        typeof(NarazakaVR.SetActiveOnBuild.SetActiveOnBuild),
+        typeof(NarazakaVR.AddPBCollider.AddPBCollider),
+        typeof(NarazakaVR.ExcludeChildBones.ExcludeChildBones),
+        typeof(NarazakaVR.AddMaterialSlots.AddMaterialSlots),
+        typeof(NarazakaVR.ChangeRenderQueue.ChangeRenderQueue),
+        typeof(NarazakaVR.FloorAdjuster.FloorAdjuster),
+        typeof(NarazakaVR.FloorAdjuster.SkeletalFloorAdjuster),
+        typeof(StealingStopAFK),
         typeof(BlinkDisabler), typeof(TrackingControlDisabler),
         typeof(lilToonNDMFUtility.lilToonMaterialNormalizer),
         typeof(lilToonNDMFUtility.lilToonMaterialOptimizer),
@@ -43,6 +50,11 @@ internal sealed class BuildPackages : EditorPackages
         typeof(FT.LegacyFacialStyleComponent), typeof(FT.LegacyOverrideFaceRendererComponent),
         typeof(FT.LegacyPatternComponent), typeof(FT.LegacyPresetComponent)
 #pragma warning restore CS0618
+    ];
+    internal static readonly Type[] OptionalScripts =
+    [
+        typeof(AnkletBraceletStealerScaler), typeof(MirroringTransform),
+        typeof(CopyToSerializedComponentValue), ..VRChatScripts
     ];
     internal static readonly IReadOnlyList<Assembly> Tools =
     [

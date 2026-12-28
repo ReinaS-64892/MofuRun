@@ -1,0 +1,14 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../../upstream/ChangeRenderQueue</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(PackageDir)/Runtime/*.cs.meta" Link="Runtime/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/ChangeRenderQueue.cs" />
+    <Compile Include="$(PackageDir)/Editor/ChangeRenderQueuePlugin.cs" />
+    <Compile Include="$(PackageDir)/Editor/ChangeRenderQueuePreview.cs" />
+    <Compile Include="$(PackageDir)/Editor/RenderQueueResolver.cs" />
+  </ItemGroup>
+  <Import Project="../Tool.targets" />
+</Project>

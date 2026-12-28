@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project>
+  <ItemGroup>
+    <ProjectReference Include="../../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../../NDMF/MofuRun.NDMF.csproj" />
+    <None Include="$(PackageDir)/LICENSE.txt" Link="licenses/$(MSBuildProjectName).txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

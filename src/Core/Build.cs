@@ -56,11 +56,8 @@ internal class Build
         binding=new SceneBinding(scene,assets,project:project,previewMaterials:previewMaterials);
     internal SceneDocument Output=>binding.Scene;
     internal static bool DefaultsToVRChat(GameObject root)=>root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
-                || c is net.rs64.PAngelsStealersUtility.StealingStopAFK
-                or Aoyon.FaceTune.FaceTuneTagComponent
-                or lilToonNDMFUtility.LNUAvatarTagComponent
-                or Suzuryg.FaceEmo.NDMF.BlinkDisabler or Suzuryg.FaceEmo.NDMF.TrackingControlDisabler
-                or NDMFViewpoint or PortableBlendshapeVisemes or ModularAvatarRenameVRChatCollisionTags or ModularAvatarMergeAnimator or ModularAvatarMergeBlendTree
+                || BuildPackages.VRChatScripts.Contains(c.GetType())
+                || c is NDMFViewpoint or PortableBlendshapeVisemes or ModularAvatarRenameVRChatCollisionTags or ModularAvatarMergeAnimator or ModularAvatarMergeBlendTree
                 or ModularAvatarMenuItem or ModularAvatarMenuInstaller or ModularAvatarMenuGroup or ModularAvatarParameters
                 or ModularAvatarVRChatSettings or ModularAvatarBlendshapeSync or ModularAvatarReactiveMove
                 or ModularAvatarVisibleHeadAccessory or ModularAvatarFloorAdjuster or ModularAvatarSyncParameterSequence

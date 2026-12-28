@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../../upstream/FloorAdjuster</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(PackageDir)/*.cs.meta" Link="Runtime/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/FloorAdjuster.cs" />
+    <Compile Include="$(PackageDir)/SkeletalFloorAdjuster.cs" />
+    <Compile Include="$(PackageDir)/Editor/FloorAdjusterPlugin.cs" />
+  </ItemGroup>
+  <Import Project="../Tool.targets" />
+</Project>
