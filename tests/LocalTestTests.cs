@@ -48,8 +48,20 @@ internal static class LocalTestTests
                 .Properties["UVModule"]["sprites"].Items.Single()["sprite"]["guid"].Scalar==Texture,
                 "Raw builds preserve particle sprite dependencies");
             run(raw,false,["--project-components"]);
-            var build=new MofuRun.Build(raw);
             bool inactive=enabled=="0" && mode=="0";
+            var dir=Directory.CreateTempSubdirectory();
+            try
+            {
+                var image=Path.Combine(dir.FullName,"atlas.tga");
+                File.WriteAllBytes(image,[0,0,2,0,0,0,0,0,0,0,0,0,1,0,1,0,32,8,255,255,255,255]);
+                File.WriteAllText(image+".meta","guid: "+Texture+"\nTextureImporter:\n  spriteMode: 1\n");
+                var projected=run(raw,inactive,["--assets",dir.FullName,"--project-components"]);
+                if(inactive)
+                    check(projected.Nodes.SelectMany(n=>n.Snapshots.Values).Single(s=>s.TypeName=="ParticleSystem")
+                        ["UVModule"]["sprites"].Children.Count==0,"Projection accepts known sprites in disabled grid modules");
+            }
+            finally {dir.Delete(true);}
+            var build=new MofuRun.Build(raw);
             try
             {
                 build.Run(null,localTest:true);

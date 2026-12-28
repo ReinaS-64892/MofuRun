@@ -190,6 +190,13 @@ internal sealed partial class SceneBinding
             };
         }
 
+        bool KnownSprite(V entry)
+        {
+            if(Field(entry,"sprite") is not {} pointer || Field(pointer,"fileID")==null)return false;
+            var sprite=new ResourceReference(pointer);
+            return sprite.IsNull || (!sprite.IsLocal && sprite.FileId==21300000 &&
+                resourceFiles.TryGetValue(sprite.Guid,out var file) && ImagePath(file) && File.Exists(file));
+        }
         int unusedSprites=0;
         foreach(var (node,source) in raw)
         {
@@ -198,10 +205,11 @@ internal sealed partial class SceneBinding
             string key=keys[source.FileId];
             try
             {
-                // In grid mode the texture sheet does not use the editor's
-                // sprite list. Leave active modules and sprite mode strict.
-                if(localTest && source.ClassId==198 && Field(fields,"UVModule") is {} uv &&
-                    !Flag(uv,"enabled",true) && Field(uv,"mode")?.Scalar=="0" && Field(uv,"sprites") is {} sprites)
+                // A disabled grid module never reads the sprite list. In
+                // strict projection still reject missing or unknown assets.
+                if(source.ClassId==198 && Field(fields,"UVModule") is {} uv &&
+                    !Flag(uv,"enabled",true) && Field(uv,"mode")?.Scalar=="0" && Field(uv,"sprites") is {} sprites &&
+                    (localTest || Items(sprites).All(KnownSprite)))
                 {
                     int unused=Items(sprites).Count(item=>Field(item,"sprite") is {} ptr &&
                         Field(ptr,"fileID")!=null && !new ResourceReference(ptr).IsNull);
@@ -274,7 +282,7 @@ internal sealed partial class SceneBinding
                 throw new InvalidDataException($"Projecting {node.Name} / {component.GetType().Name} ({source.FileId}): {ex.Message}",ex);
             }
         }
-        if(unusedSprites>0)Console.Error.WriteLine($"Local Test skipped {unusedSprites} unused sprite reference(s) in disabled grid modules.");
+        if(unusedSprites>0)Console.Error.WriteLine($"Player projection skipped {unusedSprites} unused sprite reference(s) in disabled grid modules.");
     }
 
     static ObjectSnapshot AnimatorSettings(V fields)

@@ -222,6 +222,8 @@ AudioSource と [VRC Animator Play Audio](https://creators.vrchat.com/avatars/st
 
 `--project-components` はメッシュ未指定の MeshRenderer と SkinnedMeshRenderer も、ボーンや境界、プローブの参照を含めて保存します。ルートの PipelineManager が複数あるときは、全フィールドが同じなら警告を出して 1 件にまとめ、設定が異なるときは変換を中止します。
 
+パーティクルのテクスチャシートが無効かつグリッド方式の場合、`--project-components` はプロジェクトの画像に解決できる未使用の単一 Sprite 参照を件数付きの警告とともに省きます。画像が見つからない場合、有効なモジュール、Sprite 方式の変換は引き続き未対応の参照をエラーにします。既定の出力は参照を保持します。
+
 Unilacrum の `BlendShapeTrack` では同名チャンネルの出現順 `NameOccurrence` も追跡します。ビルド中は重複するチャンネルを区別し、AAO のメッシュ統合や BlendShape 固定で名前や順序が変わった場合は、出力先のメッシュに合わせてトラックを更新します。名前だけで指定する MA・AAO の設定は最初のチャンネルを対象とします。
 
 外部 Animator Controller を解決できない場合、元の参照を維持してアニメーションの対象になり得るオブジェクトや BlendShape を保護します。未解決レイヤーへ MA Merge Animator で追記するには `--assets` が必要です。明示的な置換は元のコントローラーを読み込まずに行えます。
