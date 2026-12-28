@@ -1,0 +1,38 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/FaceTune</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
+    <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(PackageDir)/LICENSE" Link="licenses/FaceTune.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PackageDir)/THIRD-PARTY-NOTICES.md" Link="licenses/FaceTune-ThirdPartyNotices.md" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Editor/Localization/*.po" LogicalName="FaceTune.%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/Component/**/*.cs.meta;$(PackageDir)/Runtime/Legacy/Component/**/*.cs.meta"
+                      Exclude="$(PackageDir)/Runtime/Legacy/Component/EditorOnly/*.cs.meta;$(PackageDir)/Runtime/Legacy/Component/Preview/*.cs.meta"
+                      Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/*.cs" Exclude="$(PackageDir)/Runtime/GlobalUsings.cs;$(PackageDir)/Runtime/IsExternalInit.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Component/**/*.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Models/*.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Legacy/**/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/GlobalUsings.cs" />
+    <Compile Include="$(PackageDir)/Editor/Build/**/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Localization/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/MetaversePlatformSupport/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Models/**/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utility/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/PluginDefinition.cs" />
+    <Compile Include="$(PackageDir)/Editor/Preview/*.cs" Exclude="$(PackageDir)/Editor/Preview/FaceTunePreviewOverlay.cs" />
+    <Compile Include="$(PackageDir)/Editor/ProjectSettings.cs" />
+    <Compile Include="$(PackageDir)/Editor.VRChat/Build/**/*.cs" />
+    <Compile Include="$(PackageDir)/Editor.VRChat/VRChatSupport.cs" />
+    <Compile Include="$(PackageDir)/Editor.Importer/Legacy/LegacyFaceTuneImporter.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

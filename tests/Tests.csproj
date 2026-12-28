@@ -12,6 +12,7 @@
     <ProjectReference Include="../src/MA/MofuRun.ModularAvatar.csproj" />
     <ProjectReference Include="../src/AAO/MofuRun.AvatarOptimizer.csproj" />
     <ProjectReference Include="../src/TTT/MofuRun.TexTransTool.csproj" />
+    <ProjectReference Include="../src/FaceTune/MofuRun.FaceTune.csproj" />
     <ProjectReference Include="../src/PASU/MofuRun.PASU.csproj" />
     <ProjectReference Include="../src/FaceEmo/MofuRun.FaceEmo.csproj" />
     <ProjectReference Include="../ttce/MofuRun.TTCE.csproj" />

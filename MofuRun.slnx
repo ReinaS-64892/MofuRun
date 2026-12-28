@@ -30,6 +30,7 @@
     <Project Path="src/AAO/PrefabSafeSet/PrefabSafeSet.csproj" />
     <Project Path="src/TTT/MofuRun.TexTransTool.csproj" />
     <Project Path="src/TTT/Runtime/MofuRun.TexTransTool.Runtime.csproj" />
+    <Project Path="src/FaceTune/MofuRun.FaceTune.csproj" />
     <Project Path="src/PASU/MofuRun.PASU.csproj" />
     <Project Path="src/FaceEmo/MofuRun.FaceEmo.csproj" />
   </Folder>

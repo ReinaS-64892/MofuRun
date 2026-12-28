@@ -15,8 +15,8 @@ namespace UnityEngine
             return component;
         }
     }
-    public class Light:Behaviour {}
-    public class Camera:Behaviour
+    public partial class Light:Behaviour {}
+    public partial class Camera:Behaviour
     {
         public RenderTexture targetTexture;
         public static System.Action<Camera> onPreCull,onPostRender;

@@ -30,7 +30,7 @@ namespace nadena.dev.ndmf.localization
 
 namespace nadena.dev.ndmf.ui
 {
-    public static class LanguageSwitcher
+    public sealed class LanguageSwitcher : VisualElement
     {
         public static void DrawImmediate()=>throw new NotSupportedException("Editor UI");
     }

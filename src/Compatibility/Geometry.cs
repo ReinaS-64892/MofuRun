@@ -11,6 +11,8 @@ namespace UnityEngine
     public partial class Transform
     {
         public Vector3 forward => rotation * Vector3.forward;
+        public Vector3 right => rotation * Vector3.right;
+        public Vector3 up => rotation * Vector3.up;
     }
     public partial class Renderer
     {

@@ -44,6 +44,15 @@ public partial record struct Quaternion(float x, float y, float z, float w)
         set=>this=Euler(value);
     }
     public static Quaternion identity => new(0,0,0,1);
+    public static Quaternion LookRotation(Vector3 forward, Vector3 upwards)
+    {
+        var z=forward.normalized;
+        var x=Vector3.Cross(upwards,z).normalized;
+        if(x==Vector3.zero)return FromToRotation(Vector3.forward,z);
+        var y=Vector3.Cross(z,x);
+        return N.Quaternion.CreateFromRotationMatrix(new N.Matrix4x4(
+            x.x,x.y,x.z,0,y.x,y.y,y.z,0,z.x,z.y,z.z,0,0,0,0,1));
+    }
     public static float Dot(Quaternion a,Quaternion b)=>a.x*b.x+a.y*b.y+a.z*b.z+a.w*b.w;
     public static float Angle(Quaternion a,Quaternion b)
     {

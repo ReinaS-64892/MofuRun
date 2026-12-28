@@ -20,4 +20,5 @@ fetch ReinaS-64892/TexTransTool 741b7dc3febc1d77269f267f4cf139db0f12492a
 fetch ReinaS-64892/TexTransCore d2d0db32cb60d25bc21b1b56b3c7d2f3a230f3bd
 fetch ReinaS-64892/TTCE-Wgpu cbe610c3c991fdb18c64fd3b8ec19d5c9ddb44d2
 fetch ReinaS-64892/ReinaS-P-Angels-Stealers-Utility b5a834e1f7801285bc24aac06718ad13f67ca145
+fetch aoyonn/FaceTune ed60392bea9a8c37308321002ab9d29205ed80ab
 fetch suzuryg/face-emo 5422b15de581427ee055e2ae9762f0b1649416be

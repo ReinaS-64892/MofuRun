@@ -2,6 +2,14 @@ using System;
 using UnityEngine;
 using Object=UnityEngine.Object;
 
+namespace UnityEditorInternal
+{
+    public static class InternalEditorUtility
+    {
+        public static void RepaintAllViews() { }
+    }
+}
+
 // Build sources include a few inspector-only declarations. There is no editor UI.
 namespace UnityEditor
 {

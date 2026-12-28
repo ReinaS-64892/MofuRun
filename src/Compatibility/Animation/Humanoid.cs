@@ -62,6 +62,7 @@ namespace UnityEngine
     public partial class AnimationClip
     {
         internal UnityEditor.AnimationClipSettings settings=new();
+        public bool isLooping=>settings.loopTime;
     }
 }
 namespace UnityEditorInternal

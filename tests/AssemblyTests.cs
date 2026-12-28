@@ -21,12 +21,13 @@ internal static class AssemblyTests
         var ttt = typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin).Assembly;
         var pasu = typeof(net.rs64.PAngelsStealersUtility.MirroringTransform).Assembly;
         var faceEmo = typeof(Suzuryg.FaceEmo.NDMF.BlinkDisabler).Assembly;
+        var faceTune = typeof(Aoyon.FaceTune.ExpressionComponent).Assembly;
         var textureSupport = typeof(net.rs64.TexTransCoreEngineForUnity.Conversions).Assembly;
         var wgpuSupport = typeof(WgpuRuntime).Assembly;
         var ttce = typeof(net.rs64.TexTransCore.ITTRenderTexture).Assembly;
         var scene = typeof(Unilacrum.SceneDocument).Assembly;
 
-        Assembly[] assemblies = [cli, core, api, editor, ndmf, ma, aao, sets, tttRuntime, ttt, textureSupport, wgpuSupport, ttce, scene, pasu, faceEmo];
+        Assembly[] assemblies = [cli, core, api, editor, ndmf, ma, aao, sets, tttRuntime, ttt, textureSupport, wgpuSupport, ttce, scene, pasu, faceEmo, faceTune];
         check(assemblies.Distinct().Count() == assemblies.Length,
             "Build, compatibility and tool assemblies must be separate");
         check(api == typeof(UnityEngine.GameObject).Assembly &&
@@ -43,7 +44,7 @@ internal static class AssemblyTests
             "AAO resolves its prefab editor by assembly name without an AssemblyResolve handler");
         check(typeof(nadena.dev.ndmf.BuildContext).GetMethod("GetComponents") == null,
             "BuildContext must not shadow Avatar Optimizer's GetComponents extension");
-        check(BuildPackages.Tools.ToHashSet().SetEquals([ndmf, ma, aao, tttRuntime, ttt, pasu, faceEmo]), "Bundled tool discovery");
+        check(BuildPackages.Tools.ToHashSet().SetEquals([ndmf, ma, aao, tttRuntime, ttt, pasu, faceEmo, faceTune]), "Bundled tool discovery");
         var friends = api.GetCustomAttributes<InternalsVisibleToAttribute>().Select(a => a.AssemblyName);
         check(!BuildPackages.Tools.Append(sets).Any(tool => friends.Contains(tool.GetName().Name)),
             "Upstream code must compile against the public compatibility API");
@@ -61,7 +62,8 @@ internal static class AssemblyTests
                 $"Unexpected dependencies of {owner.GetName().Name} ({string.Join(", ", names)})");
         }
         Dependencies(cli, core);
-        Dependencies(core, api, editor, scene, ndmf, ma, aao, sets, tttRuntime, ttt, ttce, wgpuSupport, pasu, faceEmo);
+        Dependencies(core, api, editor, scene, ndmf, ma, aao, sets, tttRuntime, ttt, ttce, wgpuSupport, pasu, faceEmo, faceTune);
+        Dependencies(faceTune, api, editor, ndmf, ma);
         Dependencies(pasu, api, ndmf);
         Dependencies(faceEmo, api, ndmf);
         Dependencies(api, scene);

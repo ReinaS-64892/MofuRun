@@ -169,6 +169,8 @@ namespace UnityEditor
             return true;
         }
         public static void AddObjectToAsset(Object obj,Object container)=>MofuRun.EditorContext.Current.AttachAsset(obj,container);
+        public static void AddObjectToAsset(Object obj,string path)=>AddObjectToAsset(obj,LoadMainAssetAtPath(path)
+            ?? throw new ArgumentException("Missing destination asset",nameof(path)));
         public static void RemoveObjectFromAsset(Object obj)=>MofuRun.EditorContext.Current.DetachAsset(obj);
         public static void CreateAsset(Object value,string path)=>MofuRun.EditorContext.Current.SaveTemporaryAsset(path,value);
         public static string CreateFolder(string parent,string name)=>MofuRun.EditorContext.Current.SaveTemporaryAsset(parent+"/"+name,null);

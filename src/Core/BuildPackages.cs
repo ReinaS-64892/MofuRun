@@ -17,6 +17,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using VRC.Dynamics;
 using Object = UnityEngine.Object;
+using FT = Aoyon.FaceTune;
 
 namespace MofuRun;
 
@@ -28,7 +29,17 @@ internal sealed class BuildPackages : EditorPackages
     [
         typeof(AnkletBraceletStealerScaler), typeof(MirroringTransform),
         typeof(CopyToSerializedComponentValue), typeof(StealingStopAFK),
-        typeof(BlinkDisabler), typeof(TrackingControlDisabler)
+        typeof(BlinkDisabler), typeof(TrackingControlDisabler),
+        typeof(FT.ExpressionComponent), typeof(FT.ExpressionDataComponent),
+        typeof(FT.MenuComponent), typeof(FT.SettingsComponent),
+        typeof(FT.AvatarSettingsComponent), typeof(FT.AvatarControlComponent),
+#pragma warning disable CS0618 // Read the old component identities for the upstream importer.
+        typeof(FT.LegacyConditionComponent), typeof(FT.LegacyExpressionComponent), typeof(FT.LegacyExpressionDataComponent),
+        typeof(FT.LegacyAdvancedEyeBlinkComponent), typeof(FT.LegacyAdvancedLipSyncComponent),
+        typeof(FT.LegacyAllowTrackedBlendShapesComponent), typeof(FT.LegacyDisableHandTrackingComponent),
+        typeof(FT.LegacyFacialStyleComponent), typeof(FT.LegacyOverrideFaceRendererComponent),
+        typeof(FT.LegacyPatternComponent), typeof(FT.LegacyPresetComponent)
+#pragma warning restore CS0618
     ];
     internal static readonly IReadOnlyList<Assembly> Tools =
     [
@@ -40,6 +51,24 @@ internal sealed class BuildPackages : EditorPackages
         ..OptionalScripts.Select(t => t.Assembly).Distinct()
     ];
     internal override IReadOnlyList<Assembly> Assemblies => Tools;
+
+    // Import on the transient build tree only. Migrated avatars may intentionally
+    // keep the legacy source next to the new expression hierarchy.
+    internal static void PrepareFaceTune(GameObject root)
+    {
+        if (!root.GetComponentInChildren<FT.FaceTuneTagComponent>(true)) return;
+        var expressions = root.GetComponentsInChildren<FT.ExpressionComponent>(true);
+#pragma warning disable CS0618
+        var legacy = root.GetComponentsInChildren<FT.LegacyExpressionComponent>(true);
+#pragma warning restore CS0618
+        if (Debug.Verbose) Debug.Log($"FaceTune expressions: {expressions.Length} current, {legacy.Length} legacy");
+        if (expressions.Length != 0 || legacy.Length == 0) return;
+        if (!FT.AvatarContext.TryGet(root, out var avatar, out var result))
+            throw new InvalidDataException($"Cannot import legacy FaceTune expressions: {result}");
+        var destination = new GameObject("FaceTune");
+        destination.transform.SetParent(root.transform, false);
+        new FT.Importers.Legacy.LegacyFaceTuneImporter(avatar).Import(destination);
+    }
 
     // Filter before PluginResolver constructs any plugin. A host may export
     // other plugins, and even an empty TTT session creates a native device.
@@ -53,8 +82,13 @@ internal sealed class BuildPackages : EditorPackages
         return nadena.dev.ndmf.PluginResolver.FindPluginTypes().Where(type => active.Contains(type.Assembly));
     }
 
-    internal override string PackagePath(string guid) => guid == "488c994003974b3ab2796371cf627bca"
-        ? Path.Combine(AppContext.BaseDirectory, "Localization", "MA") : null;
+    const string FaceTuneLocale = "a9a14ed168f25bc4dabf54f2e630fd78";
+    internal override string PackagePath(string guid) => guid switch
+    {
+        "488c994003974b3ab2796371cf627bca" => Path.Combine(AppContext.BaseDirectory, "Localization", "MA"),
+        FaceTuneLocale => FaceTuneLocale,
+        _ => null
+    };
 
     Stream OpenResource(string name)
     {
@@ -74,6 +108,7 @@ internal sealed class BuildPackages : EditorPackages
             "b1fe4225ad3686e46bb3257770364b6e"=>"NDMF.zh-Hant.po",
             "42db3dbd5755c844984648836a49629f"=>"TTT.ja_JP.po",
             "b6008be0d5fa3d242ba93f9a930df3c3"=>"TTT.en_US.po",
+            _ when path.StartsWith(FaceTuneLocale+"/",StringComparison.Ordinal)=>"FaceTune."+path[(FaceTuneLocale.Length+1)..],
             _ when path.StartsWith(folder,StringComparison.Ordinal)=>"AAO."+path[folder.Length..],
             _=>null
         };

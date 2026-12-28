@@ -99,7 +99,28 @@ namespace Unity.Mathematics
 }
 namespace UnityEngine
 {
-    public record struct Hash128(int Id);
+    public readonly record struct Hash128(ulong Low,ulong High)
+    {
+        internal Hash128(int id):this((uint)id,0) {}
+
+        // FaceTune includes the hexadecimal bytes in its generated parameter names.
+        static readonly System.Data.HashFunction.SpookyHash.ISpookyHashV2 Spooky =
+            System.Data.HashFunction.SpookyHash.SpookyHashV2Factory.Instance.Create(
+                new System.Data.HashFunction.SpookyHash.SpookyHashConfig { HashSizeInBits=128 });
+        public static Hash128 Compute(string value)
+        {
+            var bytes=Spooky.ComputeHash(System.Text.Encoding.UTF8.GetBytes(value)).Hash;
+            return new(System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes),
+                System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(8)));
+        }
+        public override string ToString()
+        {
+            Span<byte> bytes=stackalloc byte[16];
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(bytes,Low);
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(bytes[8..],High);
+            return Convert.ToHexStringLower(bytes);
+        }
+    }
     public partial class Mesh
     {
         public static MeshDataArray AcquireReadOnlyMeshData(Mesh mesh)=>new(mesh);

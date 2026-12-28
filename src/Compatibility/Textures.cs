@@ -132,12 +132,14 @@ namespace UnityEngine
             mipmapCount=mipCount;
             isDataSRGB=!linear;
         }
-        public void ReadPixels(Rect rect,int x,int y)
+        public void Compress(bool highQuality)=>UnityEditor.EditorUtility.CompressTexture(this,TextureFormat.DXT5,highQuality?100:50);
+        public void ReadPixels(Rect rect,int x,int y,bool recalculateMipMaps=true)
         {
             InvalidateEncoding();
             var source=RenderTexture.active;
             for(int row=0;row<(int)rect.height;row++)
                 Array.Copy(source.pixels,((int)rect.y+row)*source.width+(int)rect.x,pixels,(y+row)*width+x,(int)rect.width);
+            if(recalculateMipMaps)Apply();
         }
 
     }

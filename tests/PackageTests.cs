@@ -7,6 +7,7 @@ using nadena.dev.ndmf.vrchat;
 using net.rs64.PAngelsStealersUtility;
 using Suzuryg.FaceEmo.NDMF;
 using Unilacrum;
+using FT = Aoyon.FaceTune;
 using static MofuRun.PlaybackFields;
 using static Unilacrum.ComponentValue;
 
@@ -62,6 +63,64 @@ internal static class PackageTests
 
         VerifyAfk(run, check);
         VerifyFaceEmo(run, check);
+        VerifyFaceTune(run, check);
+    }
+
+    static void VerifyFaceTune(Func<SceneDocument, bool, string[], SceneDocument> run, Action<bool, string> check)
+    {
+        // https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Hash128.Compute.html
+        check(UnityEngine.Hash128.Compute("The quick brown fox jumps over the lazy dog").ToString()
+            == "c79306aa46e8122b1b340724747e361d", "FaceTune parameter name hash");
+        foreach (bool legacy in new[] { false, true })
+        {
+            var scene = TexTransTests.Avatar(4, 4);
+            var root = scene.Roots.Single();
+            var face = root.Find("Surface");
+            face.SetDeformation([new(root.Id, Matrix4x4.Identity)],
+                [new(0, 0, 1), new(1, 0, 1), new(2, 0, 1)],
+                [new("Smile", 100, [Vector3.Zero, Vector3.UnitY, Vector3.Zero])], root.Id);
+            root.AddMonoBehaviour(BuiltinComponents.Avatars, 542108242,
+                ("lipSync", Text("3")), ("VisemeSkinnedMesh", Mapping(("$snapshot", Text(face.Id)))));
+            var expression = root.CreateChild("Smile");
+            var key = Mapping(("time", Text("0")), ("value", Text("75")));
+            var animations = Sequence(Mapping(("name", Text("Smile")),
+                ("curve", Mapping(("m_Curve", Sequence(key))))));
+            if (legacy)
+            {
+#pragma warning disable CS0618
+                expression.AddMonoBehaviour(Script<FT.LegacyExpressionComponent>());
+                expression.AddMonoBehaviour(Script<FT.LegacyExpressionDataComponent>(),
+                    ("BlendShapeAnimations", animations));
+#pragma warning restore CS0618
+            }
+            else
+            {
+                var menu = Mapping(("MenuName", Text("Happy")), ("Icon", Mapping(("Mode", Text("20")))));
+                expression.AddMonoBehaviour(Script<FT.ExpressionComponent>(),
+                    ("DirectMenuEnabled", Text("1")), ("DirectMenuSettings", Mapping(("Menu", menu))),
+                    ("FacialBlendShapes", Mapping(("BlendShapeAnimations", animations))));
+            }
+            var output = run(scene, true, []);
+            NdmfExecutionTests.VerifyPasses(check, VRChatPlatform.Instance, false, typeof(FT.ExpressionComponent));
+            var assets = output.Roots.Single().Snapshots.Values;
+            var shapes = assets.Where(s => s.TypeName == "AnimationClip").SelectMany(s => s.Fields.Rows("curves"))
+                .Where(c => c.Children.TextOf("property") == "blendShape.Smile" && c.Children.TextOf("path") == "Surface");
+            check(shapes.Any(c => BitConverter.ToSingle(c["keys"].GetValue<ReadOnlyMemory<byte>>().Span[4..]) == 75),
+                $"FaceTune FX shape weight (legacy={legacy})");
+            check(!output.Nodes.SelectMany(n => n.Components).Any(ScriptCatalog.IsBuildScript), "FaceTune purge");
+            if (legacy) continue;
+            var control = assets.Where(s => s.TypeName == "VRCExpressionsMenu").SelectMany(s => s.Fields.Rows("controls"))
+                .Single(c => c.Children.TextOf("name") == "Happy");
+            var icon = output.Textures[control.Children.TextOf("icon")];
+            int filled = 0;
+            for (int i = 3; i < icon.Rgba32.Length; i += 4)
+                if (icon.Rgba32[i] > 127) filled++;
+            // Moving vertex 1 upwards fills this point on the left of the mirrored view.
+            int sample = (97 * 128 + 32) * 4;
+            check(icon.Width == 128 && icon.Height == 128 && filled is > 5000 and < 11000 &&
+                icon.Rgba32[sample] == 128 && icon.Rgba32[sample+1] == 0 && icon.Rgba32[sample+3] == 255,
+                $"FaceTune expression menu thumbnail ({icon.Width}x{icon.Height}, opaque area {filled})");
+        }
     }
 
     internal static void VerifyAfk(Func<SceneDocument, bool, string[], SceneDocument> run, Action<bool, string> check)

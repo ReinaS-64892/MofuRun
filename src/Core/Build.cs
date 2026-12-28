@@ -44,6 +44,7 @@ internal class Build
         UpdateLoopController.GetPlaceholderRoot=SceneBinding.ArmaturePlaceholders;
         // Register the upstream relative-path callbacks used during animator virtualization.
         foreach(var type in new[]{typeof(nadena.dev.ndmf.cs.ChangeStreamMonitor),typeof(PlatformRegistry),typeof(VRChatPlatform),typeof(nadena.dev.ndmf.multiplatform.editor.VRChatPlatformExtensions),
+            typeof(Aoyon.FaceTune.Platforms.VRChatSupport),
             typeof(AsyncProfiler),typeof(TogglablePreviewNode),typeof(TaskThrottle),typeof(VisibilityMonitor),typeof(ShadowBoneManager),
             typeof(UpdateLoopController),typeof(net.rs64.TexTransTool.TTTLog),typeof(HeuristicBoneMapper),typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(ConstraintConverterPass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry),
             typeof(Anatawa12.AvatarOptimizer.APIInternal.MeshRemovalProviderImpl),typeof(Anatawa12.AvatarOptimizer.APIInternal.UVUsageCompabilityAPIImpl)})
@@ -56,6 +57,7 @@ internal class Build
     internal SceneDocument Output=>binding.Scene;
     internal static bool DefaultsToVRChat(GameObject root)=>root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
                 || c is net.rs64.PAngelsStealersUtility.StealingStopAFK
+                or Aoyon.FaceTune.FaceTuneTagComponent
                 or Suzuryg.FaceEmo.NDMF.BlinkDisabler or Suzuryg.FaceEmo.NDMF.TrackingControlDisabler
                 or NDMFViewpoint or PortableBlendshapeVisemes or ModularAvatarRenameVRChatCollisionTags or ModularAvatarMergeAnimator or ModularAvatarMergeBlendTree
                 or ModularAvatarMenuItem or ModularAvatarMenuInstaller or ModularAvatarMenuGroup or ModularAvatarParameters
@@ -99,6 +101,7 @@ internal class Build
     private void Execute(INDMFPlatformProvider platform,bool projectComponents,ObjectSnapshot syncFrom,bool ttt,bool localTest)
     {
         binding.PrepareShapeChannels();
+        BuildPackages.PrepareFaceTune(binding.Root);
         var ctx = new BuildContext(binding.Root, "Assets/MofuRun", platform, isClone: false);
         using var diagnostics = new BuildDiagnostics(ctx.ErrorReport);
         new NdmfBuildSteps(binding, ctx, diagnostics).Run(ttt, syncFrom);
