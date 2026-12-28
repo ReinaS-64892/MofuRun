@@ -84,6 +84,20 @@ try
         new MofuRun.Build(scene).Run(null,trace:true);
         Check(diagnostics.ToString().Contains("[Information] [T&O: Load Configuration] [NonVRChatPlatformSupport:genericPlatformMessage]")
             && !diagnostics.ToString().Contains("unknown-type"),"Trace and Optimize diagnostics");
+        var perPlatform = new SceneDocument();
+        perPlatform.CreateGameObject("Avatar").AddMonoBehaviour("45da21a324e147228aaee066e399bff0");
+        diagnostics.GetStringBuilder().Clear();
+        new MofuRun.Build(perPlatform).Run(null,trace:true);
+        Check(!diagnostics.ToString().Contains("unknown-type") &&
+            Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry.TryGetInformation(
+                typeof(VRC.SDK3.Avatars.Components.VRCPerPlatformOverrides),out var info) &&
+            info.GetType().Name=="VRCPerPlatformOverridesInformation","AAO resolves component information by SDK MonoScript ID");
+        Check(UnityEditor.GlobalObjectId.TryParse($"GlobalObjectId_V1-1-{MofuRun.BuiltinComponents.Contacts}-{unchecked((uint)-802764141)}-0",out var id) &&
+            UnityEditor.GlobalObjectId.GlobalObjectIdentifierToObjectSlow(id) is UnityEditor.MonoScript script &&
+            script.GetClass()==typeof(VRC.SDK3.Dynamics.Contact.Components.VRCContactSender),"signed script ID in global object ID");
+        Check(!UnityEditor.GlobalObjectId.TryParse("GlobalObjectId_V1--",out _) &&
+            UnityEditor.GlobalObjectId.TryParse("GlobalObjectId_V1-1-00000000000000000000000000000000-46-0",out var other) &&
+            UnityEditor.GlobalObjectId.GlobalObjectIdentifierToObjectSlow(other)==null,"unrelated asset IDs do not resolve as built-in shaders");
     }
     finally {LanguagePrefs.Language=language; Console.SetError(stderr);}
     NdmfExecutionTests.Verify(Check);

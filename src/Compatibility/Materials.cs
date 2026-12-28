@@ -213,12 +213,30 @@ namespace UnityEditor
         public ulong targetPrefabId=>ulong.Parse(id.Split('-')[4]);
         public static bool TryParse(string text,out GlobalObjectId id)
         {
+            id=default;
+            if(text?.Split('-') is not ["GlobalObjectId_V1",var kind,var guid,var file,var prefab] ||
+                !int.TryParse(kind,out _) || !System.Guid.TryParseExact(guid,"N",out _) ||
+                !ulong.TryParse(file,out _) || !ulong.TryParse(prefab,out _))return false;
             id=new(text);
-            return text.StartsWith("GlobalObjectId_V1-");
+            return true;
         }
-        public static UnityEngine.Object GlobalObjectIdentifierToObjectSlow(GlobalObjectId id) =>
-            id.id.EndsWith("-46-0") ? Shader.Find("Standard") :
-            id.id.EndsWith("-10701-0") ? Shader.Find("Mobile/VertexLit") : null;
+        public static UnityEngine.Object GlobalObjectIdentifierToObjectSlow(GlobalObjectId id)
+        {
+            if(id.id==null || id.targetPrefabId!=0)return null;
+            string guid=id.assetGUID.ToLowerInvariant();
+            // AAO's component information attributes store MonoScript file IDs
+            // as unsigned 32-bit values, including negative DLL script IDs.
+            if(id.identifierType==1 && id.targetObjectId<=uint.MaxValue &&
+                MofuRun.BuiltinComponents.SdkScript(guid,unchecked((int)id.targetObjectId)) is {} type)
+                return new MonoScript { Script=type,name=type.Name };
+            if(id.identifierType!=4 || guid!="0000000000000000f000000000000000")return null;
+            return id.targetObjectId switch
+            {
+                46=>Shader.Find("Standard"),
+                10701=>Shader.Find("Mobile/VertexLit"),
+                _=>null
+            };
+        }
     }
 }
 namespace UnityEngine.Rendering { public enum ShaderPropertyType { Color,Vector,Float,Range,Texture,Int } }
