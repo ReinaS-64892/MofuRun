@@ -71,8 +71,9 @@ internal sealed class OptimizationReport : Anatawa12.AvatarOptimizer.BugReportHe
         finally { Tracing.Enabled = tracing; }
     }
 
-    public override void AddTraceAndOptimizeStateReport(BuildContext context)
+    public override void AddTraceAndOptimizeStateReport(object build)
     {
+        var context = (BuildContext)build;
         var state = context.GetState<TraceAndOptimizeState>();
         var flags = new SortedDictionary<string, object>(StringComparer.Ordinal);
         foreach (var field in typeof(TraceAndOptimizeState).GetFields())
@@ -92,9 +93,10 @@ internal sealed class OptimizationReport : Anatawa12.AvatarOptimizer.BugReportHe
         };
     }
 
-    public override void AnimatorParserResult(BuildContext context, RootPropModNodeContainer modifications)
+    public override void AnimatorParserResult(object build, object modifications)
     {
-        animation = AnimatorParserDebugWindow.CreateText(modifications, context.AvatarRootObject, detailed: true);
+        animation = AnimatorParserDebugWindow.CreateText((RootPropModNodeContainer)modifications,
+            ((BuildContext)build).AvatarRootObject, detailed: true);
     }
 
     static object ShaderInfo(MaterialInformation.ShaderInformationResult result) => result == null ? null : new
@@ -110,9 +112,11 @@ internal sealed class OptimizationReport : Anatawa12.AvatarOptimizer.BugReportHe
         }).ToArray()
     };
 
-    public override void AddGcDebugInfo(InternalGcDebugPosition position, string text, GameObject root,
-        Func<Renderer, MeshInfo2> mesh, IEnumerable<MaterialInformation> info, AnimatorAvatarRootState state)
+    public override void AddGcDebugInfo(Enum position, string text, GameObject root,
+        Func<Renderer, object> mesh, IEnumerable<object> info, object animatorState)
     {
+        var state = (AnimatorAvatarRootState)animatorState;
+        var materials = (IEnumerable<MaterialInformation>)info;
         string Path(Component c) => c ? RuntimeUtil.RelativePath(root, c.gameObject) : null;
         stages.Add(new
         {
@@ -122,7 +126,7 @@ internal sealed class OptimizationReport : Anatawa12.AvatarOptimizer.BugReportHe
                 .Select(pair => new { path = Path(pair.Key), bindingRoot = Path(pair.Value) }).ToArray(),
             renderers = root.GetComponentsInChildren<Renderer>(true).Select(renderer =>
             {
-                var m = mesh(renderer);
+                var m = (MeshInfo2)mesh(renderer);
                 return new
                 {
                     path = Path(renderer),
@@ -133,7 +137,7 @@ internal sealed class OptimizationReport : Anatawa12.AvatarOptimizer.BugReportHe
                     blendShapes = m?.BlendShapes.Select(x => x.name).ToArray()
                 };
             }).ToArray(),
-            materials = info.Where(i => i.Material).Select(i => new
+            materials = materials.Where(i => i.Material).Select(i => new
             {
                 name = i.Material.name,
                 shader = i.Material.shader?.name,

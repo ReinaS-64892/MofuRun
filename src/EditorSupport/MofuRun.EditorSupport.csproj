@@ -6,6 +6,7 @@
     <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
     <InternalsVisibleTo Include="MofuRun.NDMF" />
     <InternalsVisibleTo Include="MofuRun.ModularAvatar" />
+    <InternalsVisibleTo Include="MofuRun.AvatarOptimizer" />
     <InternalsVisibleTo Include="MofuRun.Core" />
   </ItemGroup>
 </Project>

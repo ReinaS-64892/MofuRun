@@ -2,10 +2,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageDir>../../upstream/AvatarOptimizer</PackageDir>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
     <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <ProjectReference Include="PrefabSafeSet/PrefabSafeSet.csproj" />
     <InternalsVisibleTo Include="MofuRun.Core" />
   </ItemGroup>
   <ItemGroup>
@@ -18,12 +21,6 @@
     <Compile Include="$(PackageDir)/Internal/Localization/Editor/AAOL10N.cs" />
     <Compile Include="$(PackageDir)/Internal/Localization/Editor/BuildLog.cs" />
     <Compile Include="$(PackageDir)/Internal/Localization/Editor/ErrorWithAutoFix.cs" />
-    <Compile Include="$(PackageDir)/Internal/PrefabSafeSet/Runtime/PrefabSafeSet.cs" />
-    <Compile Include="$(PackageDir)/Internal/PrefabSafeSet/Runtime/PrefabSafeMap.cs" />
-    <Compile Include="$(PackageDir)/Internal/PrefabSafeSet/Runtime/PrefabSafeUniqueCollection.cs" />
-    <Compile Include="$(PackageDir)/Internal/PrefabSafeSet/Editor/UniqueCollection/*.cs" />
-    <Compile Include="$(PackageDir)/Internal/PrefabSafeSet/Editor/Set/PSSEditorUtil.cs" />
-    <Compile Include="$(PackageDir)/Internal/PrefabSafeSet/Editor/PSUCUtil.cs" />
     <Compile Include="$(PackageDir)/Runtime/**/*.cs" />
     <Compile Include="$(PackageDir)/Editor/Processors/**/*.cs" />
     <Compile Include="$(PackageDir)/Internal/AnimatorOptimizer/*.cs" />

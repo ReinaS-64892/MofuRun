@@ -26,10 +26,11 @@ FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。
 | [MofuRun](MofuRun.csproj) | CLI の引数、ヘルプ、出力、終了コード。Core を呼び出す |
 | [MofuRun.Core](src/Core/MofuRun.Core.csproj) | ScenePackage との変換、ビルドの実行、診断、公開 API、Unilacrum 用の PSD インポーター |
 | [MofuRun.Compatibility](src/Compatibility/MofuRun.Compatibility.csproj) | UnityEngine、UnityEditor、VRCSDK の互換 API とシーンごとの一時状態 |
-| [MofuRun.EditorSupport](src/EditorSupport/MofuRun.EditorSupport.csproj) | CLI で省略したツール固有の画面・プレビューや、旧版 MA のメモリ上のパラメータ記録 |
+| [MofuRun.EditorSupport](src/EditorSupport/MofuRun.EditorSupport.csproj) | CLI で省略したツール固有の画面・プレビュー、旧版 MA のメモリ上のパラメータ記録、AAO の診断コールバック |
 | [MofuRun.NDMF](src/NDMF/MofuRun.NDMF.csproj) | NDMF のビルド処理、プラットフォーム、Animator Services |
 | [MofuRun.ModularAvatar](src/MA/MofuRun.ModularAvatar.csproj) | MA のコンポーネントとビルドパス |
 | [MofuRun.AvatarOptimizer](src/AAO/MofuRun.AvatarOptimizer.csproj) | AAO のコンポーネント、Trace and Optimize などのビルドパス |
+| [PrefabSafeSet](src/AAO/PrefabSafeSet/PrefabSafeSet.csproj) | AAO の Prefab 用コレクション。上流が名前で検索する `com.anatawa12.avatar-optimizer.internal.prefab-safe-set.editor` としてビルド |
 | [MofuRun.TexTransTool](src/TTT/MofuRun.TexTransTool.csproj) | TTT、TTT-PSDImporter、MA・AAO 連携、Wgpu への接続 |
 | [MofuRun.TTCE](ttce/MofuRun.TTCE.csproj) | TexTransCore と TTCE-Wgpu |
 | [MofuRun.Unilacrum](unilacrum/MofuRun.Unilacrum.csproj) | Unilacrum のソースを取り込む内部用の入出力アセンブリ |

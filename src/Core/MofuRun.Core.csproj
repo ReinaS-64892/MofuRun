@@ -7,6 +7,7 @@
     <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../AAO/MofuRun.AvatarOptimizer.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../AAO/PrefabSafeSet/PrefabSafeSet.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../TTT/MofuRun.TexTransTool.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../../ttce/MofuRun.TTCE.csproj" PrivateAssets="compile" />
     <!-- Hosts share the importer contract but use their own public Unilacrum types. -->

@@ -27,6 +27,7 @@
     <Project Path="src/NDMF/MofuRun.NDMF.csproj" />
     <Project Path="src/MA/MofuRun.ModularAvatar.csproj" />
     <Project Path="src/AAO/MofuRun.AvatarOptimizer.csproj" />
+    <Project Path="src/AAO/PrefabSafeSet/PrefabSafeSet.csproj" />
     <Project Path="src/TTT/MofuRun.TexTransTool.csproj" />
   </Folder>
   <Folder Name="/Adapters/">

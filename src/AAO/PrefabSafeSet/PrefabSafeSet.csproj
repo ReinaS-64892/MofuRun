@@ -1,0 +1,20 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../../upstream/AvatarOptimizer/Internal/PrefabSafeSet</PackageDir>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- PSUCRuntimeUtil looks up the editor implementation by this exact name. -->
+    <AssemblyName>com.anatawa12.avatar-optimizer.internal.prefab-safe-set.editor</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Compatibility/MofuRun.Compatibility.csproj" />
+    <InternalsVisibleTo Include="MofuRun.AvatarOptimizer" />
+    <Compile Include="$(PackageDir)/Runtime/PrefabSafeSet.cs" />
+    <Compile Include="$(PackageDir)/Runtime/PrefabSafeMap.cs" />
+    <Compile Include="$(PackageDir)/Runtime/PrefabSafeUniqueCollection.cs" />
+    <Compile Include="$(PackageDir)/Editor/UniqueCollection/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Set/PSSEditorUtil.cs" />
+    <Compile Include="$(PackageDir)/Editor/PSUCUtil.cs" />
+  </ItemGroup>
+  <Import Project="../../Upstream.targets" />
+</Project>
