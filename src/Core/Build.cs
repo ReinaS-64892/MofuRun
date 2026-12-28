@@ -107,8 +107,8 @@ internal class Build
         foreach(var animator in ctx.GetComponents<Animator>()) animator.WriteSkeleton(binding.RigSource);
         foreach (var c in ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>())
             UnityEngine.Object.DestroyImmediate(c);
-        foreach(var c in ctx.GetComponents<Component>().OfType<INDMFEditorOnly>().ToArray())
-            UnityEngine.Object.DestroyImmediate((Component)c);
+        foreach(var c in ctx.GetComponents<Component>().Where(c=>c is INDMFEditorOnly or VRC.SDKBase.IEditorOnly).ToArray())
+            UnityEngine.Object.DestroyImmediate(c);
         binding.FlushSdkFields();
         binding.RemapBindings();
         binding.RemapLegacyBindings();

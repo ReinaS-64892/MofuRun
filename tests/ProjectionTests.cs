@@ -35,7 +35,10 @@ internal static class ProjectionTests
             ("renderersSet",Mapping(("mainSet",Sequence(face,other)))),("blendShapeMode",Text("1")));
         root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,
             ("lipSync",Text("3")),("VisemeSkinnedMesh",face),("VisemeBlendShapes",Sequence(Text("Lips"))));
+        root.AddMonoBehaviour("45da21a324e147228aaee066e399bff0");
         var result=run(scene,true,["--project-components"]);
+        check(!result.Nodes.SelectMany(n=>n.Snapshots.Values).Any(s=>s.TypeName=="VRCPerPlatformOverrides"),
+            "Per-platform SDK selection does not become a player component");
         var descriptor=result.Roots.Single().Snapshots["AvatarDescriptor"].Fields;
         check(descriptor.TextOf("VisemeSkinnedMesh")==target.Id &&
             descriptor.Rows("VisemeBlendShapes").First().GetValue<string>()==

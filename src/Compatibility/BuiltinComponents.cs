@@ -34,6 +34,8 @@ internal static class BuiltinComponents
         [(Constraints,-926596935)]=typeof(VRCAimConstraint),
         [(Constraints,-372946275)]=typeof(VRCLookAtConstraint),
         [("4ecd63eff847044b68db9453ce219299",-1427037861)]=typeof(VRC.Core.PipelineManager),
+        // Avatar Optimizer, ComponentInfos.VRCSDK.cs (VRCPerPlatformOverridesInformation).
+        [("45da21a324e147228aaee066e399bff0",11500000)]=typeof(VRCPerPlatformOverrides),
         [(Avatars,1610797297)]=typeof(VRCSpatialAudioSource),
         [(Avatars,542108242)]=typeof(VRCAvatarDescriptor),
         [(Avatars,120943834)]=typeof(VRCStation),

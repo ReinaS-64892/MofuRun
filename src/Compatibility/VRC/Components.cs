@@ -28,6 +28,9 @@ namespace VRC.SDK3
 }
 namespace VRC.SDK3.Avatars.Components
 {
+    // The selected input is already the avatar to build. The SDK's cross-platform
+    // upload selection is authoring metadata and has no player layout.
+    public sealed class VRCPerPlatformOverrides:MonoBehaviour,SDKBase.IEditorOnly {}
     public class VRCRaycast:MonoBehaviour
     {
         public enum RaycastComponentVersion { Version_1_0,Version_1_1 }
