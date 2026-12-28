@@ -118,6 +118,7 @@ internal sealed partial class SceneBinding
         var values=Entries("m_Floats").ToDictionary(e=>e.Name,e=>float.Parse(e.Value.Scalar,Invariant));
         static N.Vector4 ColorOf(V color)=>new(Number(color,"r",1),Number(color,"g",1),Number(color,"b",1),Number(color,"a",1));
         var color=ColorOf(colors.GetValueOrDefault("_Color"));
+        ImportMaterialImages(textures.Select(pair=>new ResourceReference(pair.Value["m_Texture"])));
         var bindings=new List<SceneTextureBinding>();
         foreach(var (name,value) in textures)
         {

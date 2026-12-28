@@ -170,6 +170,7 @@ internal sealed partial class SceneBinding
         F Pair(string key,F value)=>Row("pair",S("first",key),value);
         F Vector(string name,V value,float fallback)=>F.Group(name,"Vector2",[
             N("x",Number(value,"x",fallback)),N("y",Number(value,"y",fallback))]);
+        ImportMaterialImages(Entries("m_TexEnvs").Select(pair=>new ResourceReference(pair.Value["m_Texture"])));
         var slots=new List<F>();
         foreach(var (name,data) in Entries("m_TexEnvs"))
         {

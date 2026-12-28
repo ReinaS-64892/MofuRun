@@ -166,23 +166,40 @@ namespace UnityEngine
             }
             rgba.CopyTo(destination);
         }
-        internal void ImportImage(ReadOnlySpan<Color32> source,int w,int h)
+        internal void ImportImage(byte[] data,int w,int h)
         {
             if(w!=width || h!=height)
             {
-                Resample(source,w,h,Level(0),width,height,true);
+                Resample(data,0,w,h,0,width,height);
                 return;
             }
+            var source=MemoryMarshal.Cast<byte,Color32>(data.AsSpan());
             for(int y=0;y<h;y++)source.Slice(y*w,w).CopyTo(pixels.AsSpan((h-1-y)*w,w));
         }
 
-        void Resample(ReadOnlySpan<Color32> source,int w,int h,Span<Color32> target,int dw,int dh,bool flipY)
+        void Resample(byte[] image,int offset,int w,int h,int dest,int dw,int dh)
+        {
+            // Each row owns a disjoint destination. Finish all rows before the
+            // next mip reads this one. Preserve accumulation order within pixels.
+            int jobs=(long)w*h<262144 && (long)dw*dh<262144 ? 1 : Math.Min(ImportWorkers.Count,dh);
+            void Rows(int i)
+            {
+                ReadOnlySpan<Color32> source=image==null ? pixels.AsSpan(offset,w*h)
+                    : MemoryMarshal.Cast<byte,Color32>(image.AsSpan());
+                ResampleRows(source,w,h,pixels.AsSpan(dest,dw*dh),dw,dh,image!=null,
+                    (int)((long)i*dh/jobs),(int)((long)(i+1)*dh/jobs));
+            }
+            if(jobs==1)Rows(0);
+            else System.Threading.Tasks.Parallel.For(0,jobs,Rows);
+        }
+
+        void ResampleRows(ReadOnlySpan<Color32> source,int w,int h,Span<Color32> target,int dw,int dh,bool flipY,int start,int end)
         {
             // Compute overlap in integer units (dw horizontally and
             // dh vertically per input texel). An odd edge contributes
             // to the last pixel instead of being truncated.
             double area=(double)w*h;
-            for(int y=0;y<dh;y++)
+            for(int y=start;y<end;y++)
             {
                 long top=(long)y*h, bottom=top+h;
                 for(int x=0;x<dw;x++)
@@ -217,7 +234,7 @@ namespace UnityEngine
             for(int i=1;i<mipmapCount;i++)
             {
                 int dest=offset+w*h, dw=Math.Max(1,w/2),dh=Math.Max(1,h/2);
-                Resample(pixels.AsSpan(offset,w*h),w,h,pixels.AsSpan(dest,dw*dh),dw,dh,false);
+                Resample(null,offset,w,h,dest,dw,dh);
                 offset=dest;
                 w=dw;
                 h=dh;

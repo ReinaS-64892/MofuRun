@@ -101,6 +101,21 @@ internal static class TextureSamplingTests
         var unchanged=run(input,true,["--assets",directory]).Textures[texture];
         check(unchanged.Width==128 && unchanged.Height==69 && unchanged.Rgba32[..4].SequenceEqual(new byte[]{10,235,30,255}),
             "preserve aspect ratio when limiting an NPOT texture");
+        const string second="13271327132713271327132713271327";
+        string other=Path.Combine(directory,"other.tga");
+        File.WriteAllText(other+".meta",File.ReadAllText(image+".meta").Replace(texture,second));
+        File.Copy(image,other);
+        File.WriteAllText(mat,File.ReadAllText(mat)+$$"""
+
+                - _EmissionMap:
+                    m_Texture: {fileID: 2800000, guid: {{second}}, type: 3}
+            """);
+        var pair=run(input,true,["--assets",directory]);
+        check(pair.Textures[second].Rgba32.SequenceEqual(unchanged.Rgba32),"same pixels under distinct texture GUIDs");
+        File.WriteAllBytes(other,[..header,..Enumerable.Repeat(new byte[]{20,30,40,50},130*70).SelectMany(p=>p)]);
+        var changed=run(input,true,["--assets",directory]);
+        check(changed.Textures[second].Rgba32[..4].SequenceEqual(new byte[]{40,225,20,255}) &&
+            changed.Textures[texture].Rgba32.SequenceEqual(unchanged.Rgba32),"only changed image reimported");
         Meta(2,1,0x09080808);
         var larger=run(input,true,["--assets",directory]).Textures[texture];
         check(larger.Rgba32[..4].SequenceEqual(new byte[]{0,0,0,255}),"constant swizzle channels");

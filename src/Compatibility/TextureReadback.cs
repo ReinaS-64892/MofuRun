@@ -88,7 +88,7 @@ namespace UnityEngine
             Allocate(image.Width, image.Height, mipmapCount);
             AttachEncoding(TextureFormat.RGBA32, null);
             discarded = false;
-            ImportImage(MemoryMarshal.Cast<byte, Color32>(image.Data.AsSpan()), image.Width, image.Height);
+            ImportImage(image.Data, image.Width, image.Height);
             Apply();
             return true;
         }

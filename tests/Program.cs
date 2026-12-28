@@ -340,6 +340,7 @@ try
     PrefabTests.Verify(RunOptions,Check);
     PackageTests.Verify(RunOptions,Check);
     MeshTests.Verify(Run,Check);
+    ImportCacheTests.Verify(dir.CreateSubdirectory("imports"),Check);
     TextureSamplingTests.Verify(Check);
     TextureSamplingTests.VerifyImport(RunOptions,Check,dir.CreateSubdirectory("textures").FullName);
     ExtendedUvTests.Verify(RunOptions,Check,dir.CreateSubdirectory("extended-uv").FullName);
