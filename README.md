@@ -197,6 +197,29 @@ var expanded = resolver.Flatten("Assets/Avatar.prefab");
   アニメーション関連の YAML は参照をたどりながら独立したファイルを最大 8 件ずつ先読みします。
   シーンへの登録、TTT のインポーター実行と NDMF のパスは元の順序を維持します。
 
+### Server GC と ReadyToRun を試す
+
+Linux x64 で通常の Release ビルドと比較する場合は、MofuRun のルートから次のように実行します。
+Server GC はプロセス単位で有効にできます。ここではヒープ数の上限を 4 にしています。
+
+```sh
+DOTNET_gcServer=1 DOTNET_GCHeapCount=4 ./bin/Release/net11.0/MofuRun avatar.ulac built.ulac --project ./Project
+```
+
+ReadyToRun は実行前に一部のメソッドをネイティブコードに変換します。
+通常のビルドと中間生成物を分け、実行先と同じ CPU・OS 向けに発行します。
+初回はランタイム用パッケージの取得が必要です。
+
+```sh
+dotnet publish MofuRun.csproj -c Release -r linux-x64 --no-self-contained \
+  -p:PublishReadyToRun=true --artifacts-path "$PWD/obj/ready" -o "$PWD/bin/ready"
+./bin/ready/MofuRun avatar.ulac ready.ulac --project ./Project
+```
+
+両方を試す場合は、発行した実行ファイルにも同じ環境変数を指定します。
+アセンブリが変わるとキャッシュが再生成されるため、同じ入力で各構成を一度実行してから計測してください。
+Server GC はピークメモリが増える場合があります。ReadyToRun は発行時間とディスク使用量が増えます。
+
 ### VRChat の Local Test で確認する
 
 Linux で Win64 向けの Humanoid を試す場合は、上のビルド手順に加えて Python 3.8 以上、Wine、MinGW-w64 の `x86_64-w64-mingw32-gcc`、`flock`、curl、tar、sha256sum が必要です。プロジェクトの `Packages/jp.lilxyzw.liltoon` に lilToon 本体とライセンス文書を置きます。Unilacrum のコンパイルスクリプトに、スタンドアロンの x64 D3DCompiler_47 を `ULAC_D3DCOMPILER` で指定します。同スクリプトによるハッシュ検証付きの取得を許可する場合は、代わりに `ULAC_FETCH_D3DCOMPILER=1` を指定できます。ビルトインシェーダーのヘッダーもスクリプトが取得・検証します。手元の `Shaders/CGIncludes` と `license.txt` を使うにはその親ディレクトリを `ULAC_BUILTIN_SHADERS` で指定します。
