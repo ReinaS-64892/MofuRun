@@ -49,14 +49,27 @@ internal sealed partial class SceneBinding
         data.PrefabInstances.Clear();
         var aliases=new Dictionary<long,long>();
         var order=new Dictionary<long,int>();
-        var parents=new Dictionary<long,long>();
+        var addedChildren=new List<(long child,long parent,int index)>();
         foreach(var instance in source.PrefabInstances)
         {
-            try { InstantiatePrefab(ResolvePrefab(instance.SourceGuid),instance,data,aliases,order,parents); }
+            try { InstantiatePrefab(ResolvePrefab(instance.SourceGuid),instance,data,aliases,order,addedChildren); }
             catch(Exception error)
             {
                 throw new InvalidDataException($"Prefab {instance.SourceGuid}:{instance.FileId}: {error.Message}",error);
             }
+        }
+
+        // Added children can be stripped transforms of instances expanded later.
+        // Resolve their IDs only after collecting all aliases. For append entries
+        // the modification list, not the order of prefab documents, orders siblings.
+        var parents=new Dictionary<long,long>();
+        var appended=new Dictionary<long,int>();
+        foreach(var (child,parent,index) in addedChildren)
+        {
+            long id=aliases.GetValueOrDefault(child,child);
+            parents[id]=parent;
+            if(index<0)appended[id]=appended.Count;
+            else order[id]=index;
         }
 
         var result=new SceneDocument(source.Manifest,data);
@@ -76,10 +89,14 @@ internal sealed partial class SceneBinding
         {
             var siblings=group.ToList();
             int Index(SceneNode n)=>n.UnityIds() is {} ids ? order.GetValueOrDefault(ids.Transform,-1) : -1;
-            var placed=siblings.Where(n=>Index(n)>=0).OrderBy(Index).ToArray();
+            int AppendOrder(SceneNode n)=>n.UnityIds() is {} ids ? appended.GetValueOrDefault(ids.Transform,-1) : -1;
+            var placed=siblings.Where(n=>Index(n)>=0 || AppendOrder(n)>=0)
+                .OrderBy(n=>AppendOrder(n)>=0 ? int.MaxValue : Index(n)).ThenBy(AppendOrder).ToArray();
             if(placed.Length==0)continue;
-            siblings.RemoveAll(n=>Index(n)>=0);
-            foreach(var item in placed)siblings.Insert(Math.Min(Index(item),siblings.Count),item);
+            siblings.RemoveAll(n=>Index(n)>=0 || AppendOrder(n)>=0);
+            foreach(var item in placed)
+                if(AppendOrder(item)>=0)siblings.Add(item);
+                else siblings.Insert(Math.Min(Index(item),siblings.Count),item);
             result.OrderSiblings(siblings);
         }
         return result;
@@ -103,7 +120,7 @@ internal sealed partial class SceneBinding
     }
 
     void InstantiatePrefab(SceneDocument template,ScenePrefabInstance instance,Wire.Scene data,
-        Dictionary<long,long> aliases,Dictionary<long,int> order,Dictionary<long,long> parents)
+        Dictionary<long,long> aliases,Dictionary<long,int> order,List<(long child,long parent,int index)> addedChildren)
     {
         var copy=new SceneDocument(template.Manifest,template.Data.Clone());
         var root=copy.Roots.Single();
@@ -229,8 +246,7 @@ internal sealed partial class SceneBinding
             var target=Target(entry["targetCorrespondingSourceObject"]);
             if(ids[target]==0)throw new InvalidDataException("Cannot add a child to a removed prefab object");
             long child=LocalId(entry["addedObject"]);
-            parents[child]=ids[target];
-            order[child]=(int)Number(entry,"insertIndex",-1);
+            addedChildren.Add((child,ids[target],(int)Number(entry,"insertIndex",-1)));
         }
         foreach(var node in copy.Nodes)
         {

@@ -86,6 +86,30 @@ internal static class PrefabTests
                 unmodified.Components.Count==2 && unmodified.Components.Last().Properties["values"].Items.Last().Scalar=="second",
                 "nested prefab instance isolation");
 
+            // A stripped parent has no local m_Children. Its additions can
+            // refer to stripped roots whose documents appear in another order.
+            var variant=new SceneDocument();
+            var hostRoot=variant.CreateGameObject("Host");
+            var baseInstance=variant.AddNestedPrefab(1001,guid,owner.Transform,2001,hostRoot.UnityIds().Value.Transform,0);
+            void AddChild(long id,string name)
+            {
+                var instance=variant.AddNestedPrefab(id,guid,owner.Transform,id+1000,2001,0,
+                    Change(owner.GameObject,"m_Name",name));
+                instance.Data.ClearSiblingIndex();
+            }
+            AddChild(30000,"Last");
+            AddChild(50000,"First");
+            AddChild(70000,"Middle");
+            ComponentValue Added(long transform,string index)=>Mapping(
+                ("targetCorrespondingSourceObject",Reference(owner.Transform,guid)),
+                ("insertIndex",Text(index)),("addedObject",Reference(transform)));
+            var modification=baseInstance.Modification;
+            modification.SetEntry("m_AddedGameObjects",modification["m_AddedGameObjects"],
+                Sequence(Added(71000,"-1"),Added(31000,"-1"),Added(51000,"0")));
+            var expanded=run(new SceneDocument(variant.Manifest,variant.Data),true,["--assets",folder.FullName]);
+            check(expanded.Roots.Single().Find("Prefab").Children.Select(n=>n.Name)
+                .SequenceEqual(["First","Child","Middle","Last"]),"nested prefab insertion and append order");
+
             // A stale scalar edit is only safe after identifying the source.
             // A unique object assignment cannot be discarded even then.
             foreach(bool identify in new[]{false,true})
