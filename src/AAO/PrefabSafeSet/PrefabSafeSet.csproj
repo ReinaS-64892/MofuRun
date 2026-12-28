@@ -2,7 +2,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageDir>../../../upstream/AvatarOptimizer/Internal/PrefabSafeSet</PackageDir>
-    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <!-- PSUCRuntimeUtil looks up the editor implementation by this exact name. -->
     <AssemblyName>com.anatawa12.avatar-optimizer.internal.prefab-safe-set.editor</AssemblyName>
   </PropertyGroup>

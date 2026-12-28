@@ -38,7 +38,9 @@ FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。
 | [MofuRun.TexTrans.EditorSupport](src/TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj) | TTT のプレビュー代替、TTCE-Wgpu の初期化・解放、テクスチャ入出力 |
 | [MofuRun.Unilacrum](unilacrum/MofuRun.Unilacrum.csproj) | Unilacrum のソースを取り込む内部用の入出力アセンブリ |
 
-各ツールのプロジェクトに、取り込む上流ソースとリソースを列挙しています。MA と AAO はそれぞれ NDMF と互換 API を参照し、TTT は両ツールの連携 API も使います。互換 API が上流の処理を必要とする場合は、Core の [BuildPackages](src/Core/BuildPackages.cs) が処理を渡します。Core が実行対象とする NDMF プラグインは同梱したアセンブリのものに限ります。
+NDMF、MA、AAO、TTT の各プロジェクトは、固定した上流の C# ソースだけをコンパイルします。[Upstream.targets](src/Upstream.targets) がパッケージ外のソースの混入をビルド時に検査します。互換 API の公開メンバーを上流が呼び出し、逆に互換 API から上流の処理が必要なときは Core の [BuildPackages](src/Core/BuildPackages.cs) が処理を渡します。
+
+Core が実行対象とする NDMF プラグインは同梱したアセンブリのものに限ります。
 
 ### Core を使う
 

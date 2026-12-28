@@ -1,9 +1,27 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <Project>
+  <PropertyGroup>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
   <!-- Preserve paths in IDEs even for a single file or a non-recursive glob. -->
   <ItemGroup>
+    <Compile Include="@(UpstreamGeneratedBinding)" />
     <Compile Update="$(PackageDir)/**/*.cs">
       <Link>Upstream/$([MSBuild]::MakeRelative('$(MSBuildProjectDirectory)/$(PackageDir)', '%(Compile.FullPath)'))</Link>
     </Compile>
   </ItemGroup>
+
+  <!-- Also reject explicit includes from outside the pinned package. The
+       SDK emits the assembly attributes and target framework marker in obj. -->
+  <Target Name="MofuRunCheckUpstreamSources" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_PackageSource Include="@(Compile)"
+                      Exclude="$(GeneratedAssemblyInfoFile);$(TargetFrameworkMonikerAssemblyAttributesPath);@(UpstreamGeneratedBinding)" />
+    </ItemGroup>
+    <FindUnderPath Path="$(PackageDir)" Files="@(_PackageSource)">
+      <Output TaskParameter="OutOfPath" ItemName="_NonPackageSource" />
+    </FindUnderPath>
+    <Error Condition="'@(_NonPackageSource)' != ''"
+           Text="$(MSBuildProjectName) only accepts sources under $(PackageDir). Move @(_NonPackageSource) into a separate adapter project." />
+  </Target>
 </Project>

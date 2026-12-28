@@ -3,17 +3,17 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Nullable>enable</Nullable>
-    <Core>../upstream/TexTransCore/src</Core>
-    <Wgpu>../upstream/TTCE-Wgpu/TTCE-Wgpu</Wgpu>
+    <PackageDir>../upstream</PackageDir>
+    <Core>$(PackageDir)/TexTransCore/src</Core>
+    <Wgpu>$(PackageDir)/TTCE-Wgpu/TTCE-Wgpu</Wgpu>
     <Native>../obj/ttt/bin</Native>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(Core)/**/*.cs;$(Wgpu)/*.cs" Exclude="$(Wgpu)/TTCEWgpuRustCore.g.cs" />
     <!-- Upstream's generated FFI bindings are gitignored. build-ttce.sh
          checks this copy byte for byte against the Rust build output. -->
-    <Compile Include="TTCEWgpuRustCore.g.cs" />
+    <UpstreamGeneratedBinding Include="TTCEWgpuRustCore.g.cs" />
     <None Include="$(Core)/ShaderAssets/**/*.ttcomp;$(Core)/ShaderAssets/**/*.ttblend;$(Core)/ShaderAssets/**/*.hlsl"
           Link="TexTransCore/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../upstream/TexTransCore/LICENSE.md" Link="licenses/TexTransCore.md" CopyToOutputDirectory="PreserveNewest" />
@@ -24,4 +24,5 @@
           Link="TexTransCore/libdxcompiler.so" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(Native)/*.txt" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <Import Project="../src/Upstream.targets" />
 </Project>
