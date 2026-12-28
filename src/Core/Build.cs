@@ -58,6 +58,7 @@ internal class Build
     internal static bool DefaultsToVRChat(GameObject root)=>root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
                 || c is net.rs64.PAngelsStealersUtility.StealingStopAFK
                 or Aoyon.FaceTune.FaceTuneTagComponent
+                or lilToonNDMFUtility.LNUAvatarTagComponent
                 or Suzuryg.FaceEmo.NDMF.BlinkDisabler or Suzuryg.FaceEmo.NDMF.TrackingControlDisabler
                 or NDMFViewpoint or PortableBlendshapeVisemes or ModularAvatarRenameVRChatCollisionTags or ModularAvatarMergeAnimator or ModularAvatarMergeBlendTree
                 or ModularAvatarMenuItem or ModularAvatarMenuInstaller or ModularAvatarMenuGroup or ModularAvatarParameters

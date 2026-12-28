@@ -61,6 +61,8 @@ namespace UnityEngine
     public enum FindObjectsSortMode { None, InstanceID }
     public static class Resources
     {
+        public static Object[] FindObjectsOfTypeAll(Type type) => FindObjectsOfTypeAll<Object>()
+            .Where(type.IsInstanceOfType).ToArray();
         public static T[] FindObjectsOfTypeAll<T>() where T:Object =>
             MofuRun.EditorContext.Current.Objects.Values.Where(o=>o)
             .SelectMany(o=>o.Components.Cast<Object>().Append(o)).OfType<T>().ToArray();

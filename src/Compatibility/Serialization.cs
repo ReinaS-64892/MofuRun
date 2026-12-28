@@ -91,8 +91,12 @@ namespace UnityEditor
         const BindingFlags Flags=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
         internal static SerializedProperty Field(SerializedObject root,SerializedProperty parent,string key)
         {
-            if(root.targetObject is Material material && key.StartsWith("m_SavedProperties."))
-                return SavedProperties(root,material,key);
+            if(root.targetObject is Material material)
+            {
+                if(key=="m_SavedProperties")return new SerializedProperty{serializedObject=root,name=key,read=()=>material};
+                if(parent?.name=="m_SavedProperties")return SavedProperties(root,material,parent.name+"."+key);
+                if(key.StartsWith("m_SavedProperties."))return SavedProperties(root,material,key);
+            }
             if(parent==null && root.targetObject is Transform transform && key is "m_LocalPosition" or "m_LocalScale")
             {
                 bool scale=key=="m_LocalScale";
@@ -159,7 +163,23 @@ namespace UnityEditor
                 read=()=>arraySize,write=v=>arraySize=(int)v
             };
             if(key.Contains('.'))return serializedObject.FindProperty(propertyPath+"."+key);
-            if(properties!=null && key=="first") return new SerializedProperty {serializedObject=serializedObject,name=key,read=()=>Shader.IDToProperty(properties[index])};
+            if(properties!=null)
+            {
+                if(key=="first")return new SerializedProperty {serializedObject=serializedObject,name=key,read=()=>Shader.IDToProperty(properties[index])};
+                if(key=="second" && name=="m_SavedProperties.m_TexEnvs")
+                    return new SerializedProperty {serializedObject=serializedObject,parent=this,name=key};
+                return null;
+            }
+            // NDMF VisitAssets walks through each material texture slot when
+            // collecting generated assets for serialization.
+            if(name=="second" && parent?.name=="m_SavedProperties.m_TexEnvs" && key=="m_Texture")
+            {
+                int id=parent.properties[parent.index];
+                var material=(Material)serializedObject.targetObject;
+                return new SerializedProperty {serializedObject=serializedObject,parent=this,name=key,
+                    propertyType=SerializedPropertyType.ObjectReference,read=()=>material.GetTexture(id),
+                    write=v=>material.SetTexture(id,(Texture)v)};
+            }
             return Field(serializedObject,this,key);
         }
         Func<object> read;
@@ -244,6 +264,11 @@ namespace UnityEditor
             return copy;
         }
         public bool NextVisible(bool enterChildren)=>properties!=null ? ++index<arraySize : Next(enterChildren);
+        public void DeleteCommand()
+        {
+            if(properties==null)throw new NotSupportedException("Expected a saved material property");
+            DeleteArrayElementAtIndex(index);
+        }
         public bool MoveArrayElement(int from,int to)
         {
             if((uint)from>=arraySize || (uint)to>=arraySize)return false;

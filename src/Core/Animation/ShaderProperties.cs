@@ -175,6 +175,7 @@ internal sealed partial class SceneBinding
         {
             var link=new ResourceReference(data["m_Texture"]);
             string texture="";
+            F missing=null;
             if(!link.IsNull)
             {
                 if(link.Guid==null)return;
@@ -184,15 +185,16 @@ internal sealed partial class SceneBinding
                     if(resourceFiles.TryGetValue(link.Guid,out var image) &&
                         (Path.GetExtension(image).ToLowerInvariant() is ".asset" or ".mat"||ImagePath(image)&&link.FileId==2800000))
                         texture=ReadTextureAsset(link.Guid,link.FileId);
-                    else if(previewMaterials && link.FileId==2800000 && image==null)
-                        missingPreviewImages++;
+                    else if(link.FileId==2800000 && image==null && Guid.TryParseExact(link.Guid,"N",out _))
+                        missing=F.Group("externalTexture","ResourceReference",[
+                            S("guid",link.Guid),F.Scalar("fileID","SInt64",link.FileId),I("type",link.Type??3)]);
                     else if(previewMaterials && link.FileId==8900000 && image!=null && ImagePath(image))
                         previewCubemaps++;
                     else return;
                 }
             }
-            slots.Add(Row("TextureSlot",S("property",name),Link("texture","Texture2D",texture),
-                Vector("m_Scale",Field(data,"m_Scale"),1),Vector("m_Offset",Field(data,"m_Offset"),0)));
+            slots.Add(TextureSlot(name,texture,Vector("m_Scale",Field(data,"m_Scale"),1),
+                Vector("m_Offset",Field(data,"m_Offset"),0),missing));
         }
         var tags=Field(fields,"stringTagMap")?.Entries.Select(p=>Pair(p.Key.Scalar,S("second",p.Value.Scalar)))??[];
         IEnumerable<string> keywords=Field(fields,"m_ValidKeywords") is {} names

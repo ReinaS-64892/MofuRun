@@ -30,6 +30,8 @@ internal sealed class BuildPackages : EditorPackages
         typeof(AnkletBraceletStealerScaler), typeof(MirroringTransform),
         typeof(CopyToSerializedComponentValue), typeof(StealingStopAFK),
         typeof(BlinkDisabler), typeof(TrackingControlDisabler),
+        typeof(lilToonNDMFUtility.lilToonMaterialOptimizer),
+        typeof(lilToonNDMFUtility.lilToonMaterialPropertyUnificator),
         typeof(FT.ExpressionComponent), typeof(FT.ExpressionDataComponent),
         typeof(FT.MenuComponent), typeof(FT.SettingsComponent),
         typeof(FT.AvatarSettingsComponent), typeof(FT.AvatarControlComponent),

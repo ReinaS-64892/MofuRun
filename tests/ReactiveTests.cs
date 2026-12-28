@@ -91,6 +91,26 @@ static class ReactiveTests
                     "AAO lilToon version, saved override and shader default "+(version,shadow,glow));
                 run(result,true,[]);
             }
+            // A missing secondary texture must not prevent NDMF from editing the
+            // other properties. Retain its reference across another scene build.
+            {
+                var (avatar,body,_)=Model();
+                avatar.Scene.AddTexture(MaskId,"mask",1,1,[210,40,90,255]);
+                avatar.Scene.AddExternalMaterial("lit",material,2100000);
+                body.MaterialId="lit";
+                var pending=run(avatar.Scene,true,["--assets",dir.FullName]);
+                pending=run(pending,true,[]);
+                SnapshotField Slot(SceneDocument doc,string name)=>doc.Roots.Single().Snapshots["AvatarMaterial.lit"]
+                    .Fields.Rows("textureSlots").Single(s=>s.Children.TextOf("property")==name);
+                var missing=Slot(pending,"_EmissionMap").Children.Rows("externalTexture");
+                check(Slot(pending,"_ShadowColorTex").Children.TextOf("texture")==MaskId &&
+                    missing.TextOf("guid")==emission && missing.IntOf("fileID")==2800000 && missing.IntOf("type")==3,
+                    "Unresolved texture and available slots round trip together");
+                pending.AddTexture(emission,"emission",1,1,[60,200,90,255]);
+                var recovered=Slot(run(pending,true,[]),"_EmissionMap").Children;
+                check(recovered.TextOf("texture")==emission && recovered.Find("externalTexture")==null,
+                    "Resolve a missing texture supplied on the next build");
+            }
             const string variant="40485464e29340be84797b89acee7172";
             string child=Path.Combine(dir.FullName,"child.mat");
             File.WriteAllText(child+".meta","guid: "+variant+"\n");

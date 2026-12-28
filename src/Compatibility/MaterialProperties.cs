@@ -26,7 +26,11 @@ public partial class Material
     public void SetInt(string name, int value) => SetInt(Shader.PropertyToID(name), value);
     public void SetColor(string name, Color value) => SetVector(name, value);
     public void SetColor(int id, Color value) => SetVector(id, value);
-    public void SetFloat(int id, float value) => scalars[id] = value;
+    public void SetFloat(int id, float value)
+    {
+        if (!scalars.TryGetValue(id, out float previous) || previous != value) Modified = true;
+        scalars[id] = value;
+    }
 
     Vector4 ScaleOffset(string name) => HasVector(name + "_ST") ? GetVector(name + "_ST") : new(1, 1, 0, 0);
     public Vector2 GetTextureScale(string name) => ScaleOffset(name);

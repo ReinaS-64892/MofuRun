@@ -64,6 +64,7 @@ internal static class PackageTests
         VerifyAfk(run, check);
         VerifyFaceEmo(run, check);
         VerifyFaceTune(run, check);
+        LilToonUtilityTests.Verify(run, check);
     }
 
     static void VerifyFaceTune(Func<SceneDocument, bool, string[], SceneDocument> run, Action<bool, string> check)

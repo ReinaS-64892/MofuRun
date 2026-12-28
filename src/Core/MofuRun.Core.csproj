@@ -10,6 +10,7 @@
     <ProjectReference Include="../AAO/PrefabSafeSet/PrefabSafeSet.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../TTT/MofuRun.TexTransTool.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../TTT/Runtime/MofuRun.TexTransTool.Runtime.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../LNU/MofuRun.LilToonUtility.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../FaceTune/MofuRun.FaceTune.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../PASU/MofuRun.PASU.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../FaceEmo/MofuRun.FaceEmo.csproj" PrivateAssets="compile" />

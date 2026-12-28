@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using Unilacrum;
 using static MofuRun.PlaybackFields;
+using F=Unilacrum.SnapshotField;
 
 namespace MofuRun;
 
@@ -57,6 +58,14 @@ internal sealed partial class SceneBinding
         return shader;
     }
 
+    static F TextureSlot(string name,string id,F scale,F offset,F external)
+    {
+        var property=S("property",name);
+        var link=Link("texture","Texture2D",id);
+        return external==null?Row("TextureSlot",property,link,scale,offset):
+            Row("TextureSlot",property,link,scale,offset,external);
+    }
+
     bool LoadCapturedMaterial(Material mat)
     {
         if(!Root.Node.Snapshots.TryGetValue("AvatarMaterial."+mat.Id,out var data) || data.TypeName!="Material")
@@ -64,6 +73,7 @@ internal sealed partial class SceneBinding
         var fields=data.Fields;
         mat.Origin=data;
         mat.name=fields.TextOf("name",mat.Id);
+        mat.renderQueue=fields.IntOf("queue",-1);
         mat.shader=CapturedShader(fields.TextOf("shader"));
         if(mat.shader.SavedPropertiesOnly)
         {
@@ -73,6 +83,7 @@ internal sealed partial class SceneBinding
             foreach(var entry in fields.Rows("m_Colors"))mat.shader.Declare(entry.Children.TextOf("first"),ShaderPropertyType.Color);
         }
         foreach(var keyword in fields.Rows("m_ValidKeywords"))mat.keywords.Add(keyword.GetValue<string>());
+        foreach(var pass in fields.Rows("disabledShaderPasses"))mat.disabledPasses.Add(pass.GetValue<string>());
         foreach(var tag in fields.Rows("stringTagMap"))
             mat.tags[tag.Children.TextOf("first")]=tag.Children.TextOf("second");
         foreach(var value in fields.Rows("m_Floats"))
@@ -85,47 +96,78 @@ internal sealed partial class SceneBinding
             mat.SetVector(value.Children.TextOf("first"),
                 new(rgba.FloatOf("r"),rgba.FloatOf("g"),rgba.FloatOf("b"),rgba.FloatOf("a")));
         }
+        bool resolved=false;
         foreach(var slot in fields.Rows("textureSlots"))
         {
             string name=slot.Children.TextOf("property");
             var scale=slot.Children.Rows("m_Scale");
             var offset=slot.Children.Rows("m_Offset");
             string id=slot.Children.TextOf("texture");
+            // One unavailable image must not hide every other property from
+            // NDMF. Keep its identity, and retry when a later build supplies it.
+            if(id.Length==0 && slot.Children.Find("externalTexture") is {} external &&
+                external.Children.IntOf("fileID")==2800000)
+            {
+                string guid=external.Children.TextOf("guid");
+                if(Scene.Textures.ContainsKey(guid) || (resourceFiles.TryGetValue(guid,out var path) && ImagePath(path)))
+                {
+                    id=ReadTextureAsset(guid);
+                    resolved=true;
+                }
+                else if(previewMaterials)missingPreviewImages++;
+            }
             if(id.Length!=0 && inputMaterials.Contains(mat.Id))inputTextures.Add(id);
             mat.SetTexture(name,id.Length==0?null:TextureAsset(id));
             mat.SetVector(name+"_ST",new(scale.FloatOf("x",1),scale.FloatOf("y",1),offset.FloatOf("x"),offset.FloatOf("y")));
         }
+        if(resolved)SaveCapturedMaterial(mat);
         return true;
     }
 
     void SaveCapturedMaterial(Material material)
     {
-        var data=material.Origin.Data.Clone();
-        foreach(var field in data.Fields)
+        var source=material.Origin;
+        var fields=source.Fields.ToDictionary(f=>f.Name);
+        // Keep the captured shader, render settings and any fields unknown to
+        // the editor. Rebuild the editable tables from the live material so
+        // new properties, replacements and removals all survive a round trip.
+        fields["name"]=S("name",material.name);
+        fields["queue"]=I("queue",material.renderQueue);
+        fields["m_ValidKeywords"]=Vec("m_ValidKeywords","string",material.keywords.Select(k=>S("data",k)));
+        fields["disabledShaderPasses"]=Vec("disabledShaderPasses","string",material.disabledPasses.Select(k=>S("data",k)));
+        fields["stringTagMap"]=Vec("stringTagMap","pair",material.tags.Select(p=>Pair(p.Key,S("second",p.Value))));
+        static F Pair(string key,F value)=>Row("pair",S("first",key),value);
+        static F Vector(string key,Vector2 v)=>F.Group(key,"Vector2",[N("x",v.x),N("y",v.y)]);
+        static F Color(Vector4 v)=>F.Group("second","ColorRGBA",[N("r",v.x),N("g",v.y),N("b",v.z),N("a",v.w)]);
+
+        var integers=source.Fields.Rows("m_Ints").Select(p=>p.Children.TextOf("first")).ToHashSet();
+        var colors=source.Fields.Rows("m_Colors").Select(p=>p.Children.TextOf("first")).ToHashSet();
+        var floats=new List<F>();
+        var ints=new List<F>();
+        foreach(var (id,value) in material.scalars)
         {
-            var key=field.Name switch
-            {
-                "textureSlots"=>"property",
-                "m_Floats" or "m_Colors"=>"first",
-                _=>null
-            };
-            if(key==null)continue;
-            Retain(field.Children,row=>
-            {
-                string name=row.Children.Single(f=>f.Name==key).Text;
-                if(field.Name=="textureSlots" && row.Children.FirstOrDefault(f=>f.Name=="texture") is {} link)
-                {
-                    var texture=material.GetTexture(name);
-                    link.Reference=texture?ExportTexture(texture):"";
-                }
-                return field.Name switch
-                {
-                    "textureSlots"=>material.HasTexture(name),
-                    "m_Floats"=>material.HasFloat(name),
-                    _=>material.HasVector(name)
-                };
-            });
+            var key=Shader.IDToProperty(id);
+            if(integers.Contains(key))ints.Add(Pair(key,I("second",(int)value)));
+            else floats.Add(Pair(key,N("second",value)));
         }
-        Store(new(data));
+        fields["m_Floats"]=Vec("m_Floats","pair",floats);
+        fields["m_Ints"]=Vec("m_Ints","pair",ints);
+        fields["m_Colors"]=Vec("m_Colors","pair",material.vectors
+            .Select(p=>(Name:Shader.IDToProperty(p.Key),p.Value))
+            .Where(p=>colors.Contains(p.Name) || !p.Name.EndsWith("_ST",StringComparison.Ordinal))
+            .Select(p=>Pair(p.Name,Color(p.Value))));
+        var slots=source.Fields.Rows("textureSlots").DistinctBy(p=>p.Children.TextOf("property"))
+            .ToDictionary(p=>p.Children.TextOf("property"),p=>p.Children.Find("externalTexture"));
+        fields["textureSlots"]=Vec("textureSlots","TextureSlot",material.textures
+            .Where(p=>p.Value || slots.ContainsKey(Shader.IDToProperty(p.Key))).Select(p=>
+        {
+            string name=Shader.IDToProperty(p.Key);
+            return TextureSlot(name,p.Value?ExportTexture(p.Value):"",
+                Vector("m_Scale",material.GetTextureScale(name)),Vector("m_Offset",material.GetTextureOffset(name)),
+                p.Value?null:slots.GetValueOrDefault(name));
+        }));
+        material.Origin=new("AvatarMaterial."+material.Id,source.TypeName,fields.Values,source.TypeNamespace,
+            source.AssemblyName,source.MonoScriptAssemblyName);
+        Store(material.Origin);
     }
 }

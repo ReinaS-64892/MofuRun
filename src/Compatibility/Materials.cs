@@ -127,6 +127,10 @@ namespace UnityEngine
         internal readonly Dictionary<int,Texture> textures=new();
         internal readonly Dictionary<int,Matrix4x4> matrices=new();
         internal readonly HashSet<string> keywords=new();
+        internal readonly HashSet<string> disabledPasses=new();
+        // Instantiate creates a distinct editable asset. Keep the source ID for
+        // reconstructing its shader and captured properties when it is exported.
+        internal string CopiedFromId;
         public Shader shader;
         public Material() : this(Shader.Find("Standard")) {}
         public Material(Shader shader)
@@ -137,12 +141,15 @@ namespace UnityEngine
         public Material(Material source)
         {
             name=source.name;
+            Origin=source.Origin;
+            CopiedFromId=source.Id??source.CopiedFromId;
             shader=source.shader;
             scalars=new(source.scalars);
             vectors=new(source.vectors);
             textures=new(source.textures);
             matrices=new(source.matrices);
             keywords=new(source.keywords);
+            disabledPasses=new(source.disabledPasses);
             tags=new(source.tags);
             renderQueue=source.renderQueue;
             Modified=source.Modified;
@@ -151,6 +158,21 @@ namespace UnityEngine
         internal readonly Dictionary<string,string> tags=new();
         public string GetTag(string name,bool searchFallbacks,string defaultValue="")=>tags.GetValueOrDefault(name,defaultValue);
         public bool IsKeywordEnabled(string key)=>keywords.Contains(key);
+        public string[] shaderKeywords
+        {
+            get=>System.Linq.Enumerable.ToArray(keywords);
+            set {keywords.Clear();keywords.UnionWith(value??[]);Modified=true;}
+        }
+        public void EnableKeyword(string key)=>Modified|=keywords.Add(key);
+        public void DisableKeyword(string key)=>Modified|=keywords.Remove(key);
+        public void SetOverrideTag(string key,string value)
+        {
+            if(string.IsNullOrEmpty(value))tags.Remove(key);
+            else tags[key]=value;
+            Modified=true;
+        }
+        public void SetShaderPassEnabled(string key,bool enabled)=>
+            Modified|=enabled?disabledPasses.Remove(key):disabledPasses.Add(key);
         public bool HasTexture(string key)=>textures.ContainsKey(Shader.PropertyToID(key));
         public Texture mainTexture {get=>GetTexture("_MainTex");set=>SetTexture("_MainTex",value);}
         public Texture GetTexture(string key)=>GetTexture(Shader.PropertyToID(key));
@@ -159,17 +181,21 @@ namespace UnityEngine
         public float GetFloat(int key)=>scalars.TryGetValue(key,out var v)?v:shader?.DefaultFloats.GetValueOrDefault(key)??0;
         public string[] GetTexturePropertyNames()=>System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(textures.Keys,Shader.IDToProperty));
         internal bool Modified;
-        public void SetInt(int key,int value)=>scalars[key]=value;
+        public void SetInt(int key,int value)=>SetFloat(key,value);
         public void SetTexture(int key,Texture value)
         {
             if(GetTexture(key)!=value) Modified=true;
             textures[key]=value;
         }
         public void SetTexture(string key,Texture value)=>SetTexture(Shader.PropertyToID(key),value);
-        public void SetVector(int key,Vector4 value)=>vectors[key]=value;
+        public void SetVector(int key,Vector4 value)
+        {
+            if(!vectors.TryGetValue(key,out var previous) || previous!=value)Modified=true;
+            vectors[key]=value;
+        }
         public void SetVector(string key,Vector4 value)=>SetVector(Shader.PropertyToID(key),value);
         public void SetMatrix(int key,Matrix4x4 value)=>matrices[key]=value;
-        public void SetFloat(string key,float value)=>scalars[Shader.PropertyToID(key)]=value;
+        public void SetFloat(string key,float value)=>SetFloat(Shader.PropertyToID(key),value);
     }
 }
 namespace UnityEditor

@@ -99,6 +99,7 @@ internal sealed partial class SceneBinding
         if(input.External!=null && !captured)
         {
             mat.shader=Shader.Find("External");
+            mat.Modified=false;
             return mat;
         }
         if(!captured)
@@ -172,6 +173,22 @@ internal sealed partial class SceneBinding
         string id;
         int next=1;
         do id="material-mofu-"+next++; while(Scene.Materials.ContainsKey(id));
+        if(material.CopiedFromId is {} original && Scene.Materials[original].External is {} link)
+        {
+            // Clones referenced only by animation clips still need the full
+            // material schema, including shader-specific texture slots.
+            if(material.Origin==null)
+            {
+                if(material.Modified)throw new InvalidDataException("Cannot serialize edits to an opaque external material.");
+                return material.Id=original;
+            }
+            Scene.AddExternalMaterial(id,link.Guid,link.FileId,link.Type??2);
+            material.Id=id;
+            inputMaterials.Add(id);
+            SaveCapturedMaterial(material);
+            material.Modified=false;
+            return id;
+        }
         var bindings=new List<SceneTextureBinding>();
         foreach(var key in new[]{"_MainTex","_BumpMap","_EmissionMap","_MetallicGlossMap","_OcclusionMap"})
         {

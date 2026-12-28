@@ -1,0 +1,21 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/lilToon/Assets/lilToon</PackageDir>
+    <DefineConstants>$(DefineConstants);LILTOON_VRCSDK3_AVATARS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
+    <None Include="$(PackageDir)/LICENSE" Link="licenses/lilToon.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PackageDir)/package.json" Link="lilToon/package.json" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="$(PackageDir)/Editor/lilConstants.cs" />
+    <Compile Include="$(PackageDir)/Editor/lilEnumeration.cs" />
+    <Compile Include="$(PackageDir)/Editor/lilMaterialUtils.cs" />
+    <Compile Include="$(PackageDir)/Editor/lilRenderPipelineReader.cs" />
+    <Compile Include="$(PackageDir)/Editor/lilSemVerParser.cs" />
+    <Compile Include="$(PackageDir)/Editor/lilShaderManager.cs" />
+    <Compile Include="$(PackageDir)/Editor/lilShaderUtils.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

@@ -1,0 +1,20 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/ReinaS-lilToonNDMFUtility</PackageDir>
+    <DefineConstants>$(DefineConstants);LNU_VRCSDK3;LNU_AAO_AVATAR_OPTIMIZER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <ProjectReference Include="../LilToon/MofuRun.LilToon.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(PackageDir)/LICENSE.md" Link="licenses/LilToonUtility.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PackageDir)/ThirdPartyLicenses/*.md" Link="licenses/LNU-%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/**/*.cs.meta" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF-Processers/**/*.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>
