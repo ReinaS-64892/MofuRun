@@ -40,6 +40,8 @@ namespace UnityEngine
     }
     public class DisallowMultipleComponent : Attribute { }
     public class AddComponentMenu : Attribute { public string componentMenu {get;} public AddComponentMenu(string name) { componentMenu=name; } }
+    [AttributeUsage(AttributeTargets.Method, AllowMultiple=true)]
+    public sealed class ContextMenu(string name) : Attribute { public string menuItem { get; } = name; }
     public class HelpURL : Attribute { public HelpURL(string url) { } }
     public interface ISerializationCallbackReceiver
     {

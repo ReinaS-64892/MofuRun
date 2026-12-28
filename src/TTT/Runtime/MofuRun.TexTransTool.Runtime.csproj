@@ -16,6 +16,7 @@
     <Compile Include="$(PackageDir)/Runtime/**/*.cs"
              Exclude="$(PackageDir)/Runtime/Utils/TextureUtility.cs;$(PackageDir)/Runtime/Utils/DecalGizmoUtility.cs;$(PackageDir)/Runtime/TTCE4Unity/TTCEUnityWithTTT4Unity.cs;$(PackageDir)/Runtime/InternalsVisible.cs" />
     <Compile Include="$(PackageDir)/TTCE-Unity/TexTransCoreRuntime.cs" />
+    <Compile Include="$(PackageDir)/TTCE-Unity/AssemblyCollector.cs" />
   </ItemGroup>
   <Import Project="../../Upstream.targets" />
 </Project>

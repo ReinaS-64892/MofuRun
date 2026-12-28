@@ -121,6 +121,10 @@ var report = MofuRun.AvatarBuilder.Build("avatar.ulac", "built.ulac",
 
 ### TexTransTool、TexTransCore と TTCE-Wgpu
 
+TTT はプレリリースを使います。[TTT 1.1.0-beta.9](https://github.com/ReinaS-64892/TexTransTool/tree/v1.1.0-beta.9) と [TTC 0.3.0-beta.2](https://github.com/ReinaS-64892/TexTransCore/tree/v0.3.0-beta.2) を組にして固定しています。TTT のデカール処理などが使う `TriangleVertexIndices` は TTC 0.2.0 にはありません。`./fetch.sh` は直前の固定版（TTT 1.0.2、TTC 0.2.0）のクリーンなチェックアウトを更新します。ブランチは動かさず、新しい固定コミットを直接チェックアウトします。
+
+[TTCE-Wgpu 0.2.0 の VPM 依存宣言](https://github.com/ReinaS-64892/TTCE-Wgpu/blob/cbe610c3c991fdb18c64fd3b8ec19d5c9ddb44d2/TTCE-Wgpu/UnityPackageMetaData/package.json) は TTC `^0.2.0` で、上記の beta は宣言範囲外です。MofuRun は TTC と TTCE-Wgpu の C# ソースを直接コンパイルし、上流の Rust コアと合わせて動作を検証します。上流のソースや依存宣言は変更しません。
+
 Linux x86_64 では [TexTransCore](https://github.com/ReinaS-64892/TexTransCore) の計算を [TTCE-Wgpu](https://github.com/ReinaS-64892/TTCE-Wgpu) と Mesa Lavapipe を使って CPU 上で実行できます。Rust、Cargo、Python 3、curl、Vulkan ローダー、Mesa の CPU ドライバー（Arch Linux の `vulkan-swrast`、Debian 系の `mesa-vulkan-drivers`）を用意します。Arch Linux で依存ライブラリと `vulkaninfo` が揃っていれば、`./setup-lavapipe.sh` で pacman のパッケージをハッシュ検証し、システムにインストールせず `obj/lavapipe` に展開できます。
 
 ```sh
@@ -131,13 +135,13 @@ dotnet build -c Release
 ./with-lavapipe.sh ./bin/Release/net11.0/MofuRun avatar.ulac built.ulac --project ./Project
 ```
 
-`build-ttce.sh` は固定した Cargo.lock で Rust コアをビルドし、生成した C# バインディングが同梱版と一致することを確認します。Microsoft の Linux 版 DXC をハッシュ検証して取得します。ネイティブライブラリを追加・更新したら .NET プロジェクトを再ビルドしてください。ドライバーの JSON を直接指定する場合は環境変数 `LAVAPIPE_ICD` を使えます。`--ttce` テストはアダプター情報を標準エラーに出し、シェーダーによるアルファ値の変更と読み戻しを全画素で検査します。
+`build-ttce.sh` は固定した Cargo.lock で Rust コアをビルドし、生成した C# バインディングが同梱版と一致することを確認します。Microsoft の Linux 版 DXC をハッシュ検証して取得します。ネイティブライブラリを追加・更新したら .NET プロジェクトを再ビルドしてください。ドライバーの JSON を直接指定する場合は環境変数 `LAVAPIPE_ICD` を使えます。`--ttce` テストはアダプター情報を標準エラーに出し、`AlphaMultiply` と TTC 0.3 系の `ClipPostScreen` を上流の Wgpu コンテキストで実行して、全画素の RGBA 値を検査します。
 
 [TexTransTool](https://github.com/ReinaS-64892/TexTransTool)（TTT）のビルド用コンポーネントがあるときだけ NDMF のプラグインを有効にし、TTCE-Wgpu を使います。通常の MA・AAO のみのビルドには Vulkan や Rust は不要です。TTT のコンポーネントは上流の探索規則に従い、アバタールートの子以下に配置してください。
 
 `--ttt` は合成データを使って NDMF の各パスを実行し、出力を再読込して画素値や参照を検査します。小画像と行のバイト数が 256 の倍数でない画像は、読み戻し時だけ領域を広げてから元の範囲を切り出します。グラデーションは色と透明度を別々に評価し、[Fixed](https://docs.unity3d.com/ja/6000.0/ScriptReference/GradientMode.Fixed.html) と [PerceptualBlend](https://docs.unity3d.com/ja/2023.1/ScriptReference/GradientMode.PerceptualBlend.html) にも対応します。
 
-TTT の Inspector、プレビュー、Unity 用の描画バックエンドは対象外です。`--list-components` は GUID から識別できる型の一覧です。各コンポーネントで使える設定と検証範囲は異なります。
+TTT の Inspector、プレビュー、Unity 用の描画バックエンド、旧セーブデータの移行は対象外です。Unity 専用の [ExternalToolAsLayer](https://github.com/ReinaS-64892/TexTransTool/blob/v1.1.0-beta.9/Runtime/MultiLayerImage/SpecialLayer/ExternalToolAsLayer.cs) は、上流の処理に従って Wgpu では警告を出し、空のレイヤーになります。`--list-components` は GUID から識別できる型の一覧です。各コンポーネントで使える設定と検証範囲は異なります。
 
 ### TTT の PSD インポーター
 
@@ -351,7 +355,7 @@ dotnet run -c Legacy --no-build -- android.ulac built-android.ulac --build-targe
 
 ## 実装範囲
 
-[fetch.sh](fetch.sh) で NDMF 1.15.4、Modular Avatar 1.20.1、Avatar Optimizer 1.9.27-beta.0、TexTransTool 1.0.2、TexTransCore 0.2.0、TTCE-Wgpu 0.2.0 の各コミットを固定し、チェックアウトに差分があれば停止します。[ソリューション](MofuRun.slnx) 内の各ライブラリに列挙した上流のビルド関連ソースを無改変でコンパイルします。[BuildProfile.props](BuildProfile.props) が有効にする VRCSDK 向け分岐も含みます。
+[fetch.sh](fetch.sh) で NDMF 1.15.4、Modular Avatar 1.20.1、Avatar Optimizer 1.9.27-beta.0、TexTransTool 1.1.0-beta.9、TexTransCore 0.3.0-beta.2、TTCE-Wgpu 0.2.0 の各コミットを固定し、チェックアウトに差分があれば停止します。[ソリューション](MofuRun.slnx) 内の各ライブラリに列挙した上流のビルド関連ソースを無改変でコンパイルします。[BuildProfile.props](BuildProfile.props) が有効にする VRCSDK 向け分岐も含みます。
 
 | 対象 | 主な処理 |
 | --- | --- |

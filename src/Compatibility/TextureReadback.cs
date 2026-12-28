@@ -73,6 +73,9 @@ namespace UnityEngine
         public void SetPixelData<T>(NativeArray<T> data, int mipLevel) where T : unmanaged =>
             MemoryMarshal.AsBytes(data.AsReadOnlySpan()).CopyTo(MemoryMarshal.AsBytes(GetPixelData<T>(mipLevel).AsSpan()));
 
+        // Only referenced by PhotoshopGradationMapLayer's editor debug menu.
+        public byte[] EncodeToPNG() => throw new NotSupportedException("Editor PNG export is unavailable during avatar builds.");
+
         public bool LoadImage(byte[] bytes)
         {
             using var input = new MemoryStream(bytes, writable: false);

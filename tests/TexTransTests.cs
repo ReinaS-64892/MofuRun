@@ -12,6 +12,8 @@ internal static class TexTransTests
     const string Decal = "a1fe9512200d12a42ac84c26758a7a36";
     const string Canvas = "5b0549e95c4c1e14ea359df5590398ea";
     const string Solid = "05986e499f490804085c6aeb35c24ebc";
+    const string ClipPostScreen = "bde76606660c13e549f0bb6a9edc4b24";
+    const string ExternalTool = "e40101056a9ea1883acb9f57cf09eb2b";
     const string Atlas = "aae1d1b9de0f6d54f94e6d13f5b17274";
     const string Cloth = "a1c7e45e86cc43be91c0c7839c072797";
     const string MoveTo = "4e6bb6a99e499d2489ccf296662fa3cd";
@@ -141,6 +143,17 @@ internal static class TexTransTests
         var composite=Surface(run(layers,true,[]));
         check(composite.Rgba32[0]==0 && Math.Abs(composite.Rgba32[1]-128)<=1 &&
             Math.Abs(composite.Rgba32[2]-128)<=1 && composite.Rgba32[3]==255,"TTT canvas layer order and opacity");
+
+        var screen=Avatar(64,64);
+        var post=screen.Roots.Single().CreateChild("Canvas");
+        post.AddMonoBehaviour(Canvas,("TargetTexture",Selector()));
+        post.CreateChild("UnityOnly").AddMonoBehaviour(ExternalTool);
+        post.CreateChild("Screen").AddMonoBehaviour(ClipPostScreen);
+        post.CreateChild("Bottom").AddMonoBehaviour(Solid,("Opacity",Text("0.5")),("Color",Mapping(("b",Text("1")))));
+        var postBuild=run(screen,true,["--trace-and-optimize"]);
+        var rgba=Surface(run(postBuild,true,[])).Rgba32;
+        check(Math.Abs(rgba[0]-128)<=1 && Math.Abs(rgba[1]-128)<=1 && rgba[2]==255 && Math.Abs(rgba[3]-128)<=1,
+            $"TTT ClipPostScreen and empty Unity-only layer on Wgpu: {rgba[0]}, {rgba[1]}, {rgba[2]}, {rgba[3]}");
 
         var masked=Avatar(64,64);
         var mask=new byte[64*64*4];

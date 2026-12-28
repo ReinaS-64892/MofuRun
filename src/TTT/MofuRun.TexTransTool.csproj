@@ -2,6 +2,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageDir>../../upstream/TexTransTool</PackageDir>
+    <!-- Editor/NDMF/net.rs64.tex-trans-tool.ndmf.asmdef, MA 1.20.1 -->
+    <DefineConstants>$(DefineConstants);MA_1_10_0_OR_NEWER;MA_1_13_0_OR_NEWER</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
@@ -28,11 +30,9 @@
     <Compile Include="$(PackageDir)/TTT-PSDImporter/Editor/TexTransToolPSDImporter.cs" />
     <Compile Include="$(PackageDir)/Editor/MultiLayerImageImporter/MultiLayerImageImporter.cs" />
     <Compile Include="$(PackageDir)/Editor/MultiLayerImageImporter/SpecialLayerDataImporter.cs/*.cs" />
-    <Compile Include="$(PackageDir)/Editor/Utils/TexTransBehaivorUtility.cs" />
     <Compile Include="$(PackageDir)/Editor/Build/AvatarBuildUtils.cs" />
     <Compile Include="$(PackageDir)/Editor/Config/*.cs" />
     <Compile Include="$(PackageDir)/Editor/Domain/*.cs" Exclude="$(PackageDir)/Editor/Domain/TTCEWgpuDeviceWithTTT4UnityHolder.cs" />
-    <Compile Include="$(PackageDir)/Editor/EditorProcessor/*.cs" />
     <Compile Include="$(PackageDir)/Editor/ErrorReporting/TTTLog.cs" />
     <Compile Include="$(PackageDir)/Editor/Localize/Localize.cs" />
     <Compile Include="$(PackageDir)/Editor/PublicAPI/*.cs" />

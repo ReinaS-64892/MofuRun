@@ -5,8 +5,18 @@ fetch() {
     local path="upstream/${1#*/}"
     if [ ! -d "$path/.git" ]; then
         git init -q "$path"
+    fi
+    # Only advance a clean checkout of the previous known pin. Do not
+    # move a local branch or overwrite a developer's work or ignored files.
+    local head
+    head=$(git -C "$path" rev-parse --verify -q HEAD || true)
+    if [[ -z $head || ( -n ${3:-} && $head == "$3" ) ]]; then
+        if [[ -n $(git -C "$path" status --porcelain) ]]; then
+            echo "Expected clean $path before fetching $2" >&2
+            exit 1
+        fi
         git -C "$path" fetch --depth=1 "https://github.com/$1.git" "$2"
-        git -C "$path" checkout -q --detach FETCH_HEAD
+        git -C "$path" checkout -q --detach --no-overwrite-ignore "$2"
     fi
     if [[ $(git -C "$path" rev-parse HEAD) != "$2" || -n $(git -C "$path" status --porcelain) ]]; then
         echo "Expected clean $path at $2" >&2
@@ -16,8 +26,9 @@ fetch() {
 fetch bdunderscore/ndmf ad7ab8b0ea2f2a3e88f9395dd01739876a19259e
 fetch bdunderscore/modular-avatar 386858d56416aa4f5250f7235ed183e5922c2531
 fetch anatawa12/AvatarOptimizer 46884ed4f21d7bc6848df5aaeaf6a3fdff4b98de
-fetch ReinaS-64892/TexTransTool 741b7dc3febc1d77269f267f4cf139db0f12492a
-fetch ReinaS-64892/TexTransCore d2d0db32cb60d25bc21b1b56b3c7d2f3a230f3bd
+# TTT v1.1.0-beta.9 and TTC v0.3.0-beta.2 (previous pins v1.0.2 and v0.2.0)
+fetch ReinaS-64892/TexTransTool 177072a06fcf46df831dc2e574a632c7b75caa81 741b7dc3febc1d77269f267f4cf139db0f12492a
+fetch ReinaS-64892/TexTransCore 63b26ad343e6129c010c0fe1e8d6ccbfb775de8d d2d0db32cb60d25bc21b1b56b3c7d2f3a230f3bd
 fetch ReinaS-64892/TTCE-Wgpu cbe610c3c991fdb18c64fd3b8ec19d5c9ddb44d2
 fetch ReinaS-64892/ReinaS-P-Angels-Stealers-Utility b5a834e1f7801285bc24aac06718ad13f67ca145
 fetch aoyonn/FaceTune ed60392bea9a8c37308321002ab9d29205ed80ab
