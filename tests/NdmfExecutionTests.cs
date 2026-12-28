@@ -7,6 +7,9 @@ using nadena.dev.ndmf.platform;
 using nadena.dev.ndmf.reporting;
 using net.rs64.TexTransTool.NDMF;
 using Unilacrum;
+using UnityEngine;
+using UnityEditor;
+using UnityEditor.Animations;
 
 [assembly: ExportsPlugin(typeof(HostPlugin))]
 
@@ -23,6 +26,7 @@ internal static class NdmfExecutionTests
 {
     internal static void Verify(Action<bool, string> check)
     {
+        ControllerChanges(check);
         foreach (var platform in new[] { GenericPlatform.Instance, nadena.dev.ndmf.vrchat.VRChatPlatform.Instance })
         {
             var scene = new SceneDocument();
@@ -30,6 +34,44 @@ internal static class NdmfExecutionTests
             new Build(scene).Run(platform.QualifiedName, trace: true);
             VerifyPasses(check, platform, false);
         }
+    }
+
+    static void ControllerChanges(Action<bool,string> check)
+    {
+        var scene=new SceneDocument();
+        scene.CreateGameObject("Avatar");
+        var binding=new SceneBinding(scene);
+        try
+        {
+            binding.Enter();
+            var ac=new AnimatorController();
+            ac.AddLayer("Base");
+            var state=ac.layers[0].stateMachine.AddState("Idle");
+            var clip=new AnimationClip();
+            state.motion=clip;
+            var curve=AnimationCurve.Linear(0,0,1,1);
+            var key=EditorCurveBinding.FloatCurve("Root",typeof(Transform),"m_LocalPosition.x");
+            AnimationUtility.SetEditorCurve(clip,key,curve);
+            bool changed=false;
+            ac.OnAnimatorControllerDirty=()=>changed=true;
+            void VerifyChange(Action edit,bool expected,string label)
+            {
+                changed=false;
+                binding.RememberControllers();
+                edit();
+                binding.CheckControllers();
+                check(changed==expected,label);
+            }
+            VerifyChange(()=>UnityEngine.Object.Instantiate(clip).curves[key].RemoveKey(0),false,
+                "virtual clip copies have independent sorted keys");
+            VerifyChange(()=>curve.postWrapMode=WrapMode.Loop,true,"detect edited wrap mode");
+            VerifyChange(()=>curve.keys=[new(0,5),new(1,1)],true,"detect in-place key change");
+            VerifyChange(()=>{clip.curves.Remove(key);clip.curves.Add(key with {path="Other"},curve);},
+                true,"detect changed binding path with identical keyframes");
+            VerifyChange(()=>ac.layers[0].defaultWeight=0.5f,true,"detect in-place layer change");
+            VerifyChange(()=>{},false,"reuse unchanged controller");
+        }
+        finally {binding.Exit();}
     }
 
     internal static void VerifyPasses(Action<bool, string> check, INDMFPlatformProvider platform, bool withTTT,

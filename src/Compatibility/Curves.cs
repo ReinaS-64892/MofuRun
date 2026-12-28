@@ -55,7 +55,15 @@ namespace UnityEngine
             return index;
         }
         public void RemoveKey(int index) { Array.Copy(points,index+1,points,index,points.Length-index-1); Array.Resize(ref points,points.Length-1); }
-        internal AnimationCurve Copy()=>new(points){preWrapMode=preWrapMode,postWrapMode=postWrapMode,Track=Track,Data=Data};
+        internal ReadOnlySpan<Keyframe> Points=>points;
+        internal AnimationCurve Copy()
+        {
+            // A stored curve is already ordered. Avoid sorting all keys whenever
+            // NDMF requests an independent editor copy.
+            var copy=(AnimationCurve)MemberwiseClone();
+            copy.points=(Keyframe[])points.Clone();
+            return copy;
+        }
         public int length => points.Length;
         public Keyframe this[int index] => points[index];
 

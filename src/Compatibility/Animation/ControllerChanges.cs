@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
@@ -22,7 +23,7 @@ namespace MofuRun
     internal abstract partial class EditorContext
     {
         internal readonly HashSet<AnimatorController> controllers=new();
-        readonly Dictionary<AnimatorController,object[]> lastCommit=new();
+        readonly Dictionary<AnimatorController,ControllerSnapshot> lastCommit=new();
 
         // A state can be shared between multiple layers. Invalidate only
         // controllers currently observing that particular state.
@@ -45,19 +46,56 @@ namespace MofuRun
         {
             lastCommit.Clear();
             foreach(var ac in controllers)
-                if(ac && ac.OnAnimatorControllerDirty!=null)lastCommit.Add(ac,Contents(ac).ToArray());
+                if(ac && ac.OnAnimatorControllerDirty!=null)lastCommit.Add(ac,new ControllerSnapshot(ac));
         }
         internal void CheckControllers()
         {
             foreach(var (controller,prior) in lastCommit)
-                if(!controller || !prior.SequenceEqual(Contents(controller)))controller.OnAnimatorControllerDirty?.Invoke();
+                if(controller.OnAnimatorControllerDirty is {} invalidate && (!controller || !prior.Matches(controller)))
+                    invalidate();
             lastCommit.Clear();
         }
 
-        static IEnumerable<object> Contents(AnimatorController controller)
+        // Store the many float bindings and keyframes as contiguous values.
+        // Compare against the live curves without allocating copies on reactivation.
+        // The graph still records clip identity, dictionary boundaries and cycles.
+        sealed class ControllerSnapshot
+        {
+            readonly object[] graph;
+            readonly List<(EditorCurveBinding binding,WrapMode pre,WrapMode post,int count)> curves=new();
+            readonly List<Keyframe> keys=new();
+
+            internal ControllerSnapshot(AnimatorController controller)=>graph=Contents(controller,this,false).ToArray();
+            internal bool Matches(AnimatorController controller)=>graph.SequenceEqual(Contents(controller,this,true));
+
+            internal bool Visit(Dictionary<EditorCurveBinding,AnimationCurve> map,bool check,ref int index,ref int offset)
+            {
+                foreach(var (binding,curve) in map)
+                {
+                    var header=(binding,curve.preWrapMode,curve.postWrapMode,curve.length);
+                    if(check)
+                    {
+                        if(index>=curves.Count || !curves[index].Equals(header) ||
+                            !CollectionsMarshal.AsSpan(keys).Slice(offset,curve.length).SequenceEqual(curve.Points))
+                            return false;
+                    }
+                    else
+                    {
+                        curves.Add(header);
+                        keys.AddRange(curve.Points);
+                    }
+                    index++;
+                    offset+=curve.length;
+                }
+                return true;
+            }
+        }
+
+        static IEnumerable<object> Contents(AnimatorController controller,ControllerSnapshot snapshot,bool check)
         {
             var seen=new HashSet<object>(ReferenceEqualityComparer.Instance);
             var pending=new Stack<object>();
+            int curveIndex=0,keyOffset=0;
             pending.Push(controller);
             while(pending.TryPop(out var value))
             {
@@ -78,11 +116,18 @@ namespace MofuRun
                 yield return value.GetType();
                 switch(value)
                 {
+                    case Dictionary<EditorCurveBinding,AnimationCurve> floatCurves:
+                        yield return floatCurves.Count;
+                        yield return snapshot.Visit(floatCurves,check,ref curveIndex,ref keyOffset);
+                        break;
+                    case EditorCurveBinding or AnimatorCondition or Vector3:
+                        yield return value;
+                        break;
                     case AnimationCurve curve:
                         yield return curve.preWrapMode;
                         yield return curve.postWrapMode;
                         yield return curve.length;
-                        foreach(var key in curve.keys)yield return key;
+                        for(int i=0;i<curve.length;i++)yield return curve[i];
                         break;
                     case IDictionary map:
                         yield return map.Count;

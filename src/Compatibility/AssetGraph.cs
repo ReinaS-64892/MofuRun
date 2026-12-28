@@ -43,6 +43,13 @@ namespace UnityEditor
                 if(type.IsEnum || type.IsPrimitive || value is EditorCurveBinding || value is decimal) return value;
                 if(value is AnimationCurve curve) return curve.Copy();
                 if(seen.TryGetValue(value,out var old)) return old;
+                if(value is Dictionary<EditorCurveBinding,AnimationCurve> curves)
+                {
+                    var output=new Dictionary<EditorCurveBinding,AnimationCurve>(curves.Count,curves.Comparer);
+                    seen.Add(curves,output);
+                    foreach(var (binding,sourceCurve) in curves)output.Add(binding,sourceCurve.Copy());
+                    return output;
+                }
                 if(value is Array array)
                 {
                     var output=(Array)array.Clone();
