@@ -26,7 +26,9 @@ public static partial class AvatarValidation
     internal static readonly Type[] Sdk3 =
     [
         typeof(VRCTestMarker),
-        .. BuiltinComponents.SdkComponents.Where(t => t.Namespace.StartsWith("VRC.SDK3.", StringComparison.Ordinal))
+        // Script resolution also covers build metadata that cannot reach the player.
+        .. BuiltinComponents.SdkComponents.Where(t => t.Namespace.StartsWith("VRC.SDK3.", StringComparison.Ordinal)
+            && !typeof(IEditorOnly).IsAssignableFrom(t))
     ];
 
     public static readonly string[] ComponentTypeWhiteListCommon = Common.Select(t => t.FullName).ToArray();

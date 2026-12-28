@@ -92,6 +92,10 @@ try
             Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry.TryGetInformation(
                 typeof(VRC.SDK3.Avatars.Components.VRCPerPlatformOverrides),out var info) &&
             info.GetType().Name=="VRCPerPlatformOverridesInformation","AAO resolves component information by SDK MonoScript ID");
+        var sdkTypes=VRC.SDKBase.Validation.ValidationUtils.WhitelistedTypes("avatar-sdk3",
+            VRC.SDKBase.Validation.AvatarValidation.ComponentTypeWhiteListSdk3);
+        Check(sdkTypes.Contains(typeof(VRC.SDK3.Avatars.Components.VRCAvatarDescriptor)) &&
+            !sdkTypes.Any(typeof(VRC.SDKBase.IEditorOnly).IsAssignableFrom),"SDK player allowlist excludes build metadata");
         Check(UnityEditor.GlobalObjectId.TryParse($"GlobalObjectId_V1-1-{MofuRun.BuiltinComponents.Contacts}-{unchecked((uint)-802764141)}-0",out var id) &&
             UnityEditor.GlobalObjectId.GlobalObjectIdentifierToObjectSlow(id) is UnityEditor.MonoScript script &&
             script.GetClass()==typeof(VRC.SDK3.Dynamics.Contact.Components.VRCContactSender),"signed script ID in global object ID");
