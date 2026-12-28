@@ -185,11 +185,11 @@ internal sealed partial class SceneBinding
                     if(resourceFiles.TryGetValue(link.Guid,out var image) &&
                         (Path.GetExtension(image).ToLowerInvariant() is ".asset" or ".mat"||ImagePath(image)&&link.FileId==2800000))
                         texture=ReadTextureAsset(link.Guid,link.FileId);
-                    else if(link.FileId==2800000 && image==null && Guid.TryParseExact(link.Guid,"N",out _))
+                    else if(Guid.TryParseExact(link.Guid,"N",out _) &&
+                        (link.FileId==2800000 && image==null ||
+                         previewMaterials && link.FileId==8900000 && image!=null && ImagePath(image)))
                         missing=F.Group("externalTexture","ResourceReference",[
                             S("guid",link.Guid),F.Scalar("fileID","SInt64",link.FileId),I("type",link.Type??3)]);
-                    else if(previewMaterials && link.FileId==8900000 && image!=null && ImagePath(image))
-                        previewCubemaps++;
                     else return;
                 }
             }

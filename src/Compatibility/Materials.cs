@@ -125,6 +125,9 @@ namespace UnityEngine
     public partial class Material
     {
         internal readonly Dictionary<int,Texture> textures=new();
+        // A missing asset reads as null. Explicitly clearing the slot, even
+        // when its value was already null, discards the serialized pointer.
+        internal readonly HashSet<int> unresolvedSlots=new();
         internal readonly Dictionary<int,Matrix4x4> matrices=new();
         internal readonly HashSet<string> keywords=new();
         internal readonly HashSet<string> disabledPasses=new();
@@ -147,6 +150,7 @@ namespace UnityEngine
             scalars=new(source.scalars);
             vectors=new(source.vectors);
             textures=new(source.textures);
+            unresolvedSlots=new(source.unresolvedSlots);
             matrices=new(source.matrices);
             keywords=new(source.keywords);
             disabledPasses=new(source.disabledPasses);
@@ -184,7 +188,7 @@ namespace UnityEngine
         public void SetInt(int key,int value)=>SetFloat(key,value);
         public void SetTexture(int key,Texture value)
         {
-            if(GetTexture(key)!=value) Modified=true;
+            if(unresolvedSlots.Remove(key) || GetTexture(key)!=value) Modified=true;
             textures[key]=value;
         }
         public void SetTexture(string key,Texture value)=>SetTexture(Shader.PropertyToID(key),value);

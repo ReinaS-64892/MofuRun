@@ -18,7 +18,7 @@ internal static class LilToonUtilityTests
     const string Original = "ecca81ab93714f26aba5de38ce8f1fdb";
     const string ReferenceMat = "107460061d354f1f9cc0be65af86b0ed";
 
-    static SceneDocument Avatar(bool gradation = false)
+    static SceneDocument Avatar(bool gradation = false, bool missingShadow = false)
     {
         var scene = TexTransTests.Avatar(16, 16);
         var root = scene.Roots.Single();
@@ -53,7 +53,11 @@ internal static class LilToonUtilityTests
                 Vec("textureSlots", "TextureSlot", [
                     Row("TextureSlot", S("property", "_MainGradationTex"), Link("texture", "Texture2D", gradation ? "gradient" : "")),
                     Row("TextureSlot", S("property", "_MainColorAdjustMask"), Link("texture", "Texture2D", gradation ? "adjust" : "")),
-                    Row("TextureSlot", S("property", "_ShadowColorTex"), Link("texture", "Texture2D", "mask")),
+                    missingShadow
+                        ? Row("TextureSlot", S("property", "_ShadowColorTex"), Link("texture", "Texture2D", ""),
+                            F.Group("externalTexture", "ResourceReference", [S("guid", "4fc9782cae844cf58285edfd4c2b9834"),
+                                I("fileID", 2800000), I("type", 3)]))
+                        : Row("TextureSlot", S("property", "_ShadowColorTex"), Link("texture", "Texture2D", "mask")),
                     Row("TextureSlot", S("property", "_Main2ndTex"), Link("texture", "Texture2D", "layer")),
                     Row("TextureSlot", S("property", "_AlphaMask"), Link("texture", "Texture2D", "alpha")),
                     Row("TextureSlot", S("property", "_EmissionBlendMask"), Link("texture", "Texture2D", "blend")),
@@ -86,6 +90,14 @@ internal static class LilToonUtilityTests
     internal static void Verify(Func<SceneDocument, bool, string[], SceneDocument> run, Action<bool, string> check)
     {
         check(lilToon.lilConstants.currentVersionName == "2.4.1", "Bundled lilToon package metadata");
+        var missing = Avatar(missingShadow: true);
+        var unoptimized = run(missing, true, []);
+        check(Slot(unoptimized.Roots.Single().Snapshots["AvatarMaterial." + Original], "_ShadowColorTex")
+            .Children.Find("externalTexture") != null, "Keep unresolved slots until the tool explicitly clears them");
+        unoptimized.Roots.Single().AddMonoBehaviour(Script<lilToonMaterialOptimizer>());
+        var optimized = run(unoptimized, true, []).Roots.Single();
+        check(Slot(optimized.Snapshots["AvatarMaterial." + optimized.Find("Surface").MaterialId], "_ShadowColorTex")
+            .Children.Find("externalTexture") == null, "Do not restore a missing texture removed by LNU");
         foreach (bool active in new[] { true, false })
         {
             var scene = Avatar();

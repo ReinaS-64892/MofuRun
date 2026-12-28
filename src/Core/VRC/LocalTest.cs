@@ -15,7 +15,6 @@ internal sealed partial class SceneBinding
     // Resolve the other slots before TTT runs even when a preview must
     // leave a cubemap or missing Texture2D at its shader default.
     readonly bool previewMaterials;
-    int missingPreviewImages,previewCubemaps;
 
     // Local Test is opt-in. Normal .ulac builds never invoke a shader compiler.
     // Use Unilacrum's material importer with the values AFTER the NDMF passes,
@@ -26,8 +25,6 @@ internal sealed partial class SceneBinding
         if(root.HumanoidAvatar==null)throw new InvalidDataException("Local Test requires a Humanoid avatar.");
         if(!root.Snapshots.ContainsKey("Animator.avatar"))throw new InvalidDataException("Local Test requires a compiled Humanoid rig.");
         if(!root.Snapshots.ContainsKey("AvatarDescriptor"))throw new InvalidDataException("Local Test requires an AvatarDescriptor.");
-        if(missingPreviewImages+previewCubemaps>0)
-            Console.Error.WriteLine($"Local Test used shader defaults for {missingPreviewImages+previewCubemaps} texture slot(s) ({missingPreviewImages} missing Texture2D, {previewCubemaps} unsupported cubemap).");
         if(Scene.Materials.Count==0)
             throw new InvalidDataException("Local Test requires at least one lilToon material.");
         if(root.Snapshots.TryGetValue("PipelineManager",out var pipeline))root.RemoveSnapshot(pipeline);
@@ -68,7 +65,7 @@ internal sealed partial class SceneBinding
         particles.ExceptWith(Scene.Nodes.SelectMany(n=>n.MaterialIds));
         particles.ExceptWith(snapshots.Where(s=>s.TypeName!="ParticleSystemRenderer")
             .SelectMany(s=>s.Fields.Rows("m_Materials")).Select(f=>f.GetValue<string>()));
-        int previews=0,surfaces=0,fur=0;
+        int previews=0,surfaces=0,fur=0,missing=0,cubemaps=0;
         foreach(var material in Scene.Materials.Values.ToArray())
         {
             root.Snapshots.TryGetValue("AvatarMaterial."+material.Id,out var data);
@@ -78,6 +75,15 @@ internal sealed partial class SceneBinding
             bool particle=particles.Contains(material.Id);
             if(!previewShaders && (material.External==null || !projectShader && !particle))
                 throw new NotSupportedException("Expected a project lilToon shader. Use --preview-shaders for an unlit surface preview.");
+            // Count only slots still unresolved after optimization, including
+            // generated copies referenced by material animation curves.
+            if(data!=null)
+                foreach(var slot in data.Fields.Rows("textureSlots"))
+                {
+                    if(slot.Children.TextOf("texture").Length!=0 || slot.Children.Find("externalTexture") is not {} link) continue;
+                    if(link.Children.IntOf("fileID")==8900000)cubemaps++;
+                    else missing++;
+                }
             var fields=data!=null ? LocalMaterialFields(data,guid) :
                 material.External!=null ? MaterialFields(material.External) : SurfaceFields(material);
             if(Field(fields,"m_SavedProperties")==null)
@@ -99,6 +105,8 @@ internal sealed partial class SceneBinding
                 surfaces++;
             }
         }
+        if(missing+cubemaps>0)
+            Console.Error.WriteLine($"Local Test used shader defaults for {missing+cubemaps} texture slot(s) ({missing} missing Texture2D, {cubemaps} unsupported cubemap).");
         if(previews!=0)Console.Error.WriteLine($"Local Test used an unlit particle preview for {previews} material(s). Custom shader effects are not included.");
         if(surfaces!=0)Console.Error.WriteLine($"Local Test used an unlit surface preview for {surfaces} material(s). Lighting and custom shader effects are not included.");
         if(fur!=0)Console.Error.WriteLine($"Local Test compiled the base surface and shadows for {fur} Fur material(s). Geometry shader strands are not included.");

@@ -105,8 +105,8 @@ internal sealed partial class SceneBinding
             string id=slot.Children.TextOf("texture");
             // One unavailable image must not hide every other property from
             // NDMF. Keep its identity, and retry when a later build supplies it.
-            if(id.Length==0 && slot.Children.Find("externalTexture") is {} external &&
-                external.Children.IntOf("fileID")==2800000)
+            var external=slot.Children.Find("externalTexture");
+            if(id.Length==0 && external!=null && external.Children.IntOf("fileID")==2800000)
             {
                 string guid=external.Children.TextOf("guid");
                 if(Scene.Textures.ContainsKey(guid) || (resourceFiles.TryGetValue(guid,out var path) && ImagePath(path)))
@@ -114,10 +114,10 @@ internal sealed partial class SceneBinding
                     id=ReadTextureAsset(guid);
                     resolved=true;
                 }
-                else if(previewMaterials)missingPreviewImages++;
             }
             if(id.Length!=0 && inputMaterials.Contains(mat.Id))inputTextures.Add(id);
             mat.SetTexture(name,id.Length==0?null:TextureAsset(id));
+            if(id.Length==0 && external!=null)mat.unresolvedSlots.Add(Shader.PropertyToID(name));
             mat.SetVector(name+"_ST",new(scale.FloatOf("x",1),scale.FloatOf("y",1),offset.FloatOf("x"),offset.FloatOf("y")));
         }
         if(resolved)SaveCapturedMaterial(mat);
@@ -164,7 +164,7 @@ internal sealed partial class SceneBinding
             string name=Shader.IDToProperty(p.Key);
             return TextureSlot(name,p.Value?ExportTexture(p.Value):"",
                 Vector("m_Scale",material.GetTextureScale(name)),Vector("m_Offset",material.GetTextureOffset(name)),
-                p.Value?null:slots.GetValueOrDefault(name));
+                material.unresolvedSlots.Contains(p.Key)?slots.GetValueOrDefault(name):null);
         }));
         material.Origin=new("AvatarMaterial."+material.Id,source.TypeName,fields.Values,source.TypeNamespace,
             source.AssemblyName,source.MonoScriptAssemblyName);
