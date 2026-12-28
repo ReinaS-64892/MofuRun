@@ -1,0 +1,22 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../../upstream/TexTransTool</PackageDir>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../../../ttce/MofuRun.TTCE.csproj" />
+    <ProjectReference Include="../../TexTransSupport/Runtime/MofuRun.TexTrans.RuntimeSupport.csproj" />
+    <InternalsVisibleTo Include="MofuRun.TexTransTool" />
+    <InternalsVisibleTo Include="MofuRun.TexTrans.EditorSupport" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(PackageDir)/Runtime/**/*.cs.meta" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/**/*.cs"
+             Exclude="$(PackageDir)/Runtime/Utils/TextureUtility.cs;$(PackageDir)/Runtime/Utils/DecalGizmoUtility.cs;$(PackageDir)/Runtime/TTCE4Unity/TTCEUnityWithTTT4Unity.cs;$(PackageDir)/Runtime/InternalsVisible.cs" />
+    <Compile Include="$(PackageDir)/TTCE-Unity/TexTransCoreRuntime.cs" />
+  </ItemGroup>
+  <Import Project="../../Upstream.targets" />
+</Project>

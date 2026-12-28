@@ -70,4 +70,4 @@ namespace VRC.SDKBase.Validation
 }
 
 // The headless platform never offers the SDK control panel.
-internal class VRCSdkControlPanel {}
+public class VRCSdkControlPanel {}

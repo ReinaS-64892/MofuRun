@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../../../ttce/MofuRun.TTCE.csproj" />
+    <InternalsVisibleTo Include="MofuRun.TexTransTool.Runtime" />
+    <InternalsVisibleTo Include="MofuRun.TexTransTool" />
+  </ItemGroup>
+</Project>

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -54,19 +55,4 @@ namespace net.rs64.TexTransTool.NDMF
     }
     internal class EverythingUnlitTexture : NoPreview { }
     internal class PreviewIslandSelector : NoPreview { }
-}
-
-// Upstream separates runtime and editor assemblies. In the combined build,
-// qualify the inspector base within the namespace containing TTTImportedImage.
-namespace net.rs64.TexTransTool.MultiLayerImage
-{
-    public abstract class Editor : UnityEditor.Editor { }
-}
-
-namespace net.rs64.TexTransTool.Utils
-{
-    internal static class DecalGizmoUtility
-    {
-        public static void DrawGizmoQuad(Texture2D texture, Color color, Matrix4x4 matrix) { }
-    }
 }

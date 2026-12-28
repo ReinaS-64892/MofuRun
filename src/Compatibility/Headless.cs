@@ -16,7 +16,7 @@ namespace JetBrains.Annotations
 
 namespace UnityEditor
 {
-    internal static class SessionState
+    public static class SessionState
     {
         static readonly Dictionary<string, int> Integers = new();
         public static int GetInt(string key,int fallback)=>Integers.GetValueOrDefault(key,fallback);

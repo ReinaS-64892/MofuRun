@@ -31,8 +31,11 @@ FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。
 | [MofuRun.ModularAvatar](src/MA/MofuRun.ModularAvatar.csproj) | MA のコンポーネントとビルドパス |
 | [MofuRun.AvatarOptimizer](src/AAO/MofuRun.AvatarOptimizer.csproj) | AAO のコンポーネント、Trace and Optimize などのビルドパス |
 | [PrefabSafeSet](src/AAO/PrefabSafeSet/PrefabSafeSet.csproj) | AAO の Prefab 用コレクション。上流が名前で検索する `com.anatawa12.avatar-optimizer.internal.prefab-safe-set.editor` としてビルド |
-| [MofuRun.TexTransTool](src/TTT/MofuRun.TexTransTool.csproj) | TTT、TTT-PSDImporter、MA・AAO 連携、Wgpu への接続 |
-| [MofuRun.TTCE](ttce/MofuRun.TTCE.csproj) | TexTransCore と TTCE-Wgpu |
+| [MofuRun.TexTransTool.Runtime](src/TTT/Runtime/MofuRun.TexTransTool.Runtime.csproj) | TTT のコンポーネント、実行処理、TTCE とのインターフェイス |
+| [MofuRun.TexTransTool](src/TTT/MofuRun.TexTransTool.csproj) | TTT の NDMF プラグイン、MA・AAO 連携、TTT-PSDImporter |
+| [MofuRun.TTCE](ttce/MofuRun.TTCE.csproj) | TexTransCore、TTCE-Wgpu、Rust ビルドで生成される C# バインディング |
+| [MofuRun.TexTrans.RuntimeSupport](src/TexTransSupport/Runtime/MofuRun.TexTrans.RuntimeSupport.csproj) | 互換 API と TexTransCore の間の型・テクスチャ変換 |
+| [MofuRun.TexTrans.EditorSupport](src/TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj) | TTT のプレビュー代替、TTCE-Wgpu の初期化・解放、テクスチャ入出力 |
 | [MofuRun.Unilacrum](unilacrum/MofuRun.Unilacrum.csproj) | Unilacrum のソースを取り込む内部用の入出力アセンブリ |
 
 各ツールのプロジェクトに、取り込む上流ソースとリソースを列挙しています。MA と AAO はそれぞれ NDMF と互換 API を参照し、TTT は両ツールの連携 API も使います。互換 API が上流の処理を必要とする場合は、Core の [BuildPackages](src/Core/BuildPackages.cs) が処理を渡します。Core が実行対象とする NDMF プラグインは同梱したアセンブリのものに限ります。

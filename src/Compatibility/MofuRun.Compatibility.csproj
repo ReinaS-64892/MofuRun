@@ -7,9 +7,7 @@
     <PackageReference Include="AssetRipper.TextureDecoder" Version="2.6.3" />
     <InternalsVisibleTo Include="MofuRun.Core" />
     <InternalsVisibleTo Include="MofuRun.EditorSupport" />
-    <InternalsVisibleTo Include="MofuRun.NDMF" />
-    <InternalsVisibleTo Include="MofuRun.ModularAvatar" />
-    <InternalsVisibleTo Include="MofuRun.AvatarOptimizer" />
-    <InternalsVisibleTo Include="MofuRun.TexTransTool" />
+    <InternalsVisibleTo Include="MofuRun.TexTrans.RuntimeSupport" />
+    <InternalsVisibleTo Include="MofuRun.TexTrans.EditorSupport" />
   </ItemGroup>
 </Project>

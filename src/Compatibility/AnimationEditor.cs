@@ -5,7 +5,7 @@ using UnityEngine;
 namespace HarmonyLib
 {
     // The reflected types all belong to this assembly's in-memory animation model.
-    internal static class AccessTools
+    public static class AccessTools
     {
         const BindingFlags Flags=BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.Instance|BindingFlags.Static;
         public static FieldInfo Field(Type type,string name)=>type.GetField(name,Flags);

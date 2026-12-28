@@ -26,7 +26,8 @@ internal sealed class BuildPackages : EditorPackages
         typeof(nadena.dev.ndmf.BuildContext).Assembly,
         typeof(ModularAvatarMenuItem).Assembly,
         typeof(TraceAndOptimize).Assembly,
-        typeof(net.rs64.TexTransTool.ITexTransToolTag).Assembly
+        typeof(net.rs64.TexTransTool.ITexTransToolTag).Assembly,
+        typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin).Assembly
     ];
     internal override IReadOnlyList<Assembly> Assemblies => Tools;
 

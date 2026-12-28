@@ -1,7 +1,9 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Nullable>enable</Nullable>
     <Core>../upstream/TexTransCore/src</Core>
     <Wgpu>../upstream/TTCE-Wgpu/TTCE-Wgpu</Wgpu>
@@ -9,6 +11,9 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(Core)/**/*.cs;$(Wgpu)/*.cs" Exclude="$(Wgpu)/TTCEWgpuRustCore.g.cs" />
+    <!-- Upstream's generated FFI bindings are gitignored. build-ttce.sh
+         checks this copy byte for byte against the Rust build output. -->
+    <Compile Include="TTCEWgpuRustCore.g.cs" />
     <None Include="$(Core)/ShaderAssets/**/*.ttcomp;$(Core)/ShaderAssets/**/*.ttblend;$(Core)/ShaderAssets/**/*.hlsl"
           Link="TexTransCore/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../upstream/TexTransCore/LICENSE.md" Link="licenses/TexTransCore.md" CopyToOutputDirectory="PreserveNewest" />
