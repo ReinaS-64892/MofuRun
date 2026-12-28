@@ -31,6 +31,10 @@ internal sealed partial class SceneBinding
         return Path.Combine(home,"Unilacrum");
     }
 
+    internal static string LocalAvatarDirectory=>Path.Combine(
+        UnilacrumDirectory(Environment.GetEnvironmentVariable("Uni"),AppContext.BaseDirectory,
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),"checks","LocalAvatar");
+
     // Local Test is opt-in. Normal .ulac builds never invoke a shader compiler.
     // Use Unilacrum's material importer with the values AFTER the NDMF passes,
     // including texture IDs that have no corresponding source file.
@@ -47,9 +51,7 @@ internal sealed partial class SceneBinding
         string licenses=null;
         void Compile(string folder,int count)
         {
-            var uni=UnilacrumDirectory(Environment.GetEnvironmentVariable("Uni"),AppContext.BaseDirectory,
-                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-            var script=Path.Combine(uni,"checks","LocalAvatar","LilToon","compile.sh");
+            var script=Path.Combine(LocalAvatarDirectory,"LilToon","compile.sh");
             if(!Path.IsPathFullyQualified(script) || !File.Exists(script))
                 throw new FileNotFoundException($"Missing shader compiler at {script}. Set Uni to the absolute path of the Unilacrum checkout.");
             var info=new ProcessStartInfo("bash"){UseShellExecute=false};

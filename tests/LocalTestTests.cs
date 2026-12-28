@@ -237,10 +237,11 @@ internal static class LocalTestTests
         using(var f=File.Create(input))ScenePackage.Write(f,scene);
         File.WriteAllText(input+".licenses.txt","test notice");
         string output=Path.Combine(dir.FullName,"Local Test.vrca");
-        int Build(bool replace=false,string source=null,string destination=null,bool preview=false)
+        int Build(bool replace=false,string source=null,string destination=null,bool preview=false,string compression="fast")
         {
             var script=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../write-local-test.sh"));
             var info=new ProcessStartInfo(script){UseShellExecute=false,RedirectStandardError=true};
+            info.Environment["ULAC_LOCAL_LZMA"]=compression;
             if(replace)info.ArgumentList.Add("--replace");
             foreach(string option in new[]{project.FullName,source??input,destination??output,"--trace-and-optimize"})
                 info.ArgumentList.Add(option);
@@ -288,7 +289,7 @@ internal static class LocalTestTests
         using(var f=File.Create(input))ScenePackage.Write(f,scene);
         check(Build(true)!=0 && first.SequenceEqual(File.ReadAllBytes(output)),
             "Surface approximation is opt-in");
-        check(Build(true,preview:true)==0 && new FileInfo(output).Length>0 &&
+        check(Build(true,preview:true,compression:"none")==0 && new FileInfo(output).Length>first.Length &&
             File.ReadAllText(output+".licenses.txt").StartsWith("updated notice") &&
             dir.EnumerateFiles("*.vrca").Single().FullName==output && !dir.EnumerateDirectories(".mofurun.*").Any(),
             "Replace the same Local Test slot and clean up staging");

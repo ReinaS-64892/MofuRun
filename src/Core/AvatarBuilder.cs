@@ -66,12 +66,15 @@ public static class AvatarBuilder
 
     /// <summary>
     /// Builds a ScenePackage or project prefab into a new .ulac file, preserving license notices.
+    /// Local Test also accepts a .vrca destination and passes the scene to Unilacrum in process.
     /// Returns the requested JSON diagnostic dump, or null when no dump was requested.
     /// </summary>
     public static string? Build(string input, string output, AvatarBuildOptions? options = null)
     {
         options ??= new AvatarBuildOptions();
         options.Validate();
+        bool bundle = output.EndsWith(".vrca", StringComparison.OrdinalIgnoreCase);
+        if (bundle && !options.LocalTest) throw new ArgumentException("A .vrca destination requires Local Test.");
         var target = options.Target switch
         {
             AvatarBuildTarget.PC => BuildTarget.StandaloneWindows64,
@@ -107,14 +110,26 @@ public static class AvatarBuilder
         build.Run(options.Platform, options.ProjectComponents, options.TraceAndOptimize, syncFrom, options.LocalTest);
         string licenses = options.LocalTest ? build.Binding.CompileLocalTest(options.PreviewShaders) : null;
         scene = build.Output;
-        using var buffer = new MemoryStream();
-        ScenePackage.Write(buffer, new SceneDocument(scene.Manifest, scene.Data), ScenePackage.ExtendedAvatarSceneLimit);
+        // Reindex wire edits made by the projection without serializing the
+        // scene. Unilacrum validates it in PrefabPlan or ScenePackage.Write.
+        var projected = new SceneDocument(scene.Manifest, scene.Data);
         var json = logging.ReadDump();
-        WriteOutput(input, output, buffer, licenses);
+        if (bundle)
+        {
+            string metadata = Path.Combine(SceneBinding.LocalAvatarDirectory, "local-test.json");
+            WriteOutput(input, output, stream =>
+                Unilacrum.AssetBundle.LocalAvatarWriter.WriteCompiled(stream, projected, metadata), licenses);
+        }
+        else
+        {
+            using var buffer = new MemoryStream();
+            ScenePackage.Write(buffer, projected, ScenePackage.ExtendedAvatarSceneLimit);
+            WriteOutput(input, output, buffer.WriteTo, licenses);
+        }
         return json;
     }
 
-    static void WriteOutput(string input,string output,MemoryStream package,string licenses)
+    static void WriteOutput(string input,string output,Action<Stream> write,string licenses)
     {
         const string suffix=".licenses.txt";
         bool includeNotices=File.Exists(input+suffix);
@@ -137,7 +152,7 @@ public static class AvatarBuilder
                 }
                 if(licenses!=null)notices.Write(System.Text.Encoding.UTF8.GetBytes(licenses));
             }
-            package.WriteTo(stream);
+            write(stream);
         }
         catch
         {

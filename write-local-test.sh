@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Build a standalone Local Test scene, then delegate the bundle to Unilacrum.
+# Build and stage a Local Test bundle with the in-process Unilacrum writer.
 set -euo pipefail
 umask 077
 ulimit -c 0
@@ -35,22 +35,14 @@ check_destination() {
     fi
 }
 check_destination
-writer="$Uni/checks/LocalAvatar/Writer/Writer.csproj"
-if [[ ! -x $root/bin/Release/net11.0/MofuRun || ! -f $writer ]]; then
+if [[ ! -x $root/bin/Release/net11.0/MofuRun || ! -f $Uni/checks/LocalAvatar/local-test.json ]]; then
     echo "Build MofuRun in Release and set Uni to the Unilacrum checkout." >&2
     exit 1
 fi
-artifacts="$root/obj/local-test"
-dotnet build -c Release --artifacts-path "$artifacts" "$writer"
-stage=$(mktemp -d "${TMPDIR:-/tmp}/mofurun-local.XXXXXXXX")
 publish=
 cleanup() {
-    for name in "$stage"/scene.ulac{,.licenses.txt}; do
-        if [[ -f $name ]]; then unlink -- "$name"; fi
-    done
-    rmdir -- "$stage"
     if [[ -n $publish ]]; then
-        for name in "$publish"/avatar.tmp{,.licenses.txt} "$publish/previous.txt"; do
+        for name in "$publish"/avatar.vrca{,.licenses.txt} "$publish/previous.txt"; do
             if [[ -f $name ]]; then unlink -- "$name"; fi
         done
         rmdir -- "$publish"
@@ -58,27 +50,25 @@ cleanup() {
 }
 trap cleanup EXIT
 publish=$(mktemp -d -- "$destination/.mofurun.XXXXXXXX")
-"$root/with-lavapipe.sh" "$root/bin/Release/net11.0/MofuRun" "$input" "$stage/scene.ulac" \
+"$root/with-lavapipe.sh" "$root/bin/Release/net11.0/MofuRun" "$input" "$publish/avatar.vrca" \
     --project "$project" --local-test "$@"
-dotnet "$artifacts/bin/Writer/release/Writer.dll" --compiled "$stage/scene.ulac" \
-    "$Uni/checks/LocalAvatar/local-test.json" "$publish/avatar.tmp"
 # Stage on the destination filesystem so the client only sees complete bundles.
-test -s "$publish/avatar.tmp"
-test -s "$publish/avatar.tmp.licenses.txt"
+test -s "$publish/avatar.vrca"
+test -s "$publish/avatar.vrca.licenses.txt"
 exec {lock}<"$destination"
 flock -x "$lock"
 check_destination
 if "$replace"; then
     ln -T -- "$notices" "$publish/previous.txt"
-    mv -fT -- "$publish/avatar.tmp.licenses.txt" "$notices"
-    if ! mv -fT -- "$publish/avatar.tmp" "$output"; then
+    mv -fT -- "$publish/avatar.vrca.licenses.txt" "$notices"
+    if ! mv -fT -- "$publish/avatar.vrca" "$output"; then
         mv -fT -- "$publish/previous.txt" "$notices"
         exit 1
     fi
 else
-    ln -T -- "$publish/avatar.tmp.licenses.txt" "$notices"
-    if ! ln -T -- "$publish/avatar.tmp" "$output"; then
-        if [[ $publish/avatar.tmp.licenses.txt -ef $notices ]]; then unlink -- "$notices"; fi
+    ln -T -- "$publish/avatar.vrca.licenses.txt" "$notices"
+    if ! ln -T -- "$publish/avatar.vrca" "$output"; then
+        if [[ $publish/avatar.vrca.licenses.txt -ef $notices ]]; then unlink -- "$notices"; fi
         exit 1
     fi
 fi

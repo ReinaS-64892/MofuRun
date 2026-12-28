@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `8d348e6bd7fc29fa1a3c622de119c3a9d7c9cfa8` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `a92b5a2b957a25bdf42b32a4420438f0a1a72564` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
 
 ビルドと Local Test は環境変数 `Uni` に指定した絶対パスを最優先します。未指定なら MofuRun の隣の `../Unilacrum` を使い、そのディレクトリがない場合だけ `~/Unilacrum` を使います。隣の版が古い場合は、その版を更新するか `Uni` で別の場所を指定してください。`dotnet msbuild MofuRun.csproj -getProperty:Uni` でビルド時の参照先を確認できます。
 
@@ -205,7 +205,7 @@ export ULAC_D3DCOMPILER=/path/to/d3dcompiler_47.dll
 ./write-local-test.sh --replace ./Project ./Project/Assets/Avatar.prefab ./Preview.vrca
 ```
 
-スクリプトは Lavapipe を選択し、MofuRun の `--project` と `--local-test` で一時的な `.ulac` を生成します。入力には `.ulac` も使えます。必要なら出力名の後に `--trace-and-optimize` などを付けます。バンドルの作成は Unilacrum の `checks/LocalAvatar/Writer` に任せます。VRChat の Local Test から参照できる場所に `.vrca` と付属の `.vrca.licenses.txt` を一緒に置いてください。アップロードやクライアントの起動は行いません。
+スクリプトは Lavapipe を選択し、MofuRun の `--project` と `--local-test` を使います。出力が `.vrca` の場合はビルド後の `SceneDocument` を同一プロセス内の Unilacrum Writer に直接渡します。中間ファイルが必要な場合は CLI で出力に `.ulac` を指定してください。入力には `.ulac` も使えます。必要なら出力名の後に `--trace-and-optimize` などを付けます。VRChat の Local Test から参照できる場所に `.vrca` と付属の `.vrca.licenses.txt` を一緒に置いてください。アップロードやクライアントの起動は行いません。
 
 既定では新規作成のみです。`--replace` は既存の通常ファイル 2 点を指定したときだけ使えます。ファイルをシンボリックリンクで公開している場合は、リンク先の実体を指定してください。ビルドとバンドル作成が成功した後に同じファイル名で差し替えるため、ビルド失敗時も前の版を使えます。
 
@@ -217,6 +217,7 @@ Linux では `$XDG_CACHE_HOME/Unilacrum/d3d11`（既定は `~/.cache/Unilacrum/d
 コンパイル結果を保存します。`ULAC_SHADER_CACHE=0` でキャッシュを無効にできます。
 Local Test 用の LZMA 圧縮は既定で速度を優先します。7-Zip を使う場合は
 `ULAC_LOCAL_LZMA=compact` で圧縮率を優先し、`classic` で従来設定に戻せます。
+Local Test で非圧縮の UnityFS を試すには `ULAC_LOCAL_LZMA=none` を指定します。圧縮時間を省けますが、出力サイズは大きくなります。
 
 Local Test での描画には次の制約があります。近似や代替を使った場合は標準エラーに件数を出します。
 

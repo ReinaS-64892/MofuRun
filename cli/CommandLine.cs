@@ -11,6 +11,7 @@ internal static class CommandLine
 {
     const string Usage="""
         MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [OPTIONS]
+        MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --local-test [OPTIONS]
         MofuRun --list-components
         MofuRun --print-trace-settings
 
@@ -25,7 +26,7 @@ internal static class CommandLine
         --trace-and-optimize    Add AAO Trace and Optimize if absent on the root
         --trace-settings FILE   Add or override Trace and Optimize settings using JSON
         --print-trace-settings  Print AAO component defaults as editable JSON
-        --local-test            Prepare a Win64 Humanoid .ulac for Unilacrum Local Test (requires --project)
+        --local-test            Build a Win64 Humanoid .vrca or .ulac for Local Test (requires --project)
         --preview-shaders       Allow unlit previews of non-lilToon surfaces (requires --local-test)
         --project-components    Convert supported raw components to player snapshots
         --aao-settings FILE     Use ignored script references from AvatarOptimizerSettings.asset
