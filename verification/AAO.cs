@@ -20,8 +20,10 @@ namespace Anatawa12.AvatarOptimizer.Test;
 public class AssetSetup
 {
     static readonly string Folder=Path.Combine(Fixtures.Root,"AvatarOptimizer/Test~");
+    static readonly string AnyState=Path.Combine(Folder,"AnimatorOptimizer","AnyStateToEntryExit");
     static readonly Dictionary<string,Object> assets=new(StringComparer.Ordinal);
     SceneBinding binding;
+    string risProject;
 
     [OneTimeSetUp]
     public void Load()
@@ -60,6 +62,18 @@ public class AssetSetup
             binding.RegisterAssetPath(Fixtures.Guid(path),path,binding.ReadMeshAsset(path,4300000));
         foreach(var path in Directory.GetFiles(Path.Combine(Folder,"MeshInfo2"),"*.fbx"))
             binding.RegisterAssetPath(Fixtures.Guid(path),path,new SceneBinding(new Unilacrum.Prefabs.UfbxBackend().Import(path)).Root);
+        // The source and both expected RIS controllers refer to clips outside
+        // the package. Load them as a project so the missing motions are null
+        // on both sides of AAO's graph comparison. Program owns this temp tree.
+        risProject=Path.GetFullPath("RIS");
+        var risAssets=Directory.CreateDirectory(Path.Combine(risProject,"Assets"));
+        foreach(var file in Directory.GetFiles(AnyState,"RIS-Test*.controller")
+            .Concat(Directory.GetFiles(Path.Combine(AnyState,"RIS-Animations"),"*.anim")))
+        {
+            string target=Path.Combine(risAssets.FullName,Path.GetFileName(file));
+            File.Copy(file,target);
+            File.Copy(file+".meta",target+".meta");
+        }
         var optimizerFiles=Directory.EnumerateFiles(Path.Combine(Folder,"AnimatorOptimizer"),"*",SearchOption.AllDirectories)
             .Where(path=>Path.GetExtension(path) is ".controller" or ".prefab");
         foreach(var path in optimizerFiles.Concat(Directory.GetFiles(Path.Combine(dir,"Issue967"),"*.controller")))
@@ -107,19 +121,19 @@ public class AssetSetup
         string key="AvatarController."+Fixtures.Guid(path)+":9100000";
         if(!prefab)scene.CreateGameObject("Controller").AddComponent(95,"Animator",
             ("m_Controller",V.Reference(9100000,Fixtures.Guid(path),2)));
-        SceneBinding library;
-        try
+        bool ris=Path.GetDirectoryName(path)==AnyState && Path.GetFileName(path).StartsWith("RIS-Test.",StringComparison.Ordinal);
+        var library=new SceneBinding(scene,ris?risProject:Folder,components:new Dictionary<string,Type>
         {
-            library=new SceneBinding(scene,Folder,components:new Dictionary<string,Type>
-            {
-                [Fixtures.Guid(Path.Combine(Folder,"Runtime","CheckEnabled.cs"))]=typeof(Runtime.CheckEnabled)
-            });
-        }
-        catch(InvalidDataException ex) when(ex.Message.EndsWith(
-            "Missing playback dependency 41bb6b2c6d143428e9d37199e4eb0e72",StringComparison.Ordinal))
+            [Fixtures.Guid(Path.Combine(Folder,"Runtime","CheckEnabled.cs"))]=typeof(Runtime.CheckEnabled)
+        },project:ris);
+        if(ris)
         {
-            Assert.Ignore(ex.Message);
-            throw;
+            var missing=library.Scene.Roots.Single().Snapshots.Values.Where(s=>s.TypeName=="MissingMotion")
+                .Select(s=>(s.Fields.TextOf("asset"),s.Fields.TextOf("reason"),s.Fields.Rows("sources").Count));
+            Assert.That(missing,Is.EquivalentTo(new[]{
+                ("41bb6b2c6d143428e9d37199e4eb0e72","MissingAsset",2),
+                ("6b7d0d49669364c63adff47af600fbb6","MissingAsset",1)
+            }));
         }
         if(prefab)return library.Root;
         var controller=library.SnapshotTarget(key,typeof(AnimatorController));
