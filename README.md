@@ -196,6 +196,8 @@ var expanded = resolver.Flatten("Assets/Avatar.prefab");
   同じプレハブから直接参照する FBX・Prefab はメモリ使用量を考慮して最大 4 件ずつ処理します。
   アニメーション関連の YAML は参照をたどりながら独立したファイルを最大 8 件ずつ先読みします。
   シーンへの登録、TTT のインポーター実行と NDMF のパスは元の順序を維持します。
+  MA のメニューアイコンなど、一時 RenderTexture への縮小とミップマップ生成にも同じ並列数を使います。
+  対象の画素を読み書きするときにその画像の完了を待ち、残った処理はビルド終了時に回収します。
 
 ### Server GC と ReadyToRun を試す
 
@@ -450,7 +452,7 @@ dotnet run -c Legacy --no-build -- android.ulac built-android.ulac --build-targe
 
 ### 制約
 
-- 互換 API の対象はアバタービルドです。一部のプレビュー計算や設定変更はテストで実行します。Editor の画面表示や描画、実機の物理演算、ネットワーク、VRChat へのアップロード、外部プラグインの動的ロードは対象外です。
+- 互換 API の対象はアバタービルドです。NDMF のライブプレビュー用変更監視は起動せず、プレビュー専用のテストは検証対象から外しています。Editor の画面表示や描画、実機の物理演算、ネットワーク、VRChat へのアップロード、外部プラグインの動的ロードは対象外です。
 - `Animator.Update` を使う再生テストでは、MA Reactive Move が生成した位置・回転・スケールの [VRC 制約](https://creators.vrchat.com/common-components/constraints/) や、MA が変換した [Aim](https://creators.vrchat.com/common-components/constraints/vrc-aim-constraint/)・[Look At](https://creators.vrchat.com/common-components/constraints/vrc-look-at-constraint/) を評価します。時間をかけた追従やワールド固定を含む簡易シミュレーションです。ビルド時には制約をそのまま保存します。クライアントでの実行やネットワーク同期は検証範囲外です。
 - 再生テストでは、ステートの入れ子、[トリガーの消費](https://docs.unity3d.com/2022.3/Documentation/Manual/AnimationParameters.html)、[Avatar Parameter Driver](https://creators.vrchat.com/avatars/state-behaviors/#avatar-parameter-driver) の Set・Add・Random・Copy を扱います。ローカルアバターとして評価し、乱数は再現のため固定シードを使います。レイヤーの重みや明示された Transform マスク、再生中のコントローラーを対象とする [Animator Layer Control](https://creators.vrchat.com/avatars/state-behaviors/#animator-layer-controller) のフェードも評価します。
 - [ステート遷移](https://docs.unity3d.com/2022.3/Documentation/Manual/class-Transition.html) は固定時間・正規化時間でのクロスフェード、遷移先の開始位置、終了時刻の通過、Any State、割り込み順、同期レイヤーに対応します。マテリアルの切り替えは中間点で行います。評価は `Animator.Update` 1 回につき各ステートマシンで 1 回までの遷移を扱い、実機との数値一致は検証範囲外です。

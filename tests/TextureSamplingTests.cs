@@ -42,6 +42,7 @@ internal static class TextureSamplingTests
                 "update one mip without regeneration");
         }
 
+        VerifyMenuIcon(check);
         foreach(var (width,height) in new[]{(1,5),(5,1),(3,3),(7,5)})
         {
             var odd=new Texture2D(width,height,TextureFormat.RGBA32,true,true);
@@ -51,6 +52,64 @@ internal static class TextureSamplingTests
             check(Math.Abs(last-255f/(width*height))<=1,"preserve fractional edge coverage "+width+"x"+height);
             if(width*height==5)
                 check(odd.GetPixels32(1).Select(p=>p.r).SequenceEqual(new byte[]{0,102}),"fractional mip footprint");
+        }
+    }
+
+    static void VerifyMenuIcon(Action<bool,string> check)
+    {
+        var source=new Texture2D(331,275);
+        var random=new System.Random(91);
+        random.NextBytes(System.Runtime.InteropServices.MemoryMarshal.AsBytes(source.pixels.AsSpan()));
+        var target=new RenderTexture(256,192,0,RenderTextureFormat.ARGB32);
+        var icon=new Texture2D(256,192);
+        var reference=new Texture2D(256,192);
+        string workers=Environment.GetEnvironmentVariable("MFR_IMPORT_WORKERS");
+        var active=RenderTexture.active;
+        try
+        {
+            RenderTexture.active=target;
+            Environment.SetEnvironmentVariable("MFR_IMPORT_WORKERS","1");
+            Graphics.Blit(source,target);
+            reference.SetPixels32(target.pixels);
+            reference.Apply();
+            Array.Clear(target.pixels);
+            Environment.SetEnvironmentVariable("MFR_IMPORT_WORKERS","4");
+            Graphics.Blit(source,target);
+            var bounds=new Rect(0,0,256,192);
+            icon.ReadPixels(bounds,0,0);
+            check(icon.ReadPixelsSpan.SequenceEqual(reference.ReadPixelsSpan),"parallel menu icon and mip chain");
+            icon.Apply();
+            check(icon.ReadPixelsSpan.SequenceEqual(reference.ReadPixelsSpan),"repeated menu icon Apply");
+            using(var work=new MofuRun.TextureWork())
+            {
+                var tmp=RenderTexture.GetTemporary(256,192,0,RenderTextureFormat.ARGB32);
+                var result=new Texture2D(256,192);
+                Graphics.Blit(source,tmp);
+                Array.Clear(source.pixels);
+                source.filterMode=FilterMode.Point;
+                RenderTexture.active=tmp;
+                result.ReadPixels(bounds,0,0);
+                result.Apply();
+                RenderTexture.active=target;
+                RenderTexture.ReleaseTemporary(tmp);
+                check(result.pendingPixels!=null,"icon readback stays queued through Apply and release");
+                check(result.ReadPixelsSpan.SequenceEqual(reference.ReadPixelsSpan) && result.pendingPixels==null,
+                    "deferred icon observes blit-time pixels and sampler state");
+            }
+            Array.Clear(target.pixels);
+            icon.ReadPixels(bounds,0,0,false);
+            icon.Apply();
+            check(icon.GetPixels32(icon.mipmapCount-1).Single()==default,"deferred mip update after readback");
+            var raw=icon.GetRawTextureData<Color32>();
+            icon.ReadPixels(bounds,0,0);
+            raw[0]=new Color32(255,255,255,255);
+            icon.Apply();
+            check(icon.GetPixels32(1)[0].a==64,"borrowed array edits survive repeated readback");
+        }
+        finally
+        {
+            RenderTexture.active=active;
+            Environment.SetEnvironmentVariable("MFR_IMPORT_WORKERS",workers);
         }
     }
 

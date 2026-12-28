@@ -84,6 +84,7 @@ namespace UnityEngine
                 return false;
             input.Position = 0;
             var image = ImageResult.FromStream(input, ColorComponents.RedGreenBlueAlpha);
+            FinishPixels();
             mipmapCount = mipmapCount == 1 ? 1 : 1 + System.Numerics.BitOperations.Log2((uint)Math.Max(image.Width, image.Height));
             Allocate(image.Width, image.Height, mipmapCount);
             AttachEncoding(TextureFormat.RGBA32, null);

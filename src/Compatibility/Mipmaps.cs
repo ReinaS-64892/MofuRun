@@ -167,8 +167,13 @@ namespace UnityEngine
             }
             rgba.CopyTo(destination);
         }
+        void InvalidateReadback()
+        {
+            if(pixelState!=PixelState.Borrowed)pixelState=PixelState.Dirty;
+        }
         internal void ImportImage(byte[] data,int w,int h)
         {
+            InvalidateReadback();
             if(w!=width || h!=height)
             {
                 Resample(data,0,w,h,0,width,height);
@@ -182,12 +187,14 @@ namespace UnityEngine
         {
             // Each row owns a disjoint destination. Finish all rows before the
             // next mip reads this one. Preserve accumulation order within pixels.
-            int jobs=(long)w*h<262144 && (long)dw*dh<262144 ? 1 : Math.Min(ImportWorkers.Count,dh);
+            int threshold=image==null ? 32768 : 262144;
+            int jobs=(long)w*h<threshold && (long)dw*dh<threshold ? 1 : Math.Min(ImportWorkers.Count,dh);
+            var buffer=PixelStorage;
             void Rows(int i)
             {
-                ReadOnlySpan<Color32> source=image==null ? pixels.AsSpan(offset,w*h)
+                ReadOnlySpan<Color32> source=image==null ? buffer.AsSpan(offset,w*h)
                     : MemoryMarshal.Cast<byte,Color32>(image.AsSpan());
-                ResampleRows(source,w,h,pixels.AsSpan(dest,dw*dh),dw,dh,image!=null,
+                ResampleRows(source,w,h,buffer.AsSpan(dest,dw*dh),dw,dh,image!=null,
                     (int)((long)i*dh/jobs),(int)((long)(i+1)*dh/jobs));
             }
             if(jobs==1)Rows(0);
@@ -231,11 +238,21 @@ namespace UnityEngine
             discarded |= makeNoLongerReadable;
             if(!updateMipmaps || mipmapCount==1) return;
             encoded=null;
+            // ReadPixels defaults to rebuilding the entire chain. MA immediately
+            // calls Apply again before compressing each menu icon.
+            if(pixelState==PixelState.ReadbackMipsCurrent)return;
+            GenerateMips(null);
+        }
+
+        void GenerateMips(Color32[] output)
+        {
             int offset=0,w=width,h=height;
             for(int i=1;i<mipmapCount;i++)
             {
                 int dest=offset+w*h, dw=Math.Max(1,w/2),dh=Math.Max(1,h/2);
-                Resample(null,offset,w,h,dest,dw,dh);
+                // Background jobs already parallelize across icons.
+                if(output==null)Resample(null,offset,w,h,dest,dw,dh);
+                else ResampleRows(output.AsSpan(offset,w*h),w,h,output.AsSpan(dest,dw*dh),dw,dh,false,0,dh);
                 offset=dest;
                 w=dw;
                 h=dh;

@@ -93,6 +93,7 @@ internal class Build
         bool ttt=binding.Root.GetComponentsInChildren<net.rs64.TexTransTool.ITexTransToolTag>(true).Length!=0;
         try
         {
+            using var textureWork=new TextureWork();
             binding.Enter();
             if(ttt)TexTrans.BeginBuild();
             Execute(provider,projectComponents,syncFrom,ttt,localTest);
