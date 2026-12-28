@@ -14,6 +14,9 @@ internal static class TexTransTests
     const string Solid = "05986e499f490804085c6aeb35c24ebc";
     const string ClipPostScreen = "bde76606660c13e549f0bb6a9edc4b24";
     const string ExternalTool = "e40101056a9ea1883acb9f57cf09eb2b";
+    const string PhotoshopGradationMap = "2a88ff5eda7f47dcebeb5f5445a3a812";
+    const string TileAtlasBreaker = "e476fa3ec824f1d3da8b7c9bf4b3e564";
+    const string ModificationOnly = "c7c5a0279849358cbab51e912b809968";
     const string Atlas = "aae1d1b9de0f6d54f94e6d13f5b17274";
     const string Cloth = "a1c7e45e86cc43be91c0c7839c072797";
     const string MoveTo = "4e6bb6a99e499d2489ccf296662fa3cd";
@@ -154,6 +157,20 @@ internal static class TexTransTests
         var rgba=Surface(run(postBuild,true,[])).Rgba32;
         check(Math.Abs(rgba[0]-128)<=1 && Math.Abs(rgba[1]-128)<=1 && rgba[2]==255 && Math.Abs(rgba[3]-128)<=1,
             $"TTT ClipPostScreen and empty Unity-only layer on Wgpu: {rgba[0]}, {rgba[1]}, {rgba[2]}, {rgba[3]}");
+        check(!postBuild.Nodes.SelectMany(n=>n.Components).Any(c=>c.ScriptReference?["guid"].Scalar==ExternalTool),
+            "TTT consumed the external layer tag");
+
+        var graded=Avatar(64,64);
+        var map=graded.Roots.Single().CreateChild("Canvas");
+        map.AddMonoBehaviour(Canvas,("TargetTexture",Selector()));
+        map.CreateChild("Map").AddMonoBehaviour(PhotoshopGradationMap,
+            ("ColorKeys",Sequence(Mapping(("Color",Mapping(("r",Text("1")),("g",Text("1"))))))),
+            ("TransparencyKeys",Sequence(Mapping(("Transparency",Text("1"))))));
+        map.CreateChild("Bottom").AddMonoBehaviour(Solid,("Color",Mapping(("b",Text("1")))));
+        var color=Surface(run(graded,true,[])).Rgba32;
+        check(color[..4].SequenceEqual(new byte[]{255,255,0,255}),"TTT Photoshop gradient remaps a solid blue layer to yellow");
+        VerifyTileAtlasBreaker(run,check);
+        VerifyAdditionalMaterials(run,check);
 
         var masked=Avatar(64,64);
         var mask=new byte[64*64*4];
@@ -213,5 +230,63 @@ internal static class TexTransTests
             ("OverrideTextureSetting",Text("1")),("TextureSize",Text("64")),("MipMap",Text("1")));
         var resized=Surface(run(input,true,[]));
         check(resized.Width==64 && resized.Height==64 && resized.MipCount==7 && resized.Rgba32[0]==128,"TTT resize");
+    }
+
+    static void VerifyAdditionalMaterials(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        const string replacement="62ef3e9daa834bb0bb55877522835103";
+        const string setter="0adf335711644e34b6c635e94ae61fa7", swapper="b259b73280ead4e4fbbdafc5e29175d1";
+        foreach(bool swap in new[]{false,true})
+        {
+            var scene=Avatar(64,64);
+            var root=scene.Roots.Single();
+            // The replacement material is only referenced by a Modular Avatar component.
+            scene.AddTexture(Source,"Alternate",64,64,new byte[64*64*4]);
+            scene.AddMaterial(replacement,Vector3.One,[new(Source,"DiffuseColor","","",Matrix3x2.Identity,embedded:true)]);
+            var material=Reference(2100000,replacement,2);
+            if(swap)
+                root.AddMonoBehaviour(swapper,("m_root",Mapping(("targetObject",root.GameObjectReference))),
+                    ("m_swaps",Sequence(Mapping(("From",Reference(2100000,Cloth,2)),("To",material)))));
+            else
+                root.AddMonoBehaviour(setter,("m_objects",Sequence(Mapping(("Material",material),
+                    ("Object",Mapping(("targetObject",root.Find("Surface").GameObjectReference)))))));
+            root.CreateChild("Tint").AddMonoBehaviour(Blender,
+                ("TargetTexture",Mapping(("SelectTexture",Reference(2800000,Source,3)))),
+                ("Color",Mapping(("g",Text("1")),("a",Text("1")))),("BlendTypeKey",Text("Normal")));
+            var output=run(scene,true,["--trace-and-optimize"]);
+            var rgba=Surface(run(output,true,[])).Rgba32;
+            check(rgba[..4].SequenceEqual(new byte[]{0,255,0,255}),$"TTT with MA additional material (swap={swap})");
+        }
+    }
+
+    static void VerifyTileAtlasBreaker(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        var scene=Avatar(64,64);
+        var root=scene.Roots.Single();
+        var helper=root.CreateChild("Temporary");
+        helper.AddBoxCollider(Vector3.One);
+        helper.AddMonoBehaviour(ModificationOnly);
+        // Use a different order for triangles and tiles to check the submesh remap.
+        int[] order=[2,0,3,1];
+        Vector2[] local=[new(.125f,.125f),new(.875f,.125f),new(.125f,.875f)];
+        var uv=order.SelectMany(i=>local.Select(p=>(p+new Vector2(i%2,i/2))*.5f)).ToArray();
+        scene.AddMesh("tiles",uv.Select(p=>new Vector3(p,0)),Enumerable.Range(0,12),null,null,null,uv,[12],null);
+        root.Find("Surface").MeshId="tiles";
+        var ids=Enumerable.Range(1,4).Select(i=>i.ToString("x32")).ToArray();
+        foreach(var id in ids)scene.AddMaterial(id,Vector3.One);
+        root.CreateChild("Split").AddMonoBehaviour(TileAtlasBreaker,("TargetMaterial",Reference(2100000,Cloth,2)),
+            ("OriginalMaterials",Sequence(ids.Select(id=>Reference(2100000,id,2)).ToArray())));
+        var built=run(scene,true,[]);
+        var surface=built.Roots.Single().Find("Surface");
+        var mesh=built.Meshes[surface.MeshId];
+        check(built.Roots.Single().Find("Temporary")==null,"TTT ModificationOnlyTag removes the helper GameObject");
+        check(surface.MaterialIds.SequenceEqual(ids) && mesh.SubMeshIndexCounts.SequenceEqual(new[]{3,3,3,3}),
+            "TTT TileAtlasBreaker assigned a material and submesh to each tile");
+        for(int i=0;i<4;i++)
+        {
+            var indices=mesh.Triangles.Skip(i*3).Take(3);
+            check(indices.All(v=>order[v/3]==i) && indices.Select(v=>mesh.UV0[v]).SequenceEqual(local),
+                $"TTT TileAtlasBreaker restored tile {i} triangle and UVs");
+        }
     }
 }

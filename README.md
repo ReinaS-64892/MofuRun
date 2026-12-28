@@ -139,7 +139,9 @@ dotnet build -c Release
 
 [TexTransTool](https://github.com/ReinaS-64892/TexTransTool)（TTT）のビルド用コンポーネントがあるときだけ NDMF のプラグインを有効にし、TTCE-Wgpu を使います。通常の MA・AAO のみのビルドには Vulkan や Rust は不要です。TTT のコンポーネントは上流の探索規則に従い、アバタールートの子以下に配置してください。
 
-`--ttt` は合成データを使って NDMF の各パスを実行し、出力を再読込して画素値や参照を検査します。小画像と行のバイト数が 256 の倍数でない画像は、読み戻し時だけ領域を広げてから元の範囲を切り出します。グラデーションは色と透明度を別々に評価し、[Fixed](https://docs.unity3d.com/ja/6000.0/ScriptReference/GradientMode.Fixed.html) と [PerceptualBlend](https://docs.unity3d.com/ja/2023.1/ScriptReference/GradientMode.PerceptualBlend.html) にも対応します。
+`--ttt` は合成データを使って NDMF の各パスを実行し、出力を再読込して画素値や参照を検査します。[テスト](tests/TexTransTests.cs) には、MA Material Setter と Material Swap が参照するマテリアルへの描画、Tile Atlas Breaker による 2×2 のタイルからの UV・サブメッシュ復元、Modification Only Tag の付いたオブジェクトの除去、Photoshop Gradation Map と Clip Post Screen の描画も含みます。
+
+小画像と行のバイト数が 256 の倍数でない画像は、読み戻し時だけ領域を広げてから元の範囲を切り出します。グラデーションは色と透明度を別々に評価し、[Fixed](https://docs.unity3d.com/ja/6000.0/ScriptReference/GradientMode.Fixed.html) と [PerceptualBlend](https://docs.unity3d.com/ja/2023.1/ScriptReference/GradientMode.PerceptualBlend.html) にも対応します。
 
 TTT の Inspector、プレビュー、Unity 用の描画バックエンド、旧セーブデータの移行は対象外です。Unity 専用の [ExternalToolAsLayer](https://github.com/ReinaS-64892/TexTransTool/blob/v1.1.0-beta.9/Runtime/MultiLayerImage/SpecialLayer/ExternalToolAsLayer.cs) は、上流の処理に従って Wgpu では警告を出し、空のレイヤーになります。`--list-components` は GUID から識別できる型の一覧です。各コンポーネントで使える設定と検証範囲は異なります。
 
