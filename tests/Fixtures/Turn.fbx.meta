@@ -1,0 +1,11 @@
+fileFormatVersion: 2
+guid: 21b5f945baf778e5338d4cfc6cbbdc12
+ModelImporter:
+  serializedVersion: 22200
+  animationType: 3
+  avatarSetup: 1
+  importAnimation: 1
+  internalIDToNameTable:
+  - first:
+      74: 7400000
+    second: Turn

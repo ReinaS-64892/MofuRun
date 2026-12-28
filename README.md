@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `f820abc0e9c1ef6586e62b10412a76ab442e634c` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `9762e9385ac3bee9146fb299c53842995ac8f622` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
 
 ビルドと Local Test は環境変数 `Uni` に指定した絶対パスを最優先します。未指定なら MofuRun の隣の `../Unilacrum` を使い、そのディレクトリがない場合だけ `~/Unilacrum` を使います。隣の版が古い場合は、その版を更新するか `Uni` で別の場所を指定してください。`dotnet msbuild MofuRun.csproj -getProperty:Uni` でビルド時の参照先を確認できます。
 
@@ -262,7 +262,9 @@ Renderer が FBX のメッシュだけを参照するときは、Unilacrum の `
 
 FBX のマテリアルは `.meta` にある名前とファイル ID、外部マテリアルへの差し替えを参照します。画像は FBX 内の埋め込みデータ、または FBX からの相対パスと `--assets` 内の登録パスが一致したものを読み取ります。埋め込み画像のデコードには `./build-ufbx.sh` でビルドする追加の読み出しライブラリを使います。未解決の画像がある材質は AAO に対して不明なシェーダーとして扱い、元の画像名を残します。
 
-FBX の GameObject、Transform、コンポーネント、メッシュ、マテリアル、クリップの保存済み ID は Unilacrum の `FbxObjectIds` を参照します。クリップは `.meta` の `internalIDToNameTable`、`fileIDToRecycleName` またはクリップの `internalID` で解決します。登録にないテイクは名前と同名テイクの出現順から Unilacrum が生成する ID も照合します。GUID だけの簡易メタデータに限り、クリップが 1 個なら従来の ID `7400000` も使えます。ローカル座標、回転、スケール、BlendShape、表示状態などのカーブは Unilacrum がサンプル列から生成します。元の FBX の補間ハンドルやヒューマノイドの筋肉カーブを復元する機能はありません。
+FBX の GameObject、Transform、コンポーネント、メッシュ、マテリアル、クリップの保存済み ID は Unilacrum の `FbxObjectIds` を参照します。クリップは `.meta` の `internalIDToNameTable`、`fileIDToRecycleName` またはクリップの `internalID` で解決します。登録にないテイクは名前と同名テイクの出現順から Unilacrum が生成する ID も照合します。GUID だけの簡易メタデータに限り、クリップが 1 個なら従来の ID `7400000` も使えます。ローカル座標、回転、スケール、BlendShape、表示状態などのカーブは Unilacrum がサンプル列から生成します。元の FBX の補間ハンドルの復元には対応していません。
+
+Humanoid の FBX では、Unilacrum がボーン対応と基準姿勢から体の位置と回転、筋肉 95 本、手足の IK 目標を Animator のカーブに変換します。Action レイヤーなどで元の FBX とアバターのボーン名や階層が異なっていても、対象の部位マスクに従って再生できます。[往復テスト](tests/PrefabTests.cs) では、元の FBX を参照せずに Trace and Optimize で再ビルドし、頭の回転値と全身のカーブを検査します。
 
 重み付きの `.anim` カーブは、Unilacrum の再生用にフレーム境界でサンプリングし、MA などの再ビルド用に元のキーフレームと重みを `mofuRunWeightedKeys` に残します。
 

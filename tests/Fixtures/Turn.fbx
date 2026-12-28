@@ -1,0 +1,198 @@
+; FBX 7.4.0 project file
+FBXHeaderExtension:  {
+    FBXHeaderVersion: 1003
+    FBXVersion: 7400
+}
+GlobalSettings:  {
+    Version: 1000
+    Properties70:  {
+        P: "UpAxis", "int", "Integer", "",1
+        P: "UpAxisSign", "int", "Integer", "",1
+        P: "FrontAxis", "int", "Integer", "",2
+        P: "FrontAxisSign", "int", "Integer", "",-1
+        P: "CoordAxis", "int", "Integer", "",0
+        P: "CoordAxisSign", "int", "Integer", "",1
+        P: "UnitScaleFactor", "double", "Number", "",1
+        P: "TimeMode", "enum", "", "",6
+    }
+}
+Documents:  {
+    Count: 1
+    Document: 98766, "Scene", "Scene" {
+        RootNode: 0
+    }
+}
+Definitions:  {
+    Version: 100
+    Count: 21
+    ObjectType: "GlobalSettings" {
+        Count: 1
+    }
+    ObjectType: "Model" {
+        Count: 16
+    }
+    ObjectType: "AnimationStack" {
+        Count: 1
+    }
+    ObjectType: "AnimationLayer" {
+        Count: 1
+    }
+    ObjectType: "AnimationCurveNode" {
+        Count: 1
+    }
+    ObjectType: "AnimationCurve" {
+        Count: 1
+    }
+}
+Objects:  {
+    Model: 101, "Model::Demo_Root", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,0,0
+        }
+    }
+    Model: 102, "Model::Demo_Hips", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,98,0
+        }
+    }
+    Model: 103, "Model::Demo_Spine", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,22,0
+        }
+    }
+    Model: 104, "Model::Demo_Head", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,40,0
+        }
+    }
+    Model: 105, "Model::Demo_LeftUpperArm", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",16,30,0
+        }
+    }
+    Model: 106, "Model::Demo_LeftLowerArm", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",31,0,0
+        }
+    }
+    Model: 107, "Model::Demo_LeftHand", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",24,0,0
+        }
+    }
+    Model: 108, "Model::Demo_LeftUpperLeg", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",9,-4,0
+        }
+    }
+    Model: 109, "Model::Demo_LeftLowerLeg", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,-43,2
+        }
+    }
+    Model: 110, "Model::Demo_LeftFoot", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,-42,-2
+        }
+    }
+    Model: 111, "Model::Demo_RightUpperArm", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",-16,30,0
+        }
+    }
+    Model: 112, "Model::Demo_RightLowerArm", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",-31,0,0
+        }
+    }
+    Model: 113, "Model::Demo_RightHand", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",-24,0,0
+        }
+    }
+    Model: 114, "Model::Demo_RightUpperLeg", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",-9,-4,0
+        }
+    }
+    Model: 115, "Model::Demo_RightLowerLeg", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,-43,2
+        }
+    }
+    Model: 116, "Model::Demo_RightFoot", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,-42,-2
+        }
+    }
+    AnimationStack: 21, "AnimStack::Turn", "" {
+        Properties70:  {
+            P: "LocalStart", "KTime", "Time", "",0
+            P: "LocalStop", "KTime", "Time", "",46186158000
+        }
+    }
+    AnimationLayer: 22, "AnimLayer::Main", "" {
+    }
+    AnimationCurveNode: 23, "AnimCurveNode::R", "" {
+        Properties70:  {
+            P: "d|Y", "Number", "", "A",0
+        }
+    }
+    AnimationCurve: 24, "AnimCurve::", "" {
+        Default: 0
+        KeyVer: 4008
+        KeyTime: *3 {
+            a: 0,23093079000,46186158000
+        }
+        KeyValueFloat: *3 {
+            a: 0,20,0
+        }
+        KeyAttrFlags: *1 {
+            a: 4
+        }
+        KeyAttrDataFloat: *4 {
+            a: 0,0,0,0
+        }
+        KeyAttrRefCount: *1 {
+            a: 3
+        }
+    }
+}
+Connections:  {
+    C: "OO",101,0
+    C: "OO",102,101
+    C: "OO",103,102
+    C: "OO",104,103
+    C: "OO",105,103
+    C: "OO",106,105
+    C: "OO",107,106
+    C: "OO",108,102
+    C: "OO",109,108
+    C: "OO",110,109
+    C: "OO",111,103
+    C: "OO",112,111
+    C: "OO",113,112
+    C: "OO",114,102
+    C: "OO",115,114
+    C: "OO",116,115
+    C: "OO",22,21
+    C: "OO",23,22
+    C: "OP",23,104,"Lcl Rotation"
+    C: "OP",24,23,"d|Y"
+}

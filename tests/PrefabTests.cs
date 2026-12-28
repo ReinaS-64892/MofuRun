@@ -138,6 +138,49 @@ internal static class PrefabTests
         finally { folder.Delete(true); }
     }
 
+    static void VerifyHumanMotion(string fixtures,string template,Func<SceneDocument,bool,string[],SceneDocument> run,
+        Action<bool,string> check)
+    {
+        var assets=Directory.CreateTempSubdirectory();
+        try
+        {
+            // The source has a single keyed head and no Transform path in
+            // common with the target avatar. Only human bindings can drive it.
+            foreach(string file in new[]{"Turn.fbx","Turn.fbx.meta"})
+                File.Copy(Path.Combine(fixtures,file),Path.Combine(assets.FullName,file));
+            const string guid="21b5f945baf778e5338d4cfc6cbbdc12";
+            var controller=Path.Combine(assets.FullName,"action.controller");
+            File.Copy(template+".meta",controller+".meta");
+            File.WriteAllText(controller,File.ReadAllText(template)
+                .Replace("7400000, guid: 72c58dde7ac8c6741b333a51e1aff2c4, type: 2",$"7400000, guid: {guid}, type: 3"));
+            var root=HumanoidTests.Model();
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,
+                ("customizeAnimationLayers",Text("1")),("baseAnimationLayers",Sequence(
+                    Mapping(("type",Text("4")),("isDefault",Text("0")),
+                        ("animatorController",Reference(9100000,"19d8bfd755e0f6b4581b4da4cfd2cc70",2))))));
+            var output=run(root.Scene,true,["--assets",assets.FullName,"--project-components"]);
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass==1)output=run(output,true,["--trace-and-optimize"]);
+                var snapshots=output.Roots.Single().Snapshots;
+                var action=snapshots["AvatarDescriptor"].Fields.Rows("baseAnimationLayers").Single(l=>l.Children.IntOf("type")==4);
+                var ac=snapshots[action.Children.TextOf("animatorController")];
+                var clip=snapshots[ac.Fields.Rows("clips").First().GetValue<string>()];
+                var curves=clip.Fields.Rows("curves");
+                check(clip.Fields.FlagOf("humanMotion") && curves.Count==130 && curves.All(c=>
+                    c.Children.TextOf("path")=="" && c["target"].Children.IntOf("class")==95 &&
+                    c["target"].Children.IntOf("custom")==8),"FBX Action clip retains body, goals and muscles");
+                var head=curves.Single(c=>c.Children.TextOf("property")=="Head Turn Left-Right");
+                var keys=head["keys"].GetValue<ReadOnlyMemory<byte>>().Span;
+                check(head["target"].Children.IntOf("attribute")==56 && head["muscle"].Children.IntOf("index")==14 &&
+                    Math.Abs(BitConverter.ToSingle(keys[(15*16+4)..])+.5f)<.0001f,
+                    "FBX muscle keys survive an optimized rebuild without the model");
+                PlaybackTests.Bundle(output);
+            }
+        }
+        finally { assets.Delete(true); }
+    }
+
     static void VerifyModelAnimation(string directory,Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
         string fixtures=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../Fixtures"));
@@ -145,6 +188,7 @@ internal static class PrefabTests
             File.Copy(Path.Combine(fixtures,file),Path.Combine(directory,file));
         var template=Path.Combine(UpstreamTests.Source,
             "modular-avatar/UnitTests~/GenericTests/MergeArmatureTests/TransformLookthrough/ac.controller");
+        VerifyHumanMotion(fixtures,template,run,check);
         const string guid="ef33d8b94f49e3bb0c31f55881e03125";
         const long id=-5378281657593939422;
         var controller=Path.Combine(directory,"bounce.controller");
