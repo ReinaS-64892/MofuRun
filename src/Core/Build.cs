@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using UnityEngine;
 using Unilacrum;
@@ -14,9 +13,6 @@ using nadena.dev.modular_avatar.core;
 using nadena.dev.modular_avatar.core.armature_lock;
 using nadena.dev.modular_avatar.core.editor;
 using Anatawa12.AvatarOptimizer;
-using Anatawa12.AvatarOptimizer.Processors;
-using Anatawa12.AvatarOptimizer.Processors.OptimizationMetrics;
-using Anatawa12.AvatarOptimizer.ndmf;
 
 namespace MofuRun;
 
@@ -101,88 +97,10 @@ internal class Build
     private void Execute(INDMFPlatformProvider platform,bool projectComponents,ObjectSnapshot syncFrom,bool ttt,bool localTest)
     {
         binding.PrepareShapeChannels();
-        bool syncApplied=false;
-        var ctx = new BuildContext(binding.Root,"Assets/MofuRun",platform,false);
-        using var diagnostics=new BuildDiagnostics(ctx.ErrorReport);
-        // TTT creates a native device even for an empty session. Load its
-        // plugin only for avatars that contain its authoring components.
-        var plugins=PluginResolver.FindPluginTypes().Where(t=>BuildPackages.Tools.Contains(t.Assembly) &&
-            (ttt || t!=typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin)));
-        var resolver = new PluginResolver(plugins,ctx.PlatformProvider);
-        foreach (var step in new BuildStepPlan(resolver).Steps)
-        {
-            if (step.Kind == BuildStepKind.Complete) break;
-            if(step.Kind==BuildStepKind.ActivateExtension)
-            {
-                if(step.ExtensionType==typeof(nadena.dev.ndmf.animator.VirtualControllerContext))binding.CheckControllers();
-                ctx.RunExtensionContextActivation(step.Pass,step.ExtensionType);
-                diagnostics.Check();
-                if(step.ExtensionType==typeof(nadena.dev.ndmf.animator.AnimatorServicesContext))
-                    binding.BeginObjectRemapping(ctx.Extension<nadena.dev.ndmf.animator.AnimatorServicesContext>().ObjectPathRemapper);
-                continue;
-            }
-            if(step.Kind==BuildStepKind.DeactivateExtension)
-            {
-                if(step.ExtensionType==typeof(nadena.dev.ndmf.animator.AnimatorServicesContext))
-                    binding.EndObjectRemapping(ctx.Extension<nadena.dev.ndmf.animator.AnimatorServicesContext>().ObjectPathRemapper);
-                if(step.ExtensionType==typeof(ObjectMappingContext) &&
-                    ctx.Extension<ObjectMappingContext>().MappingBuilder is {} builder)
-                {
-                    binding.Mapping=builder.BuildObjectMapping();
-                    binding.PrepareRendererMappings();
-                }
-                ctx.RunExtensionContextDeactivation(step.Pass,step.ExtensionType);
-                diagnostics.Check();
-                if(step.ExtensionType==typeof(nadena.dev.ndmf.animator.VirtualControllerContext))binding.RememberControllers();
-                continue;
-            }
-            var pass = step.Pass;
-            if (pass.Skipped) continue;
-            if(Debug.Verbose)Debug.Log($"{step.PhaseName} / {pass.Description}");
-            if(pass.InstantiatedPass is Anatawa12.AvatarOptimizer.Processors.TraceAndOptimizes.LoadTraceAndOptimizeConfiguration)
-                binding.RemapLegacyBindings();
-            if(pass.InstantiatedPass is RemoveLayerPass)binding.CheckLayerMerges();
-            if(pass.InstantiatedPass is EditSkinnedMeshComponentProcessor)binding.TrackShapeRenames(ctx);
-            // A standalone outfit can request deletion of the Animator
-            // attached to its Merge Animator. The merged FX lives on the
-            // descriptor, and VRChat still needs a root animator for AAO.
-            bool merging=platform.QualifiedName==WellKnownPlatforms.VRChatAvatar30 &&
-                pass.InstantiatedPass is nadena.dev.modular_avatar.core.editor.plugin.MergeAnimatorPluginPass;
-            var rig=merging ? binding.Root.GetComponent<Animator>()?.avatar : null;
-#if !MA_VRCSDK3_AVATARS_3_11_0_BETA_1_OR_NEWER
-            if(pass.InstantiatedPass is nadena.dev.modular_avatar.core.editor.SyncParameterSequence.SyncParameterSequencePass)
-            {
-                binding.SyncParameters(syncFrom,()=>ctx.RunPassBody(pass));
-                syncApplied=true;
-            }
-            else
-#endif
-                ctx.RunPassBody(pass);
-            diagnostics.Check();
-            if(pass.InstantiatedPass is CaptureOptimizationMetricsBefore or LogOptimizationMetricsAfter &&
-                Anatawa12.AvatarOptimizer.BugReportHelper.Context.Current is OptimizationReport report &&
-                ctx.GetState<AAOEnabled>().Enabled)
-            {
-                if(pass.InstantiatedPass is CaptureOptimizationMetricsBefore)report.CaptureTexturesBefore(binding.Root);
-                if(pass.InstantiatedPass is LogOptimizationMetricsAfter)report.CaptureMetrics(ctx);
-            }
-            if(merging && binding.Root && !binding.Root.GetComponent<Animator>())
-                binding.Root.AddComponent<Animator>().avatar=rig;
-            if(pass.InstantiatedPass is nadena.dev.ndmf.builtin.SyncPlatformConfigPass &&
-                binding.Root.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>() is {} descriptor)
-            {
-                // Platform sync pads short viseme lists with null entries.
-                // These slots have no blend shape and must not turn into AAO
-                // dependencies on the unassigned property "blendShape.".
-                var names=descriptor.VisemeBlendShapes;
-                int used=Array.FindLastIndex(names,n=>n!=null)+1;
-                if(used<names.Length)descriptor.VisemeBlendShapes=names[..used];
-            }
-            if (!binding.Root) throw new InvalidDataException("Avatar root was removed");
-        }
-        ctx.Finish();
-        diagnostics.Check();
-        if(syncFrom!=null && !syncApplied)throw new InvalidDataException("--sync-from requires the VRChat avatar platform.");
+        var ctx = new BuildContext(binding.Root, "Assets/MofuRun", platform, isClone: false);
+        using var diagnostics = new BuildDiagnostics(ctx.ErrorReport);
+        new NdmfBuildSteps(binding, ctx, diagnostics).Run(ttt, syncFrom);
+
         binding.CommitMeshes();
         foreach(var animator in ctx.GetComponents<Animator>()) animator.WriteSkeleton(binding.RigSource);
         foreach (var c in ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>())

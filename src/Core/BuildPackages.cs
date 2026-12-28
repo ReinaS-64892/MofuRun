@@ -31,6 +31,12 @@ internal sealed class BuildPackages : EditorPackages
     ];
     internal override IReadOnlyList<Assembly> Assemblies => Tools;
 
+    // Filter before PluginResolver constructs any plugin. A host may export
+    // other plugins, and even an empty TTT session creates a native device.
+    internal static IEnumerable<Type> Plugins(bool includeTexTransTool) =>
+        nadena.dev.ndmf.PluginResolver.FindPluginTypes().Where(type => Tools.Contains(type.Assembly) &&
+            (includeTexTransTool || type != typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin)));
+
     internal override string PackagePath(string guid) => guid == "488c994003974b3ab2796371cf627bca"
         ? Path.Combine(AppContext.BaseDirectory, "Localization", "MA") : null;
 

@@ -40,7 +40,16 @@ FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。
 
 NDMF、MA、AAO、TTT の各プロジェクトは、固定した上流の C# ソースだけをコンパイルします。[Upstream.targets](src/Upstream.targets) がパッケージ外のソースの混入をビルド時に検査します。互換 API の公開メンバーを上流が呼び出し、逆に互換 API から上流の処理が必要なときは Core の [BuildPackages](src/Core/BuildPackages.cs) が処理を渡します。
 
-Core が実行対象とする NDMF プラグインは同梱したアセンブリのものに限ります。
+### NDMF の実行と Core の役割
+
+パスの順序と拡張コンテキストの開始・終了は、上流の `PluginResolver` と `BuildStepPlan` が決めます。Core の [NdmfBuildSteps](src/Core/NDMF/NdmfBuildSteps.cs) はその計画に沿って `BuildContext` のステップ実行 API を呼び、最後に `Finish()` でビルドを完了します。これらの内部 API はプロジェクト設定の `InternalsVisibleTo` で参照しています。
+
+上流の `AvatarProcessor.ProcessAvatar` は、読み込み済みの全アセンブリからプラグインを探し、拡張の切り替えとパスの本体をまとめて実行します。Core がステップごとに呼び出す理由は主に次の 2 点です。
+
+- **プラグインの選択**　[BuildPackages](src/Core/BuildPackages.cs) はプラグインを生成する前に同梱アセンブリに絞ります。TTT のコンポーネントがない場合は、空のセッションで Vulkan デバイスが作られないよう TTT を除外します。
+- **シーン参照の保存**　NDMF の `AnimatorServicesContext` は終了時にパス変換表を破棄します。AAO の `ObjectMappingContext` は Unity オブジェクトを更新しますが、`.ulac` 内だけにある参照は処理できません。Core は終了直前に対応関係を取得し、アニメーションやレンダラーの参照に反映します。上流の `BuildEvent` はビルド開始、パス実行後、ビルド終了を通知するため、このタイミングは取得できません。
+
+このほか、Core はコントローラーの変更検出、MA によるルート Animator 削除時の復元、AAO の診断記録などをパスの前後で行います。[実行テスト](tests/NdmfExecutionTests.cs) は NDMF が通知した実行順と上流の解決結果を照合し、ホストが公開した別のプラグインが生成されないことも検査します。
 
 ### Core を使う
 

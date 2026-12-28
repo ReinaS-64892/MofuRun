@@ -68,6 +68,7 @@ internal static class TexTransTests
         modifier.Active=false;
         check(Surface(run(selectors,true,[])).Rgba32.SequenceEqual(Surface(selectors).Rgba32),
             "inactive material selector without a material asset");
+        NdmfExecutionTests.VerifyPasses(check, nadena.dev.ndmf.platform.GenericPlatform.Instance, true);
         modifier.Active=true;
         run(selectors,false,[]);
 

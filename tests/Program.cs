@@ -79,6 +79,7 @@ try
             && !diagnostics.ToString().Contains("unknown-type"),"Trace and Optimize diagnostics");
     }
     finally {LanguagePrefs.Language=language; Console.SetError(stderr);}
+    NdmfExecutionTests.Verify(Check);
     foreach (bool early in new[] { true,false })
     {
         var scene = new SceneDocument();
