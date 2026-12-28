@@ -182,8 +182,11 @@ var expanded = resolver.Flatten("Assets/Avatar.prefab");
 
 - Linux では `$XDG_CACHE_HOME/MofuRun/imports/v1`（未設定・相対パスなら `~/.cache/MofuRun/imports/v1`）。
   macOS は `~/Library/Caches/MofuRun/imports/v1`、Windows は `%LOCALAPPDATA%\MofuRun\imports\v1`。
-- YAML の解析結果、展開前の Prefab、AnimationClip の変換結果 は Unilacrum が管理します。
+- YAML の解析結果、展開前の Prefab、AnimationClip の変換結果は Unilacrum が管理します。
   同じユーザーキャッシュの `Unilacrum/yaml/v1` に保存します。`ULAC_YAML_CACHE=0` でこの部分だけを無効化できます。
+  FBX の保存済みオブジェクト ID 表と、対象プラットフォームごとの TextureImporter 設定もここに保存します。
+  どちらも `.meta` の内容が変わると再解析します。画像キャッシュがヒットしたときは、書き込みや
+  変更可能な配列の取得まで、シーンと Texture2D で画素を共有します。
   キーとパスは読み込み時に割り当て、マテリアル参照も毎回解決します。スクリプトの解決結果や
   加算参照ポーズの参照先に変更があれば解析済み YAML から再変換します。重み付き曲線とイベントなどのエディター用フィールドも保持します。
 - `MFR_IMPORT_CACHE=0` で上記の YAML を含めてインポートキャッシュの読み書きを無効化できます。自動削除は行いません。

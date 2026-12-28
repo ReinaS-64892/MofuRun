@@ -5,6 +5,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using MofuRun;
 using UnityEngine;
+using UnityEditor;
+using Unilacrum.Prefabs;
 
 internal static class ImportCacheTests
 {
@@ -32,6 +34,27 @@ internal static class ImportCacheTests
             Environment.SetEnvironmentVariable("XDG_CACHE_HOME",dir.FullName);
             Environment.SetEnvironmentVariable("MFR_IMPORT_CACHE","1");
             string file=Path.Combine(dir.FullName,"sample");
+            var original=EditorUserBuildSettings.activeBuildTarget;
+            try
+            {
+                var meta=file+".meta";
+                File.WriteAllText(meta,"TextureImporter:\n  mipmapLimitGroupName: test\n  textureSettings: {mipBias: 0.5}\n  maxTextureSize: 64\n  platformSettings:\n  - {buildTarget: Android, overridden: 1, maxTextureSize: 32}\n");
+                EditorUserBuildSettings.activeBuildTarget=BuildTarget.Android;
+                SceneBinding.TextureOptions(meta,out _,out _).Clear();
+                check(SceneBinding.TextureOptions(meta,out var bias,out var group)["maxTextureSize"]==32 &&
+                    bias==0.5f && group=="test","independent cached texture settings");
+                EditorUserBuildSettings.activeBuildTarget=BuildTarget.StandaloneWindows64;
+                check(SceneBinding.TextureOptions(meta,out _,out _)["maxTextureSize"]==64,"platform-specific sidecar");
+                File.WriteAllText(meta,"TextureImporter: {maxTextureSize: 16}");
+                check(SceneBinding.TextureOptions(meta,out _,out _)["maxTextureSize"]==16,"edited texture sidecar");
+                foreach(int id in new[]{4300001,4300001,4300002})
+                {
+                    File.WriteAllText(meta,$"ModelImporter:\n  fileIDToRecycleName:\n    {id}: test\n");
+                    check(FbxObjectIds.Read(file,ImportCache.Yaml).Mesh("test")==id,"model sidecar identity");
+                }
+                File.Delete(meta);
+            }
+            finally { EditorUserBuildSettings.activeBuildTarget=original; }
             File.WriteAllText(file,"input");
             ImportCache Open(string settings="a")=>ImportCache.FileAsset("sample",settings,file);
             var cache=Open();
@@ -51,7 +74,7 @@ internal static class ImportCacheTests
             File.WriteAllBytes(entry,bytes[..9]);
             check(cache.Read()==null,"reject truncated cache");
             cache.Write(source);
-            check(cache.Read().AsSpan().SequenceEqual(source),"repair cache");
+            check(cache.Read(source.Length-1)==null && cache.Read(source.Length).AsSpan().SequenceEqual(source),"repair cache and verify size");
             Environment.SetEnvironmentVariable("MFR_IMPORT_CACHE","0");
             check(Open()==null,"disabled cache");
         }

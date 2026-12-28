@@ -18,7 +18,7 @@ internal sealed partial class SceneBinding
     FbxObjectIds ModelIdentities(string path)
     {
         if(!modelIds.TryGetValue(path,out var ids))
-            modelIds.Add(path,ids=FbxObjectIds.Read(path));
+            modelIds.Add(path,ids=FbxObjectIds.Read(path,ImportCache.Yaml));
         return ids;
     }
 

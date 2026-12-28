@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -12,15 +13,41 @@ namespace MofuRun;
 
 internal sealed partial class SceneBinding
 {
+    sealed record TextureSettings(Dictionary<string,int> Options,float Bias,string Group);
+
     // Only the importer and the selected platform participate. Repeated
     // setting names in sprite metadata and unrelated overrides are ignored.
-    static Dictionary<string,int> TextureOptions(string path,out float mipBias,out string group)
+    internal static Dictionary<string,int> TextureOptions(string path,out float mipBias,out string group)
+    {
+        using var input=File.OpenRead(path);
+        var cache=ImportCache.Yaml;
+        var entry=cache.Entry("texture-settings",cache.Digest(input),
+            $"{typeof(SceneBinding).Module.ModuleVersionId}:{EditorUserBuildSettings.activeBuildTarget}");
+        if(entry?.Read() is {} bytes)
+        {
+            try
+            {
+                if(JsonSerializer.Deserialize<TextureSettings>(bytes) is {Options:not null,Group:not null} hit)
+                {
+                    mipBias=hit.Bias;
+                    group=hit.Group;
+                    return hit.Options;
+                }
+            }
+            catch(JsonException) { }
+        }
+        var options=ParseOptions(input,out mipBias,out group);
+        entry?.Write(JsonSerializer.SerializeToUtf8Bytes(new TextureSettings(options,mipBias,group)));
+        return options;
+    }
+
+    static Dictionary<string,int> ParseOptions(Stream input,out float mipBias,out string group)
     {
         var options=new Dictionary<string,int>(StringComparer.Ordinal);
         mipBias=0;
         group="";
         var yaml=new YamlStream();
-        using var reader=File.OpenText(path);
+        using var reader=new StreamReader(input);
         yaml.Load(reader);
         static YamlMappingNode Map(YamlMappingNode node,string key)=>
             node.Children.TryGetValue(key,out var value) ? value as YamlMappingNode : null;
