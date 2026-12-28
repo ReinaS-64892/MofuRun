@@ -1,0 +1,18 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/Texture-Replacer</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(PackageDir)/LICENSE" Link="licenses/TextureReplacer.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/**/*.cs.meta" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/PukoTextureReplacer.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Extensions/*.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

@@ -101,14 +101,15 @@ namespace UnityEngine
             }
             return pixels[width*Wrap(y,height,wrapModeV)+Wrap(x,width,wrapModeU)];
         }
-        internal Color Sample(float u,float v)
+        internal Color Sample(float u,float v,bool rawBilinear=false)
         {
             Color Pixel(int x,int y)
             {
                 var p=PixelAt(x,y);
+                if(rawBilinear)return p;
                 return new Color((float)Decode(p.r),(float)Decode(p.g),(float)Decode(p.b),p.a/255f);
             }
-            if(filterMode==FilterMode.Point) return Pixel(Mathf.FloorToInt(u*width),Mathf.FloorToInt(v*height));
+            if(!rawBilinear && filterMode==FilterMode.Point) return Pixel(Mathf.FloorToInt(u*width),Mathf.FloorToInt(v*height));
             u=u*width-.5f;
             v=v*height-.5f;
             int x=Mathf.FloorToInt(u), y=Mathf.FloorToInt(v);
@@ -120,6 +121,7 @@ namespace UnityEngine
     {
         public TextureFormat format {get;internal set;}
         public Color GetPixel(int x,int y)=>PixelAt(x,y);
+        public Color GetPixelBilinear(float u,float v)=>Sample(u,v,rawBilinear:true);
         public bool streamingMipmaps;
         public int streamingMipmapsPriority;
         // A missing object compares equal to null in editor code. Its

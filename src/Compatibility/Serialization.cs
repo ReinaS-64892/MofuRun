@@ -384,6 +384,13 @@ namespace UnityEngine
 {
     public record struct Vector3Int(int x,int y,int z)
     {
+        public static Vector3Int left=>new(-1,0,0);
+        public static Vector3Int right=>new(1,0,0);
+        public static Vector3Int down=>new(0,-1,0);
+        public static Vector3Int up=>new(0,1,0);
+        public static Vector3Int back=>new(0,0,-1);
+        public static Vector3Int forward=>new(0,0,1);
+        public static Vector3Int operator -(Vector3Int a,Vector3Int b)=>new(a.x-b.x,a.y-b.y,a.z-b.z);
         public static Vector3Int operator +(Vector3Int a,Vector3Int b)=>new(a.x+b.x,a.y+b.y,a.z+b.z);
     }
     public record struct BoundsInt(Vector3Int position,Vector3Int size);

@@ -29,6 +29,8 @@ internal sealed class BuildPackages : EditorPackages
     // These plugins run only for avatars with one of the listed components.
     internal static readonly Type[] VRChatScripts =
     [
+        typeof(Numeira.ShaderFallbackSettings),
+        typeof(net.puk06.TextureReplacer.PukoTextureReplacer),
         typeof(Nekobako.BlinkSuppressor.Runtime.BlinkSuppressor),
         typeof(Nekobako.GestureWeightSmoothing.Runtime.GestureWeightSmoothing),
         typeof(NarazakaVR.SetActiveOnBuild.SetActiveOnBuild),
@@ -56,6 +58,8 @@ internal sealed class BuildPackages : EditorPackages
     ];
     internal static readonly Type[] OptionalScripts =
     [
+        typeof(jp.lilxyzw.anythingreplacer.runtime.AnythingReplacer),
+        typeof(jp.lilxyzw.outlinesmoother.runtime.OutlineSmoother),
         typeof(Nekobako.BlendShapeModifier.Runtime.BlendShapeModifier),
         typeof(Nekobako.BoneWeightModifier.Runtime.BoneWeightModifier),
         typeof(Nekobako.BoneWeightModifier.Runtime.BoneWeightBinder),

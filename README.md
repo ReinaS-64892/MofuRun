@@ -40,6 +40,8 @@ FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。
 | [MofuRun.LilToon](src/LilToon/MofuRun.LilToon.csproj) | 上記が使用する lilToon のマテリアル処理 |
 | [Narazaka の各ツール](src/Narazaka/) | 1 パッケージごとにランタイムと NDMF パスを 1 つのアセンブリに収録 |
 | [nekobako の各ツール](src/Nekobako/) | メッシュ、ウェイト、まばたき、ジェスチャーを処理する個別アセンブリ |
+| [LilAnythingReplacer](src/LilAnythingReplacer/)・[LilOutlineSmoother](src/LilOutlineSmoother/) | 参照の置換と輪郭線用の頂点カラー |
+| [ShaderFallbackOverwriter](src/ShaderFallbackOverwriter/)・[TextureReplacer](src/TextureReplacer/) | VRChat 用のフォールバック設定とテクスチャの置換 |
 | [MofuRun.TTCE](ttce/MofuRun.TTCE.csproj) | TexTransCore、TTCE-Wgpu、Rust ビルドで生成される C# バインディング |
 | [MofuRun.TexTrans.RuntimeSupport](src/TexTransSupport/Runtime/MofuRun.TexTrans.RuntimeSupport.csproj) | 互換 API と TexTransCore の間の型・テクスチャ変換 |
 | [MofuRun.TexTrans.EditorSupport](src/TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj) | TTT のプレビュー代替、TTCE-Wgpu の初期化・解放、テクスチャ入出力 |
@@ -81,6 +83,15 @@ VPM のパッケージに対応する OSS リポジトリから、ビルドに�
 | [Gesture Weight Smoothing](https://github.com/nekobako/GestureWeightSmoothing) | 0.3.1 | パラメーターの置換とスムージング用コントローラーの結合 |
 
 Blend Shape Modifier と Blink Suppressor の設定をアニメーションする場合は、対象の型名とプロパティを含むクリップが入力の `.ulac` に必要です。プロジェクトの `.anim` から読み取れるバインディングは Unilacrum の対応範囲に限られます。
+
+マテリアルや描画に関わる次のパッケージにも対応します。[往復テスト](tests/MaterialToolTests.cs) で置換後の画像、頂点カラー、マテリアルのタグを確認できます。
+
+| パッケージ | バージョン | ライセンス | 対応範囲 |
+|---|---|---|---|
+| [lilAnythingReplacer](https://github.com/lilxyzw/lilAnythingReplacer) | 1.1.0 | Zlib | 対象階層のシリアライズされた参照の置換。MofuRun で解決できるアセットとコンポーネントが対象 |
+| [lilOutlineSmoother](https://github.com/lilxyzw/lilOutlineSmoother) | 1.1.0 | Zlib | 近接頂点の法線を使った輪郭線の平滑化、マスクからの幅設定 |
+| [Shader Fallback Overwriter](https://github.com/Rerigferl/shader-fallback-overwriter) | 1.0.0-beta.1 | MIT | シェーダー情報を持つマテリアルへの `VRCFallback` タグの設定 |
+| [Texture Replacer](https://github.com/puk06/Texture-Replacer) | 2.0.9 | MIT | `ReplacementDefinitions` に従い Renderer のマテリアルを複製してテクスチャを置換 |
 
 ### NDMF の実行と Core の役割
 

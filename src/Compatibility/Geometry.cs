@@ -44,6 +44,35 @@ namespace UnityEngine
             dest.AddRange(GetTriangles(index, applyBaseVertex));
         }
         public bool HasVertexAttribute(VertexAttribute attribute) => GetVertexAttributeDimension(attribute)>0;
+        public void SetColors(Color[] values)=>colors=values.ToArray();
+
+        // Outline smoothing reads area-weighted normals from a temporary
+        // copy. Indices in parts already have the submesh base vertex applied.
+        public void RecalculateNormals(MeshUpdateFlags flags=MeshUpdateFlags.Default)
+        {
+            var result=new Vector3[vertexCount];
+            foreach(var (topology,indices) in parts)
+            {
+                if(topology is not (MeshTopology.Triangles or MeshTopology.Quads))continue;
+                int stride=topology==MeshTopology.Quads ? 4 : 3;
+                for(int i=0;i<indices.Length;i+=stride)
+                {
+                    int a=indices[i],b=indices[i+1],c=indices[i+2];
+                    var normal=Vector3.Cross(vertices[b]-vertices[a],vertices[c]-vertices[a]);
+                    if(stride==4)
+                    {
+                        int d=indices[i+3];
+                        normal+=Vector3.Cross(vertices[c]-vertices[a],vertices[d]-vertices[a]);
+                        result[d]+=normal;
+                    }
+                    result[a]+=normal;
+                    result[b]+=normal;
+                    result[c]+=normal;
+                }
+            }
+            for(int i=0;i<result.Length;i++)result[i].Normalize();
+            normals=result;
+        }
         public void SetUVs(int index, List<Vector2> data) => SetUVs(index, data.ToArray());
         public void SetUVs(int index, List<Vector3> data) => SetUVs(index, data.ToArray());
         public void SetUVs(int index, List<Vector4> data) => SetUVs(index, data.ToArray());

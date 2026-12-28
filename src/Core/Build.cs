@@ -48,6 +48,7 @@ internal class Build
         // animator virtualization callbacks and the modifiers' processor registries.
         foreach(var type in new[]{typeof(nadena.dev.ndmf.cs.ChangeStreamMonitor),typeof(PlatformRegistry),typeof(VRChatPlatform),typeof(nadena.dev.ndmf.multiplatform.editor.VRChatPlatformExtensions),
             typeof(Aoyon.FaceTune.Platforms.VRChatSupport),
+            typeof(jp.lilxyzw.outlinesmoother.OutlineSmootherProcessor),
             typeof(ShapeProcessors.BlendShapeSampleExpressionProcessor),typeof(ShapeProcessors.BlendShapeMergeExpressionProcessor),
             typeof(ShapeProcessors.BlendShapeFilterByAxisExpressionProcessor),typeof(ShapeProcessors.BlendShapeFilterByMaskExpressionProcessor),
             typeof(WeightProcessors.BoneWeightByVolumeProcessor),typeof(WeightProcessors.BoneWeightByMaskProcessor),

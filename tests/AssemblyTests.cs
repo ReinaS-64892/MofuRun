@@ -27,6 +27,10 @@ internal static class AssemblyTests
         var lnu = typeof(lilToonNDMFUtility.lilToonMaterialOptimizer).Assembly;
         var lilToon = typeof(lilToon.lilMaterialUtils).Assembly;
         Assembly[] ndmfOnly = [
+            typeof(Numeira.ShaderFallbackSettings).Assembly,
+            typeof(net.puk06.TextureReplacer.PukoTextureReplacer).Assembly,
+            typeof(jp.lilxyzw.anythingreplacer.runtime.AnythingReplacer).Assembly,
+            typeof(jp.lilxyzw.outlinesmoother.runtime.OutlineSmoother).Assembly,
             typeof(Nekobako.BlendShapeModifier.Runtime.BlendShapeModifier).Assembly,
             typeof(Nekobako.BoneWeightModifier.Runtime.BoneWeightModifier).Assembly,
             typeof(Nekobako.BlinkSuppressor.Runtime.BlinkSuppressor).Assembly,

@@ -10,6 +10,10 @@
     <ProjectReference Include="../AAO/PrefabSafeSet/PrefabSafeSet.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../TTT/MofuRun.TexTransTool.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../TTT/Runtime/MofuRun.TexTransTool.Runtime.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../LilAnythingReplacer/MofuRun.LilAnythingReplacer.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../LilOutlineSmoother/MofuRun.LilOutlineSmoother.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../ShaderFallbackOverwriter/MofuRun.ShaderFallbackOverwriter.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../TextureReplacer/MofuRun.TextureReplacer.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../Nekobako/BlendShapeModifier/MofuRun.BlendShapeModifier.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../Nekobako/BoneWeightModifier/MofuRun.BoneWeightModifier.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../Nekobako/BlinkSuppressor/MofuRun.BlinkSuppressor.csproj" PrivateAssets="compile" />

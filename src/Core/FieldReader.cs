@@ -194,6 +194,16 @@ internal sealed partial class SceneBinding
                     !templates.ContainsKey(assetId) && resourceFiles.TryGetValue(assetId,out var path) &&
                     Importers.Supports(path))ResolvePrefab(assetId);
                 if((assetAliases.TryGetValue(assetId+":"+value["fileID"].Scalar,out var candidate) || assetAliases.TryGetValue(assetId,out candidate)) && type.IsInstanceOfType(candidate))return candidate;
+                // Untyped object replacement pairs still carry the asset kind
+                // in their main asset file ID. Restrict this to known readers.
+                if(type==typeof(Object))
+                {
+                    var asset=new ResourceReference(value);
+                    if(asset.FileId==2100000)return ResolveRenderingAsset(typeof(Material),asset);
+                    if(asset.FileId==2800000)return ResolveRenderingAsset(typeof(Texture2D),asset);
+                    if(asset.FileId==4800000)return SourceShader(asset);
+                }
+                if(type==typeof(Mesh) && LinkedMesh(Root.Node,value) is {} mesh)return mesh;
             }
             // Unknown audio formats retain their original external pointers.
             if(type==typeof(AudioClip))return null;

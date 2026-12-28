@@ -117,6 +117,7 @@ namespace UnityEditor
     }
     public static partial class EditorGUIUtility
     {
+        public static GUIContent TrTempContent(string text)=>new(text);
         public static GUIContent IconContent(string name)=>throw new NotSupportedException("Editor UI");
         public static Texture2D FindTexture(string name)=>null;
         public static void PingObject(UnityEngine.Object obj)=>throw new NotSupportedException("Editor UI");

@@ -14,9 +14,10 @@ namespace Unity.Collections
     public class WriteOnlyAttribute : Attribute {}
 
     // Submesh membership is filled after the jobs have acquired their views.
-    public struct NativeBitArray(int length, Allocator allocator) : IDisposable
+    public struct NativeBitArray : IDisposable
     {
-        BitArray bits = new(length);
+        BitArray bits;
+        public NativeBitArray(int length, Allocator allocator) => bits = new(length);
         public readonly void Set(int index, bool value) => bits[index] = value;
         public readonly ReadOnly AsReadOnly() => new(bits);
         public readonly struct ReadOnly
@@ -28,9 +29,10 @@ namespace Unity.Collections
         public void Dispose() => this = default;
     }
 
-    public struct NativeList<T>(int capacity, Allocator allocator) : IDisposable where T : unmanaged
+    public struct NativeList<T> : IDisposable where T : unmanaged
     {
-        List<T> values = new(capacity);
+        List<T> values;
+        public NativeList(int capacity, Allocator allocator) => values = new(capacity);
         public readonly void Add(T value) => values.Add(value);
         public readonly NativeArray<T> ToArray(Allocator allocator) => NativeArray<T>.Wrap(values.ToArray());
         public void Dispose() => this = default;

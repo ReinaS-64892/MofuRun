@@ -19,6 +19,8 @@ namespace UnityEngine
     public class RangeAttribute : PropertyAttribute { public RangeAttribute(float min,float max) {} }
     public sealed class MinAttribute(float min) : PropertyAttribute { public readonly float min = min; }
     public class TooltipAttribute : PropertyAttribute { public TooltipAttribute(string text) {} }
+    public sealed class HeaderAttribute(string header) : PropertyAttribute { public readonly string header=header; }
+    public sealed class SpaceAttribute(float height=8) : PropertyAttribute { public readonly float height=height; }
     public class InspectorNameAttribute : PropertyAttribute { public InspectorNameAttribute(string text) {} }
     public class ScriptableObject : Object
     {

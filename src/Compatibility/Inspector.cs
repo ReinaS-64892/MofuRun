@@ -148,11 +148,13 @@ namespace UnityEditor
         public static int IntField(string label,int value)=>throw new NotSupportedException("Inspector UI");
         public static Object ObjectField(string label,Object obj,Type type,bool scene)=>throw new NotSupportedException("Inspector UI");
         public static void PropertyField(SerializedProperty property,GUIContent label)=>throw new NotSupportedException("Inspector UI");
+        public static void LabelField(GUIContent label,GUIContent text,GUIStyle style)=>throw new NotSupportedException("Inspector UI");
         public static Rect GetControlRect(bool label=true,float height=18)=>throw new NotSupportedException("Inspector UI");
     }
     public static partial class EditorGUI
     {
         public static bool Foldout(Rect rect,bool value,GUIContent label)=>throw new NotSupportedException("Inspector UI");
+        public static bool Foldout(Rect rect,bool value,GUIContent label,bool toggleOnLabelClick)=>throw new NotSupportedException("Inspector UI");
         public static bool Foldout(Rect rect,bool value,string label,GUIStyle style)=>throw new NotSupportedException("Inspector UI");
         public static void BeginDisabledGroup(bool disabled)=>throw new NotSupportedException("Inspector UI");
         public static void EndDisabledGroup()=>throw new NotSupportedException("Inspector UI");

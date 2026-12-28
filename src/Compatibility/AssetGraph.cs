@@ -155,6 +155,12 @@ namespace UnityEditor
                 {
                     if(root && detailed)
                         yield return new("m_Name",()=>target.name,v=>target.name=(string)v,SerializedPropertyType.String,1);
+                    // Asset processors such as lilAnythingReplacer follow
+                    // material texture references via SerializedObject.
+                    if(root && value is Material material)
+                        foreach(var id in material.textures.Keys.ToArray())
+                            yield return new($"m_SavedProperties.m_TexEnvs.{Shader.IDToProperty(id)}.m_Texture",
+                                ()=>material.GetTexture(id),v=>material.SetTexture(id,(Texture)v),Depth:1);
                     foreach(var f in Fields(value.GetType()))
                     {
                         if(!detailed && (f.FieldType.IsPrimitive || f.FieldType.IsEnum || f.FieldType==typeof(string)))continue;

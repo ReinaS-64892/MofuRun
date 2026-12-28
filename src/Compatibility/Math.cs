@@ -15,6 +15,9 @@ public partial record struct Vector3
     public float sqrMagnitude => ((N.Vector3)this).LengthSquared();
     public static float SqrMagnitude(Vector3 v)=>v.sqrMagnitude;
     public Vector3 normalized => magnitude < 1e-6f ? zero : this / magnitude;
+    public void Normalize()=>this=normalized;
+    public static Vector3 Normalize(Vector3 value)=>value.normalized;
+    public static Vector3 Lerp(Vector3 a,Vector3 b,float t)=>a+(b-a)*Mathf.Clamp01(t);
     public static Vector3 operator -(Vector3 v) => new(-v.x,-v.y,-v.z);
     public static Vector3 operator -(Vector3 a, Vector3 b) => new(a.x-b.x,a.y-b.y,a.z-b.z);
     public static Vector3 operator +(Vector3 a, Vector3 b) => new(a.x+b.x,a.y+b.y,a.z+b.z);
@@ -84,6 +87,7 @@ public static partial class Mathf
     public static float Clamp01(float v)=>Clamp(v,0,1);
     public static float Lerp(float a,float b,float t)=>a+(b-a)*Clamp01(t);
     public static float InverseLerp(float a,float b,float value)=>a==b?0:Clamp01((value-a)/(b-a));
+    public static float Pow(float value,float power)=>System.MathF.Pow(value,power);
     public static float SmoothStep(float from,float to,float t)
     {
         t=Clamp01(t);

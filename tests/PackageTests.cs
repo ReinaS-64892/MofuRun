@@ -19,6 +19,7 @@ internal static class PackageTests
     {
         NarazakaTests.Verify(run, check);
         NekobakoTests.Verify(run, check);
+        MaterialToolTests.Verify(run, check);
         foreach (bool trace in new[] { false, true })
         {
             var scene = new SceneDocument();

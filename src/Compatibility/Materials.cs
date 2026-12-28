@@ -204,6 +204,14 @@ namespace UnityEngine
 }
 namespace UnityEditor
 {
+    public static class ShaderUtil
+    {
+        public enum ShaderPropertyType { Color, Vector, Float, Range, TexEnv, Int }
+        public static int GetPropertyCount(Shader shader)=>shader.GetPropertyCount();
+        public static string GetPropertyName(Shader shader,int index)=>shader.GetPropertyName(index);
+        public static ShaderPropertyType GetPropertyType(Shader shader,int index)=>(ShaderPropertyType)shader.GetPropertyType(index);
+    }
+
     public record struct GlobalObjectId(string id)
     {
         public static GlobalObjectId GetGlobalObjectIdSlow(UnityEngine.Object obj)=>throw new NotSupportedException("Editor asset creation");
