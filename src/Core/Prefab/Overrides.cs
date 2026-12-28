@@ -60,6 +60,12 @@ internal sealed partial class SceneBinding
         {
             if(i==parts.Length)
             {
+                if(Field(current,"rid")!=null && reference.IsNull)
+                {
+                    if(!long.TryParse(text,NumberStyles.AllowLeadingSign,Invariant,out var rid) || rid < -2)
+                        throw new InvalidDataException("Invalid managed reference ID");
+                    return V.Mapping(("rid",V.Text(text)));
+                }
                 if(!reference.IsNull || current?.Kind==Kind.Mapping || (text=="" && current==null))
                     return V.Reference(reference.FileId,reference.Guid,reference.Type??3);
                 return V.Text(text);
@@ -97,6 +103,46 @@ internal sealed partial class SceneBinding
             fields[parts[i]]=Replacement(fields.GetValueOrDefault(parts[i]),i+1);
             return V.Mapping(fields.Select(p=>(p.Key,p.Value)).ToArray());
         }
-        component.SetField(parts[0],Replacement(Field(component.Properties,parts[0]),1));
+        const string prefix="managedReferences[";
+        if(!parts[0].StartsWith(prefix,StringComparison.Ordinal))
+        {
+            component.SetField(parts[0],Replacement(Field(component.Properties,parts[0]),1));
+            return;
+        }
+
+        // Prefab modifications address SerializeReference data by host-local
+        // ID, independently of the field that selects it or the order in RefIds.
+        if(!parts[0].EndsWith(']') ||
+            !long.TryParse(parts[0].AsSpan(prefix.Length,parts[0].Length-prefix.Length-1),
+                NumberStyles.None,Invariant,out var managedId))
+            throw new InvalidDataException("Invalid managed reference path");
+        string id=managedId.ToString(Invariant);
+        var registry=Field(component.Properties,"references");
+        var records=Items(Field(registry,"RefIds")).ToList();
+        var record=records.SingleOrDefault(r=>r["rid"].Scalar==id);
+        if(parts.Length==1)
+        {
+            // A new type declaration is data only. FieldReader selects concrete
+            // types from compiled contracts when it consumes the record.
+            int start=text.IndexOf(' ')+1,split=text.LastIndexOf('.');
+            if(start<=1 || start>=text.Length || split==text.Length-1 || !reference.IsNull)
+                throw new InvalidDataException("Invalid managed reference declaration");
+            var tag=V.Mapping(("class",V.Text(text[Math.Max(start,split+1)..])),
+                ("ns",V.Text(split>start?text[start..split]:"")),("asm",V.Text(text[..(start-1)])));
+            var old=Field(record,"type");
+            bool same=old!=null && tag.Entries.All(p=>Field(old,p.Key.Scalar)?.Scalar==p.Value.Scalar);
+            if(same)return;
+            var replacement=V.Mapping(("rid",V.Text(id)),("type",tag),("data",V.Mapping()));
+            if(record==null)records.Add(replacement);
+            else records[records.IndexOf(record)]=replacement;
+        }
+        else
+        {
+            if(record==null)throw new InvalidDataException($"Missing managed reference {id}");
+            var data=Replacement(record["data"],1);
+            records[records.IndexOf(record)]=V.Mapping(record.Entries.Select(pair=>
+                (pair.Key.Scalar,pair.Key.Scalar=="data"?data:pair.Value)).ToArray());
+        }
+        component.SetField("references",V.Mapping(("version",V.Text("2")),("RefIds",V.Sequence(records.ToArray()))));
     }
 }

@@ -34,6 +34,9 @@ internal static class PrefabTests
             var extra=leaf.AddBoxCollider(Vector3.UnitX);
             parent.AddMonoBehaviour("ec63d6267eea44079dcba13e919cc40b",
                 ("target",leaf.TransformReference),("other",Reference(extra.FileId)),
+                ("setting",Mapping(("rid",Text("9")))),
+                ("references",Mapping(("version",Text("2")),("RefIds",Sequence(Mapping(
+                    ("rid",Text("9")),("data",Mapping(("weight",Text("1"))))))))),
                 ("values",Sequence(Text("first"),Text("second"))),("items",Sequence()));
             string guid=Save("part",template);
             var owner=parent.UnityIds().Value;
@@ -44,6 +47,10 @@ internal static class PrefabTests
             var nested=outer.AddNestedPrefab(1234,guid,owner.Transform,3456,avatar.UnityIds().Value.Transform,0,
                 Change(owner.GameObject,"m_Name","Instance"),Change(owner.Transform,"m_LocalPosition.y","3.5"),
                 Change(-87654321,"m_LocalPosition.x","7"),
+                Change(parent.Components.Last().FileId,"setting","9007199254740993"),
+                Change(parent.Components.Last().FileId,"managedReferences[9007199254740993].mask","",avatar.GameObjectReference),
+                Change(parent.Components.Last().FileId,"managedReferences[9007199254740993]","Fake.Package Editor.Settings.Mask"),
+                Change(parent.Components.Last().FileId,"managedReferences[9].weight","2"),
                 Change(parent.Components.Last().FileId,"values.Array.data[1]","edited"),
                 Change(parent.Components.Last().FileId,"items.Array.size","1"),
                 Change(parent.Components.Last().FileId,"items.Array.data[0].nested.value","5"));
@@ -63,6 +70,14 @@ internal static class PrefabTests
             var changed=root.Find("Instance");
             var unmodified=root.Find("Prefab");
             var script=changed.Components.Single().Properties;
+            var registry=script["references"]["RefIds"];
+            check(script["setting"]["rid"].Scalar=="9007199254740993" &&
+                registry[0]["data"]["weight"].Scalar=="2" && registry[1]["rid"].Scalar=="9007199254740993" &&
+                registry[1]["type"]["class"].Scalar=="Mask" && registry[1]["type"]["ns"].Scalar=="Editor.Settings" &&
+                registry[1]["type"]["asm"].Scalar=="Fake.Package" &&
+                registry[1]["data"]["mask"]["fileID"].Scalar==root.GameObjectReference["fileID"].Scalar &&
+                unmodified.Components.Last().Properties["references"]["RefIds"].Items.Single()["data"]["weight"].Scalar=="1",
+                "Host-local managed references, declarations, late target remapping and isolated variants");
             check(!built.PrefabInstances.Any() && !changed.Children.Any() && changed.LocalPosition.Y==3.5f &&
                 script["target"]["fileID"].Scalar=="0" && script["other"]["fileID"].Scalar=="0" &&
                 script["values"].Items.Last().Scalar=="edited" && script["items"].Items.Single()["nested"]["value"].Scalar=="5","nested prefab removals, overrides and null references");
@@ -82,6 +97,9 @@ internal static class PrefabTests
                     identify?Change(owner.GameObject,"m_Name","Instance"):Change(collider.FileId,"m_Enabled","1"),edit);
                 run(invalid,false,["--assets",folder.FullName]);
             }
+            var unknownReference=new SceneDocument();
+            unknownReference.AddPrefabInstance(12345,guid,Change(parent.Components.Last().FileId,"managedReferences[8].value","1"));
+            run(unknownReference,false,["--assets",folder.FullName]);
 
             // A project has two dependency trees. A cached copy of the same
             // package in Library must not be indexed as a duplicate GUID.

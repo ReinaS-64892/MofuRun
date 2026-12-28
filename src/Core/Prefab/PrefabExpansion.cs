@@ -194,7 +194,11 @@ internal sealed partial class SceneBinding
             return liveAssets.Contains(Asset(link));
         }
         int stale=0;
-        foreach(var (mod,link) in edits)
+        // A managed reference can be declared after its property edits.
+        // Register types first, keeping the authored order of all other edits.
+        foreach(var (mod,link) in edits.OrderByDescending(edit=>
+            edit.mod["propertyPath"].Scalar.StartsWith("managedReferences[",StringComparison.Ordinal) &&
+            !edit.mod["propertyPath"].Scalar.Contains('.')))
         {
             if(Missing(link) && StaleProperty(mod))
             {
