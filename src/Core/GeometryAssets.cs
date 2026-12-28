@@ -15,6 +15,14 @@ namespace MofuRun;
 
 internal sealed partial class SceneBinding
 {
+    static Matrix4x4 ReadMatrix(V matrix)
+    {
+        float At(string key)=>float.Parse(matrix[key].Scalar,Invariant);
+        return new Matrix4x4(new N.Matrix4x4(At("e00"),At("e10"),At("e20"),At("e30"),
+            At("e01"),At("e11"),At("e21"),At("e31"),At("e02"),At("e12"),At("e22"),At("e32"),
+            At("e03"),At("e13"),At("e23"),At("e33")));
+    }
+
     // Resolve the authored geometry before AAO creates its per-renderer
     // MeshInfo2. Keep the renderer fileID usable by all other raw components.
     void BindLinkedGeometry()
@@ -189,13 +197,7 @@ internal sealed partial class SceneBinding
             }
             return (topology,values);
         }).ToArray();
-        mesh.bindposes=Items(Field(fields,"m_BindPose")).Select(m=>
-        {
-            float At(string key)=>float.Parse(m[key].Scalar,Invariant);
-            return new Matrix4x4(new N.Matrix4x4(At("e00"),At("e10"),At("e20"),At("e30"),
-                At("e01"),At("e11"),At("e21"),At("e31"),At("e02"),At("e12"),At("e22"),At("e32"),
-                At("e03"),At("e13"),At("e23"),At("e33")));
-        }).ToArray();
+        mesh.bindposes=Items(Field(fields,"m_BindPose")).Select(ReadMatrix).ToArray();
         ReadVariableWeights(mesh,Field(Field(fields,"m_VariableBoneCountWeights"),"m_Data"));
         if(mesh.Weights.Any(w=>(uint)w.boneIndex>=mesh.bindposes.Length))
             throw new InvalidDataException("Mesh skin weight references an invalid bind pose");

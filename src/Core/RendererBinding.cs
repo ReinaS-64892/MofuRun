@@ -50,6 +50,13 @@ internal sealed partial class SceneBinding
         renderer.shadowCastingMode=(ShadowCastingMode)Number(data,"m_CastShadows",(int)renderer.shadowCastingMode);
         renderer.receiveShadows=Flag(data,"m_ReceiveShadows",renderer.receiveShadows);
         renderer.allowOcclusionWhenDynamic=Flag(data,"m_DynamicOccludee",renderer.allowOcclusionWhenDynamic);
+        renderer.staticShadowCaster=Flag(data,"m_StaticShadowCaster",renderer.staticShadowCaster);
+        renderer.motionVectorGenerationMode=(MotionVectorGenerationMode)Number(data,"m_MotionVectors",(int)renderer.motionVectorGenerationMode);
+        renderer.rayTracingMode=(RayTracingMode)Number(data,"m_RayTracingMode",(int)renderer.rayTracingMode);
+        if(Field(data,"m_RenderingLayerMask") is {} mask)renderer.renderingLayerMask=uint.Parse(mask.Scalar,Invariant);
+        if(Field(data,"m_RendererPriority") is {} priority)renderer.rendererPriority=int.Parse(priority.Scalar,Invariant);
+        if(Field(data,"m_SortingLayerID") is {} layer)renderer.sortingLayerID=int.Parse(layer.Scalar,Invariant);
+        if(Field(data,"m_SortingOrder") is {} order)renderer.sortingOrder=int.Parse(order.Scalar,Invariant);
         renderer.lightProbeUsage=(LightProbeUsage)Number(data,"m_LightProbeUsage",(int)renderer.lightProbeUsage);
         renderer.reflectionProbeUsage=(ReflectionProbeUsage)Number(data,"m_ReflectionProbeUsage",(int)renderer.reflectionProbeUsage);
     }
@@ -138,6 +145,9 @@ internal sealed partial class SceneBinding
         var existing=node.Snapshots.GetValueOrDefault(key);
         if(existing!=null || renderer.Source!=null || renderer.probeAnchor || renderer.lightProbeProxyVolumeOverride ||
             renderer.lightProbeUsage!=LightProbeUsage.BlendProbes || renderer.reflectionProbeUsage!=ReflectionProbeUsage.BlendProbes ||
+            renderer.motionVectorGenerationMode!=MotionVectorGenerationMode.Object || renderer.rayTracingMode!=RayTracingMode.DynamicTransform ||
+            renderer.staticShadowCaster || renderer.renderingLayerMask!=1 || renderer.rendererPriority!=0 ||
+            renderer.sortingLayerID!=0 || renderer.sortingOrder!=0 ||
             renderer.shadowCastingMode!=ShadowCastingMode.On || !renderer.receiveShadows || !renderer.allowOcclusionWhenDynamic)
         {
             var fields=TypeTree.RendererFields.Where(s=>s.Name is not ("m_Enabled" or "m_Materials"))
@@ -173,6 +183,13 @@ internal sealed partial class SceneBinding
             case "m_ReflectionProbeUsage":return F.Scalar(name,spec.Source,(uint)renderer.reflectionProbeUsage);
             case "m_ReceiveShadows":return B(name,renderer.receiveShadows);
             case "m_DynamicOccludee":return B(name,renderer.allowOcclusionWhenDynamic);
+            case "m_StaticShadowCaster":return B(name,renderer.staticShadowCaster);
+            case "m_MotionVectors":return F.Scalar(name,spec.Source,(int)renderer.motionVectorGenerationMode);
+            case "m_RayTracingMode":return F.Scalar(name,spec.Source,(uint)renderer.rayTracingMode);
+            case "m_RenderingLayerMask":return F.Scalar(name,spec.Source,renderer.renderingLayerMask);
+            case "m_RendererPriority":return F.Scalar(name,spec.Source,renderer.rendererPriority);
+            case "m_SortingLayerID":return F.Scalar(name,spec.Source,renderer.sortingLayerID);
+            case "m_SortingOrder":return F.Scalar(name,spec.Source,renderer.sortingOrder);
         }
         if(prior!=null)return prior;
         if(Field(renderer.Source?.Properties,name) is {} raw && spec.Members.Length==0)
@@ -193,10 +210,9 @@ internal sealed partial class SceneBinding
             "float"=>N(name,name is "x" or "y"?1:0),
             "byte" or "ushort" or "uint"=>F.Scalar(name,spec.Source,name switch
             {
-                "m_RenderingLayerMask" or "m_RayTracingAccelStructBuildFlags"=>1u,
-                "m_RayTracingMode"=>2u,"m_LightmapIndex" or "m_LightmapIndexDynamic"=>65535u,_=>0u
+                "m_RayTracingAccelStructBuildFlags"=>1u,"m_LightmapIndex" or "m_LightmapIndexDynamic"=>65535u,_=>0u
             }),
-            "int" or "short" or "Enum"=>F.Scalar(name,spec.Source,name=="m_MotionVectors"?1:0),
+            "int" or "short" or "Enum"=>F.Scalar(name,spec.Source,0),
             _=>throw new InvalidDataException($"Unknown renderer field {name}")
         };
     }

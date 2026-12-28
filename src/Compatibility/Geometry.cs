@@ -43,7 +43,7 @@ namespace UnityEngine
             dest.Clear();
             dest.AddRange(GetTriangles(index, applyBaseVertex));
         }
-        public bool HasVertexAttribute(VertexAttribute attribute) => GetVertexAttributeStream(attribute) >= 0;
+        public bool HasVertexAttribute(VertexAttribute attribute) => GetVertexAttributeDimension(attribute)>0;
         public void SetUVs(int index, List<Vector2> data) => SetUVs(index, data.ToArray());
         public void SetUVs(int index, List<Vector3> data) => SetUVs(index, data.ToArray());
         public void SetUVs(int index, List<Vector4> data) => SetUVs(index, data.ToArray());

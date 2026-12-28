@@ -5,7 +5,7 @@ namespace VRC.Dynamics
     public struct VRCConstraintSource
     {
         public Transform SourceTransform;
-        public VRCConstraintSource(Transform t,float w,Vector3 p,Vector3 r)=>(SourceTransform,Weight,ParentPositionOffset,ParentRotationOffset)=(t,w,p,r);
+        public VRCConstraintSource(Transform t,float w,Vector3 p=default,Vector3 r=default)=>(SourceTransform,Weight,ParentPositionOffset,ParentRotationOffset)=(t,w,p,r);
         public float Weight;
         public Vector3 ParentPositionOffset,ParentRotationOffset;
     }

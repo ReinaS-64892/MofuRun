@@ -12,6 +12,10 @@
     <ProjectReference Include="../src/MA/MofuRun.ModularAvatar.csproj" />
     <ProjectReference Include="../src/AAO/MofuRun.AvatarOptimizer.csproj" />
     <ProjectReference Include="../src/TTT/MofuRun.TexTransTool.csproj" />
+    <ProjectReference Include="../src/Nekobako/BlendShapeModifier/MofuRun.BlendShapeModifier.csproj" />
+    <ProjectReference Include="../src/Nekobako/BoneWeightModifier/MofuRun.BoneWeightModifier.csproj" />
+    <ProjectReference Include="../src/Nekobako/BlinkSuppressor/MofuRun.BlinkSuppressor.csproj" />
+    <ProjectReference Include="../src/Nekobako/GestureWeightSmoothing/MofuRun.GestureWeightSmoothing.csproj" />
     <ProjectReference Include="../src/Narazaka/SetActiveOnBuild/MofuRun.SetActiveOnBuild.csproj" />
     <ProjectReference Include="../src/Narazaka/AddPBCollider/MofuRun.AddPBCollider.csproj" />
     <ProjectReference Include="../src/Narazaka/ExcludeChildBones/MofuRun.ExcludeChildBones.csproj" />

@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../../upstream/BlendShapeModifier/Packages/net.nekobako.blend-shape-modifier</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(PackageDir)/Editor/*Processor.cs" />
+    <Compile Include="$(PackageDir)/Editor/BlendShapeExpressionProcessors/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/BlendShapeModifierPreview.cs" />
+  </ItemGroup>
+  <Import Project="../Tool.targets" />
+</Project>

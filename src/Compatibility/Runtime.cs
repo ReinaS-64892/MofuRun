@@ -17,6 +17,7 @@ namespace UnityEngine
     public class CreateAssetMenuAttribute : Attribute { public string fileName, menuName; }
     public class PropertyAttribute : Attribute {}
     public class RangeAttribute : PropertyAttribute { public RangeAttribute(float min,float max) {} }
+    public sealed class MinAttribute(float min) : PropertyAttribute { public readonly float min = min; }
     public class TooltipAttribute : PropertyAttribute { public TooltipAttribute(string text) {} }
     public class InspectorNameAttribute : PropertyAttribute { public InspectorNameAttribute(string text) {} }
     public class ScriptableObject : Object

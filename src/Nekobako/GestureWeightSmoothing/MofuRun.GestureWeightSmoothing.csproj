@@ -1,0 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../../upstream/GestureWeightSmoothing/Packages/net.nekobako.gesture-weight-smoothing</PackageDir>
+    <DefineConstants>$(DefineConstants);GWS_VRCSDK3_AVATARS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(PackageDir)/Editor/Utils/*.cs" />
+  </ItemGroup>
+  <Import Project="../Tool.targets" />
+</Project>

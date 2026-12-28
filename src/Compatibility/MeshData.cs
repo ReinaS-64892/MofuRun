@@ -181,6 +181,7 @@ namespace UnityEngine
         public GraphicsBuffer GetVertexBuffer(int stream)=>new(Interleave(stream),GetVertexBufferStride(stream));
         public VertexAttributeDescriptor[] GetVertexAttributes()
         {
+            if(vertexCount==0 && retainedLayout.Length>0)return retainedLayout.ToArray();
             var attrs=Streams().Select(s=>new VertexAttributeDescriptor(s.attr,VertexAttributeFormat.Float32,s.width,0)).ToList();
             int width=BoneWidth;
             if(width>0)
@@ -199,8 +200,12 @@ namespace UnityEngine
             attribute is VertexAttribute.BlendWeight or VertexAttribute.BlendIndices ? (BoneWidth>0?1:-1) : Streams().Any(a=>a.attr==attribute)?0:-1;
         public VertexAttributeFormat GetVertexAttributeFormat(VertexAttribute attribute)=>
             attribute==VertexAttribute.BlendIndices ? VertexAttributeFormat.UInt32 : VertexAttributeFormat.Float32;
-        public int GetVertexAttributeDimension(VertexAttribute attribute)=>
-            attribute is VertexAttribute.BlendWeight or VertexAttribute.BlendIndices ? BoneWidth : Streams().FirstOrDefault(a=>a.attr==attribute).width;
+        public int GetVertexAttributeDimension(VertexAttribute attribute)
+        {
+            int dimension=attribute is VertexAttribute.BlendWeight or VertexAttribute.BlendIndices
+                ? BoneWidth : Streams().FirstOrDefault(a=>a.attr==attribute).width;
+            return dimension>0?dimension:retainedLayout.FirstOrDefault(a=>a.attribute==attribute).dimension;
+        }
 
         byte[] PackBones()
         {
@@ -266,6 +271,7 @@ namespace UnityEngine
         }
         public void SetVertexBufferParams(int count,params VertexAttributeDescriptor[] attributes)
         {
+            retainedLayout=[];
             vertices=normals=[]; tangents=[]; vertexColors=[];
             Counts=[];Weights=[];pendingBoneWidth=0;
             for(int i=0;i<channels.Length;i++) channels[i]=Array.Empty<Vector2>();

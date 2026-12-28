@@ -12,6 +12,7 @@ namespace Unity.Collections.LowLevel.Unsafe
 namespace UnityEngine.Rendering
 {
     public enum ShadowCastingMode { Off, On, TwoSided, ShadowsOnly }
+    public enum RayTracingMode { Off, Static, DynamicTransform, DynamicGeometry, DynamicGeometryManual }
     public enum LightProbeUsage { Off, BlendProbes, UseProxyVolume, CustomProvided }
     public enum ReflectionProbeUsage { Off, BlendProbes, BlendProbesAndSkybox, Simple }
 }
@@ -128,6 +129,9 @@ namespace UnityEditor
         public bool isPPtrCurve {get;internal set;}
         public static EditorCurveBinding DiscreteCurve(string path,Type type,string property)=>new(path,type,property){isDiscreteCurve=true};
         public static EditorCurveBinding FloatCurve(string path,Type type,string property)=>new(path,type,property);
+        public static EditorCurveBinding SerializeReferenceCurve(string path,Type type,long id,string property,bool pptr,bool discrete) =>
+            new(path,type,$"managedReferences[{id}].{property}")
+                {isSerializeReferenceCurve=true,isPPtrCurve=pptr,isDiscreteCurve=discrete};
         public static EditorCurveBinding PPtrCurve(string path,Type type,string property)=>new(path,type,property){isPPtrCurve=true};
     }
     public struct ObjectReferenceKeyframe {public float time; public Object value;}

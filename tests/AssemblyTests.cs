@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using MofuRun;
 using N = Narazaka.VRChat;
+using Nekobako = net.nekobako;
 
 internal static class AssemblyTests
 {
@@ -25,7 +26,11 @@ internal static class AssemblyTests
         var faceTune = typeof(Aoyon.FaceTune.ExpressionComponent).Assembly;
         var lnu = typeof(lilToonNDMFUtility.lilToonMaterialOptimizer).Assembly;
         var lilToon = typeof(lilToon.lilMaterialUtils).Assembly;
-        Assembly[] narazaka = [
+        Assembly[] ndmfOnly = [
+            typeof(Nekobako.BlendShapeModifier.Runtime.BlendShapeModifier).Assembly,
+            typeof(Nekobako.BoneWeightModifier.Runtime.BoneWeightModifier).Assembly,
+            typeof(Nekobako.BlinkSuppressor.Runtime.BlinkSuppressor).Assembly,
+            typeof(Nekobako.GestureWeightSmoothing.Runtime.GestureWeightSmoothing).Assembly,
             typeof(N.SetActiveOnBuild.SetActiveOnBuild).Assembly,
             typeof(N.AddPBCollider.AddPBCollider).Assembly,
             typeof(N.ExcludeChildBones.ExcludeChildBones).Assembly,
@@ -38,7 +43,7 @@ internal static class AssemblyTests
         var ttce = typeof(net.rs64.TexTransCore.ITTRenderTexture).Assembly;
         var scene = typeof(Unilacrum.SceneDocument).Assembly;
 
-        Assembly[] assemblies = [cli, core, api, editor, ndmf, ma, aao, sets, tttRuntime, ttt, textureSupport, wgpuSupport, ttce, scene, pasu, faceEmo, faceTune, lnu, lilToon, ..narazaka];
+        Assembly[] assemblies = [cli, core, api, editor, ndmf, ma, aao, sets, tttRuntime, ttt, textureSupport, wgpuSupport, ttce, scene, pasu, faceEmo, faceTune, lnu, lilToon, ..ndmfOnly];
         check(assemblies.Distinct().Count() == assemblies.Length,
             "Build, compatibility and tool assemblies must be separate");
         check(api == typeof(UnityEngine.GameObject).Assembly &&
@@ -55,7 +60,7 @@ internal static class AssemblyTests
             "AAO resolves its prefab editor by assembly name without an AssemblyResolve handler");
         check(typeof(nadena.dev.ndmf.BuildContext).GetMethod("GetComponents") == null,
             "BuildContext must not shadow Avatar Optimizer's GetComponents extension");
-        check(BuildPackages.Tools.ToHashSet().SetEquals([ndmf, ma, aao, tttRuntime, ttt, pasu, faceEmo, faceTune, lnu, ..narazaka]), "Bundled tool discovery");
+        check(BuildPackages.Tools.ToHashSet().SetEquals([ndmf, ma, aao, tttRuntime, ttt, pasu, faceEmo, faceTune, lnu, ..ndmfOnly]), "Bundled tool discovery");
         var friends = api.GetCustomAttributes<InternalsVisibleToAttribute>().Select(a => a.AssemblyName);
         check(!BuildPackages.Tools.Append(sets).Any(tool => friends.Contains(tool.GetName().Name)),
             "Upstream code must compile against the public compatibility API");
@@ -73,8 +78,8 @@ internal static class AssemblyTests
                 $"Unexpected dependencies of {owner.GetName().Name} ({string.Join(", ", names)})");
         }
         Dependencies(cli, core);
-        Dependencies(core, [api, editor, scene, ndmf, ma, aao, sets, tttRuntime, ttt, ttce, wgpuSupport, pasu, faceEmo, faceTune, lnu, ..narazaka]);
-        foreach (var tool in narazaka) Dependencies(tool, api, ndmf);
+        Dependencies(core, [api, editor, scene, ndmf, ma, aao, sets, tttRuntime, ttt, ttce, wgpuSupport, pasu, faceEmo, faceTune, lnu, ..ndmfOnly]);
+        foreach (var tool in ndmfOnly) Dependencies(tool, api, ndmf);
         Dependencies(lnu, api, ndmf, lilToon);
         Dependencies(lilToon, api, editor);
         Dependencies(faceTune, api, editor, ndmf, ma);

@@ -1,0 +1,14 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../../upstream/BoneWeightModifier/Packages/net.nekobako.bone-weight-modifier</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(PackageDir)/Editor/*Processor.cs" />
+    <Compile Include="$(PackageDir)/Editor/BoneWeightProcessors/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/BoneWeightModifierPreview.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utilities/RendererUtils.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utilities/PreviewUtils.cs" />
+  </ItemGroup>
+  <Import Project="../Tool.targets" />
+</Project>

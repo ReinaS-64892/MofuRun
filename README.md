@@ -39,6 +39,7 @@ FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。
 | [MofuRun.LilToonUtility](src/LNU/MofuRun.LilToonUtility.csproj) | lilToon NDMF Utility のビルドパス |
 | [MofuRun.LilToon](src/LilToon/MofuRun.LilToon.csproj) | 上記が使用する lilToon のマテリアル処理 |
 | [Narazaka の各ツール](src/Narazaka/) | 1 パッケージごとにランタイムと NDMF パスを 1 つのアセンブリに収録 |
+| [nekobako の各ツール](src/Nekobako/) | メッシュ、ウェイト、まばたき、ジェスチャーを処理する個別アセンブリ |
 | [MofuRun.TTCE](ttce/MofuRun.TTCE.csproj) | TexTransCore、TTCE-Wgpu、Rust ビルドで生成される C# バインディング |
 | [MofuRun.TexTrans.RuntimeSupport](src/TexTransSupport/Runtime/MofuRun.TexTrans.RuntimeSupport.csproj) | 互換 API と TexTransCore の間の型・テクスチャ変換 |
 | [MofuRun.TexTrans.EditorSupport](src/TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj) | TTT のプレビュー代替、TTCE-Wgpu の初期化・解放、テクスチャ入出力 |
@@ -69,6 +70,17 @@ VPM のパッケージに対応する OSS リポジトリから、ビルドに�
 | [Add Material Slots](https://github.com/Narazaka/AddMaterialSlots) | 1.0.1 | アバター内のパスで指定した Renderer へのマテリアル枠の追加 |
 | [Change Render Queue](https://github.com/Narazaka/ChangeRenderQueue) | 1.1.0 | シェーダー情報を持つマテリアルの枠別の描画順、同じ素材から作った複数の設定の保持 |
 | [Floor Adjuster](https://github.com/Narazaka/FloorAdjuster) | 1.1.2 | Armature と Hips の補正、Skeletal Floor Adjuster による Humanoid のスケール変更、視点の調整 |
+
+[nekobako の VPM リポジトリ](https://vpm.nekobako.net/index.json) からは次のパッケージ（MIT）を取り込んでいます。[往復テスト](tests/NekobakoTests.cs) はメッシュの変形量とウェイト、FX と制約の参照を確認します。
+
+| パッケージ | バージョン | 対応範囲 |
+|---|---|---|
+| [Blend Shape Modifier](https://github.com/nekobako/BlendShapeModifier) | 1.2.1 | サンプリング、合成、軸とマスクによる絞り込み |
+| [Bone Weight Modifier](https://github.com/nekobako/BoneWeightModifier) | 1.2.2 | ボリュームとマスク、Bone Weight Binder、静的メッシュのスキニング |
+| [Blink Suppressor](https://github.com/nekobako/BlinkSuppressor) | 1.0.2 | まばたき用のジオメトリの分割、VRCScaleConstraint と FX の生成 |
+| [Gesture Weight Smoothing](https://github.com/nekobako/GestureWeightSmoothing) | 0.3.1 | パラメーターの置換とスムージング用コントローラーの結合 |
+
+Blend Shape Modifier と Blink Suppressor の設定をアニメーションする場合は、対象の型名とプロパティを含むクリップが入力の `.ulac` に必要です。プロジェクトの `.anim` から読み取れるバインディングは Unilacrum の対応範囲に限られます。
 
 ### NDMF の実行と Core の役割
 

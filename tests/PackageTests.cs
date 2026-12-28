@@ -18,6 +18,7 @@ internal static class PackageTests
     internal static void Verify(Func<SceneDocument, bool, string[], SceneDocument> run, Action<bool, string> check)
     {
         NarazakaTests.Verify(run, check);
+        NekobakoTests.Verify(run, check);
         foreach (bool trace in new[] { false, true })
         {
             var scene = new SceneDocument();

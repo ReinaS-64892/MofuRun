@@ -19,6 +19,7 @@ using VRC.Dynamics;
 using Object = UnityEngine.Object;
 using FT = Aoyon.FaceTune;
 using NarazakaVR = Narazaka.VRChat;
+using Nekobako = net.nekobako;
 
 namespace MofuRun;
 
@@ -28,6 +29,8 @@ internal sealed class BuildPackages : EditorPackages
     // These plugins run only for avatars with one of the listed components.
     internal static readonly Type[] VRChatScripts =
     [
+        typeof(Nekobako.BlinkSuppressor.Runtime.BlinkSuppressor),
+        typeof(Nekobako.GestureWeightSmoothing.Runtime.GestureWeightSmoothing),
         typeof(NarazakaVR.SetActiveOnBuild.SetActiveOnBuild),
         typeof(NarazakaVR.AddPBCollider.AddPBCollider),
         typeof(NarazakaVR.ExcludeChildBones.ExcludeChildBones),
@@ -53,6 +56,9 @@ internal sealed class BuildPackages : EditorPackages
     ];
     internal static readonly Type[] OptionalScripts =
     [
+        typeof(Nekobako.BlendShapeModifier.Runtime.BlendShapeModifier),
+        typeof(Nekobako.BoneWeightModifier.Runtime.BoneWeightModifier),
+        typeof(Nekobako.BoneWeightModifier.Runtime.BoneWeightBinder),
         typeof(AnkletBraceletStealerScaler), typeof(MirroringTransform),
         typeof(CopyToSerializedComponentValue), ..VRChatScripts
     ];

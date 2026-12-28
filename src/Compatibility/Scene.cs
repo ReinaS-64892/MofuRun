@@ -133,7 +133,8 @@ namespace UnityEngine
     public partial record struct Vector3
     {
         public float x,y,z;
-        public Vector3(float x,float y,float z) => (this.x,this.y,this.z) = (x,y,z);
+        public const float kEpsilon=1e-5f;
+        public Vector3(float x,float y,float z=0) => (this.x,this.y,this.z) = (x,y,z);
         public static Vector3 zero => default;
         public static Vector3 one => new(1, 1, 1);
         public static implicit operator N.Vector3(Vector3 v) => new(v.x, v.y, v.z);

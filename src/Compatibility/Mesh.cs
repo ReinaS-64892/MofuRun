@@ -95,8 +95,12 @@ namespace UnityEngine
             static Vector3[] Delta(Vector3[] values) => values == null || values.All(v=>v==Vector3.zero) ? [] : values.ToArray();
             Shapes[^1].Frames.Add(new(weight,pos.ToArray(),Delta(norm),Delta(tan)));
         }
-        public void Clear()
+        // MeshData.ApplyTo queries the original declarations while repopulating
+        // each channel. Do not carry any of the cleared vertex data forward.
+        VertexAttributeDescriptor[] retainedLayout = [];
+        public void Clear(bool keepVertexLayout=true)
         {
+            retainedLayout=keepVertexLayout?GetVertexAttributes():[];
             indexBuffer=null;
             pendingBoneWidth=0;
             baseVertices=[];
@@ -137,6 +141,7 @@ namespace UnityEngine
         }
 
         public void RecalculateBounds()=>bounds=BoundsOf(vertices);
+        public uint GetIndexCount(int index)=>(uint)parts[index].indices.Length;
         public void GetIndices(List<int> result,int index,bool applyBaseVertex=true)
         {
             result.Clear();
@@ -210,8 +215,20 @@ namespace UnityEngine
             set=>Asset=value;
         }
     }
+    public enum MotionVectorGenerationMode { Camera, Object, ForceNoMotion }
     public abstract partial class Renderer : MeshComponent
     {
+        public MotionVectorGenerationMode motionVectorGenerationMode=MotionVectorGenerationMode.Object;
+        public RayTracingMode rayTracingMode=RayTracingMode.DynamicTransform;
+        public bool staticShadowCaster;
+        public uint renderingLayerMask=1;
+        public int rendererPriority,sortingLayerID,sortingOrder;
+        [SerializeField] Bounds? overriddenBounds;
+        public Bounds localBounds
+        {
+            get=>overriddenBounds ?? (this is MeshRenderer ? GetComponent<MeshFilter>()?.sharedMesh?.bounds : null) ?? default;
+            set=>overriddenBounds=value;
+        }
         bool auxiliaryEnabled=true;
         bool Embedded => this is MeshRenderer or SkinnedMeshRenderer && gameObject.Node.MeshId.Length!=0;
         internal bool OutputEnabled=>auxiliaryEnabled;
@@ -245,7 +262,6 @@ namespace UnityEngine
     {
         public Transform[] bones = [];
         public Transform rootBone;
-        public Bounds localBounds;
         public override Bounds bounds=>localBounds.Transform((rootBone?rootBone:transform).localToWorldMatrix);
         public bool updateWhenOffscreen;
         readonly List<float> weights = new();

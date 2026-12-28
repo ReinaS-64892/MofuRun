@@ -137,12 +137,22 @@ namespace MofuRun
             {
                 1=>typeof(GameObject), 4=>typeof(Transform), 23=>typeof(MeshRenderer),25=>typeof(Renderer),
                 95=>typeof(Animator), 137=>typeof(SkinnedMeshRenderer), 82=>typeof(AudioSource),
-                114=>BuiltinComponents.SdkType(fields.TextOf("script")) ??
-                    throw new NotSupportedException("Unsupported animation script "+fields.TextOf("script")),
+                114=>AnimationScript(fields.TextOf("script")),
                 var id when BuiltinComponents.NativeComponents.TryGetValue(id,out var builtin)=>builtin,
                 var id when BuiltinComponents.NativeConstraints.TryGetValue(id,out var type)=>type,
                 var type=>throw new NotSupportedException($"Unsupported animation class {type}")
             };
+        }
+
+        // These upstream passes consume curves on build-only components,
+        // replacing them with blend shape weights and animator parameters.
+        static Type AnimationScript(string name)
+        {
+            if(name==typeof(net.nekobako.BlendShapeModifier.Runtime.BlendShapeModifier).FullName)
+                return typeof(net.nekobako.BlendShapeModifier.Runtime.BlendShapeModifier);
+            if(name==typeof(net.nekobako.BlinkSuppressor.Runtime.BlinkSuppressor).FullName)
+                return typeof(net.nekobako.BlinkSuppressor.Runtime.BlinkSuppressor);
+            return BuiltinComponents.SdkType(name) ?? throw new NotSupportedException("Unsupported animation script "+name);
         }
 
         void ReadClip(AnimationClip clip,IReadOnlyList<F> data)
@@ -169,6 +179,7 @@ namespace MofuRun
                 var path=row.Children.TextOf("path");
                 var property=row.Children.TextOf("property");
                 var key=EditorCurveBinding.FloatCurve(path,AnimationType(row["target"].Children),property);
+                if(property.StartsWith("managedReferences[",StringComparison.Ordinal))key.isSerializeReferenceCurve=true;
                 if(row.Children.Find(Unilacrum.Prefabs.AvatarPlayback.WeightedKeys) is {} weighted)
                 {
                     var original=Unilacrum.Prefabs.AvatarPlayback.UnpackWeightedKeys(weighted).Select(k=>

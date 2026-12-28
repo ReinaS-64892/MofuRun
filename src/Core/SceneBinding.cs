@@ -229,7 +229,7 @@ internal sealed partial class SceneBinding : EditorContext
         if (component is MakeChildren && Field(fields,"children") == null)
             throw new InvalidDataException("Missing children set");
         if(component is ModularAvatarMenuItem item && Field(fields,"Control")==null)item.InitSettings();
-        if(component is ModularAvatarNativeFT or net.rs64.TexTransTool.ITexTransToolTag)BeginManagedReferences(fields);
+        BeginManagedReferences(fields);
         Populate(component,fields);
         BindNativeDependencies(component,fields);
         if(component is ISerializationCallbackReceiver receiver)receiver.OnAfterDeserialize();

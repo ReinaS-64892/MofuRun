@@ -83,6 +83,12 @@ public static partial class Mathf
     public static int Clamp(int v,int min,int max)=>Math.Clamp(v,min,max);
     public static float Clamp01(float v)=>Clamp(v,0,1);
     public static float Lerp(float a,float b,float t)=>a+(b-a)*Clamp01(t);
+    public static float InverseLerp(float a,float b,float value)=>a==b?0:Clamp01((value-a)/(b-a));
+    public static float SmoothStep(float from,float to,float t)
+    {
+        t=Clamp01(t);
+        return Lerp(from,to,t*t*(3-2*t));
+    }
 }
 
 

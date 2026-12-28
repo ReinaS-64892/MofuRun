@@ -89,7 +89,7 @@ namespace UnityEngine
             return (byte)Math.Clamp(value*255+0.5,0,255);
         }
         internal Color32 Encode(Color c)=>new(Encode(c.r),Encode(c.g),Encode(c.b),(byte)Math.Clamp(c.a*255+0.5f,0,255));
-        internal Color Sample(float u,float v)
+        protected Color32 PixelAt(int x,int y)
         {
             static int Wrap(int i,int size,TextureWrapMode mode)
             {
@@ -99,9 +99,13 @@ namespace UnityEngine
                 int j=((i%period)+period)%period;
                 return j<size? j:period-1-j;
             }
+            return pixels[width*Wrap(y,height,wrapModeV)+Wrap(x,width,wrapModeU)];
+        }
+        internal Color Sample(float u,float v)
+        {
             Color Pixel(int x,int y)
             {
-                var p=pixels[width*Wrap(y,height,wrapModeV)+Wrap(x,width,wrapModeU)];
+                var p=PixelAt(x,y);
                 return new Color((float)Decode(p.r),(float)Decode(p.g),(float)Decode(p.b),p.a/255f);
             }
             if(filterMode==FilterMode.Point) return Pixel(Mathf.FloorToInt(u*width),Mathf.FloorToInt(v*height));
@@ -115,6 +119,7 @@ namespace UnityEngine
     public partial class Texture2D
     {
         public TextureFormat format {get;internal set;}
+        public Color GetPixel(int x,int y)=>PixelAt(x,y);
         public bool streamingMipmaps;
         public int streamingMipmapsPriority;
         // A missing object compares equal to null in editor code. Its
@@ -201,7 +206,7 @@ namespace UnityEngine
         public RenderTexture(int width,int height,int depth,RenderTextureFormat format,
             RenderTextureReadWrite read=RenderTextureReadWrite.Default)
             :this(width,height,depth,GraphicsFormatUtility.GetGraphicsFormat(format,read)) { }
-        public static RenderTexture GetTemporary(int width,int height,int depth,RenderTextureFormat format,RenderTextureReadWrite read=RenderTextureReadWrite.Default)
+        public static RenderTexture GetTemporary(int width,int height,int depth=0,RenderTextureFormat format=RenderTextureFormat.Default,RenderTextureReadWrite read=RenderTextureReadWrite.Default)
             =>new(width,height,depth,read==RenderTextureReadWrite.Linear ? GraphicsFormat.R8G8B8A8_UNorm : GraphicsFormat.R8G8B8A8_SRGB);
     }
     public static partial class Graphics

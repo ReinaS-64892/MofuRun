@@ -12,6 +12,46 @@ namespace Unity.Collections
     public enum NativeArrayOptions { ClearMemory, UninitializedMemory }
     public class ReadOnlyAttribute : Attribute {}
     public class WriteOnlyAttribute : Attribute {}
+
+    // Submesh membership is filled after the jobs have acquired their views.
+    public struct NativeBitArray(int length, Allocator allocator) : IDisposable
+    {
+        BitArray bits = new(length);
+        public readonly void Set(int index, bool value) => bits[index] = value;
+        public readonly ReadOnly AsReadOnly() => new(bits);
+        public readonly struct ReadOnly
+        {
+            readonly BitArray bits;
+            internal ReadOnly(BitArray bits) => this.bits = bits;
+            public bool IsSet(int index) => bits[index];
+        }
+        public void Dispose() => this = default;
+    }
+
+    public struct NativeList<T>(int capacity, Allocator allocator) : IDisposable where T : unmanaged
+    {
+        List<T> values = new(capacity);
+        public readonly void Add(T value) => values.Add(value);
+        public readonly NativeArray<T> ToArray(Allocator allocator) => NativeArray<T>.Wrap(values.ToArray());
+        public void Dispose() => this = default;
+    }
+
+    // Keep names inline in the blend shape jobs' unmanaged buffers.
+    public struct FixedString128Bytes
+    {
+        [System.Runtime.CompilerServices.InlineArray(126)]
+        struct Storage { byte first; }
+        ushort length;
+        Storage bytes;
+        public readonly string Value => System.Text.Encoding.UTF8.GetString(bytes[..length]);
+        public static implicit operator FixedString128Bytes(string value)
+        {
+            var result = new FixedString128Bytes();
+            result.length = (ushort)System.Text.Encoding.UTF8.GetBytes(value, result.bytes[..125]);
+            return result;
+        }
+    }
+
     public partial struct NativeArray<T> : IEnumerable<T>, IDisposable, IEquatable<NativeArray<T>> where T : struct
     {
         // Views retain the original managed array. Taking the span on demand

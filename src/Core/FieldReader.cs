@@ -12,6 +12,8 @@ using UnityEngine.Serialization;
 using Control=VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu.Control;
 using Object = UnityEngine.Object;
 using Kind = Unilacrum.Yaml.Wire.Node.KindOneofCase;
+using Shapes=net.nekobako.BlendShapeModifier.Runtime;
+using Bones=net.nekobako.BoneWeightModifier.Runtime;
 
 namespace MofuRun;
 
@@ -33,20 +35,37 @@ internal sealed partial class SceneBinding
         return value.Items;
     }
 
-    // IDs are scoped to the host component, including nested fields. MA
-    // declares concrete types. TTT has a fixed set of polymorphic settings.
+    // IDs are scoped to the host component, including nested fields.
     readonly Dictionary<string,ComponentValue> managedData=new(StringComparer.Ordinal);
     readonly Dictionary<string,object> managedInstances=new(StringComparer.Ordinal);
+    readonly HashSet<string> pendingExpressions=new(StringComparer.Ordinal);
     void BeginManagedReferences(ComponentValue data)
     {
         managedData.Clear();
         managedInstances.Clear();
+        pendingExpressions.Clear();
         foreach(var entry in Items(Field(Field(data,"references"),"RefIds")))
         {
             string id=entry["rid"].Scalar;
             if(id is "-1" or "-2")continue;
             managedData.Add(id,entry);
         }
+    }
+
+    // Both modifiers use the namespace as the original runtime assembly name.
+    // Only their declared alternatives may populate a polymorphic field.
+    static readonly Type[] modifierSettings=[
+        typeof(Shapes.BlendShapeSampleExpression), typeof(Shapes.BlendShapeMergeExpression),
+        typeof(Shapes.BlendShapeFilterByAxisExpression), typeof(Shapes.BlendShapeFilterByMaskExpression),
+        typeof(Bones.BoneWeightByVolume), typeof(Bones.BoneWeightByMask)
+    ];
+    static Type ManagedSetting(Type contract,ComponentValue tag)
+    {
+        if(contract!=typeof(Shapes.IBlendShapeExpression) && contract!=typeof(Bones.IBoneWeight))
+            return TexTransSetting(contract,tag);
+        return modifierSettings.FirstOrDefault(t=>t.Name==Field(tag,"class")?.Scalar &&
+            t.Namespace==Field(tag,"ns")?.Scalar && t.Namespace==Field(tag,"asm")?.Scalar &&
+            contract.IsAssignableFrom(t)) ?? throw new InvalidDataException($"Unsupported setting for {contract.Name}");
     }
 
     object ReadManaged(Type type,ComponentValue value)
@@ -60,18 +79,25 @@ internal sealed partial class SceneBinding
         }
         if(Field(value,"rid") is not {} id)return Read(type,value);
         if(id.Scalar is "-2" or "-1")return null;
+        // The blend shape processor recursively visits an expression tree.
+        // Shared operands are valid, references back into an ancestor are not.
+        if(pendingExpressions.Contains(id.Scalar))
+            throw new InvalidDataException("Cyclic blend shape expression");
         if(managedInstances.TryGetValue(id.Scalar,out var obj))
             return type.IsInstanceOfType(obj)?obj:throw new InvalidDataException($"Incompatible managed reference {id.Scalar}");
         if(!managedData.TryGetValue(id.Scalar,out var entry))
             throw new InvalidDataException($"Missing managed reference {id.Scalar}");
-        if(type.IsInterface)type=TexTransSetting(type,entry["type"]);
+        bool expression=type==typeof(Shapes.IBlendShapeExpression);
+        if(type.IsInterface)type=ManagedSetting(type,entry["type"]);
         obj=type==typeof(net.rs64.TexTransTool.MultiLayerImage.TTTImportedLayerMask)
             ? new net.rs64.TexTransTool.MultiLayerImage.TTTImportedLayerMask(false,null)
             : System.Activator.CreateInstance(type,true);
         managedInstances.Add(id.Scalar,obj);
         if(long.TryParse(id.Scalar,NumberStyles.None,Invariant,out var rid))
             ManagedReferenceUtility.SetManagedReferenceIdForObject(null,obj,rid);
-        Populate(obj,entry["data"]);
+        if(expression)pendingExpressions.Add(id.Scalar);
+        try { Populate(obj,entry["data"]); }
+        finally { if(expression)pendingExpressions.Remove(id.Scalar); }
         return obj;
     }
 
@@ -141,6 +167,7 @@ internal sealed partial class SceneBinding
         if (type == typeof(Gradient)) return ReadGradient(value);
         if (type == typeof(Color)) return new Color(Number(value,"r"),Number(value,"g"),Number(value,"b"),Number(value,"a",1));
         if (type == typeof(Vector3)) return new Vector3(Number(value,"x"),Number(value,"y"),Number(value,"z"));
+        if (type == typeof(Matrix4x4)) return ReadMatrix(value);
         if (type == typeof(Quaternion)) return new Quaternion(Number(value,"x"),Number(value,"y"),Number(value,"z"),Number(value,"w",1));
         if (type == typeof(Vector2Int)) return new Vector2Int((int)Number(value,"x"),(int)Number(value,"y"));
         if (type == typeof(Rect)) return new Rect(Number(value,"x"),Number(value,"y"),Number(value,"width"),Number(value,"height"));

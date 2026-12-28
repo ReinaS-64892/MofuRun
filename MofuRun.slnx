@@ -36,6 +36,13 @@
     <Project Path="src/PASU/MofuRun.PASU.csproj" />
     <Project Path="src/FaceEmo/MofuRun.FaceEmo.csproj" />
   </Folder>
+  <Folder Name="/NDMF Tools/Nekobako/">
+    <File Path="src/Nekobako/Tool.targets" />
+    <Project Path="src/Nekobako/BlendShapeModifier/MofuRun.BlendShapeModifier.csproj" />
+    <Project Path="src/Nekobako/BoneWeightModifier/MofuRun.BoneWeightModifier.csproj" />
+    <Project Path="src/Nekobako/BlinkSuppressor/MofuRun.BlinkSuppressor.csproj" />
+    <Project Path="src/Nekobako/GestureWeightSmoothing/MofuRun.GestureWeightSmoothing.csproj" />
+  </Folder>
   <Folder Name="/NDMF Tools/Narazaka/">
     <File Path="src/Narazaka/Tool.targets" />
     <Project Path="src/Narazaka/SetActiveOnBuild/MofuRun.SetActiveOnBuild.csproj" />

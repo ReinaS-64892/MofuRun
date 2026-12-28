@@ -32,7 +32,7 @@ namespace UnityEditor
             return fields[type]=all.ToArray();
         }
 
-        public static void Copy(Object from,Object to,IReadOnlyDictionary<Object,Object> replacements=null)
+        public static void Copy(Object from,Object to,IReadOnlyDictionary<Object,Object> replacements=null, string property=null)
         {
             var seen=new Dictionary<object,object>(ReferenceEqualityComparer.Instance);
             object Clone(object value)
@@ -73,6 +73,16 @@ namespace UnityEditor
                 return obj;
             }
             if(from.GetType()!=to.GetType()) throw new ArgumentException("Mismatched serialized asset types");
+            if (property != null)
+            {
+                // AnimatorCombiner copies one top-level property at a time.
+                // Curves and object-reference keyframe arrays need separate storage.
+                if (property == "m_Name") to.name = from.name;
+                else if (Fields(from.GetType()).FirstOrDefault(f => Key(f) == property) is { } field)
+                    CopyField(field, from, to);
+                else throw new NotSupportedException("Unsupported serialized property " + property);
+                return;
+            }
             // Component.name is an alias for the owner, not serialized component data.
             if (from is not Component) to.name=from.name;
             to.Origin=from.Origin;
@@ -86,6 +96,9 @@ namespace UnityEditor
                     UnityEngine.Serialization.ManagedReferenceUtility.CopyIds(original, seen);
             }
         }
+
+        static string Key(FieldInfo field) =>
+            field.Name.StartsWith('<') ? field.Name[1..field.Name.IndexOf('>')] : field.Name;
 
         internal record Link(string Path,Func<object> Read,Action<object> Write,
             SerializedPropertyType Type=SerializedPropertyType.ObjectReference,int Depth=0);
@@ -151,7 +164,7 @@ namespace UnityEditor
                             f.SetValue(parent,obj);
                             if(parent.GetType().IsValueType) link.Write(parent);
                         }
-                        string key=f.Name.StartsWith('<') ? f.Name[1..f.Name.IndexOf('>')] : f.Name;
+                        string key=Key(f);
                         var field=new Link(root ? key : link.Path+"."+key,()=>f.GetValue(link.Read()),Write);
                         foreach(var child in Walk(field,f.FieldType,depth+1))yield return child;
                     }
@@ -209,6 +222,13 @@ namespace UnityEditor
     public sealed partial class SerializedObject
     {
         public SerializedProperty GetIterator()=>SerializedProperty.Iterator(this);
+        public void CopyFromSerializedProperty(SerializedProperty property)
+        {
+            var path = property.propertyPath;
+            BeforeChange(path);
+            foreach (var target in targetObjects)
+                AssetGraph.Copy(property.serializedObject.targetObject, target, property: path);
+        }
     }
     public partial class SerializedProperty
     {
@@ -218,7 +238,7 @@ namespace UnityEditor
         internal static SerializedProperty Iterator(SerializedObject obj)=>new()
         {
             serializedObject=obj,name="",iterator=AssetGraph.Properties(obj.targetObject,
-                obj.targetObject is AnimatorController or AnimatorState or AnimatorStateMachine or
+                obj.targetObject is AnimationClip or AnimatorController or AnimatorState or AnimatorStateMachine or
                     AnimatorTransitionBase or BlendTree or AvatarMask or StateMachineBehaviour).GetEnumerator()
         };
         int depth=-1;
