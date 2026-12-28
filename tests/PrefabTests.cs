@@ -24,6 +24,15 @@ internal static class PrefabTests
                 return asset.Guid;
             }
 
+            var edits=new SceneDocument().CreateGameObject("Edits");
+            var target=edits.AddComponent(114,12345,"MonoBehaviour",
+                ("slots",Sequence(Text("a"),Text("b"),Text("c"))),("tail",Text("kept")));
+            check(target.TrySetArrayItem("slots",1,_=>Mapping(("nested",Text("ok")))) &&
+                target.Properties["slots"].Items.ElementAt(1)["nested"].Scalar=="ok" &&
+                target.TrySetArrayItem("slots",1,_=>Text("x")) &&
+                !target.TrySetArrayItem("slots",3,_=>Text("unused")) &&
+                target.Properties["slots"].Items.Select(v=>v.Scalar).SequenceEqual(new[]{"a","x","c"}) &&
+                target.Properties["tail"].Scalar=="kept","Variable-size overrides preserve neighboring wire entries");
             VerifyModelMaterials(run,check);
             VerifyModelAnimation(folder.FullName,run,check);
             var template=new SceneDocument();

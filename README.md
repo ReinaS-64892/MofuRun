@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `075dcbb5087e7615f9daa177a93606ff257de8a5` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `678720f2dcd744bf4109fb24975f096c2a982e3f` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
 
 ビルドと Local Test は環境変数 `Uni` に指定した絶対パスを最優先します。未指定なら MofuRun の隣の `../Unilacrum` を使い、そのディレクトリがない場合だけ `~/Unilacrum` を使います。隣の版が古い場合は、その版を更新するか `Uni` で別の場所を指定してください。`dotnet msbuild MofuRun.csproj -getProperty:Uni` でビルド時の参照先を確認できます。
 

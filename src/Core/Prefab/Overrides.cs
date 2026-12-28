@@ -106,6 +106,11 @@ internal sealed partial class SceneBinding
         const string prefix="managedReferences[";
         if(!parts[0].StartsWith(prefix,StringComparison.Ordinal))
         {
+            // Keep authored order. For an existing array element only the
+            // selected subtree changes. Growth still uses the resize defaults.
+            if(parts.Length>=3 && parts[1]=="Array" && parts[2].StartsWith("data[",StringComparison.Ordinal) &&
+               parts[2].EndsWith(']') && int.TryParse(parts[2].AsSpan(5,parts[2].Length-6),NumberStyles.None,Invariant,out int index) &&
+               component.TrySetArrayItem(parts[0],index,item=>Replacement(item,3)))return;
             component.SetField(parts[0],Replacement(Field(component.Properties,parts[0]),1));
             return;
         }
