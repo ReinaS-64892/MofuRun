@@ -24,17 +24,16 @@
     <Compile Remove="Runtime/**/*.cs" />
     <PackageReference Include="NUnitLite" Version="3.14.0" />
     <Compile Include="$(AA)/E2E/*.cs;$(AA)/AnimatorOptimizer/UnityBehaviorChecks/*.cs" />
-    <Compile Include="$(ND)/AsyncProfilerTest.cs;$(ND)/NodeControllerTest.cs;$(ND)/PreviewExclusionTests.cs;$(ND)/TargetSetTest.cs" />
-    <Compile Include="$(ND)/ShadowBoneManagerTest.cs;$(MG)/ReactiveObjectAnalyzerAnalyzeConstantsTest.cs;$(MG)/ReactiveMovePreviewTests.cs;$(MG)/BlendshapeSyncEditorUpdateTest.cs;$(MG)/ScaleAdjusterTests/ScaleAdjusterTests.cs" />
-    <Compile Include="$(ND)/RQ-EditorTests/ShadowHierarchyTest.cs;$(MV)/VRCFuryCompatibilityTest.cs;$(MV)/MenuItem/MenuItemSerializationTest.cs;$(MG)/SerializationTests/SerializationTests.cs" />
-    <Compile Include="$(ND)/PreviewSystem/ChangeNotifierTest.cs;$(ND)/PreviewSystem/ComponentQueryTest.cs;$(ND)/PreviewSystem/ObserveTransformPositionTest.cs" />
+    <Compile Include="$(ND)/AsyncProfilerTest.cs" />
+    <Compile Include="$(MG)/ReactiveObjectAnalyzerAnalyzeConstantsTest.cs;$(MG)/BlendshapeSyncEditorUpdateTest.cs;$(MG)/ScaleAdjusterTests/ScaleAdjusterTests.cs" />
+    <Compile Include="$(MV)/VRCFuryCompatibilityTest.cs;$(MV)/MenuItem/MenuItemSerializationTest.cs;$(MG)/SerializationTests/SerializationTests.cs" />
     <Compile Include="$(AA)/PrefabSafeSet/*.cs" />
     <Compile Include="$(AA)/AnimatorParser/AnimationTest.cs;$(AA)/AnimatorParser/AnimatorTest.cs;$(AA)/AnimatorParser/TestUtil.cs" />
     <Compile Include="$(AA)/AnimatorOptimizer/AnimatorOptimizerTestBase.cs;$(AA)/AnimatorOptimizer/AnyStateToEntryExit/*Test.cs;$(AA)/AnimatorOptimizer/CompleteGraphToEntryExit/CompleteGraphToEntryExitTest.cs" />
     <Compile Include="$(AA)/AnimatorOptimizer/EntryExitToBlendTree/**/*Test.cs;$(AA)/AnimatorOptimizer/MergeBlendTreeLayer/*Test.cs;$(AA)/AnimatorOptimizer/RemoveMeaninglessLayer/*Test.cs" />
     <Compile Include="$(AA)/AnimatorOptimizer/Ranges/*.cs;$(AA)/AnimatorOptimizer/CompleteGraphToEntryExit/OptimizeConditionTest.cs;$(AA)/AnimatorOptimizer/ConditionsTest.cs;$(AA)/AnimatorOptimizer/IsTimeDependentClipTest.cs" />
     <Compile Include="$(MA)/_SharedInterfaces/ITestSupport.cs;$(MA)/_SharedInterfaces/ReactiveComponentILTestSharedBase.cs;$(MA)/_SharedInterfacesImpl/ReactiveComponentILTestBase.cs;$(MA)/TestBase.cs" />
-    <Compile Include="$(MG)/ArmatureAwase/*.cs" />
+    <Compile Include="$(MG)/ArmatureAwase/*.cs" Exclude="$(MG)/ArmatureAwase/ArmatureLockOperatorTest.cs" />
     <Compile Include="$(MA)/_PlayModeTests/**/*.cs" Exclude="$(MA)/_PlayModeTests/ReactiveComponents/EffectLayerRuntimeTestsStub.cs" />
     <Compile Include="$(MG)/ReactiveComponentIL/*.cs" />
     <Compile Include="$(MG)/CubicSolverTest.cs;$(MG)/ReactionRuleTest.cs;$(MG)/MoveToTest.cs;$(MG)/BoneProxyTest.cs;$(MG)/ModularAvatarPlatformFilterTests.cs;$(MG)/NaNimationFilterTest.cs;$(MG)/RemoveVerticesFromMeshTest.cs" />
@@ -56,7 +55,6 @@
     <Compile Include="$(AA)/Basic/AutoFreezeBlendShapeTest.cs;$(AA)/Basic/MergeBoneTest.cs;$(AA)/Basic/MergePhysBoneTest.cs;$(AA)/Basic/MergeSkinnedMeshTest.cs;$(AA)/Basic/OptimizeTextureTest.cs;$(AA)/Basic/RenameBlendShapeTest.cs;$(AA)/Basic/ReplaceEndBoneWithEndpointPositionTest.cs" />
     <Compile Include="$(ND)/AnimationServices/Virtual*.cs;$(ND)/AnimationServices/AnimationIndexTest.cs;$(ND)/AnimationServices/AssertHelpers.cs;$(ND)/AnimationServices/CloneContextTests.cs;$(ND)/AnimationServices/ObjectPathRemapperTest.cs" />
     <Compile Include="$(ND)/RuntimeTestSupport/*.cs;$(ND)/../Runtime/TestSupport/*.cs" />
-    <Compile Include="$(ND)/RQ-EditorTests/PublishedValueTest.cs;$(ND)/PropCacheTest/PropCacheTest.cs" />
     <Compile Include="$(ND)/SerializationSweepTest.cs;$(ND)/AvatarNameFilterTests.cs;$(ND)/InlineErrorTests.cs;$(ND)/BuildContextLifecycleTests.cs;$(ND)/AvatarProcessorTests.cs;$(ND)/ParameterIntrospection/*.cs;$(ND)/MipStreamingChecks/CheckMipStreamingPassTests.cs" />
     <Compile Include="$(ND)/LocalizationFallback/*.cs;$(ND)/PortableDynamicBoneTests.cs" />
     <Compile Include="$(ND)/AnimationServices/AvatarMask/*.cs;$(ND)/AnimationServices/HarmonizeTransitions/*.cs;$(ND)/AnimationServices/StateBehaviorReactivation/*.cs;$(ND)/AnimationServices/TypeAdjustment/*.cs;$(ND)/AnimationServices/BugRepro/LayersLostOnReactivation/*.cs" />

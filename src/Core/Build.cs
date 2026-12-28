@@ -44,15 +44,15 @@ internal class Build
         // Let NDMF capture our main-thread dispatcher on the first editor tick.
         _=NDMFSyncContext.Context;
         UpdateLoopController.GetPlaceholderRoot=SceneBinding.ArmaturePlaceholders;
-        // Only run initializers for the upstream build services we use, including
-        // animator virtualization callbacks and the modifiers' processor registries.
-        foreach(var type in new[]{typeof(nadena.dev.ndmf.cs.ChangeStreamMonitor),typeof(PlatformRegistry),typeof(VRChatPlatform),typeof(nadena.dev.ndmf.multiplatform.editor.VRChatPlatformExtensions),
+        // Headless builds do not need ChangeStreamMonitor's live preview
+        // invalidations. Keep explicit ObjectChangeEvents subscribers intact.
+        foreach(var type in new[]{typeof(PlatformRegistry),typeof(VRChatPlatform),typeof(nadena.dev.ndmf.multiplatform.editor.VRChatPlatformExtensions),
             typeof(Aoyon.FaceTune.Platforms.VRChatSupport),
             typeof(jp.lilxyzw.outlinesmoother.OutlineSmootherProcessor),
             typeof(ShapeProcessors.BlendShapeSampleExpressionProcessor),typeof(ShapeProcessors.BlendShapeMergeExpressionProcessor),
             typeof(ShapeProcessors.BlendShapeFilterByAxisExpressionProcessor),typeof(ShapeProcessors.BlendShapeFilterByMaskExpressionProcessor),
             typeof(WeightProcessors.BoneWeightByVolumeProcessor),typeof(WeightProcessors.BoneWeightByMaskProcessor),
-            typeof(AsyncProfiler),typeof(TogglablePreviewNode),typeof(TaskThrottle),typeof(VisibilityMonitor),typeof(ShadowBoneManager),
+            typeof(AsyncProfiler),
             typeof(UpdateLoopController),typeof(net.rs64.TexTransTool.TTTLog),typeof(HeuristicBoneMapper),typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(ConstraintConverterPass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry),
             typeof(Anatawa12.AvatarOptimizer.APIInternal.MeshRemovalProviderImpl),typeof(Anatawa12.AvatarOptimizer.APIInternal.UVUsageCompabilityAPIImpl)})
             foreach(var method in type.GetMethods(System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic))

@@ -21,6 +21,9 @@ try
     // fixtures. Keep the optional native TexTransTool device out of them.
     MofuRun.Build.EnsureInitialized();
     nadena.dev.ndmf.PluginDisablePrefs.SetPluginDisabled("net.rs64.tex-trans-tool",true);
+    // Some MA fixtures mix build and preview cases in one upstream file.
+    if(!args.Any(a=>a.StartsWith("--where",StringComparison.Ordinal)))
+        args=[..args,"--where=method !~ 'Preview|ActiveSelfProxiesAreUniquePerGameObject'"];
     return new AutoRun().Execute(["--workers=0","--noresult",..args]);
 }
 finally

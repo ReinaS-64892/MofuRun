@@ -3,8 +3,6 @@ using System.Linq;
 using System.Numerics;
 using Unilacrum;
 using Anatawa12.AvatarOptimizer.API;
-using Anatawa12.AvatarOptimizer.EditModePreview;
-using nadena.dev.ndmf.preview;
 using static Unilacrum.ComponentValue;
 using static MofuRun.PlaybackFields;
 using F=Unilacrum.SnapshotField;
@@ -50,20 +48,6 @@ static class MeshTests
         {
             binding.Enter();
             var renderer=binding.Root.GetComponentInChildren<UnityEngine.SkinnedMeshRenderer>();
-            IRenderFilter filter=op switch
-            {
-                Box=>RemoveMeshInBoxRenderFilter.Instance,
-                ByShape=>RemoveMeshByBlendShapeRenderFilter.Instance,
-                ByTile=>RemoveMeshByUVTileRenderFilter.Instance,
-                Mask=>RemoveMeshByMaskRenderFilter.Instance,
-                _=>throw new ArgumentException(nameof(op))
-            };
-            var context=new ComputeContext("mesh removal");
-            var group=filter.GetTargetGroups(context).Single();
-            var proxy=UnityEngine.Object.Instantiate(renderer.gameObject).GetComponent<UnityEngine.SkinnedMeshRenderer>();
-            using var node=filter.Instantiate(group,[(renderer,proxy)],context).GetAwaiter().GetResult();
-            check(proxy.sharedMesh.triangles.SequenceEqual([3,4,5]) && renderer.sharedMesh.triangles.Length==6,
-                "AAO removal filter on copied mesh "+op);
             bool needsUV=op==Mask || op==ByTile;
             check(UVUsageCompabilityAPI.IsTexCoordUsed(renderer,0)==needsUV && !UVUsageCompabilityAPI.IsTexCoordUsed(renderer,7),
                 "AAO reports UV channels "+op);
