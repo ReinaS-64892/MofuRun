@@ -45,6 +45,7 @@ internal sealed partial class SceneBinding
     SceneDocument ExpandPrefabs(SceneDocument source)
     {
         if(source.PrefabInstances.Count==0)return source;
+        PrepareModels(source);
         var data=source.Data.Clone();
         data.PrefabInstances.Clear();
         var aliases=new Dictionary<long,long>();

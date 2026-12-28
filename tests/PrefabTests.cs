@@ -456,6 +456,20 @@ internal static class PrefabTests
                 string sourceFile=Path.Combine(fixtures,"Swatch.fbx");
                 string copy=Path.Combine(directory.FullName,"Swatch.fbx");
                 File.Copy(sourceFile,copy);
+                const string second="f56a861ac160483a8cde259c94c5e925";
+                var other=Path.Combine(directory.FullName,"Other.fbx");
+                File.Copy(sourceFile,other);
+                File.Copy(sourceFile+".meta",copy+".meta");
+                File.WriteAllText(other+".meta",File.ReadAllText(sourceFile+".meta").Replace(guid,second));
+                long transform=Unilacrum.Prefabs.FbxObjectIds.Read(copy).Component("",4,"Transform");
+                var pair=new SceneDocument();
+                var parent=pair.CreateGameObject("Pair").UnityIds().Value.Transform;
+                pair.AddNestedPrefab(1234,guid,transform,3456,parent,0);
+                pair.AddNestedPrefab(5678,second,transform,7654,parent,1);
+                var first=run(pair,true,["--assets",directory.FullName]);
+                var cachedPair=run(pair,true,["--assets",directory.FullName]);
+                check(first.Roots.Single().Children.Select(c=>c.Name).SequenceEqual(["Swatch","Other"]) &&
+                    first.Data.Equals(cachedPair.Data),"parallel sibling FBX order and cache round trip");
                 File.WriteAllText(copy+".meta",File.ReadAllText(sourceFile+".meta")+"""
 
                       externalObjects:
