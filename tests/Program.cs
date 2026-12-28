@@ -339,6 +339,7 @@ try
     finally {Console.SetOut(stdout); Console.SetError(stderr);}
     PrefabTests.Verify(RunOptions,Check);
     PackageTests.Verify(RunOptions,Check);
+    JobTests.Verify(Check);
     MeshTests.Verify(Run,Check);
     ImportCacheTests.Verify(dir.CreateSubdirectory("imports"),Check);
     TextureSamplingTests.Verify(Check);

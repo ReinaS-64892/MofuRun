@@ -38,6 +38,7 @@ namespace UnityEngine.Jobs
         public static JobHandle Schedule<T>(this T job,TransformAccessArray transforms,JobHandle dependency=default)
             where T:struct,IJobParallelForTransform
         {
+            dependency.Complete();
             for(int i=0;i<transforms.length;i++)job.Execute(i,new(transforms[i]));
             return default;
         }

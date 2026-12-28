@@ -199,6 +199,13 @@ var expanded = resolver.Flatten("Assets/Avatar.prefab");
   MA のメニューアイコンなど、一時 RenderTexture への縮小とミップマップ生成にも同じ並列数を使います。
   対象の画素を読み書きするときにその画像の完了を待ち、残った処理はビルド終了時に回収します。
 
+### ビルド中のジョブ
+
+`MFR_JOB_WORKERS` でプロセスごとのジョブ並列数を 1〜64 に設定できます。
+既定は利用可能な CPU 数と 8 の小さい方です。1 で同期実行します。
+AAO の BlendShape 解析などは独立したジョブを並列実行し、大きな配列はバッチ境界で分割します。
+短いループは依存先が完了していればその場で処理し、Transform の操作は呼び出し元で行います。
+
 ### Server GC と ReadyToRun を試す
 
 Linux x64 で通常の Release ビルドと比較する場合は、MofuRun のルートから次のように実行します。
