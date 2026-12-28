@@ -19,6 +19,7 @@ internal static class ScriptCatalog
     internal const string Trace = "8ad67726f6714ccbbb27913837ce7b15";
     private static readonly Type[] Supported =
     [
+        ..BuildPackages.OptionalScripts,
         // Only concrete, compiled TTT build tags with a matching Runtime
         // MonoScript GUID can be instantiated. No input-supplied type lookup.
         ..typeof(net.rs64.TexTransTool.ITexTransToolTag).Assembly.GetTypes().Where(t =>

@@ -73,7 +73,8 @@ namespace UnityEditor
                 return obj;
             }
             if(from.GetType()!=to.GetType()) throw new ArgumentException("Mismatched serialized asset types");
-            to.name=from.name;
+            // Component.name is an alias for the owner, not serialized component data.
+            if (from is not Component) to.name=from.name;
             to.Origin=from.Origin;
             to.hideFlags=from.hideFlags;
             foreach (var field in Fields(from.GetType())) CopyField(field, from, to);
@@ -167,7 +168,13 @@ namespace UnityEditor
 
     public static partial class EditorUtility
     {
-        public static void CopySerialized(Object from,Object to)=>AssetGraph.Copy(from,to);
+        public static void CopySerialized(Object from,Object to)
+        {
+            if (from == to) return;
+            AssetGraph.Copy(from,to);
+            if (from is ParticleSystem source && to is ParticleSystem target)
+                MofuRun.EditorContext.Active?.CopyParticleSettings(source,target);
+        }
 
         public static void CopySerializedIfDifferent(Object from,Object to)
         {

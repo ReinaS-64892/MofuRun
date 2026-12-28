@@ -8,6 +8,8 @@ using Anatawa12.AvatarOptimizer;
 using nadena.dev.modular_avatar.core;
 using nadena.dev.modular_avatar.core.editor;
 using nadena.dev.ndmf.preview;
+using net.rs64.PAngelsStealersUtility;
+using Suzuryg.FaceEmo.NDMF;
 using RuntimeUtil = nadena.dev.ndmf.runtime.RuntimeUtil;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -21,21 +23,35 @@ namespace MofuRun;
 // Only the compiled build tools participate in editor and resource discovery.
 internal sealed class BuildPackages : EditorPackages
 {
+    // These plugins run only for avatars with one of the listed components.
+    internal static readonly Type[] OptionalScripts =
+    [
+        typeof(AnkletBraceletStealerScaler), typeof(MirroringTransform),
+        typeof(CopyToSerializedComponentValue), typeof(StealingStopAFK),
+        typeof(BlinkDisabler), typeof(TrackingControlDisabler)
+    ];
     internal static readonly IReadOnlyList<Assembly> Tools =
     [
         typeof(nadena.dev.ndmf.BuildContext).Assembly,
         typeof(ModularAvatarMenuItem).Assembly,
         typeof(TraceAndOptimize).Assembly,
         typeof(net.rs64.TexTransTool.ITexTransToolTag).Assembly,
-        typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin).Assembly
+        typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin).Assembly,
+        ..OptionalScripts.Select(t => t.Assembly).Distinct()
     ];
     internal override IReadOnlyList<Assembly> Assemblies => Tools;
 
     // Filter before PluginResolver constructs any plugin. A host may export
     // other plugins, and even an empty TTT session creates a native device.
-    internal static IEnumerable<Type> Plugins(bool includeTexTransTool) =>
-        nadena.dev.ndmf.PluginResolver.FindPluginTypes().Where(type => Tools.Contains(type.Assembly) &&
-            (includeTexTransTool || type != typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin)));
+    internal static IEnumerable<Type> Plugins(GameObject root, bool includeTexTransTool)
+    {
+        var active = Tools.ToHashSet();
+        var components = root.GetComponentsInChildren<MonoBehaviour>(true).Select(c => c.GetType()).ToHashSet();
+        foreach (var package in OptionalScripts.GroupBy(t => t.Assembly))
+            if (!package.Any(components.Contains)) active.Remove(package.Key);
+        if (!includeTexTransTool) active.Remove(typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin).Assembly);
+        return nadena.dev.ndmf.PluginResolver.FindPluginTypes().Where(type => active.Contains(type.Assembly));
+    }
 
     internal override string PackagePath(string guid) => guid == "488c994003974b3ab2796371cf627bca"
         ? Path.Combine(AppContext.BaseDirectory, "Localization", "MA") : null;

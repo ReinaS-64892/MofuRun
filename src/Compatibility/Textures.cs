@@ -178,7 +178,7 @@ namespace UnityEngine
 }
 namespace UnityEditor
 {
-    public enum TextureCompressionQuality { Normal }
+    public enum TextureCompressionQuality { Normal, Best }
     public static partial class EditorUtility
     {
         // Unilacrum stores uncompressed RGBA. Keep the requested target format as metadata.
@@ -194,6 +194,10 @@ namespace UnityEngine
     public partial class Texture2D { public Hash128 imageContentsHash=>new(GetInstanceID()); }
     public partial class RenderTexture
     {
+        public bool sRGB => isDataSRGB;
+        public RenderTexture(int width,int height,int depth,RenderTextureFormat format,
+            RenderTextureReadWrite read=RenderTextureReadWrite.Default)
+            :this(width,height,depth,GraphicsFormatUtility.GetGraphicsFormat(format,read)) { }
         public static RenderTexture GetTemporary(int width,int height,int depth,RenderTextureFormat format,RenderTextureReadWrite read=RenderTextureReadWrite.Default)
             =>new(width,height,depth,read==RenderTextureReadWrite.Linear ? GraphicsFormat.R8G8B8A8_UNorm : GraphicsFormat.R8G8B8A8_SRGB);
     }

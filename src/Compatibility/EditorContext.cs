@@ -27,5 +27,6 @@ internal abstract partial class EditorContext
     internal abstract void RegisterEntity(Object obj);
     internal abstract void Register(GameObject obj);
     internal abstract void ConvertConstraint(Constraint source, VRCConstraintBase target);
+    internal abstract void CopyParticleSettings(ParticleSystem source, ParticleSystem target);
     internal abstract string[] FindAssets(string filter);
 }

@@ -25,7 +25,7 @@ namespace UnityEditor
     public static partial class EditorGUIUtility { public static float labelWidth; }
     public static partial class EditorUtility
     {
-        public static bool DisplayDialog(string title, string message, string ok, string cancel) => false;
+        public static bool DisplayDialog(string title, string message, string ok, string cancel = "") => false;
         public static string SaveFilePanel(string title,string dir,string name,string extension)=>throw new NotSupportedException("Inspector UI");
     }
     public static class EditorMaterialUtility { internal static bool disableApplyMaterialPropertyDrawers {get;set;} }

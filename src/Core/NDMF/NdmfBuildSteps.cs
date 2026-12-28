@@ -27,7 +27,7 @@ internal sealed class NdmfBuildSteps(SceneBinding binding, BuildContext context,
 
     internal void Run(bool includeTexTransTool, ObjectSnapshot syncFrom)
     {
-        var resolver = new PluginResolver(BuildPackages.Plugins(includeTexTransTool), context.PlatformProvider);
+        var resolver = new PluginResolver(BuildPackages.Plugins(binding.Root, includeTexTransTool), context.PlatformProvider);
         foreach (var step in new BuildStepPlan(resolver).Steps)
         {
             switch (step.Kind)

@@ -99,14 +99,18 @@ namespace VRC.SDK3.Avatars.Components
         public HeadChopBone[] targetBones=[];
     }
 }
-namespace VRC.SDK3.Avatars.Components
+namespace VRC.SDKBase
 {
-    public class VRCAnimatorTrackingControl : StateMachineBehaviour
+    public class VRC_AnimatorTrackingControl : StateMachineBehaviour
     {
         public enum TrackingType { NoChange, Tracking, Animation }
         public TrackingType trackingHead,trackingLeftHand,trackingRightHand,trackingHip,trackingLeftFoot,trackingRightFoot,
             trackingLeftFingers,trackingRightFingers,trackingEyes,trackingMouth;
     }
+}
+namespace VRC.SDK3.Avatars.Components
+{
+    public class VRCAnimatorTrackingControl : SDKBase.VRC_AnimatorTrackingControl {}
     public class VRCAnimatorLocomotionControl : StateMachineBehaviour {public bool disableLocomotion;}
     public class VRCAnimatorTemporaryPoseSpace : StateMachineBehaviour {public bool enterPoseSpace,fixedDelay;public float delayTime;}
 }

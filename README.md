@@ -33,12 +33,21 @@ FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。
 | [PrefabSafeSet](src/AAO/PrefabSafeSet/PrefabSafeSet.csproj) | AAO の Prefab 用コレクション。上流が名前で検索する `com.anatawa12.avatar-optimizer.internal.prefab-safe-set.editor` としてビルド |
 | [MofuRun.TexTransTool.Runtime](src/TTT/Runtime/MofuRun.TexTransTool.Runtime.csproj) | TTT のコンポーネント、実行処理、TTCE とのインターフェイス |
 | [MofuRun.TexTransTool](src/TTT/MofuRun.TexTransTool.csproj) | TTT の NDMF プラグイン、MA・AAO 連携、TTT-PSDImporter |
+| [MofuRun.PASU](src/PASU/MofuRun.PASU.csproj) | P-Angel’s Stealers Utility のミラー、パーティクル、設定コピー、AFK 用 FX |
+| [MofuRun.FaceEmo](src/FaceEmo/MofuRun.FaceEmo.csproj) | FaceEmo の NDMF 用 Blink Disabler と Tracking Control Disabler |
 | [MofuRun.TTCE](ttce/MofuRun.TTCE.csproj) | TexTransCore、TTCE-Wgpu、Rust ビルドで生成される C# バインディング |
 | [MofuRun.TexTrans.RuntimeSupport](src/TexTransSupport/Runtime/MofuRun.TexTrans.RuntimeSupport.csproj) | 互換 API と TexTransCore の間の型・テクスチャ変換 |
 | [MofuRun.TexTrans.EditorSupport](src/TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj) | TTT のプレビュー代替、TTCE-Wgpu の初期化・解放、テクスチャ入出力 |
 | [MofuRun.Unilacrum](unilacrum/MofuRun.Unilacrum.csproj) | Unilacrum のソースを取り込む内部用の入出力アセンブリ |
 
-NDMF、MA、AAO、TTT の各プロジェクトは、固定した上流の C# ソースだけをコンパイルします。[Upstream.targets](src/Upstream.targets) がパッケージ外のソースの混入をビルド時に検査します。互換 API の公開メンバーを上流が呼び出し、逆に互換 API から上流の処理が必要なときは Core の [BuildPackages](src/Core/BuildPackages.cs) が処理を渡します。
+各ツールのプロジェクトは、[fetch.sh](fetch.sh) で固定した上流の C# ソースだけをコンパイルします。[Upstream.targets](src/Upstream.targets) がパッケージ外のソースの混入をビルド時に検査します。互換 API の公開メンバーを上流が呼び出し、逆に互換 API から上流の処理が必要なときは Core の [BuildPackages](src/Core/BuildPackages.cs) が処理を渡します。
+
+### 追加の NDMF パッケージ
+
+VPM のパッケージに対応する OSS リポジトリから、ビルドに関係するソースとライセンスを選んでいます。入力プロジェクトへのパッケージのインストールは不要です。次のプラグインは登録済みのスクリプト GUID がアバターにあるときだけ実行します。
+
+- [P-Angel’s Stealers Utility](https://github.com/ReinaS-64892/ReinaS-P-Angels-Stealers-Utility)（MIT）は位置の反転、パーティクルの最大数・半径・放出レートの調整、設定のコピー、AFK 時のマテリアル切り替えを行います。コピーの検証対象は ParticleSystem 同士です。縮小テクスチャはデコード済みの RGBA 画素から作成します。クリップボード、サムネイル編集などのエディター拡張は含みません。
+- [FaceEmo](https://github.com/suzuryg/face-emo/tree/1.7.0) 1.7.0（MIT）はまばたきの無効化と、FX の目・口のトラッキング制御の解除に対応します。表情作成 UI やプロジェクトの書き換えは行いません。
 
 ### NDMF の実行と Core の役割
 
@@ -338,6 +347,7 @@ dotnet run -c Release --project verification -- --noheader
 
 - `integration` は Unilacrum の公開アセンブリを参照するホストで、Core からのビルドと PSD インポーターの接続を検査します。
 - `tests` は [アセンブリ間の参照](tests/AssemblyTests.cs)、CLI、シーンの再読込、ビルド結果、参照の整合性、複数のシーンの Unilacrum バンドル書き出しを検査します。意図的なエラーのテストも含み、成功時の最終行は `PASS` です。
+- `dotnet run -c Release --project tests -- --packages` で[追加パッケージの往復テスト](tests/PackageTests.cs)だけを実行できます。
 - `--corpus` は上流のテスト・サンプル 122 プレハブを通常設定と Trace and Optimize 追加の両方で処理します。成功した出力は外部アセットディレクトリを指定せずに再ビルドします。エラーを期待するケースは [FixtureMatrix.cs](tests/FixtureMatrix.cs) に理由を列挙しています。
 - `--bundle-corpus` は同じ 122 件に `--project-components` を適用し、再ビルド後に Unilacrum のバンドルライターを実行します。通常設定で 113 件、Trace and Optimize 追加時で 114 件が再ビルドに成功し、そのうち 106 件と 107 件がバンドル作成まで通ります。残る各 7 件はルート名、外部マテリアル、画像の欠落、Play Audio のいずれかで書き出しが失敗することを確認します。
 - MA の重み付きカーブの組み合わせを追加で検査するには `dotnet run -c Release --project verification -p:CurveStress=true -- --test=nadena.dev.modular_avatar.test.Tests.BlendShapeSyncRemapCurveTest` を使います。

@@ -32,7 +32,8 @@ internal static class NdmfExecutionTests
         }
     }
 
-    internal static void VerifyPasses(Action<bool, string> check, INDMFPlatformProvider platform, bool withTTT)
+    internal static void VerifyPasses(Action<bool, string> check, INDMFPlatformProvider platform, bool withTTT,
+        params Type[] components)
     {
         var events = BuildEvent.LastBuildEvents;
         check(events.First() is BuildEvent.BuildStarted && events.Last() is BuildEvent.BuildEnded,
@@ -45,7 +46,9 @@ internal static class NdmfExecutionTests
         // also detects duplicate, missing and accidentally enabled passes.
         using var scope = new AmbientPlatform.Scope(platform);
         var allowed = plugins.Where(t => BuildPackages.Tools.Contains(t.Assembly) &&
-            (withTTT || t.Assembly != typeof(NDMFPlugin).Assembly));
+            (withTTT || t.Assembly != typeof(NDMFPlugin).Assembly) &&
+            (!BuildPackages.OptionalScripts.Any(s => s.Assembly == t.Assembly) ||
+                components.Any(c => c.Assembly == t.Assembly)));
         var resolver = new PluginResolver(allowed, platform);
         var expected = resolver.Passes.SelectMany(phase => phase.Item2)
             .Where(pass => !pass.Skipped).Select(pass => pass.InstantiatedPass.QualifiedName);

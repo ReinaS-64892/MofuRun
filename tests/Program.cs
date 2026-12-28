@@ -32,6 +32,13 @@ try
         return;
     }
     AssemblyTests.Verify(Check);
+    if (args is ["--packages"])
+    {
+        cliSmoke=false;
+        PackageTests.Verify(RunOptions,Check);
+        Console.WriteLine("PASS packages");
+        return;
+    }
     var stdout=Console.Out;
     var stderr=Console.Error;
     try
@@ -313,6 +320,7 @@ try
     }
     finally {Console.SetOut(stdout); Console.SetError(stderr);}
     PrefabTests.Verify(RunOptions,Check);
+    PackageTests.Verify(RunOptions,Check);
     MeshTests.Verify(Run,Check);
     TextureSamplingTests.Verify(Check);
     TextureSamplingTests.VerifyImport(RunOptions,Check,dir.CreateSubdirectory("textures").FullName);

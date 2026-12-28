@@ -1,0 +1,18 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/face-emo/Packages/jp.suzuryg.face-emo</PackageDir>
+    <DefineConstants>$(DefineConstants);VALID_VRCSDK3_AVATARS;USE_NDMF;USE_MODULAR_AVATAR</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(PackageDir)/LICENSE.md" Link="licenses/FaceEmo.md" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/NDMF/*.cs.meta" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/NDMF/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/*.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

@@ -81,14 +81,17 @@ internal sealed partial class SceneBinding
             if (particles.main.customSimulationSpace) particles.main.simulationSpace = ParticleSystemSimulationSpace.Custom;
         }
         particles.main.maxParticles = (int)Number(Field(fields,"InitialModule"),"maxNumParticles",particles.main.maxParticles);
+        particles.emission.rate = Number(Field(Field(fields,"EmissionModule"),"rateOverTime"),"scalar");
         if (Field(fields,"ShapeModule") is {} shape)
         {
             particles.shape.enabled = Flag(shape,"enabled");
+            particles.shape.radius = Number(Field(shape,"radius"),"value");
             particles.shape.shapeType = (ParticleSystemShapeType)(int)Number(shape,"type");
             particles.shape.meshRenderer = Link<MeshRenderer>(Field(shape,"m_MeshRenderer"));
             particles.shape.skinnedMeshRenderer = Link<SkinnedMeshRenderer>(Field(shape,"m_SkinnedMeshRenderer"));
             particles.shape.spriteRenderer = Link<SpriteRenderer>(Field(shape,"m_SpriteRenderer"));
         }
+        TrackParticleSettings(particles);
         if (Field(fields,"CollisionModule") is {} collision)
         {
             particles.collision.enabled = Flag(collision,"enabled");

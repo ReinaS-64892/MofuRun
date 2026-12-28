@@ -82,21 +82,34 @@ namespace UnityEngine
     }
     public partial class ParticleSystem
     {
-        public struct MainModule
+        // A module obtained from a particle system is a handle. Edits made
+        // through a local variable must affect the owning component.
+        public sealed class MainModule
         {
             public ParticleSystemSimulationSpace simulationSpace;
             public Transform customSimulationSpace;
             public int maxParticles;
         }
         public struct TrailsModule { public bool enabled; }
-        public struct ShapeModule
+        public sealed class ShapeModule
         {
             public bool enabled;
             public ParticleSystemShapeType shapeType;
+            public float radius;
             public Mesh mesh;
             public MeshRenderer meshRenderer;
             public SkinnedMeshRenderer skinnedMeshRenderer;
             public SpriteRenderer spriteRenderer;
+        }
+        public sealed class EmissionModule
+        {
+            [SerializeField] internal float rate;
+            [SerializeField] internal bool constantAssigned;
+            public float rateOverTime
+            {
+                get => rate;
+                set { rate = value; constantAssigned = true; }
+            }
         }
         public struct CollisionModule
         {
@@ -121,9 +134,10 @@ namespace UnityEngine
             public ParticleSystem GetSubEmitterSystem(int i)=>systems[i];
         }
         public struct LightsModule {public bool enabled; public Light light;}
-        public MainModule main;
+        public MainModule main = new();
         public TrailsModule trails;
-        public ShapeModule shape;
+        public ShapeModule shape = new();
+        public EmissionModule emission = new();
         public CollisionModule collision;
         public TriggerModule trigger;
         public SubEmittersModule subEmitters;

@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/ReinaS-P-Angels-Stealers-Utility</PackageDir>
+    <DefineConstants>$(DefineConstants);RSPASU_VRCSDK3_AVATARS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(PackageDir)/LICENSE.md" Link="licenses/PASU.md" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/*.cs.meta" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/*Editor.cs" />
+    <Compile Include="$(PackageDir)/Editor/RsPASUPlugin.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

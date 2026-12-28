@@ -10,6 +10,8 @@
     <ProjectReference Include="../AAO/PrefabSafeSet/PrefabSafeSet.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../TTT/MofuRun.TexTransTool.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../TTT/Runtime/MofuRun.TexTransTool.Runtime.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../PASU/MofuRun.PASU.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../FaceEmo/MofuRun.FaceEmo.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../../ttce/MofuRun.TTCE.csproj" PrivateAssets="compile" />
     <!-- Hosts share the importer contract but use their own public Unilacrum types. -->
