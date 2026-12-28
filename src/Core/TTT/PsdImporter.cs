@@ -22,7 +22,7 @@ using V=Unilacrum.ComponentValue;
 namespace MofuRun;
 
 /// <summary>Runs the pinned TexTransTool PSD importer and writes an uninstantiated canvas.</summary>
-public sealed class TexTransToolPsdImporter : IPrefabImporter
+public sealed partial class TexTransToolPsdImporter : IPrefabImporter
 {
     // The upstream parser reads legacy Pascal layer names in Shift-JIS.
     static TexTransToolPsdImporter()=>Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
@@ -36,6 +36,8 @@ public sealed class TexTransToolPsdImporter : IPrefabImporter
         if(!Extensions.Contains(Path.GetExtension(context.SourcePath),StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException("Expected a PSD or PSB canvas.",nameof(context));
         string assetGuid=context.AssetGuid;
+        var cache=CanvasCache(context);
+        if(cache!=null && RestoreCanvas(cache,context,destination))return;
         var ctx=SceneBinding.ImportCanvas(context.SourcePath,assetGuid);
         if(ctx.Main is not GameObject root || !root.GetComponent<MultiLayerImageCanvas>())
             throw new InvalidDataException("TTT did not create a canvas prefab.");
@@ -60,7 +62,15 @@ public sealed class TexTransToolPsdImporter : IPrefabImporter
             foreach(var child in obj.Children)Visit(child,ids.AddChild(child.name),node);
         }
         Visit(root,context.AddRoot(ctx.Assets.Single(p=>p.Asset==root).Key,root.name),null);
-        ScenePackage.Write(destination,output,ScenePackage.AvatarSceneLimit);
+        if(cache==null)ScenePackage.Write(destination,output,ScenePackage.AvatarSceneLimit);
+        else
+        {
+            using var buffer=new MemoryStream();
+            ScenePackage.Write(buffer,output,ScenePackage.AvatarSceneLimit);
+            var package=buffer.ToArray();
+            destination.Write(package);
+            StoreCanvas(cache,package,references);
+        }
         owner?.RegisterCanvas(ctx.assetPath,assetGuid,references);
     }
 

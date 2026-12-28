@@ -165,6 +165,30 @@ var expanded = resolver.Flatten("Assets/Avatar.prefab");
 
 展開後のキャンバスには原本の GUID とサブアセットの fileID が残ります。展開を先に行った場合も、TTT のビルドが完了するまで PSD または PSB の原本が必要です。対応範囲は上流パーサーと実装済みの TTT レイヤーに依存します。入力プロジェクト内のインポーターや DLL はロードしません。
 
+### インポートのキャッシュと並列化
+
+既定では次の中間データをユーザー別に LZ4 圧縮して保存します。保存したデータには
+元アセットの内容が含まれるため、共有・配布には注意してください。
+
+| 対象 | 再利用する内容 | キーに含む入力 |
+| --- | --- | --- |
+| 画像 | チャンネル変換、リサイズ、ミップマップ生成後の RGBA | 原本と対象プラットフォームを反映したインポート設定 |
+| FBX | ufbx が生成したシーン | 原本、ファイル名、.meta、同梱のネイティブブリッジ、メッシュ専用か全体か |
+| TTT の PSD / PSB | キャンバスの ScenePackage、サブアセットの ID、レイヤーとマスクの参照情報 | 原本、ファイル名、.meta、GUID、TTT とパーサー |
+
+ソースの内容を SHA-256 で照合します。画像の名前、GUID、サンプラー設定などは
+ビルドごとに割り当て、FBX の外部参照もその都度解決します。TTT は描画するレイヤーの
+画素を引き続き原本から読みます。NDMF の実行結果や合成済みの画像は保存しません。
+
+- Linux では `$XDG_CACHE_HOME/MofuRun/imports/v1`（未設定・相対パスなら `~/.cache/MofuRun/imports/v1`）。
+  macOS は `~/Library/Caches/MofuRun/imports/v1`、Windows は `%LOCALAPPDATA%\MofuRun\imports\v1`。
+- `MFR_IMPORT_CACHE=0` で読み書きを無効化できます。自動削除は行いません。
+  ビルド停止中にキャッシュを削除すれば次回生成されます。破損や書き込み不可の場合は原本を使います。
+- `MFR_IMPORT_WORKERS` は 1〜64、既定は利用可能な CPU 数と 8 の小さい方です。
+  1 で逐次実行できます。リサイズと各ミップの行を分割し、同じマテリアルの独立した画像や
+  同じプレハブから直接参照する FBX はメモリ使用量を考慮して最大 4 件ずつ処理します。
+  シーンへの登録、TTT のインポーター実行と NDMF のパスは元の順序を維持します。
+
 ### VRChat の Local Test で確認する
 
 Linux で Win64 向けの Humanoid を試す場合は、上のビルド手順に加えて Python 3.8 以上、Wine、MinGW-w64 の `x86_64-w64-mingw32-gcc`、`flock`、curl、tar、sha256sum が必要です。プロジェクトの `Packages/jp.lilxyzw.liltoon` に lilToon 本体とライセンス文書を置きます。Unilacrum のコンパイルスクリプトに、スタンドアロンの x64 D3DCompiler_47 を `ULAC_D3DCOMPILER` で指定します。同スクリプトによるハッシュ検証付きの取得を許可する場合は、代わりに `ULAC_FETCH_D3DCOMPILER=1` を指定できます。ビルトインシェーダーのヘッダーもスクリプトが取得・検証します。手元の `Shaders/CGIncludes` と `license.txt` を使うにはその親ディレクトリを `ULAC_BUILTIN_SHADERS` で指定します。
