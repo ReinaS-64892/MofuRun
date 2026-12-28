@@ -22,7 +22,7 @@ internal sealed partial class AvatarPlayback
             if(pointer==null)return;
             var id=motion?MotionTarget(entry.Id,pointer):Pointer(pointer,entry.Id.Guid);
             if(id.Local==0 || visited.Contains(id) || keys.ContainsKey(id))return;
-            var next=motion?ReadMotion(id):Read(id);
+            var next=motion?ReadMotion(id,level+1):Read(id);
             if(next!=null)Prepare(next,level+1);
         }
         switch(entry.Type)

@@ -36,8 +36,99 @@ static class PlaybackTests
         root.AddMonoBehaviour(Settings,("m_mmdWorldSupport",Text("0")));
         return root;
     }
+    static void VerifyClipCache(Action<bool,string> check)
+    {
+        const string guid="abababababababababababababababab";
+        var temp=Directory.CreateTempSubdirectory();
+        try
+        {
+            string file=Path.Combine(temp.FullName,"Binding.anim");
+            File.WriteAllText(file,"""
+                --- !u!74 &7400000
+                AnimationClip:
+                  m_Name: Binding
+                  m_SampleRate: 30
+                  m_WrapMode: 0
+                  m_Bounds:
+                    m_Center: {x: 0, y: 0, z: 0}
+                    m_Extent: {x: 1, y: 1, z: 1}
+                  m_AnimationClipSettings:
+                    m_StartTime: 0
+                    m_StopTime: 1
+                  m_FloatCurves:
+                  - classID: 114
+                    script: {fileID: 11500000, guid: 11111111111111111111111111111111, type: 3}
+                    attribute: amount
+                    path: Face
+                    curve:
+                      m_Curve:
+                      - {time: 0, value: 10}
+                  m_ClipBindingConstant:
+                    genericBindings:
+                    - {path: 0, typeID: 137, attribute: 1, customType: 21}
+                  m_PPtrCurves:
+                  - classID: 137
+                    attribute: m_Materials.Array.data[0]
+                    path: ""
+                    curve:
+                    - {time: 0, value: {fileID: 21}}
+                    - {time: 1, value: {fileID: 0}}
+                  - classID: 137
+                    attribute: m_Materials.Array.data[1]
+                    path: ""
+                    curve:
+                    - {time: 0, value: {fileID: 22}}
+                """);
+            void Load(string prefix,Type script)
+            {
+                var calls=new System.Collections.Generic.List<string>();
+                var files=new System.Collections.Generic.Dictionary<string,string>{{guid,file}};
+                var loader=new Unilacrum.Prefabs.AvatarPlayback(temp.FullName,files,id=>files[id],_=>"",pointer=>
+                {
+                    calls.Add(pointer["fileID"].Scalar);
+                    return prefix+calls.Last();
+                }) {ResolveScript=(_,_)=>script};
+                var clip=loader.ImportBuildAssets([Reference(7400000,guid,2)]).Single();
+                var keys=clip["materialCurves"].Children.SelectMany(track=>track["frames"].Children)
+                    .Select(frame=>frame["material"].GetValue<string>());
+                check(calls.SequenceEqual(new[]{"21","22"}) && keys.SequenceEqual(new[]{prefix+"22",prefix+"21",""}) &&
+                    clip["curves"].Children.Single()["target"]["script"].GetValue<string>()==script.FullName &&
+                    !clip.Fields.Any(f=>f.Name=="cacheBindings"),"Rebind cached materials and invalidate changed scripts");
+            }
+            Load("first",typeof(UnityEngine.Transform));
+            Load("second",typeof(UnityEngine.Transform));
+            Load("third",typeof(UnityEngine.Animator));
+
+            const string pose="cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd";
+            string poseFile=Path.Combine(temp.FullName,"Pose.anim");
+            string plain=File.ReadAllText(file).Split("  m_PPtrCurves:")[0]
+                .Replace("classID: 114","classID: 137").Replace("attribute: amount","attribute: blendShape.Smile");
+            File.WriteAllText(file,plain.Replace("m_StopTime: 1","m_StopTime: 1\n    m_HasAdditiveReferencePose: 1"+
+                "\n    m_AdditiveReferencePoseTime: 0\n    m_AdditiveReferencePoseClip: {fileID: 7400000, guid: "+pose+", type: 2}"));
+            void Pose(int sample,bool poseFirst)
+            {
+                File.WriteAllText(poseFile,plain.Replace("value: 10","value: "+sample));
+                var files=new System.Collections.Generic.Dictionary<string,string>{{guid,file},{pose,poseFile}};
+                var loader=new Unilacrum.Prefabs.AvatarPlayback(temp.FullName,files,id=>files[id],_=>"",_=>"");
+                var roots=new[]{Reference(7400000,pose,2),Reference(7400000,guid,2)};
+                var clips=loader.ImportBuildAssets(roots.Skip(poseFirst?0:1)).ToDictionary(c=>c.Key);
+                var owner=clips.Values.Single(c=>c.Fields.Any(f=>f.Name=="additiveReferencePoseClip"));
+                var dependency=owner["additiveReferencePoseClip"].GetValue<string>();
+                check(clips.Count==2 && clips.ContainsKey(dependency) && dependency!=owner.Key &&
+                    owner["curves"].Children.Single()["reference"].GetValue<float>()==sample,
+                    "Rebind additive pose IDs and resample on dependency changes");
+            }
+            Pose(7,false);
+            Pose(7,true);
+            Pose(7,false);
+            Pose(9,false);
+        }
+        finally { temp.Delete(true); }
+    }
+
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check,Func<SceneDocument,SceneDocument> project)
     {
+        VerifyClipCache(check);
         var hidden=UnityEngine.AnimationCurve.Constant(0,1,float.NaN);
         check(hidden.length==2 && hidden.keys.All(k=>float.IsNaN(k.value) && k.inTangent==0 && k.outTangent==0) &&
             float.IsNaN(hidden.Evaluate(.5f)) && UnityEngine.AnimationCurve.Constant(0,0,float.NaN).length==1,

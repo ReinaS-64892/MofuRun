@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `678720f2dcd744bf4109fb24975f096c2a982e3f` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `b9401630dc7f4e2774c9ba5789db091c8193645a` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
 
 ビルドと Local Test は環境変数 `Uni` に指定した絶対パスを最優先します。未指定なら MofuRun の隣の `../Unilacrum` を使い、そのディレクトリがない場合だけ `~/Unilacrum` を使います。隣の版が古い場合は、その版を更新するか `Uni` で別の場所を指定してください。`dotnet msbuild MofuRun.csproj -getProperty:Uni` でビルド時の参照先を確認できます。
 
@@ -182,10 +182,10 @@ var expanded = resolver.Flatten("Assets/Avatar.prefab");
 
 - Linux では `$XDG_CACHE_HOME/MofuRun/imports/v1`（未設定・相対パスなら `~/.cache/MofuRun/imports/v1`）。
   macOS は `~/Library/Caches/MofuRun/imports/v1`、Windows は `%LOCALAPPDATA%\MofuRun\imports\v1`。
-- YAML の解析結果、展開前の Prefab、単独で変換できる AnimationClip は Unilacrum が管理します。
+- YAML の解析結果、展開前の Prefab、AnimationClip の変換結果 は Unilacrum が管理します。
   同じユーザーキャッシュの `Unilacrum/yaml/v1` に保存します。`ULAC_YAML_CACHE=0` でこの部分だけを無効化できます。
-  キーとパスは読み込み時に割り当てます。マテリアルやスクリプト、加算参照ポーズに依存するクリップは
-  解析済み YAML からビルドごとに変換します。重み付き曲線とイベントなどのエディター用フィールドも保持します。
+  キーとパスは読み込み時に割り当て、マテリアル参照も毎回解決します。スクリプトの解決結果や
+  加算参照ポーズの参照先に変更があれば解析済み YAML から再変換します。重み付き曲線とイベントなどのエディター用フィールドも保持します。
 - `MFR_IMPORT_CACHE=0` で上記の YAML を含めてインポートキャッシュの読み書きを無効化できます。自動削除は行いません。
   ビルド停止中にキャッシュを削除すれば次回生成されます。破損や書き込み不可の場合は原本を使います。
 - `MFR_IMPORT_WORKERS` は 1〜64、既定は利用可能な CPU 数と 8 の小さい方です。
@@ -217,6 +217,10 @@ Linux では `$XDG_CACHE_HOME/Unilacrum/d3d11`（既定は `~/.cache/Unilacrum/d
 コンパイル結果を保存します。`ULAC_SHADER_CACHE=0` でキャッシュを無効にできます。
 Local Test は既定で非圧縮の UnityFS を出力します（`ULAC_LOCAL_LZMA=none`）。圧縮時間を省けますが、出力サイズは大きくなります。
 LZMA 圧縮を使うには `ULAC_LOCAL_LZMA=fast` を指定します。7-Zip を使う場合は `compact` で圧縮率を優先し、`classic` で従来設定に戻せます。
+
+Local Test のシェーダー内部の LZ4HC 圧縮結果は `Unilacrum/shader-lz4` にキャッシュします。
+`ULAC_LOCAL_SHADER=classic` で毎回圧縮し、`ULAC_LOCAL_SHADER=literal` で LZ4 ブロック内の圧縮探索を省く実験ができます。
+この指定は UnityFS の圧縮設定と独立しています。
 
 Local Test での描画には次の制約があります。近似や代替を使った場合は標準エラーに件数を出します。
 

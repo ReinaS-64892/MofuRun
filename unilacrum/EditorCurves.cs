@@ -5,7 +5,14 @@ namespace Unilacrum.Prefabs;
 
 internal sealed partial class AvatarPlayback
 {
-    internal Func<string,long,Type?>? ResolveScript {get;init;}
+    // Cache hits reserve the owner key first, as PrepareClip does. Resolve
+    // the current build's pose key before publishing the owner's snapshot.
+    partial void RestoreEditorPose(Wire.ObjectSnapshot clip,Id pose,int level)
+    {
+        if(!keys.ContainsKey(pose) && !PrepareExternalClip(pose))Prepare(Read(pose,"AnimationClip"),level+1);
+        clip.Fields.Single(f=>f.Name=="additiveReferencePoseClip").Reference=keys[pose].Key;
+    }
+
     // Some editor curves reference components which aren't in Unilacrum's
     // default player subset. Use the regular sampler and retain their typed
     // bindings so MA can convert or retarget them during the build.
@@ -29,12 +36,7 @@ internal sealed partial class AvatarPlayback
         {
             string property=Str(curve,"attribute");
             var type=Int(curve,"classID");
-            string script="";
-            if(type==114)
-            {
-                var identity=Pointer(Field(curve,"script"));
-                script=ResolveScript?.Invoke(identity.Guid,identity.Local)?.FullName??"";
-            }
+            string script=type==114 && Field(curve,"script") is {} pointer?EditorScript(pointer):"";
             if(type==95 || type==1 && property=="m_IsActive" || type==137 && (property=="m_Enabled" || property.StartsWith("blendShape.",StringComparison.Ordinal))
                || type==114 && script=="")
             {

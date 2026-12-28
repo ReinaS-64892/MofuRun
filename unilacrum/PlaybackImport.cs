@@ -78,18 +78,25 @@ internal sealed partial class AvatarPlayback
         // identity for every new asset and all links in the imported graph.
         var names=keys.Concat(standalone).ToDictionary(pair=>pair.Value.Key,pair=>
             pair.Value.Key.Split('.')[0]+"."+pair.Key.Guid+":"+pair.Key.Local);
-        void Rename(Wire.SnapshotField field)
+        // The staging scene is private to this import. Reuse immutable
+        // fields and rebuild only paths to references whose keys changed.
+        SnapshotField Rename(SnapshotField field)
         {
-            if(field.ValueCase==Wire.SnapshotField.ValueOneofCase.Reference &&
-                names.TryGetValue(field.Reference,out var name))field.Reference=name;
-            foreach(var child in field.Children)Rename(child);
+            if(field.IsReference && names.TryGetValue(field.GetValue<string>(),out var name))
+                return SnapshotField.Reference(field.Name,field.TypeName,name);
+            SnapshotField[]? changed=null;
+            for(int i=0;i<field.Children.Count;i++)
+            {
+                var child=field.Children[i];
+                var renamed=Rename(child);
+                if(ReferenceEquals(child,renamed))continue;
+                changed??=field.Children.ToArray();
+                changed[i]=renamed;
+            }
+            return changed==null?field:SnapshotField.Group(field.Name,field.TypeName,changed,field.ElementType);
         }
         foreach(var asset in root.Snapshots.Values)
-        {
-            var copy=asset.Data.Clone();
-            copy.Key=names[asset.Key];
-            foreach(var field in copy.Fields)Rename(field);
-            yield return new(copy);
-        }
+            yield return new(names[asset.Key],asset.TypeName,asset.Fields.Select(Rename),
+                asset.TypeNamespace,asset.AssemblyName,asset.MonoScriptAssemblyName);
     }
 }
