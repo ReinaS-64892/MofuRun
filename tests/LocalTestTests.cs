@@ -237,11 +237,12 @@ internal static class LocalTestTests
         using(var f=File.Create(input))ScenePackage.Write(f,scene);
         File.WriteAllText(input+".licenses.txt","test notice");
         string output=Path.Combine(dir.FullName,"Local Test.vrca");
-        int Build(bool replace=false,string source=null,string destination=null,bool preview=false,string compression="fast")
+        int Build(bool replace=false,string source=null,string destination=null,bool preview=false,string compression=null)
         {
             var script=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../write-local-test.sh"));
             var info=new ProcessStartInfo(script){UseShellExecute=false,RedirectStandardError=true};
-            info.Environment["ULAC_LOCAL_LZMA"]=compression;
+            if(compression==null)info.Environment.Remove("ULAC_LOCAL_LZMA");
+            else info.Environment["ULAC_LOCAL_LZMA"]=compression;
             if(replace)info.ArgumentList.Add("--replace");
             foreach(string option in new[]{project.FullName,source??input,destination??output,"--trace-and-optimize"})
                 info.ArgumentList.Add(option);
@@ -257,7 +258,7 @@ internal static class LocalTestTests
                     "Local Test reports unresolved preview slots, fur and particle approximations");
             return p.ExitCode;
         }
-        check(Build()==0 && new FileInfo(output).Length>0 && File.ReadAllText(output+".licenses.txt").StartsWith("test notice"),
+        check(Build(compression:"fast")==0 && new FileInfo(output).Length>0 && File.ReadAllText(output+".licenses.txt").StartsWith("test notice"),
             "Local Test writer and notices");
         check(Build()!=0,"Local Test must not overwrite a previous avatar");
         byte[] first=File.ReadAllBytes(output);
@@ -272,6 +273,9 @@ internal static class LocalTestTests
         File.WriteAllText(broken,"invalid");
         check(Build(true,broken)!=0 && first.SequenceEqual(File.ReadAllBytes(output)) &&
             File.ReadAllText(output+".licenses.txt")==notices,"Failed replacement retains previous avatar and notices");
+        check(Build(true)==0 && new FileInfo(output).Length>first.Length,
+            "Default Local Test output is larger than fast LZMA for the same scene");
+        first=File.ReadAllBytes(output);
         File.WriteAllText(input+".licenses.txt","updated notice");
         const string surface="adc965028df84ec998f6a5ee079e7398";
         string extra=Path.Combine(assets.FullName,"surface.mat");

@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `a92b5a2b957a25bdf42b32a4420438f0a1a72564` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `075dcbb5087e7615f9daa177a93606ff257de8a5` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
 
 ビルドと Local Test は環境変数 `Uni` に指定した絶対パスを最優先します。未指定なら MofuRun の隣の `../Unilacrum` を使い、そのディレクトリがない場合だけ `~/Unilacrum` を使います。隣の版が古い場合は、その版を更新するか `Uni` で別の場所を指定してください。`dotnet msbuild MofuRun.csproj -getProperty:Uni` でビルド時の参照先を確認できます。
 
@@ -215,9 +215,8 @@ Unilacrum は未コンパイルのシェーダーを既定で最大 8 並列で�
 `ULAC_SHADER_WORKERS`（1〜64）で並列度を指定できます。
 Linux では `$XDG_CACHE_HOME/Unilacrum/d3d11`（既定は `~/.cache/Unilacrum/d3d11`）に
 コンパイル結果を保存します。`ULAC_SHADER_CACHE=0` でキャッシュを無効にできます。
-Local Test 用の LZMA 圧縮は既定で速度を優先します。7-Zip を使う場合は
-`ULAC_LOCAL_LZMA=compact` で圧縮率を優先し、`classic` で従来設定に戻せます。
-Local Test で非圧縮の UnityFS を試すには `ULAC_LOCAL_LZMA=none` を指定します。圧縮時間を省けますが、出力サイズは大きくなります。
+Local Test は既定で非圧縮の UnityFS を出力します（`ULAC_LOCAL_LZMA=none`）。圧縮時間を省けますが、出力サイズは大きくなります。
+LZMA 圧縮を使うには `ULAC_LOCAL_LZMA=fast` を指定します。7-Zip を使う場合は `compact` で圧縮率を優先し、`classic` で従来設定に戻せます。
 
 Local Test での描画には次の制約があります。近似や代替を使った場合は標準エラーに件数を出します。
 
