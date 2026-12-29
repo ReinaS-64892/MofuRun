@@ -258,6 +258,21 @@ internal static class LocalTestTests
         File.WriteAllBytes(sprite,[0,0,2,0,0,0,0,0,0,0,0,0,2,0,2,0,32,8,
             255,255,255,255,255,255,255,0,255,255,255,0,255,255,255,255]);
         File.WriteAllText(sprite+".meta","guid: "+particleImage+"\n");
+        File.WriteAllText(mat,original.Replace("    - _MainTex:",$$"""
+                - _ReflectionCubeTex:
+                    m_Texture: {fileID: 8900000, guid: {{particleImage}}, type: 3}
+                    m_Scale: {x: 1, y: 1}
+                    m_Offset: {x: 0, y: 0}
+                - _MainTex:
+            """));
+        try
+        {
+            MofuRun.AvatarBuilder.Build(strictInput,rejected,trusted);
+            throw new Exception("Assigned export lost an unsupported cubemap");
+        }
+        catch(InvalidDataException e) when(e.Message.Contains("1 unsupported cubemap")) {}
+        check(!File.Exists(rejected),"Unresolved cubemaps must block assigned export");
+        File.WriteAllText(mat,original);
         string particlePath=Path.Combine(assets.FullName,"particle.mat");
         File.WriteAllText(particlePath+".meta","guid: "+particleMat+"\n");
         File.WriteAllText(particlePath,File.ReadAllText(mat)

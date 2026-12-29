@@ -12,9 +12,9 @@ namespace MofuRun;
 
 internal sealed partial class SceneBinding
 {
-    // Resolve the other slots before TTT runs even when a preview must
-    // leave a cubemap or missing Texture2D at its shader default.
-    readonly bool previewMaterials;
+    // Preserve unsupported cubemap links alongside other slots through TTT.
+    // Strict export rejects remaining links. Previews use shader defaults.
+    readonly bool captureCubemapReferences;
 
     // Direct CLI runs need the same checkout as Directory.Build.props. Look
     // relative to the installed executable, never the input or working directory.

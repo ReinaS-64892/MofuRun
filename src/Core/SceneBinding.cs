@@ -91,10 +91,10 @@ internal sealed partial class SceneBinding : EditorContext
     }
     readonly IReadOnlyDictionary<string,Type> extraBehaviours;
     internal SceneBinding(SceneDocument scene,string assets=null,IReadOnlyDictionary<string,Type> behaviours=null,
-        IReadOnlyDictionary<string,Type> components=null,bool project=false,bool previewMaterials=false)
+        IReadOnlyDictionary<string,Type> components=null,bool project=false,bool captureCubemapReferences=false)
     {
         Build.EnsureInitialized();
-        this.previewMaterials=previewMaterials;
+        this.captureCubemapReferences=captureCubemapReferences;
         extraBehaviours=behaviours??new Dictionary<string,Type>();
         if(extraBehaviours.Values.Any(t=>!typeof(StateMachineBehaviour).IsAssignableFrom(t) || t.IsAbstract))
             throw new ArgumentException("Expected concrete StateMachineBehaviour bindings");

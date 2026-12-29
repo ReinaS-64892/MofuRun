@@ -59,8 +59,8 @@ internal class Build
                 if(method.IsDefined(typeof(UnityEditor.InitializeOnLoadMethodAttribute),false)) method.Invoke(null,null);
     }
     internal static void EnsureInitialized() { }
-    internal Build(SceneDocument scene,string assets=null,bool project=false,bool previewMaterials=false) =>
-        binding=new SceneBinding(scene,assets,project:project,previewMaterials:previewMaterials);
+    internal Build(SceneDocument scene,string assets=null,bool project=false,bool captureCubemapReferences=false) =>
+        binding=new SceneBinding(scene,assets,project:project,captureCubemapReferences:captureCubemapReferences);
     internal SceneDocument Output=>binding.Scene;
     internal static bool DefaultsToVRChat(GameObject root)=>root.GetComponentsInChildren<Component>(true).Any(c => c.GetType().Namespace?.StartsWith("VRC.")==true
                 || BuildPackages.VRChatScripts.Contains(c.GetType())

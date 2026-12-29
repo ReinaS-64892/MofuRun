@@ -111,10 +111,10 @@ public static class AvatarBuilder
                 : ScenePackage.Read(stream, ScenePackage.ExtendedAvatarSceneLimit);
         using var logging = new BuildLogging(options.Tracing, options.Dump == AvatarBuildDump.ReactiveObjects,
             target, options.Dump == AvatarBuildDump.AvatarOptimizer);
-        bool preview = options.LocalTest || options.PreviewShaders;
+        bool captureCubemaps = options.LocalTest || options.PreviewShaders || options.SurfaceShaders;
         bool export = options.AvatarBundle != null;
         var build = new Build(scene, options.ProjectDirectory ?? options.AssetDirectory, project,
-            previewMaterials: preview);
+            captureCubemapReferences: captureCubemaps);
         if (options.OptimizerSettings != null) build.Binding.ReadOptimizerSettings(options.OptimizerSettings);
         if (options.TraceSettings != null) build.Binding.ReadTraceSettings(options.TraceSettings);
         build.Run(options.Platform, options.ProjectComponents, options.TraceAndOptimize, syncFrom, options.LocalTest,
