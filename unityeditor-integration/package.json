@@ -3,7 +3,7 @@
   "displayName": "MofuRun",
   "version": "0.2.0",
   "unity": "2022.3",
-  "description": "Build avatar prefabs with MofuRun and use Unilacrum to generate .vrca files for VRChat Local Test and optional SDK upload on Linux.",
+  "description": "Build avatar prefabs with MofuRun and use Unilacrum to generate .vrca files for VRChat Local Test and optional SDK upload.",
   "license": "SEE LICENSE IN README.md",
   "vpmDependencies": {}
 }

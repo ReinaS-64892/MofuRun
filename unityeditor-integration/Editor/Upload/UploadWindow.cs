@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-#if UNITY_EDITOR_LINUX
+#if UNITY_EDITOR_LINUX || UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
 using System;
 using System.IO;
 using System.Threading;

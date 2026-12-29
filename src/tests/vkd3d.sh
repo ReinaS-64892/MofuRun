@@ -5,8 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 binary="$PWD/unityeditor-integration/Binary~/Linux-x86_64"
 export VKD3D_DEBUG=err VKD3D_SHADER_DEBUG=err
-compiler="$binary/mofurun-shader"
-cmp "$compiler" "$(./build-vkd3d.sh)"
+compiler=${1:-"$binary/mofurun-shader"}
+if [[ $# == 0 ]]; then cmp "$compiler" "$(./build-vkd3d.sh)"; fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 mkdir "$work/Shaders"

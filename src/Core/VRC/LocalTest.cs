@@ -25,7 +25,9 @@ internal sealed partial class SceneBinding
     }
 
     internal static string UnilacrumDirectory(string? configured,string baseDirectory,string home)=>
-        !string.IsNullOrEmpty(configured)?configured:Path.Combine(RepositoryDirectory(baseDirectory)??home,"Unilacrum");
+        !string.IsNullOrEmpty(configured)?configured:
+        File.Exists(Path.Combine(baseDirectory,"checks","LocalAvatar","local-test.json"))?baseDirectory:
+        Path.Combine(RepositoryDirectory(baseDirectory)??home,"Unilacrum");
 
     internal static string LocalAvatarDirectory=>Path.Combine(
         UnilacrumDirectory(Environment.GetEnvironmentVariable("Uni"),AppContext.BaseDirectory,

@@ -1,10 +1,12 @@
 # MofuRun-Unilacrum
 
-Linux x86_64 の Unity Editor から外部 CLI を呼び、Humanoid アバターの Local Test と Windows 版のアップロードを行います。
+Unity Editor から外部 CLI を呼び、Humanoid アバターの Local Test と Windows 版のアップロードを行います。
 
-UPM の Add package from disk で package.json を選ぶか、VPM のローカルパッケージとしてこのフォルダーを追加します。Unity から PATH 上の dotnet を起動できるようにし、.NET 11 Runtime をインストールしてください。Local Test だけなら SDK は不要です。ソースから使う場合は、先に下記の CLI を生成します。
+UPM の Add package from disk で package.json を選ぶか、VPM のローカルパッケージとしてこのフォルダーを追加します。CI の配布物は Unity Editor の OS とアーキテクチャに合わせて選びます。ソースからビルドする場合は .NET 11 Runtime が必要です。Local Test だけなら SDK は不要です。ソースから使う場合は、先に下記の CLI を生成します。
 
 ## Build And Test
+
+Windows ではユーザーフォルダーの `AppData/LocalLow/VRChat/VRChat/Avatars` を使います。macOS では `MOFURUN_AVATARS` に出力先の絶対パスを設定してください。
 
 対象を一つ選び、右クリックから **MofuRun / Build And Test** を選択します。
 

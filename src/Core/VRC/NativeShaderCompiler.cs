@@ -16,7 +16,7 @@ internal static class NativeShaderCompiler
     // Resolve tools relative to the installed CLI, never the input avatar.
     static string Compiler(string root)
     {
-        string binary=Path.Combine(AppContext.BaseDirectory,"mofurun-shader");
+        string binary=Path.Combine(AppContext.BaseDirectory,OperatingSystem.IsWindows()?"mofurun-shader.exe":"mofurun-shader");
         if(File.Exists(binary))return binary;
         if(root==null)throw new FileNotFoundException("Missing native shader compiler",binary);
         var info=new ProcessStartInfo("bash"){UseShellExecute=false,RedirectStandardOutput=true};
@@ -35,6 +35,8 @@ internal static class NativeShaderCompiler
         var root=SceneBinding.RepositoryDirectory(AppContext.BaseDirectory);
         string compiler=Compiler(root);
         string headers=Environment.GetEnvironmentVariable("ULAC_BUILTIN_SHADERS");
+        if(string.IsNullOrEmpty(headers) && Directory.Exists(Path.Combine(AppContext.BaseDirectory,"BuiltinShaders~")))
+            headers=Path.Combine(AppContext.BaseDirectory,"BuiltinShaders~");
         if(string.IsNullOrEmpty(headers) && root!=null)
             headers=Path.Combine(root,"unityeditor-integration","BuiltinShaders~");
         if(string.IsNullOrEmpty(headers))throw new IOException("Set ULAC_BUILTIN_SHADERS to the built-in shader package.");

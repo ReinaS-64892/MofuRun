@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Build a Linux HLSL compiler with the pinned vkd3d shader and reflection code.
+# Build a native HLSL compiler with the pinned vkd3d shader and reflection code.
 set -euo pipefail
 cd "$(dirname "$0")"
 source_dir=${Uni:-"$PWD/Unilacrum"}/native/vkd3d
@@ -9,12 +9,25 @@ if [[ ! -f $source_dir/libs/vkd3d-utils/reflection.c ]]; then
     exit 1
 fi
 revision=$(git -C "$source_dir" rev-parse HEAD)
+host=()
+libs=(-lm -ldl -pthread)
+suffix=
 out="$PWD/obj/vkd3d/$revision"
+if [[ ${MOFU_RID:-} == win-x64 ]]; then
+    host=(--host=x86_64-w64-mingw32)
+    libs=(-static -lm -lpthread -lole32 -luuid)
+    suffix=.exe
+    out="$out/win-x64"
+elif [[ $OSTYPE == darwin* ]]; then
+    libs=(-lm -pthread -framework Foundation -framework Metal -framework QuartzCore)
+fi
 mkdir -p "$out"
-exec 9>"$out/build.lock"
-flock 9
+if [[ $OSTYPE != darwin* ]]; then
+    exec 9>"$out/build.lock"
+    flock 9
+fi
 driver="$PWD/src/unilacrum/shaders/compile.c"
-compiler="$out/mofurun-shader"
+compiler="$out/mofurun-shader$suffix"
 if [[ -x $compiler && $compiler -nt $0 && $compiler -nt $driver ]]; then
     printf '%s\n' "$compiler"
     exit 0
@@ -39,15 +52,22 @@ trap 'rm -rf -- "$work"' EXIT
     fi
     git -C "$source_dir" archive "$revision" | tar -x -C "$work"
     cd "$work"
+    if [[ $suffix == .exe ]]; then
+        mkdir headers
+        ln -s /usr/include/{vulkan,vk_video,spirv} headers/
+        export CPPFLAGS="-I$work/headers ${CPPFLAGS:-}"
+        export SONAME_LIBVULKAN=vulkan-1.dll
+        export CC=x86_64-w64-mingw32-gcc
+    fi
     ./autogen.sh
-    CROSSCC32=no CROSSCC64=no ./configure --disable-tests --disable-demos \
+    CROSSCC32=no CROSSCC64=no ./configure "${host[@]}" --disable-tests --disable-demos \
         --disable-shared --enable-static CFLAGS="-O2 -g0"
     make -j"${JOBS:-$(nproc)}" -f Makefile -f - compiler-libs <<'MAKE'
 compiler-libs: $(BUILT_SOURCES)
 	$(MAKE) libvkd3d-utils.la
 MAKE
     "${CC:-cc}" -std=c11 -O2 -Iinclude "$driver" -o mofurun-shader \
-        -L.libs -lvkd3d-utils -lvkd3d -lvkd3d-shader -lvkd3d-common -lm -ldl -pthread
-    mv mofurun-shader "$compiler"
+        -L.libs -lvkd3d-utils -lvkd3d -lvkd3d-shader -lvkd3d-common "${libs[@]}"
+    mv "mofurun-shader$suffix" "$compiler"
 } >&2
 printf '%s\n' "$compiler"

@@ -64,6 +64,9 @@ internal static class LocalTestTests
             check(Locate()==module,"Do not switch checkouts before submodule initialization");
             Directory.CreateDirectory(module);
             check(Locate("")==module,"Use the pinned submodule by default");
+            var metadata=bin.CreateSubdirectory("checks/LocalAvatar");
+            File.WriteAllText(Path.Combine(metadata.FullName,"local-test.json"),"{}");
+            check(Locate()==bin.FullName,"Use bundled metadata for the published CLI");
             check(Locate(fallback.FullName)==fallback.FullName,"An explicit Uni overrides the submodule");
             check(MofuRun.SceneBinding.UnilacrumDirectory(null,workspace.FullName,home.FullName)==fallback.FullName,
                 "Use the home checkout for a standalone CLI");

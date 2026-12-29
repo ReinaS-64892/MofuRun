@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+      - name: Fetch pinned dependencies
+        run: ./fetch.sh
+      - name: Build FBX importer
+        run: ./build-ufbx.sh
+      - run: dotnet build MofuRun.slnx -c Release
+      - name: Run round-trip tests
+        run: dotnet run -c Release --no-build --project src/tests
+      - name: Test Unilacrum integration
+        run: dotnet run -c Release --no-build --project src/integration
+      - name: Run upstream tests
+        run: dotnet run -c Release --no-build --project src/verification -- --noheader
+
+  package:
+    name: Package ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, rid: linux-x64, target: Linux-x86_64 }
+          - { runner: ubuntu-24.04-arm, rid: linux-arm64, target: Linux-Arm64 }
+          # Build the Windows native libraries and shader compiler with MinGW.
+          - { runner: ubuntu-24.04, rid: win-x64, target: Win-x86_64 }
+          - { runner: macos-15-intel, rid: osx-x64, target: Mac-x86_64 }
+          - { runner: macos-15, rid: osx-arm64, target: Mac-Arm64 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+      - run: ./fetch.sh
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake libtool flex bison libjson-perl libvulkan-dev spirv-headers
+          if [[ '${{ matrix.rid }}' == win-x64 ]]; then
+            sudo apt-get install -y gcc-mingw-w64-x86-64-posix
+          fi
+      - name: Install macOS build dependencies
+        if: runner.os == 'macOS'
+        run: |
+          brew install bash coreutils make autoconf automake libtool bison flex vulkan-headers spirv-headers cpanminus
+          cpanm --local-lib-contained "$RUNNER_TEMP/perl" --notest JSON
+          echo "PERL5LIB=$RUNNER_TEMP/perl/lib/perl5" >> "$GITHUB_ENV"
+          echo "CPPFLAGS=-I$(brew --prefix)/include" >> "$GITHUB_ENV"
+          echo "SONAME_LIBVULKAN=libvulkan.1.dylib" >> "$GITHUB_ENV"
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+          for tool in coreutils make libtool; do
+            echo "$(brew --prefix "$tool")/libexec/gnubin" >> "$GITHUB_PATH"
+          done
+          for tool in bison flex; do
+            echo "$(brew --prefix "$tool")/bin" >> "$GITHUB_PATH"
+          done
+      - name: Publish CLI and Unity package
+        run: bash .github/package.sh ${{ matrix.rid }} ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MofuRun-CLI-${{ matrix.target }}
+          path: artifacts/*-CLI-*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MofuRun-UnityIntegration-${{ matrix.target }}
+          path: artifacts/*-UnityIntegration-*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+
+  windows-smoke:
+    needs: package
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: MofuRun-CLI-Win-x86_64
+      - name: Verify Windows CLI and shader compiler
+        shell: bash
+        run: |
+          tar -xzf MofuRun-CLI-Win-x86_64.tar.gz
+          ./MofuRun/MofuRun.exe --help
+          bash src/tests/vkd3d.sh "$PWD/MofuRun/mofurun-shader.exe"

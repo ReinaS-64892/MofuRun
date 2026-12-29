@@ -4,6 +4,12 @@ MofuRun は **NDMF と OSS の NDMF ツールを使ってアバターをビル�
 
 UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソースを無改変でコンパイルし、ビルド結果を生成・保存・検証するのに必要な範囲に限ります。OSS の C# ソース、公開仕様、テスト用アセットに基づいて実装しており、Unity、UnityEditor、VRCSDK のインストールや DLL は必要ありません。対応機能と制約は [実装範囲](#実装範囲)、開発時の判断基準は [AGENTS.md](AGENTS.md) を参照してください。
 
+## GitHub Actions の配布物
+
+[CI](.github/workflows/ci.yml) は main への push、プルリクエスト、手動実行で動きます。実行結果の Artifacts から環境に合う `MofuRun-CLI` を選び、ZIP 内の `.tar.gz` を展開してください。対象は Linux-x86_64、Linux-Arm64、Win-x86_64、Mac-x86_64、Mac-Arm64 です。Release 構成で ReadyToRun と Server GC を有効にし、.NET ランタイムを同梱しています。
+
+Unity 連携には同じ環境の `MofuRun-UnityIntegration` を選び、展開した `unityeditor-integration/package.json` を Unity から開きます。CLI は同梱されています。オプションの TTCE-Wgpu は含みません。
+
 ## ビルドと実行
 
 Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl を用意します。通常の `git clone` 後、リポジトリのルートで目的に合うコマンドを **どちらか一つ** 実行します。

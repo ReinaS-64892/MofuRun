@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-#if UNITY_EDITOR_LINUX
+#if UNITY_EDITOR_LINUX || UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -113,6 +113,9 @@ namespace MofuRun.Unity.Editor
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             var wine = Environment.GetEnvironmentVariable("WINEPREFIX");
             const string suffix = "AppData/LocalLow/VRChat/VRChat/Avatars";
+            if (Application.platform == RuntimePlatform.WindowsEditor) return Path.Combine(home, suffix);
+            if (Application.platform == RuntimePlatform.OSXEditor && string.IsNullOrEmpty(wine))
+                throw new InvalidOperationException("Set MOFURUN_AVATARS to the VRChat Avatars directory.");
             if (!string.IsNullOrEmpty(wine))
             {
                 var path = Path.Combine(wine, "drive_c/users", Environment.UserName, suffix);
@@ -129,17 +132,21 @@ namespace MofuRun.Unity.Editor
             return Path.Combine(steam, "steamapps/compatdata/438100/pfx/drive_c/users/steamuser", suffix);
         }
 
-        static string Quote(string path) => "\"" + path.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
+        static string Quote(string path) => "\"" + path.Replace("\"", "\\\"") + "\"";
 
         internal static ProcessStartInfo Command(string project, string prefab, string bundle, string blueprint)
         {
             var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BuildAndTest).Assembly);
-            var binary = Path.Combine(package.resolvedPath, "Binary~", "Linux-x86_64");
-            var cli = Path.Combine(binary, "MofuRun.dll");
-            if (!File.Exists(cli)) throw new FileNotFoundException("Run build-unity-integration.sh first.", cli);
+            var windows = Application.platform == RuntimePlatform.WindowsEditor;
+            var platform = windows ? "Win" : Application.platform == RuntimePlatform.OSXEditor ? "Mac" : "Linux";
+            var arch = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
+            var target = platform + (arch == System.Runtime.InteropServices.Architecture.Arm64 ? "-Arm64" : "-x86_64");
+            var binary = Path.Combine(package.resolvedPath, "Binary~", target);
+            var cli = Path.Combine(binary, windows ? "MofuRun.exe" : "MofuRun");
+            if (!File.Exists(cli)) throw new FileNotFoundException("Install the UnityIntegration package for " + target, cli);
             var mode = blueprint == null ? "--local-test" : "--avatar-build --surface-shaders";
-            var info = new ProcessStartInfo("dotnet",
-                $"{Quote(cli)} {Quote(prefab)} {Quote(bundle)} --project {Quote(project)} {mode}")
+            var info = new ProcessStartInfo(cli,
+                $"{Quote(prefab)} {Quote(bundle)} --project {Quote(project)} {mode}")
             {
                 WorkingDirectory = project,
                 UseShellExecute = false
@@ -152,7 +159,7 @@ namespace MofuRun.Unity.Editor
                 info.EnvironmentVariables["ULAC_BUILTIN_SHADERS"] = Path.Combine(package.resolvedPath, "BuiltinShaders~");
 
             // Use the same patched vkd3d compiler for Local Test and upload.
-            var compiler = Path.Combine(binary, "mofurun-shader");
+            var compiler = Path.Combine(binary, windows ? "mofurun-shader.exe" : "mofurun-shader");
             if (!File.Exists(compiler)) throw new FileNotFoundException("Run build-unity-integration.sh to build vkd3d.", compiler);
             if (blueprint != null) info.EnvironmentVariables["ULAC_AVATAR_ID"] = blueprint;
             return info;
