@@ -112,7 +112,11 @@ namespace VRC.Dynamics
             limitRotationZCurve, maxStretchCurve, maxSquishCurve, stretchMotionCurve;
         public ImmobileType immobileType;
         public AdvancedBool allowCollision = AdvancedBool.True, allowGrabbing = AdvancedBool.True, allowPosing = AdvancedBool.True;
-        public PermissionFilter collisionFilter, grabFilter, poseFilter;
+        // A missing filter (or an older filter missing contentTypes) inherits
+        // the component defaults. An explicit zero still means None.
+        static PermissionFilter DefaultFilter => new()
+            { allowSelf=true, allowOthers=true, contentTypes=DynamicsUsageFlags.Everything };
+        public PermissionFilter collisionFilter=DefaultFilter, grabFilter=DefaultFilter, poseFilter=DefaultFilter;
         public List<VRCPhysBoneColliderBase> colliders = new();
         public LimitType limitType;
         public bool snapToHand, isAnimated, resetWhenDisabled;
