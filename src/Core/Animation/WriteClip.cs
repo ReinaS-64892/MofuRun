@@ -25,10 +25,10 @@ internal sealed partial class SceneBinding
         {
             var fields=source["target"].Children;
             // Older packages stored ordinary field hashes even for specialized
-            // renderer, particle and constraint bindings. Preserve explicit custom data.
+            // renderer, light, particle and constraint bindings. Preserve explicit custom data.
             int originalType=fields.IntOf("class");
             if(binding.isPPtrCurve || fields.IntOf("custom")!=0 ||
-                originalType is not (23 or 25 or 96 or 120 or 137 or 198 or 199) &&
+                originalType is not (23 or 25 or 96 or 108 or 120 or 137 or 198 or 199) &&
                 !BuiltinComponents.NativeConstraints.ContainsKey(originalType))
                 return source["target"];
         }

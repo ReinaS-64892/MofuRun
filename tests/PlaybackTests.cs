@@ -123,7 +123,7 @@ static class PlaybackTests
             Pose(7,false);
             Pose(9,false);
             foreach(var (type,property,custom) in new[]{
-                (23,"material._Color.g",22),(198,"EmissionModule.enabled",27)})
+                (23,"material._Color.g",22),(108,"m_Intensity",25),(198,"EmissionModule.enabled",27)})
             {
                 File.WriteAllText(file,plain.Replace("classID: 137","classID: "+type)
                     .Replace("blendShape.Smile",property));
@@ -148,7 +148,7 @@ static class PlaybackTests
                     I("custom",0),S("script","")]),
                 F.Scalar("keys","float4[]",MemoryMarshal.AsBytes(new float[]{0,0,0,0,1,1,0,0}.AsSpan()).ToArray()));
             root.AddSnapshot(new("AvatarClip.0","AnimationClip",[S("name","Effect"),N("rate",60),N("stop",1),
-                Vec("curves","Curve",[Generic(137,"material._Color.g"),Generic(198,"EmissionModule.enabled")])]));
+                Vec("curves","Curve",[Generic(137,"material._Color.g"),Generic(108,"m_Intensity"),Generic(198,"EmissionModule.enabled")])]));
             root.AddSnapshot(Controller());
             root.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
             var output=project(root.Scene);
@@ -163,8 +163,9 @@ static class PlaybackTests
                 var targets=doc.Roots.Single().Snapshots.Values.Where(v=>v.TypeName=="AnimationClip")
                     .SelectMany(c=>c.Fields.Rows("curves")).Select(row=>row["target"].Children).ToArray();
                 check(targets.Any(t=>t.IntOf("custom")==22 && t.IntOf("attribute")==0x5daf8b71) &&
+                    targets.Any(t=>t.IntOf("custom")==25 && t.IntOf("attribute")==0x35929989) &&
                     targets.Any(t=>t.IntOf("custom")==27 && t.IntOf("attribute")==0x40ca81b5),
-                    "MA round trip repairs legacy material and particle field hashes");
+                    "MA round trip repairs legacy material, light and particle field hashes");
             }
         }
         var hidden=UnityEngine.AnimationCurve.Constant(0,1,float.NaN);
