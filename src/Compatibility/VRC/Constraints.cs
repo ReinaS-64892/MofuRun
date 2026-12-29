@@ -52,7 +52,7 @@ namespace VRC.Dynamics.ManagedTypes
     }
     public abstract class VRCScaleConstraintBase : VRCConstraintBase
     {
-        public Vector3 ScaleAtRest,ScaleOffset=Vector3.one;
+        public Vector3 ScaleAtRest=Vector3.one,ScaleOffset=Vector3.one;
         public bool AffectsScaleX=true,AffectsScaleY=true,AffectsScaleZ=true;
     }
 }

@@ -172,6 +172,16 @@ internal static class ConstraintTests
 
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
+        var stage=new MofuRun.SceneBinding(Model().Scene);
+        stage.Enter();
+        try
+        {
+            stage.Root.transform.localScale=new(2,3,4);
+            var scale=stage.Root.AddComponent<VRC.SDK3.Dynamics.Constraint.Components.VRCScaleConstraint>();
+            check(scale.ScaleAtRest==UnityEngine.Vector3.one && scale.ScaleOffset==UnityEngine.Vector3.one,
+                "VRC scale rest and offset start at unit scale regardless of local scale");
+        }
+        finally {stage.Exit();}
         ClonePose(run,check);
         Aiming(run,check);
         foreach(bool optimize in new[]{false,true})
