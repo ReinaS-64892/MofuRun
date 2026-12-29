@@ -40,6 +40,14 @@ public abstract class Constraint:Behaviour,IConstraint
     public bool locked {get=>m_IsLocked;set=>m_IsLocked=value;}
     public float weight {get=>m_Weight;set=>m_Weight=value;}
 
+    // Native constraints capture signed angles to millidegree precision.
+    // MA also reads Transform.localEulerAngles directly, which wraps.
+    Vector3 CloneRotationAtRest()
+    {
+        var v=transform.localRotation.SignedEulerAngles();
+        return new(System.MathF.Round(v.x,3),System.MathF.Round(v.y,3),System.MathF.Round(v.z,3));
+    }
+
     // Object.Instantiate captures the clone's local pose even for disabled
     // or locked constraints. LookAt keeps its serialized rotation at rest.
     // Source weights, axes and offsets survive the copy unchanged.
@@ -51,17 +59,17 @@ public abstract class Constraint:Behaviour,IConstraint
                 position.m_TranslationAtRest=transform.localPosition;
                 break;
             case RotationConstraint rotation:
-                rotation.m_RotationAtRest=transform.localEulerAngles;
+                rotation.m_RotationAtRest=CloneRotationAtRest();
                 break;
             case ScaleConstraint scale:
                 scale.m_ScaleAtRest=transform.localScale;
                 break;
             case ParentConstraint parent:
                 parent.m_TranslationAtRest=transform.localPosition;
-                parent.m_RotationAtRest=transform.localEulerAngles;
+                parent.m_RotationAtRest=CloneRotationAtRest();
                 break;
             case AimConstraint aim:
-                aim.m_RotationAtRest=transform.localEulerAngles;
+                aim.m_RotationAtRest=CloneRotationAtRest();
                 break;
         }
     }

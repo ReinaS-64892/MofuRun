@@ -29,14 +29,7 @@ namespace UnityEngine
     {
         public Vector3 localEulerAngles
         {
-            get
-            {
-                var m=System.Numerics.Matrix4x4.CreateFromQuaternion(localRotation);
-                var x=MathF.Asin(Math.Clamp(-m.M32,-1,1));
-                var y=MathF.Abs(m.M32)<.999999f? MathF.Atan2(m.M31,m.M33): MathF.Atan2(-m.M13,m.M11);
-                var z=MathF.Abs(m.M32)<.999999f? MathF.Atan2(m.M12,m.M22):0;
-                return new Vector3(x,y,z)*(180/MathF.PI);
-            }
+            get=>localRotation.eulerAngles;
             set=>localRotation=Quaternion.Euler(value);
         }
     }

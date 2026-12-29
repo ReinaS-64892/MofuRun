@@ -32,17 +32,23 @@ public partial record struct Vector3
 public partial record struct Quaternion(float x, float y, float z, float w)
 {
     public override string ToString()=>$"({x:G}, {y:G}, {z:G}, {w:G})";
+    internal Vector3 SignedEulerAngles()
+    {
+        var m=N.Matrix4x4.CreateFromQuaternion(N.Quaternion.Normalize(this));
+        var pitch=MathF.Asin(Math.Clamp(-m.M32,-1,1));
+        bool singular=MathF.Abs(m.M32)>0.999999f;
+        var yaw=singular?MathF.Atan2(-m.M13,m.M11):MathF.Atan2(m.M31,m.M33);
+        var roll=singular?0:MathF.Atan2(m.M12,m.M22);
+        return new Vector3(pitch,yaw,roll)*Mathf.Rad2Deg;
+    }
     public Vector3 eulerAngles
     {
         get
         {
-            var m=N.Matrix4x4.CreateFromQuaternion(N.Quaternion.Normalize(this));
-            var pitch=MathF.Asin(Math.Clamp(-m.M32,-1,1));
-            bool singular=MathF.Abs(m.M32)>0.999999f;
-            var yaw=singular?MathF.Atan2(-m.M13,m.M11):MathF.Atan2(m.M31,m.M33);
-            var roll=singular?0:MathF.Atan2(m.M12,m.M22);
-            static float Degrees(float r)=>r<0?r*Mathf.Rad2Deg+360:r*Mathf.Rad2Deg;
-            return new(Degrees(pitch),Degrees(yaw),Degrees(roll));
+            // Unity preserves small negative angles near zero.
+            static float Wrap(float degrees)=>degrees < -0.0001f*Mathf.Rad2Deg ? degrees+360 : degrees;
+            var angles=SignedEulerAngles();
+            return new(Wrap(angles.x),Wrap(angles.y),Wrap(angles.z));
         }
         set=>this=Euler(value);
     }

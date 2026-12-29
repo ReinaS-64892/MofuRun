@@ -127,7 +127,7 @@ internal static class ConstraintTests
     {
         var root=Model();
         var target=root.Find("Item");
-        target.LocalRotation=Quaternion.CreateFromAxisAngle(Vector3.UnitY,-MathF.PI/6);
+        target.LocalRotation=Quaternion.CreateFromAxisAngle(Vector3.UnitY,-27.123456f*MathF.PI/180);
         target.LocalScale=new(2,3,4);
         var from=root.CreateChild("From");
         (string,float)[] sources=[(from.Id,.5f)];
@@ -142,7 +142,7 @@ internal static class ConstraintTests
         var result=run(root.Scene,true).Roots.Single().Find("Item");
         var pose=result.Constraints.ToDictionary(c=>c.Kind);
         var parent=pose[ConstraintKind.Parent];
-        bool Yaw(Vector3 a)=>Vector3.Distance(a,new(0,-30,0))<.001f;
+        bool Yaw(Vector3 a)=>a==new Vector3(0,-27.123f,0);
         check(pose[ConstraintKind.Position].AtRest==new Vector3(1,2,3) && !pose[ConstraintKind.Position].Active &&
             pose[ConstraintKind.Position].Offset==Vector3.UnitX && pose[ConstraintKind.Scale].AtRest==new Vector3(2,3,4) &&
             Yaw(pose[ConstraintKind.Rotation].AtRest) && Yaw(pose[ConstraintKind.Aim].AtRest) &&
@@ -153,6 +153,12 @@ internal static class ConstraintTests
         scene.Enter();
         try
         {
+            var transform=new UnityEngine.GameObject("Angles").transform;
+            foreach(var (yaw,expected) in new[]{(-30f,330f),(-.00572f,-.00572f),(-.00573f,359.99427f)})
+            {
+                transform.localRotation=UnityEngine.Quaternion.Euler(0,yaw,0);
+                check(MathF.Abs(transform.localEulerAngles.y-expected)<.0001f,"public local Euler wrap threshold");
+            }
             var original=scene.Objects[result.Id];
             var pos=original.GetComponent<UnityEngine.Animations.PositionConstraint>();
             pos.enabled=false;
