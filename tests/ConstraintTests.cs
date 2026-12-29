@@ -172,6 +172,27 @@ internal static class ConstraintTests
 
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
+        {
+            var root=Model();
+            root.AddMonoBehaviour(Convert);
+            var source=root.CreateChild("Source");
+            var first=root.Find("Item");
+            var tip=first.CreateChild("Tip");
+            var last=root.CreateChild("Last");
+            first.SetConstraints([new(ConstraintKind.Position,All,true,1,default,default,[(source.Id,1f)])]);
+            tip.SetConstraints([new(ConstraintKind.Position,All,true,1,default,default,[(source.Id,1f)])]);
+            last.SetConstraints([new(ConstraintKind.Position,All,false,1,default,default,[(tip.Id,0f)])]);
+            var output=run(root.Scene,true);
+            for(int i=0;i<2;i++)
+            {
+                if(i!=0)output=run(output,true);
+                var built=output.Roots.Single();
+                var groups=new[]{built.Find("Item"),built.Find("Item").Find("Tip"),built.Find("Last")}
+                    .Select(n=>n.Snapshots.Values.Single(s=>s.TypeName=="VRCPositionConstraint"));
+                check(groups.Select(s=>s.Fields.IntOf("latestValidExecutionGroupIndex")).SequenceEqual(new[]{0,1,2}) &&
+                    groups.All(s=>s.Fields.IntOf("cachedExecutionGroupIndex")==-1),"constraint dependency groups");
+            }
+        }
         var stage=new MofuRun.SceneBinding(Model().Scene);
         stage.Enter();
         try

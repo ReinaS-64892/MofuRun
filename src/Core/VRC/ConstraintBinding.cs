@@ -227,6 +227,48 @@ internal sealed partial class SceneBinding
             rest,source.Offset,targets,settings,aim);
     }
 
+    // SDK Build evaluates the final hierarchy, including disabled constraints
+    // and zero-weight sources. A source or target parent can itself be driven.
+    static void RefreshConstraintGroups(VRCConstraintBase[] constraints)
+    {
+        static Transform Target(VRCConstraintBase c)=>c.TargetTransform?c.TargetTransform:c.transform;
+        var drivers=constraints.ToLookup(Target);
+        var previous=new Dictionary<Transform,VRCConstraintBase>();
+        var remaining=new Dictionary<VRCConstraintBase,int>();
+        var users=new Dictionary<VRCConstraintBase,List<VRCConstraintBase>>();
+        var ready=new Queue<(VRCConstraintBase component,int group)>();
+        foreach(var c in constraints)
+        {
+            c.cachedExecutionGroupIndex=-1;
+            var dependencies=new HashSet<VRCConstraintBase>();
+            void Include(Transform start)
+            {
+                for(var t=start;t;t=t.parent)dependencies.UnionWith(drivers[t]);
+            }
+            Include(Target(c).parent);
+            foreach(var source in c.Sources)Include(source.SourceTransform);
+            if(c is VRC.Dynamics.ManagedTypes.VRCWorldUpConstraintBase world)Include(world.WorldUpTransform);
+            if(previous.TryGetValue(c.transform,out var prior))dependencies.Add(prior);
+            previous[c.transform]=c;
+            dependencies.Remove(c);
+            remaining[c]=dependencies.Count;
+            if(dependencies.Count==0)ready.Enqueue((c,0));
+            foreach(var dep in dependencies)
+            {
+                if(!users.TryGetValue(dep,out var list))users.Add(dep,list=new());
+                list.Add(c);
+            }
+        }
+        // Leave the last valid value intact for unresolved dependency cycles.
+        while(ready.TryDequeue(out var entry))
+        {
+            entry.component.latestValidExecutionGroupIndex=entry.group;
+            if(!users.TryGetValue(entry.component,out var list))continue;
+            foreach(var next in list)
+                if(--remaining[next]==0)ready.Enqueue((next,entry.group+1));
+        }
+    }
+
     void WriteConstraints()
     {
         foreach(var g in nativeConstraints.GroupBy(kv=>kv.Key.gameObject))
@@ -253,7 +295,9 @@ internal sealed partial class SceneBinding
             StoreGeneratedComponent(c,ProjectLayout(NextComponentKey(),ComponentLayout.Native(id),data,c.enabled,
                 ptr=>Field(ptr,"$snapshot")?.Scalar??""));
         }
-        foreach(var c in Root.GetComponentsInChildren<VRCConstraintBase>(true))
+        var constraints=Root.GetComponentsInChildren<VRCConstraintBase>(true);
+        RefreshConstraintGroups(constraints);
+        foreach(var c in constraints)
         {
             if(c.Source!=null || snapshots.ContainsKey(c))continue;
             var key=NextComponentKey();

@@ -73,6 +73,9 @@ internal sealed partial class SceneBinding
                     "minVelocity"=>V.Text("0.05"),
                     _=>null
                 };
+            if(value==null && name is "cachedExecutionGroupIndex" or "latestValidExecutionGroupIndex" &&
+                type.StartsWith("VRC",StringComparison.Ordinal) && type.EndsWith("Constraint",StringComparison.Ordinal))
+                value=V.Text("-1");
             if(value==null && owner==nameof(VRCRaycast))
                 value=name switch
                 {

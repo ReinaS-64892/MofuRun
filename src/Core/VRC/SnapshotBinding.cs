@@ -150,6 +150,13 @@ namespace MofuRun
                 Watch("parameter",()=>ray.Parameter,V.Text,v=>F.Scalar("parameter","string",v));
             if(c is ContactReceiver receiver)
                 Watch("parameter",()=>receiver.parameter,V.Text,v=>F.Scalar("parameter","string",v));
+            if(c is VRCConstraintBase constraint)
+            {
+                Watch("cachedExecutionGroupIndex",()=>constraint.cachedExecutionGroupIndex,
+                    n=>V.Text(n.ToString(Invariant)),n=>F.Scalar("cachedExecutionGroupIndex","int",n));
+                Watch("latestValidExecutionGroupIndex",()=>constraint.latestValidExecutionGroupIndex,
+                    n=>V.Text(n.ToString(Invariant)),n=>F.Scalar("latestValidExecutionGroupIndex","int",n));
+            }
             if (c is VRCPhysBoneBase bone)
             {
                 Watch("parameter",()=>bone.parameter,V.Text,v=>F.Scalar("parameter","string",v));
