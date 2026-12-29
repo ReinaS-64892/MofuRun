@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -55,6 +56,9 @@ internal sealed partial class SceneBinding
             if(!Path.IsPathFullyQualified(script) || !File.Exists(script))
                 throw new FileNotFoundException($"Missing shader compiler at {script}. Set Uni to the absolute path of the Unilacrum checkout.");
             var info=new ProcessStartInfo("bash"){UseShellExecute=false};
+            // vkd3d reports ignored HLSL pragmas for every variant at its default verbosity.
+            info.Environment.TryAdd("VKD3D_DEBUG","err");
+            info.Environment.TryAdd("VKD3D_SHADER_DEBUG","err");
             info.ArgumentList.Add(script);
             info.ArgumentList.Add(folder);
             info.ArgumentList.Add(count.ToString(Invariant));

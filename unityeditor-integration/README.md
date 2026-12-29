@@ -40,12 +40,13 @@ SDK の応答または再取得で Windows 版の更新を確認します。送�
 リポジトリの [ビルド手順](../README.md) に従って依存物と Unilacrum サブモジュールを準備し、MofuRun のルートで実行します。
 
 ```bash
-bash build-unity-integration.sh
+./fetch.sh
+./build-unity-integration.sh
 ```
 
-このスクリプトは `Binary~/Linux-x86_64` に CLI とシェーダーコンパイル用のスクリプトを配置します。現在のソース版は Wine、MinGW-w64、Python 3、スタンドアロンの x64 D3DCompiler_47、プロジェクトの Packages/jp.lilxyzw.liltoon を使用します。Local Test とアップロードの両方でパッケージ内の `BuiltinShaders~/Shaders/CGIncludes` を使用します。TexTransTool には Vulkan が必要です。
+このスクリプトは `Binary~/Linux-x86_64` に CLI とシェーダーコンパイル用のスクリプトを配置します。現在のソース版は Wine、MinGW-w64、Python 3、[パッチ済み vkd3d のビルド環境](../README.md#vrchat-の-local-test-で確認する)、プロジェクトの Packages/jp.lilxyzw.liltoon を使用します。Local Test とアップロードの両方でパッケージ内の `BuiltinShaders~/Shaders/CGIncludes` を使用します。TexTransTool には Vulkan が必要です。
 
-ビルド時に `ULAC_D3DCOMPILER` で DLL を指定すると、絶対パスだけを Binary~ 配下の .path に保存します。Unity 起動時の同名環境変数が優先されます。配布時には .path を除いてください。DLL 自体は同梱しません。別のヘッダーを使う場合は、Unity 起動時の `ULAC_BUILTIN_SHADERS` に Shaders/CGIncludes と license.txt の親ディレクトリを指定します。UnityCG.cginc または license.txt が見つからなければ同梱版を使います。
+既定では `Unilacrum/native/vkd3d` から `SV_InstanceID` 修正済みの x64 DLL をビルドし、`Binary~/Linux-x86_64/ULAC_D3DCOMPILER.path` に DLL の絶対パスを保存します。ビルド後に MofuRun のルートで `./src/tests/vkd3d.sh` を実行すると、Unity を起動せずに頂点・ピクセルシェーダーのコンパイルを確認できます。ビルド時に別の DLL を使う場合は `ULAC_D3DCOMPILER` で指定します。Unity 起動時の同名環境変数が優先されます。配布時には .path を除いてください。DLL 自体は同梱しません。別のヘッダーを使う場合は、Unity 起動時の `ULAC_BUILTIN_SHADERS` に Shaders/CGIncludes と license.txt の親ディレクトリを指定します。UnityCG.cginc または license.txt が見つからなければ同梱版を使います。
 
 `VRC_PACKAGES=/path/to/Packages bash unityeditor-integration/Tests~/verify.sh` で、自作 Humanoid と模擬アカウントによる予約・生成・読み戻し・新規送信・更新・変更拒否を検査できます。実際の予約と送信は行いません。
 

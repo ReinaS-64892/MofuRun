@@ -5,12 +5,11 @@ cd "$(dirname "$0")"
 export Uni="${Uni:-$(realpath Unilacrum)}"
 tools="$Uni/checks/LocalAvatar"
 out="$PWD/unityeditor-integration/Binary~/Linux-x86_64"
+compiler=${ULAC_D3DCOMPILER:-$(./build-vkd3d.sh)}
+compiler=$(realpath -e -- "$compiler")
 dotnet publish src/cli/MofuRun.csproj -c Release --no-self-contained -o "$out" "$@"
 mkdir -p "$out/checks/LocalAvatar/LilToon"
 cp "$tools/local-test.json" "$out/checks/LocalAvatar/"
 cp "$tools"/LilToon/{Compile.c,compile.sh,shader_cache.py} "$out/checks/LocalAvatar/LilToon/"
-# Keep the standalone compiler external. Do not distribute the local path.
-if [[ -n ${ULAC_D3DCOMPILER:-} ]]; then
-    path=$(realpath -e -- "$ULAC_D3DCOMPILER")
-    printf '%s\n' "$path" > "$out/ULAC_D3DCOMPILER.path"
-fi
+# The machine-local path stays outside the distributed package.
+printf '%s\n' "$compiler" > "$out/ULAC_D3DCOMPILER.path"

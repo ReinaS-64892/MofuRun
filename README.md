@@ -239,6 +239,7 @@ PipelineManager の Blueprint ID を空にして Local Test マーカーの付�
 PC 用の Humanoid と `--project`、次節と同じコンパイラ環境が必要です。
 
 ```sh
+export ULAC_D3DCOMPILER="$(./build-vkd3d.sh)"
 ./with-lavapipe.sh src/cli/bin/Release/net11.0/MofuRun Input.prefab check.vrca --project /path/to/project --avatar-check
 ```
 
@@ -270,10 +271,15 @@ Linux の Unity Editor から生成物を VRChat SDK の公開 API で送信す�
 
 ### VRChat の Local Test で確認する
 
-Linux で Win64 向けの Humanoid を試す場合は、上のビルド手順に加えて Python 3.8 以上、Wine、MinGW-w64 の `x86_64-w64-mingw32-gcc`、`flock`、curl、tar、sha256sum が必要です。プロジェクトの `Packages/jp.lilxyzw.liltoon` に lilToon 本体とライセンス文書を置きます。Unilacrum のコンパイルスクリプトに、スタンドアロンの x64 D3DCompiler_47 を `ULAC_D3DCOMPILER` で指定します。同スクリプトによるハッシュ検証付きの取得を許可する場合は、代わりに `ULAC_FETCH_D3DCOMPILER=1` を指定できます。ビルトインシェーダーのヘッダーもスクリプトが取得・検証します。手元の `Shaders/CGIncludes` と `license.txt` を使うにはその親ディレクトリを `ULAC_BUILTIN_SHADERS` で指定します。
+Linux で Win64 向けの Humanoid を試す場合は、上のビルド手順に加えて Python 3.8 以上、Wine、MinGW-w64 の `x86_64-w64-mingw32-gcc`、`flock`、curl、tar、sha256sum が必要です。プロジェクトの `Packages/jp.lilxyzw.liltoon` に lilToon 本体とライセンス文書を置きます。
+
+`./build-unity-integration.sh` と `./write-local-test.sh` は、[build-vkd3d.sh](build-vkd3d.sh) で `Unilacrum/native/vkd3d` の固定コミットから x64 の `d3dcompiler_47.dll` をビルドします。このフォークはステレオ描画で頂点からピクセルへ渡す `SV_InstanceID` に対応しています。DLL は `obj/vkd3d/<コミット>/` にキャッシュします。通常の `.ulac` ビルドには不要です。
+
+ビルドには Autoconf、Automake、Libtool、GNU Make、Flex、Bison、Perl の JSON モジュール、Wine の `widl`、Vulkan と SPIR-V のヘッダーが必要です。Arch Linux でのパッケージ例は `base-devel mingw-w64-gcc wine perl-json vulkan-headers spirv-headers` です。
+
+CLI を直接使う場合は `export ULAC_D3DCOMPILER="$(./build-vkd3d.sh)"` でコンパイラを指定します。`ULAC_D3DCOMPILER` に既存の DLL の絶対パスを指定した場合は、上記のスクリプトでもその DLL を優先します。ビルトインシェーダーのヘッダーもスクリプトが取得・検証します。手元の `Shaders/CGIncludes` と `license.txt` を使うにはその親ディレクトリを `ULAC_BUILTIN_SHADERS` で指定します。
 
 ```sh
-export ULAC_D3DCOMPILER=/path/to/d3dcompiler_47.dll
 ./write-local-test.sh ./Project ./Project/Assets/Avatar.prefab ./Preview.vrca
 # 次回から同じファイルを更新する
 ./write-local-test.sh --replace ./Project ./Project/Assets/Avatar.prefab ./Preview.vrca
@@ -547,7 +553,7 @@ dotnet run -c Release --project src/verification -- --noheader
 - `--corpus` は上流のテスト・サンプル 122 プレハブを通常設定と Trace and Optimize 追加の両方で処理します。成功した出力は外部アセットディレクトリを指定せずに再ビルドします。エラーを期待するケースは [FixtureMatrix.cs](src/tests/FixtureMatrix.cs) に理由を列挙しています。
 - `--bundle-corpus` は同じ 122 件に `--project-components` を適用し、再ビルド後に Unilacrum のバンドルライターを実行します。通常設定で 113 件、Trace and Optimize 追加時で 114 件が再ビルドに成功し、そのうち 106 件と 107 件がバンドル作成まで通ります。残る各 7 件はルート名、外部マテリアル、画像の欠落、Play Audio のいずれかで書き出しが失敗することを確認します。
 - MA の重み付きカーブの組み合わせを追加で検査するには `dotnet run -c Release --project src/verification -p:CurveStress=true -- --test=nadena.dev.modular_avatar.test.Tests.BlendShapeSyncRemapCurveTest` を使います。
-- Local Test の依存関係を用意した環境では `dotnet run -c Release --project src/tests -- --local-test /path/to/jp.lilxyzw.liltoon` で合成 Humanoid に TTT と AAO を適用し、Multi・Fur・パーティクルを含むシェーダーコンパイル、簡易表示の明示指定、バンドルの新規作成、更新と失敗時の保護を検査できます。lilToon 2.4.1 で確認しています。
+- Local Test の依存関係を用意した環境では `./with-lavapipe.sh dotnet run -c Release --project src/tests -- --local-test /path/to/jp.lilxyzw.liltoon` で合成 Humanoid に TTT と AAO を適用し、Multi・Fur・パーティクルを含むシェーダーコンパイル、簡易表示の明示指定、バンドルの新規作成、更新と失敗時の保護を検査できます。lilToon 2.4.1 で確認しています。
 - MA Native Facial Tracking の設定では、上流の Inspector から自動入力、Descriptor とのコピー、表情ごとの部分編集、Prefab の継承、取り消しとやり直しを検査します。テスト用の入力と選択、イベント処理をメモリ上で実行します。レイアウトや描画の再現は対象外です。
 - `src/verification` は上流のテストソースを選んで直接コンパイルし、NUnitLite で実行します。AAO のエンドツーエンドテストやプレハブの上書き、NDMF の Animator 再有効化や MA のリアクティブコンポーネントも含みます。[UpstreamTests.csproj](src/verification/UpstreamTests.csproj) に対象ファイルを列挙しています。作業ディレクトリには一時プロジェクトを使います。
 - AAO の `RISNoRoot` と `RISWithRoot` は、パッケージ外のクリップを参照します。[テスト環境](src/verification/AAO.cs) では `--project` と同じ方法で読み込み、欠落する 2 クリップと参照 3 箇所を照合してから、上流のテストで最適化後のコントローラーを比較します。`--corpus` は `--assets` で同じサンプルを読み込み、依存不足をエラーとして検出できることも確認します。
