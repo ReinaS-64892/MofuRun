@@ -235,7 +235,8 @@ namespace UnityEditor
             }
             public AnimatorStateTransition AddAnyStateTransition(AnimatorState destination)
             {
-                var t=new AnimatorStateTransition{destinationState=destination};
+                var t=new AnimatorStateTransition{destinationState=destination,hasExitTime=false,
+                    hasFixedDuration=true,duration=.25f,exitTime=.75f};
                 ArrayUtility.Add(ref anyStateTransitions,t);
                 return t;
             }
@@ -276,23 +277,28 @@ namespace UnityEditor
             public float speed=1,cycleOffset;
             internal bool sdkLayerPlaceholder;
             public string tag="",speedParameter="",cycleOffsetParameter="",mirrorParameter="",timeParameter="";
-            public AnimatorStateTransition AddTransition(AnimatorStateMachine destination)
+            public AnimatorStateTransition AddTransition(AnimatorStateMachine destination) => AddTransition(destination,false);
+            public AnimatorStateTransition AddTransition(AnimatorStateMachine destination,bool defaultExitTime) =>
+                Append(new AnimatorStateTransition{destinationStateMachine=destination},defaultExitTime);
+            public AnimatorStateTransition AddTransition(AnimatorState destination) => AddTransition(destination,false);
+            public AnimatorStateTransition AddTransition(AnimatorState destination,bool defaultExitTime) =>
+                Append(new AnimatorStateTransition{destinationState=destination},defaultExitTime);
+            public AnimatorStateTransition AddExitTransition(bool defaultExitTime=false) =>
+                Append(new AnimatorStateTransition{isExit=true},defaultExitTime);
+
+            // Adding an edge to a state sets fixed units. Constructing a
+            // transition directly (e.g. NDMF virtual transitions) does not.
+            AnimatorStateTransition Append(AnimatorStateTransition t,bool defaultExitTime)
             {
-                var t=new AnimatorStateTransition{destinationStateMachine=destination};
-                ArrayUtility.Add(ref transitions,t);
-                return t;
-            }
-            public AnimatorStateTransition AddTransition(AnimatorState destination)
-            {
-                var t=new AnimatorStateTransition{destinationState=destination};
-                ArrayUtility.Add(ref transitions,t);
-                return t;
-            }
-            public AnimatorStateTransition AddExitTransition(bool defaultExitTime=false)
-            {
-                var t=AddTransition((AnimatorState)null);
-                t.isExit=true;
+                t.hasFixedDuration=true;
                 t.hasExitTime=defaultExitTime;
+                if(defaultExitTime)
+                {
+                    t.duration=.25f;
+                    float seconds=motion is AnimationClip clip && clip.length>0 ? clip.length : 1;
+                    t.exitTime=Math.Max(0,1-t.duration/seconds);
+                }
+                ArrayUtility.Add(ref transitions,t);
                 return t;
             }
         }
@@ -311,8 +317,8 @@ namespace UnityEditor
         public enum TransitionInterruptionSource { None,Source,Destination,SourceThenDestination,DestinationThenSource }
         public class AnimatorStateTransition:AnimatorTransitionBase
         {
-            public float duration,offset,exitTime;
-            public bool hasExitTime,hasFixedDuration=true,orderedInterruption=true,canTransitionToSelf=true;
+            public float duration=.1f,offset,exitTime=.9f;
+            public bool hasExitTime=true,hasFixedDuration,orderedInterruption=true,canTransitionToSelf=true;
             public TransitionInterruptionSource interruptionSource;
         }
         public struct ChildMotion

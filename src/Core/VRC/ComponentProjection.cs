@@ -68,6 +68,15 @@ internal sealed partial class SceneBinding
                     "distance"=>V.Text("10"),
                     _=>null
                 };
+            // Imported pre-Unity 6 components can have only the AudioClip
+            // slot. Player AudioSource uses the AudioResource slot instead.
+            if(owner=="AudioSource" && name=="m_audioClip")return F.Reference(name,source,"");
+            if(owner=="AudioSource" && name=="m_Resource")
+            {
+                string id=value==null?"":resolve(value);
+                if(id.Length==0 && Field(data,"m_audioClip") is {} legacy)id=resolve(legacy);
+                return F.Reference(name,source,id);
+            }
             if(renderer && name=="m_Enabled")return B(name,renderer.enabled);
             if(renderer && name=="m_Materials")
                 return F.Group(name,source,renderer.sharedMaterials.Select(m=>

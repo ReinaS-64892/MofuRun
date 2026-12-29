@@ -50,6 +50,19 @@ internal static class ControllerTests
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
         {
+            var machine=new UnityEditor.Animations.AnimatorStateMachine();
+            var state=machine.AddState("A");
+            var target=machine.AddState("B");
+            var clip=new UnityEngine.AnimationClip();
+            clip.SetCurve("",typeof(UnityEngine.GameObject),"m_IsActive",UnityEngine.AnimationCurve.Linear(0,0,2,1));
+            state.motion=clip;
+            check(state.AddTransition(target) is {hasExitTime:false,hasFixedDuration:true,duration:.1f,exitTime:.9f}
+                && state.AddTransition(target,true) is {hasExitTime:true,hasFixedDuration:true,duration:.25f,exitTime:.875f}
+                && state.AddExitTransition() is {hasExitTime:false,isExit:true,duration:.1f}
+                && machine.AddAnyStateTransition(target) is {hasExitTime:false,hasFixedDuration:true,duration:.25f,exitTime:.75f},
+                "state and Any State transition factories set their own timing");
+        }
+        {
             var root=PlaybackTests.Fixture();
             var group=root.CreateChild("Group");
             var voice=group.CreateChild("Voice");

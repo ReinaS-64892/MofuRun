@@ -140,6 +140,8 @@ public sealed class SamplingTests:TestBase
             muted.mute=true;
             idle.AddTransition(machine.AddState("Ignored"));
             var edge=idle.AddTransition(running);
+            // Observe trigger selection immediately, before any time advances.
+            edge.duration=0;
             edge.solo=true;
             edge.AddCondition(AnimatorConditionMode.If,0,"Go");
             edge.AddCondition(AnimatorConditionMode.If,0,"Ready");

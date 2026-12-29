@@ -63,7 +63,7 @@ internal static class AudioTests
                 var projected=run(package,true,["--project-components"]);
                 var settings=projected.Nodes.Single(n=>n.Id==node.Id).Snapshots.Values;
                 var audio=settings.Single(s=>s.TypeName=="AudioSource").Fields;
-                check(audio.TextOf("m_audioClip")==id && audio.FloatOf("m_Volume")==.5f &&
+                check(audio.TextOf("m_audioClip")=="" && audio.TextOf("m_Resource")==id && audio.FloatOf("m_Volume")==.5f &&
                     settings.Single(s=>s.TypeName=="VRCSpatialAudioSource").Fields.FloatOf("Far")==10,
                     "Projected audio and spatial settings");
                 PlaybackTests.Bundle(projected);
@@ -103,6 +103,14 @@ internal static class AudioTests
                 check(audio.clip && audio.clip.samples==2 && !audio.isPlaying && audio.loop,"PlayAudio assigns the remapped WAV with a delay");
                 animator.Update(.25f);
                 check(audio.isPlaying && audio.time>=0 && audio.time<audio.clip.length,"Looped PlayAudio after MA and AAO");
+                audio.enabled=false;
+                scene.FlushSdkFields();
+                check(player.Properties["m_Enabled"].Scalar=="0","changed AudioSource.enabled survives raw write-back");
+                scene.ProjectComponents();
+                var projected=scene.Root.GetComponentInChildren<UnityEngine.AudioSource>(true).gameObject.Node
+                    .Snapshots.Values.Single(s=>s.TypeName=="AudioSource");
+                check(!projected.Fields.FlagOf("m_Enabled",true) && projected.Fields.TextOf("m_Resource")==key,
+                    "player component keeps both the audio resource and the NDMF enabled state");
             }
             finally {scene.Exit();}
             Write(path,1,16,[0,0]);

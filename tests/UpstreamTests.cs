@@ -220,6 +220,12 @@ internal static class UpstreamTests
             check(names.Count(n=>n=="Modular Avatar: MMD Dummy")==2 && names.Contains("Modular Avatar: MMD Control")
                 && new[]{"OptIn","L0","L1","L2"}.All(names.Contains) &&
                 !root.Snapshots.Values.Any(s=>s.TypeName=="ModularAvatarMMDLayerControl"),"MA MMD layer controls");
+            var edges=root.Snapshots.Values.Where(s=>s.TypeName=="AnimatorController").SelectMany(s=>s.Fields.Rows("layers"))
+                .Single(l=>l.Children.TextOf("name")=="Modular Avatar: MMD Control").Children.Rows("states")
+                .SelectMany(s=>s.Children.Rows("transitions")).Select(e=>e.Children).ToArray();
+            check(edges.Length==3 && edges.All(e=>e.FlagOf("hasExitTime") && !e.FlagOf("fixedDuration") &&
+                    e.FloatOf("duration")==.1f && e.FloatOf("exitTime")==.9f),
+                "MA virtual transitions retain Unity constructor defaults");
         }
         foreach(var test in new[]{"FixupExpressionsMenuPassTests/OddSizedTextureTest","ExpressionMenuFixupTests/ExpressionsMenuFixupTestAvatar"})
         {

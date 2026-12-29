@@ -110,6 +110,8 @@ namespace MofuRun
                     values=>V.Sequence(values.Select(LocalPointer).ToArray()),
                     values=>F.Group(name,"vector",values.Select(item=>F.Reference("data",targetType,AssetKey(item))),targetType));
             }
+            if(c is AudioSource audio)
+                Watch("m_Enabled",()=>audio.enabled,b=>V.Text(b?"1":"0"),b=>F.Scalar("m_Enabled","bool",b));
             if(c is VRC.SDK3.Avatars.Components.VRCRaycast ray)
                 Watch("parameter",()=>ray.Parameter,V.Text,v=>F.Scalar("parameter","string",v));
             if(c is ContactReceiver receiver)
