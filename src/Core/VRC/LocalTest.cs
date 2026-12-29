@@ -60,7 +60,7 @@ internal sealed partial class SceneBinding
             info.ArgumentList.Add(script);
             info.ArgumentList.Add(folder);
             info.ArgumentList.Add(count.ToString(Invariant));
-            Console.Error.WriteLine($"Compiling {count} lilToon D3D11 variant pairs.");
+            Console.Error.WriteLine($"Compiling {count} lilToon D3D11 variants.");
             using var process=Process.Start(info) ?? throw new IOException("Cannot start the Unilacrum shader compiler.");
             process.WaitForExit();
             if(process.ExitCode!=0)throw new InvalidDataException($"{mode} shader compilation failed.");
@@ -126,7 +126,7 @@ internal sealed partial class SceneBinding
             if(data!=null)root.RemoveSnapshot(data);
             if(projectShader)
             {
-                if(lilToon.Material(material.Id,fields,previewFur:allowApproximation))fur++;
+                if(lilToon.Material(material.Id,fields))fur++;
             }
             else if(previewShaders && !particle && data==null && material.External==null && material.Smoothness.HasValue)
             {
@@ -150,7 +150,7 @@ internal sealed partial class SceneBinding
                 surfaces++;
             }
         }
-        if(!allowApproximation && missing+cubemaps+fur+previews+surfaces!=0)
+        if(!allowApproximation && missing+cubemaps+previews+surfaces!=0)
             throw new InvalidDataException("Avatar export requires resolved texture slots and supported shaders.");
         if(missing+cubemaps>0)
             Console.Error.WriteLine($"{mode} used shader defaults for {missing+cubemaps} texture slot(s) ({missing} missing Texture2D, {cubemaps} unsupported cubemap).");
@@ -159,7 +159,7 @@ internal sealed partial class SceneBinding
         if(authored!=0)Console.Error.WriteLine($"{mode} compiled authored shader effects for {authored} material(s).");
         if(previews!=0)Console.Error.WriteLine($"{mode} used an unlit particle preview for {previews} material(s). Custom shader effects are not included.");
         if(surfaces!=0)Console.Error.WriteLine($"{mode} used an unlit surface preview for {surfaces} material(s). Lighting and custom shader effects are not included.");
-        if(fur!=0)Console.Error.WriteLine($"{mode} compiled the base surface and shadows for {fur} Fur material(s). Geometry shader strands are not included.");
+        if(fur!=0)Console.Error.WriteLine($"{mode} compiled geometry passes for {fur} Fur material(s).");
         lilToon.Build();
         return licenses;
     }

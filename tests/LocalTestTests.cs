@@ -146,6 +146,7 @@ internal static class LocalTestTests
     {
         string shader=Path.Combine(package,"Shader");
         VerifyMulti(shader,check);
+        VerifyFur(shader,check);
         var project=dir.CreateSubdirectory("Test Project");
         var assets=project.CreateSubdirectory("Assets");
         var target=project.CreateSubdirectory("Packages/jp.lilxyzw.liltoon");
@@ -285,7 +286,7 @@ internal static class LocalTestTests
             p.WaitForExit();
             if(p.ExitCode==0)
                 check(log.Contains("1 missing Texture2D, 1 unsupported cubemap") &&
-                    log.Contains("shadows for 1 Fur material") && log.Contains(standardParticles ?
+                    log.Contains("geometry passes for 1 Fur material") && log.Contains(standardParticles ?
                         "compiled Particles/Standard Unlit for 1 material" : "particle preview for 1 material") &&
                     (!preview || log.Contains("compiled Standard for 1 material") &&
                         (effects ? !log.Contains("unlit surface preview") : log.Contains("surface preview for 1 material"))) &&
@@ -412,6 +413,42 @@ internal static class LocalTestTests
             .Replace("  m_SavedProperties:", "  m_ValidKeywords: [_ALPHABLEND_ON, _FADING_ON, _EMISSION]\n  m_SavedProperties:"));
         check(Build(true,preview:true,effects:true,standardParticles:true)==0,
             "Use the built-in particle program with emission and camera fading");
+    }
+
+    static void VerifyFur(string package,Action<bool,string> check)
+    {
+        var scene=new SceneDocument();
+        var root=scene.CreateGameObject("Avatar");
+        var importer=new Unilacrum.Prefabs.LilToon(scene,package,id=>Path.Combine(package,id+".shader"),
+            _=>throw new Exception("No image expected"),(folder,count)=>
+            {
+                for(int i=0;i<count;i++)
+                {
+                    var job=Path.Combine(folder,i.ToString());
+                    bool geometry=File.ReadLines(job+".hlsl").First()=="// ULAC_GEOMETRY";
+                    foreach(string ext in geometry?new[]{".vert",".frag",".geom"}:new[]{".vert",".frag"})
+                    {
+                        File.WriteAllText(job+ext,"");
+                        File.WriteAllBytes(job+ext+".dxbc","DXBC"u8.ToArray());
+                    }
+                }
+            });
+        string[] families=["lts_fur","lts_fur_cutout","lts_fur_two","ltsmulti_fur",
+            "lts_furonly","lts_furonly_cutout","lts_furonly_two"];
+        foreach(var id in families)
+            check(importer.Material(id,Mapping(("m_Shader",Mapping(("guid",Text(id)))),
+                ("m_SavedProperties",Mapping()))),"Fur shader includes geometry");
+        importer.Build();
+        foreach(var id in families)
+        {
+            var shader=root.Snapshots["AvatarMaterial."+id].Fields.TextOf("shader");
+            var passes=root.Snapshots[shader]["passes"].Children;
+            var geometry=passes.Where(p=>p.Children.Find("Geometry")!=null).ToArray();
+            check(geometry.Length==(id.EndsWith("_two")?4:2) &&
+                passes.Count==geometry.Length+(id.Contains("only")?0:3) &&
+                geometry.All(p=>p["Geometry"]["variants"].Children.Count==p["Vertex"]["variants"].Children.Count),
+                "Keep Fur base, additional and depth passes with matching stereo variants");
+        }
     }
 
     static void VerifyMulti(string package,Action<bool,string> check)
