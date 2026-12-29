@@ -1,10 +1,15 @@
 # MofuRun-Unilacrum
 
-Linux x86_64 の Unity Editor で、保存済みの Humanoid アバターを VRChat の Local Test に追加します。
+Linux x86_64 の Unity Editor で、Humanoid アバターを VRChat の Local Test に追加します。
 
 UPM の Add package from disk で package.json を選ぶか、VPM のローカルパッケージとしてこのフォルダーを追加します。Unity から PATH 上の dotnet を起動できるようにし、.NET 11 Runtime をインストールしてください。SDK と別途の MofuRun、Unilacrum チェックアウトは不要です。
 
-Project ウィンドウで .prefab を一つ右クリックして **MofuRun-Unilacrum / Build And Test** を選択します。Console に終了コードと成功時の出力先が表示されます。毎回別名で .vrca を追加し、付属の .licenses.txt があれば一緒に置きます。不要になったファイルは手動で削除してください。シーン上の変更は含みません。クライアント起動とアップロードは行いません。
+対象を一つ選び、右クリックから **MofuRun / Build And Test** を選択します。
+
+- Project では保存済みの .prefab を使います。
+- Hierarchy ではアバターのルートを選択します。シーン上の変更を一時 Prefab に保存してビルドします。Prefab インスタンス内ではインスタンスのルートを選んでください。選択範囲外のシーンオブジェクトへの参照は保持できません。
+
+Console に終了コードと成功時の出力先が表示されます。毎回別名で .vrca を追加し、付属の .licenses.txt があれば一緒に置きます。不要になったファイルは手動で削除してください。クライアント起動とアップロードは行いません。
 
 ## 出力先
 

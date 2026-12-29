@@ -12,27 +12,74 @@ namespace MofuRun.Unity.Editor
 {
     internal static class BuildAndTest
     {
-        const string Menu = "Assets/MofuRun-Unilacrum/Build And Test";
+        const string Menu = "MofuRun/Build And Test";
+        const string ProjectMenu = "Assets/" + Menu;
+        const string HierarchyMenu = "GameObject/" + Menu;
         static bool running;
 
-        [MenuItem(Menu, true)]
-        static bool Validate() =>
+        [MenuItem(ProjectMenu, true)]
+        static bool ValidateProject() =>
             !running && Selection.objects.Length == 1 && Selection.activeObject is GameObject &&
             AssetDatabase.GetAssetPath(Selection.activeObject).EndsWith(".prefab", StringComparison.OrdinalIgnoreCase);
 
-        [MenuItem(Menu)]
-        static async void Build()
+        [MenuItem(ProjectMenu)]
+        static void BuildProject()
         {
-            if (!Validate()) return;
+            if (ValidateProject()) Build((GameObject)Selection.activeObject, false);
+        }
+
+        [MenuItem(HierarchyMenu, true)]
+        static bool ValidateHierarchy()
+        {
+            var avatar = Selection.activeGameObject;
+            return !running && Selection.objects.Length == 1 && avatar && avatar.scene.IsValid() &&
+                (!PrefabUtility.IsPartOfPrefabInstance(avatar) || PrefabUtility.IsAnyPrefabInstanceRoot(avatar));
+        }
+
+        [MenuItem(HierarchyMenu, false, 10)]
+        static void BuildHierarchy()
+        {
+            if (ValidateHierarchy()) Build(Selection.activeGameObject, true);
+        }
+
+        // Save without connecting the scene object. Remove the imported asset before
+        // yielding to the Editor so that a reload cannot leave it in the project.
+        static void Snapshot(GameObject avatar, string destination)
+        {
+            var asset = AssetDatabase.GenerateUniqueAssetPath($"Assets/MofuRun-{Guid.NewGuid():N}.prefab");
+            try
+            {
+                PrefabUtility.SaveAsPrefabAsset(avatar, asset, out bool saved);
+                if (!saved) throw new IOException($"Could not save temporary prefab for {avatar.name}.");
+                File.Copy(Path.Combine(Application.dataPath, Path.GetFileName(asset)), destination);
+            }
+            finally
+            {
+                if (!AssetDatabase.DeleteAsset(asset))
+                    Debug.LogWarning($"MofuRun could not remove temporary prefab at {asset}.");
+            }
+        }
+
+        static async void Build(GameObject avatar, bool fromScene)
+        {
+            if (!avatar) return;
             running = true;
+            string snapshot = null;
             try
             {
                 var project = Directory.GetParent(Application.dataPath).FullName;
-                var prefab = Path.Combine(project, AssetDatabase.GetAssetPath(Selection.activeObject));
+                if (fromScene)
+                {
+                    snapshot = Path.Combine(project, "Temp", $"MofuRun-{Guid.NewGuid():N}.prefab");
+                    Snapshot(avatar, snapshot);
+                }
+                var prefab = snapshot ?? Path.Combine(project, AssetDatabase.GetAssetPath(avatar));
                 var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BuildAndTest).Assembly);
                 var binary = Path.Combine(package.resolvedPath, "Binary~", "Linux-x86_64");
                 var avatars = OutputDirectory();
-                var name = Path.GetFileNameWithoutExtension(prefab) + "-" + Guid.NewGuid().ToString("N");
+                var label = fromScene ? avatar.name : Path.GetFileNameWithoutExtension(prefab);
+                foreach (var invalid in Path.GetInvalidFileNameChars()) label = label.Replace(invalid, '_');
+                var name = label.Replace('\\', '_') + "-" + Guid.NewGuid().ToString("N");
                 var output = Path.Combine(avatars, name + ".vrca");
                 Debug.Log($"MofuRun starting Local Test build for {prefab}");
                 int code = await Task.Run(() => Run(binary, project, prefab, output));
@@ -43,7 +90,11 @@ namespace MofuRun.Unity.Editor
             {
                 Debug.LogException(error);
             }
-            finally { running = false; }
+            finally
+            {
+                running = false;
+                if (snapshot != null) File.Delete(snapshot);
+            }
         }
 
         static string OutputDirectory()
