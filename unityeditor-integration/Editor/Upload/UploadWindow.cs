@@ -16,6 +16,7 @@ namespace MofuRun.Unity.Editor
         const string Title = "MofuRun Upload";
         GameObject target;
         string avatarName, description, status;
+        bool verifyInEditor;
         CancellationTokenSource operation;
 
         [MenuItem(Menu, true)]
@@ -30,7 +31,8 @@ namespace MofuRun.Unity.Editor
             window.target = Selection.activeGameObject;
             window.avatarName = window.target.name;
             window.description = window.status = "";
-            window.minSize = new Vector2(460, 310);
+            window.verifyInEditor = false;
+            window.minSize = new Vector2(460, 340);
         }
 
         void OnDisable() => operation?.Cancel();
@@ -60,7 +62,8 @@ namespace MofuRun.Unity.Editor
                     EditorGUILayout.SelectableLabel(id, GUILayout.Height(22));
                     EditorGUILayout.HelpBox("既存アバターは公開範囲を維持して Windows 版を更新します。予約中の ID は新規作成を再開します。", MessageType.Info);
                 }
-                EditorGUILayout.HelpBox("実験版。SDK の Build は実行しません。MofuRun の出力を検査し、最終確認後に SDK で送信します。", MessageType.Warning);
+                verifyInEditor = EditorGUILayout.ToggleLeft("Unity Editor で AssetBundle を読み戻して検査する", verifyInEditor);
+                EditorGUILayout.HelpBox("実験版。SDK の Build は実行しません。最終確認後に MofuRun の出力を SDK で送信します。", MessageType.Warning);
                 if (GUILayout.Button("ビルドしてアップロード…", GUILayout.Height(30))) StartUpload();
             }
             if (operation != null && GUILayout.Button("中止")) operation.Cancel();
@@ -102,6 +105,7 @@ namespace MofuRun.Unity.Editor
         {
             if (operation != null || BuildAndTest.Running) return;
             var root = target;
+            bool verify = verifyInEditor;
             var folder = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Temp", $"MofuRun-{Guid.NewGuid():N}");
             operation = new CancellationTokenSource();
             var token = operation.Token;
@@ -128,12 +132,18 @@ namespace MofuRun.Unity.Editor
                 var job = await Publication.Prepare(sdk, root, avatarName, description, token);
                 var destination = job.Destination;
                 if (destination.PendingUpload && image == null) image = Thumbnail();
-                Report("MofuRun でビルド・読み込み検査中…");
+                Report("MofuRun でビルド中…");
                 var bundle = await UploadBundle.Build(root, folder, job, image, token);
+                if (verify)
+                {
+                    Report("Unity Editor で AssetBundle を検査中…");
+                    bundle.VerifyInEditor();
+                }
                 job.Check(token);
+                string verification = verify ? "読み戻し検査済み" : "読み戻し検査なし";
                 string action = destination.PendingUpload ? "新規作成" : "Windows 版を更新";
                 if (!EditorUtility.DisplayDialog(Title,
-                    $"{action}\n{destination.Name}\n{destination.ID}\n公開範囲　{destination.ReleaseStatus}\n{bundle.Size / 1048576d:F2} MiB\n\n検査した .vrca をそのまま VRChat に送信しますか？",
+                    $"{action}\n{destination.Name}\n{destination.ID}\n公開範囲　{destination.ReleaseStatus}\n{bundle.Size / 1048576d:F2} MiB\n{verification}\n\n生成した .vrca をそのまま VRChat に送信しますか？",
                     action, "中止")) throw new OperationCanceledException();
                 sending = true;
                 Report("SDK で権利確認・送信中…");

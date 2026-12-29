@@ -49,10 +49,24 @@ public static class UploadSmoke
         if (!success) throw new Exception("MofuRun upload assertion failed.");
     }
 
+    // A domain reload during SDK initialization drops pending async continuations.
+    const string Starting = "MofuRun.UploadSmoke.Starting";
+
+    [InitializeOnLoadMethod]
+    static void Resume()
+    {
+        if (SessionState.GetBool(Starting, false)) EditorApplication.delayCall += Run;
+    }
+
     public static async void Run()
     {
         try
         {
+            // SDK startup schedules an asset refresh on the first editor updates.
+            SessionState.SetBool(Starting, true);
+            await Task.Delay(3000);
+            while (EditorApplication.isCompiling || EditorApplication.isUpdating) await Task.Delay(100);
+            SessionState.EraseBool(Starting);
             var root = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Human.fbx"));
             root.AddComponent<VRCAvatarDescriptor>();
             var animator = root.GetComponent<Animator>();
@@ -76,6 +90,7 @@ public static class UploadSmoke
             var update = await Publication.Prepare(sdk, root, "", "", token);
             Assert(!update.Destination.PendingUpload && sdk.reservations == 1);
             var next = new UploadBundle(bundle.Path, sdk.row.ID, null);
+            next.VerifyInEditor();
             sdk.row.Version++;
             try { await update.Send(next, null, token); Assert(false); }
             catch (InvalidOperationException) { }

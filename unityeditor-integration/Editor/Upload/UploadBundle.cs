@@ -47,8 +47,11 @@ namespace MofuRun.Unity.Editor
             Size = new FileInfo(path).Length;
             digest = Hash(path);
             if (image != null) imageDigest = Hash(image);
+        }
 
-            var bundle = AssetBundle.LoadFromFile(path);
+        internal void VerifyInEditor()
+        {
+            var bundle = AssetBundle.LoadFromFile(Path);
             if (!bundle) throw new InvalidDataException("生成した AssetBundle を開けません。");
             try
             {
