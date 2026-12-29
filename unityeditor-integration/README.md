@@ -23,8 +23,21 @@ Console に終了コードと成功時の出力先が表示されます。毎回
 
 ## 外部ツール
 
-lilToon のコンパイルにはプロジェクト内の Packages/jp.lilxyzw.liltoon、Bash、Python 3.8 以上、Wine、MinGW-w64 の x86_64-w64-mingw32-gcc、tar とスタンドアロンの x64 D3DCompiler_47 が必要です。ULAC_D3DCOMPILER に DLL の絶対パスを指定してください。ビルトインシェーダーのヘッダーは必要時に取得します。手元の Shaders/CGIncludes と license.txt の親ディレクトリを ULAC_BUILTIN_SHADERS に指定することもできます。TexTransTool には Vulkan が必要です。
+lilToon のコンパイルには同梱の Linux 版 vkd3d（glibc 2.38 以上）を使用します。Wine、MinGW、Microsoft D3DCompiler、ULAC_D3DCOMPILER の設定は不要です。プロジェクト内の Packages/jp.lilxyzw.liltoon、Bash、Python 3.8 以上、curl、tar を用意してください。ビルトインシェーダーのヘッダーは必要時に取得します。手元の Shaders/CGIncludes と license.txt の親ディレクトリを ULAC_BUILTIN_SHADERS に指定することもできます。TexTransTool には Vulkan が必要です。
 
 ## ライセンスと同梱物
 
 Editor 拡張とパッケージ定義は MPL-2.0 です（LICENSE.md）。Binary~/Linux-x86_64 は Unity のインポート対象から外した外部プログラムです。MofuRun (e37b68e) と Unilacrum (57e0b4e) は AGPL-3.0-or-later で、依存物にはそれぞれのライセンスが適用されます。Binary~/Linux-x86_64/LICENSE と Binary~/Linux-x86_64/licenses を参照してください。
+
+同梱の vkd3d は LGPL-2.1-or-later です。[上流のソース](https://codeberg.org/vkd3d/vkd3d/src/commit/3d463080636327108bfed063deb0e3dc80181362) に licenses/vkd3d-instance-id.patch を適用した版（0bc80c35）を使用しています。著作権表示、著者一覧、ライセンス本文は Binary~/Linux-x86_64/licenses/vkd3d-* にあります。
+
+再ビルドする場合は、上記ソースにパッチを適用したディレクトリで次を実行してください。最後のコマンドはパッケージ内のコンパイル用ライブラリを更新します。
+
+```sh
+autoreconf -if
+./configure --disable-tests --disable-demos CFLAGS="-O2 -std=gnu11 -fno-math-errno"
+make
+bash /path/to/unityeditor-integration/Binary~/Linux-x86_64/checks/LocalAvatar/LilToon/build-native.sh "$PWD"
+```
+
+ラッパーの再ビルドには C コンパイラと patchelf を使います。実行時は同じフォルダーに置いた共有ライブラリを動的に読み込みます。

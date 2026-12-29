@@ -1,7 +1,7 @@
 {
   "name": "net.rs64.mofurun.unity",
   "displayName": "MofuRun",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "unity": "2022.3",
   "description": "Build avatar prefabs with MofuRun and use Unilacrum to generate .vrca files for VRChat Local Test on Linux.",
   "license": "SEE LICENSE IN README.md",
