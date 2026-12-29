@@ -16,6 +16,26 @@ internal sealed partial class SceneBinding
     // The directory is an explicit CLI input. Only read YAML for reachable
     // assets. Script identities use metadata alone, no DLLs are ever opened.
     bool projectLayout;
+    readonly List<string> otherMetadata=new();
+    HashSet<string> otherGuids;
+
+    // A stale PPtr and a real asset with an unsupported importer both miss
+    // resourceFiles. Only the former reads as null in an imported project.
+    bool MissingProjectImage(string guid)
+    {
+        if(!projectLayout || !Guid.TryParseExact(guid,"N",out _) ||
+            guid.StartsWith("0000000000000000",StringComparison.Ordinal) || resourceFiles.ContainsKey(guid))return false;
+        if(otherGuids==null)
+        {
+            otherGuids=new(StringComparer.OrdinalIgnoreCase);
+            foreach(string meta in otherMetadata)
+            {
+                string line=File.ReadLines(meta).FirstOrDefault(s=>s.StartsWith("guid:",StringComparison.Ordinal));
+                if(line!=null)otherGuids.Add(line[5..].Trim());
+            }
+        }
+        return !otherGuids.Contains(guid);
+    }
     string LogicalAssetPath(string path) => (projectLayout ? "" : "Assets/") + Path.GetRelativePath(assetRoot,path);
     void IndexAssetDirectory(string directory,bool project)
     {
@@ -48,8 +68,16 @@ internal sealed partial class SceneBinding
                 assetStreams.Add(meta);
             if(!meta.EndsWith(".meta",StringComparison.Ordinal))continue;
             var path=meta[..^5];
-            if(!ImagePath(path) && !Importers.Supports(path) && Path.GetExtension(path).ToLowerInvariant() is not (".prefab" or ".fbx" or ".wav" or ".shader" or ".mat" or ".controller" or ".overridecontroller" or ".anim" or ".mask" or ".rendertexture" or ".asset"))continue;
-            if(!File.Exists(path) || (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)continue;
+            if(!ImagePath(path) && !Importers.Supports(path) && Path.GetExtension(path).ToLowerInvariant() is not (".prefab" or ".fbx" or ".wav" or ".shader" or ".mat" or ".controller" or ".overridecontroller" or ".anim" or ".mask" or ".rendertexture" or ".asset"))
+            {
+                if(projectLayout)otherMetadata.Add(meta);
+                continue;
+            }
+            if(!File.Exists(path) || (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)
+            {
+                if(projectLayout)otherMetadata.Add(meta);
+                continue;
+            }
             var line=File.ReadLines(meta).FirstOrDefault(s=>s.StartsWith("guid:",StringComparison.Ordinal));
             if(line==null)continue;
             var guid=line[5..].Trim();

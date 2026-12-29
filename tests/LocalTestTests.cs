@@ -272,6 +272,29 @@ internal static class LocalTestTests
         }
         catch(InvalidDataException e) when(e.Message.Contains("1 unsupported cubemap")) {}
         check(!File.Exists(rejected),"Unresolved cubemaps must block assigned export");
+        const string panorama="32b96e20c91a41e7b0faf33e86e29b66";
+        string sky=Path.Combine(assets.FullName,"sky.tga");
+        File.WriteAllBytes(sky,[0,0,2,0,0,0,0,0,0,0,0,0,8,0,4,0,32,8,
+            ..Enumerable.Repeat((byte)255,8*4*4)]);
+        File.WriteAllText(sky+".meta","guid: "+panorama+"\nTextureImporter:\n  textureShape: 2\n  generateCubemap: 6\n");
+        File.WriteAllText(mat,File.ReadAllText(mat).Replace(particleImage,panorama));
+        string withCube=Path.Combine(offline.FullName,"cube.vrca");
+        MofuRun.AvatarBuilder.Build(strictInput,withCube,trusted);
+        check(new FileInfo(withCube).Length>0,"Compile a supported panorama as a cubemap");
+
+        const string unavailable="10126b7ea6e54fee9c764e7227fdacb8";
+        File.WriteAllText(mat,original.Replace(Texture,unavailable));
+        string absent=Path.Combine(offline.FullName,"absent.vrca");
+        MofuRun.AvatarBuilder.Build(strictInput,absent,trusted);
+        check(new FileInfo(absent).Length>0,"A deleted image is a null project reference");
+        File.WriteAllText(Path.Combine(assets.FullName,"other.exr.meta"),"guid: "+unavailable+"\n");
+        try
+        {
+            MofuRun.AvatarBuilder.Build(strictInput,rejected,trusted);
+            throw new Exception("Assigned export ignored an existing image GUID");
+        }
+        catch(InvalidDataException e) when(e.Message.Contains("1 missing Texture2D")) {}
+        check(!File.Exists(rejected),"Unknown texture importers must still block export");
         File.WriteAllText(mat,original);
         string particlePath=Path.Combine(assets.FullName,"particle.mat");
         File.WriteAllText(particlePath+".meta","guid: "+particleMat+"\n");
@@ -341,7 +364,7 @@ internal static class LocalTestTests
             Console.Error.Write(log);
             p.WaitForExit();
             if(p.ExitCode==0)
-                check(log.Contains("1 missing Texture2D, 1 unsupported cubemap") &&
+                check(log.Contains("0 missing Texture2D, 1 unsupported cubemap") && log.Contains("resolved 1 Texture2D slot(s) to null") &&
                     log.Contains("geometry passes for 1 Fur material") && log.Contains(standardParticles ?
                         "compiled Particles/Standard Unlit for 1 material" : "particle preview for 1 material") &&
                     (!preview || log.Contains("compiled Standard for 1 material") &&

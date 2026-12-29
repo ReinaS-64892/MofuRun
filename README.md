@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `4bd996196478eb3e83a97f3399655c55e221ab77` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `61f0736ce43a1bba14b900ce7af46b6e564ece54` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
 
 ビルドと Local Test は環境変数 `Uni` に指定した絶対パスを最優先します。未指定なら MofuRun の隣の `../Unilacrum` を使い、そのディレクトリがない場合だけ `~/Unilacrum` を使います。隣の版が古い場合は、その版を更新するか `Uni` で別の場所を指定してください。`dotnet msbuild MofuRun.csproj -getProperty:Uni` でビルド時の参照先を確認できます。
 
@@ -254,7 +254,10 @@ PC 用の Humanoid と `--project`、次節と同じコンパイラ環境が必�
   `--avatar-check --surface-shaders` で対応する独自の Pass、Surface Shader、
   組み込み Standard と Particles/Standard Unlit のコンパイルを有効にできます。
   この指定だけでは簡易 Unlit への置き換えや未対応スクリプトの除外を許可しません。
-  未解決の画像参照や非対応のシェーダーがあると失敗します。
+  参照先が存在してもインポートできない画像や、非対応のシェーダーがあると失敗します。
+  `--project` の Assets・Packages で GUID が見つからない Texture2D は、
+  Unity の削除済み参照と同じく null として書き出し、スロット数を報告します。
+  必要なパッケージと画像を含む完全なプロジェクトを指定してください。
   生成した GPU コードは表示時に実行されます。配布に必要な利用許諾とクレジットも確認してください。
 - どちらも出力先を `.ulac` にすると Writer に渡す前のデータを保存できます。
   `.vrca` の場合は Unilacrum がブロック圧縮、LZMA 圧縮と容量の検査を行います。
@@ -307,7 +310,8 @@ Local Test での描画には次の制約があります。近似や代替を使
 - `--preview-shaders` では既定マテリアルなどの Standard 表現に BRP の ForwardBase、ForwardAdd、ShadowCaster を使います。主テクスチャ、色、滑らかさ、法線、発光、透過に対応します。任意の Standard マテリアルの全機能には対応していません。
 - プロジェクトのシェーダーではカメラと共有する `.renderTexture` の参照も保持します。明示的なパスでは描画設定のない `Category`、タグ付き GrabPass に対応し、エディター用の選択パスは省きます。パーティクルの手続き的な GPU インスタンシングは使いません。
 - 組み込みヘッダーに加えて同じディレクトリの `.cginc` と `.hlsl` を展開できます。パスを含む指定、リンク、循環参照は対象外です。ジオメトリシェーダーや非対応のパス構成など、インポートできない場合は簡易表示に戻ります。対応対象と判定したプログラムのコンパイルに失敗するとビルドを中断します。
-- GUID に対応する画像がない Texture2D と、画像から作る未対応のキューブマップはシェーダーの既定値を使います。解決できた他のスロットは TTT の処理対象です。
+- 削除済みの Texture2D はシェーダーの既定値を使います。解決できた他のスロットは TTT の処理対象です。
+- TextureImporter の Cube かつ自動判定で、幅と高さの比が 2:1 の LDR パノラマは出力時に Cubemap に変換します。取り込み後の各辺が2の累乗で、畳み込みなしの画像が対象です。各面のサイズ上限とミップ設定を反映します。十字配置、反射用の畳み込み、面境界の補正、NDMF 内での Cubemap の編集には対応していません。
 
 MA がメッシュの一部を隠すために生成した 3 軸すべてが NaN の定数スケールと、初期状態を保つ単一ソースの VRCScaleConstraint の重みは、そのまま書き出します。
 

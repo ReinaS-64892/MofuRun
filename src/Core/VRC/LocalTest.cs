@@ -91,7 +91,7 @@ internal sealed partial class SceneBinding
         particles.ExceptWith(Scene.Nodes.SelectMany(n=>n.MaterialIds));
         particles.ExceptWith(snapshots.Where(s=>s.TypeName!="ParticleSystemRenderer")
             .SelectMany(s=>s.Fields.Rows("m_Materials")).Select(f=>f.GetValue<string>()));
-        int previews=0,surfaces=0,fur=0,missing=0,cubemaps=0,authored=0,standardParticles=0,standard=0;
+        int stale=0,previews=0,surfaces=0,fur=0,missing=0,cubemaps=0,authored=0,standardParticles=0,standard=0;
         foreach(var material in Scene.Materials.Values.ToArray())
         {
             root.Snapshots.TryGetValue("AvatarMaterial."+material.Id,out var data);
@@ -101,16 +101,19 @@ internal sealed partial class SceneBinding
             bool particle=particles.Contains(material.Id);
             if(!previewShaders && !surfaceShaders && !projectShader && !(localTest && particle && material.External!=null))
                 throw new NotSupportedException("Expected a project lilToon shader. Use --surface-shaders to compile supported trusted project shaders.");
-            // Count only slots still unresolved after optimization, including
-            // generated copies referenced by material animation curves.
-            if(data!=null)
-                foreach(var slot in data.Fields.Rows("textureSlots"))
+            string Resolve(F link)
+            {
+                string asset=link.Children.TextOf("guid");
+                if(link.Children.IntOf("fileID")==8900000)
                 {
-                    if(slot.Children.TextOf("texture").Length!=0 || slot.Children.Find("externalTexture") is not {} link) continue;
-                    if(link.Children.IntOf("fileID")==8900000)cubemaps++;
-                    else missing++;
+                    if(ImportCubemap(asset) is {} cube)return cube;
+                    cubemaps++;
                 }
-            var fields=data!=null ? LocalMaterialFields(data,guid) :
+                else if(link.Children.IntOf("fileID")==2800000 && MissingProjectImage(asset))stale++;
+                else missing++;
+                return "";
+            }
+            var fields=data!=null ? LocalMaterialFields(data,guid,Resolve) :
                 material.External!=null ? MaterialFields(material.External) : SurfaceFields(material);
             if(Field(fields,"m_SavedProperties")==null)
                 throw new NotSupportedException("Missing project material properties.");
@@ -152,6 +155,8 @@ internal sealed partial class SceneBinding
                 surfaces++;
             }
         }
+        if(stale!=0)
+            Console.Error.WriteLine($"{mode} resolved {stale} Texture2D slot(s) to null because their GUIDs are absent from the project.");
         if(!allowApproximation && missing+cubemaps+previews+surfaces!=0)
             throw new InvalidDataException($"Avatar export requires resolved texture slots and supported shaders ({missing} missing Texture2D, {cubemaps} unsupported cubemap).");
         if(missing+cubemaps>0)
@@ -191,7 +196,7 @@ internal sealed partial class SceneBinding
             ("m_TexEnvs",V.Sequence(material.Textures.Select(Slot).ToArray())))));
     }
 
-    static V LocalMaterialFields(ObjectSnapshot material,string guid)
+    static V LocalMaterialFields(ObjectSnapshot material,string guid,Func<F,string> resolve)
     {
         var fields=material.Fields;
         V Pairs(string key)=>V.Sequence(fields.Rows(key).Select(p=>
@@ -199,6 +204,7 @@ internal sealed partial class SceneBinding
         V Slot(F slot)
         {
             var id=slot.Children.TextOf("texture");
+            if(id.Length==0 && slot.Children.Find("externalTexture") is {} link)id=resolve(link);
             var pointer=V.Mapping(("fileID",V.Text(id.Length==0?"0":"1")),("texture",V.Text(id)));
             return V.Mapping((slot.Children.TextOf("property"),V.Mapping(
                 ("m_Texture",pointer),("m_Scale",RawValue(slot["m_Scale"])),("m_Offset",RawValue(slot["m_Offset"])))));

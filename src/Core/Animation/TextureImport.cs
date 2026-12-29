@@ -86,7 +86,31 @@ internal sealed partial class SceneBinding
         return CreateImage(guid,path,stream,options,mipBias,group);
     }
 
-    void RegisterImage(ImageJob job)
+    // Only project the surviving material slots. Keep the panorama separate
+    // from any ordinary 2D view and defer face projection to the player writer.
+    string ImportCubemap(string guid)
+    {
+        if(!resourceFiles.TryGetValue(guid,out var path) || !ImagePath(path))return null;
+        string id=guid+":8900000";
+        if(Scene.Textures.ContainsKey(id))
+            return Root.Node.Snapshots.TryGetValue("AvatarTexture."+id,out var existing) &&
+                existing.TypeName=="Cubemap" ? id : null;
+        var options=TextureOptions(path+".meta",out var bias,out var group);
+        if(options.GetValueOrDefault("textureShape")!=2 || options.GetValueOrDefault("generateCubemap",6)!=6 ||
+            options.GetValueOrDefault("cubemapConvolution")!=0)return null;
+        using var stream=File.OpenRead(path);
+        // For a latitude-longitude map the size limit is per square face.
+        if(options.TryGetValue("maxTextureSize",out int limit) && limit is >0 and <=8192)
+            options["maxTextureSize"]=limit*2;
+        var job=CreateImage(id,path,stream,options,bias,group);
+        int size=job.Image.height;
+        if(job.Width!=2*job.Height || job.Image.width!=2*size || (size&(size-1))!=0)return null;
+        FillPixels(job);
+        RegisterImage(job,true);
+        return id;
+    }
+
+    void RegisterImage(ImageJob job,bool cube=false)
     {
         var image=job.Image;
         string guid=image.Id;
@@ -96,7 +120,7 @@ internal sealed partial class SceneBinding
         if(format<0 && options.GetValueOrDefault("textureCompression",1)==0)format=(int)TextureFormat.RGBA32;
         // Build passes always have access to decoded RGBA. Readability here
         // describes the texture written by Unilacrum's player bundle writer.
-        Store(new("AvatarTexture."+guid,"Texture2D",[
+        Store(new("AvatarTexture."+guid,cube?"Cubemap":"Texture2D",[
             I("m_TextureFormat",format),
             B("normalMap",options.GetValueOrDefault("textureType")==1),
             B("m_IsReadable",options.GetValueOrDefault("isReadable",1)!=0),
@@ -105,7 +129,7 @@ internal sealed partial class SceneBinding
             I("m_WrapW",Math.Clamp(options.GetValueOrDefault("wrapW"),0,3)),
             B("m_StreamingMipmaps",image.streamingMipmaps),
             I("m_StreamingMipmapsPriority",image.streamingMipmapsPriority)]));
-        RegisterAssetPath(guid,LogicalAssetPath(job.Path),image);
+        if(!cube)RegisterAssetPath(guid,LogicalAssetPath(job.Path),image);
     }
 
     void DecodeTexture(string id,string path,Stream stream,Dictionary<string,int> options,float mipBias=0)
