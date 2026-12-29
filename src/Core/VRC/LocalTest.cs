@@ -84,7 +84,7 @@ internal sealed partial class SceneBinding
         particles.ExceptWith(Scene.Nodes.SelectMany(n=>n.MaterialIds));
         particles.ExceptWith(snapshots.Where(s=>s.TypeName!="ParticleSystemRenderer")
             .SelectMany(s=>s.Fields.Rows("m_Materials")).Select(f=>f.GetValue<string>()));
-        int previews=0,surfaces=0,fur=0,missing=0,cubemaps=0,authored=0;
+        int previews=0,surfaces=0,fur=0,missing=0,cubemaps=0,authored=0,standardParticles=0;
         foreach(var material in Scene.Materials.Values.ToArray())
         {
             root.Snapshots.TryGetValue("AvatarMaterial."+material.Id,out var data);
@@ -113,6 +113,10 @@ internal sealed partial class SceneBinding
             {
                 if(lilToon.Material(material.Id,fields,previewFur:allowApproximation))fur++;
             }
+            else if(previewShaders && Field(fields,"m_Shader") is {} pointer &&
+                new ResourceReference(pointer) is { Guid:BuiltinExtra, FileId:211 } &&
+                lilToon.TryStandardParticles(material.Id,fields))
+                standardParticles++;
             else if(surfaceShaders && path!=null && lilToon.TryAuthoredMaterial(material.Id,fields,guid))
                 authored++;
             else if(particle)
@@ -130,6 +134,7 @@ internal sealed partial class SceneBinding
             throw new InvalidDataException("Avatar export requires resolved texture slots and supported shaders.");
         if(missing+cubemaps>0)
             Console.Error.WriteLine($"{mode} used shader defaults for {missing+cubemaps} texture slot(s) ({missing} missing Texture2D, {cubemaps} unsupported cubemap).");
+        if(standardParticles!=0)Console.Error.WriteLine($"{mode} compiled Particles/Standard Unlit for {standardParticles} material(s).");
         if(authored!=0)Console.Error.WriteLine($"{mode} compiled authored shader effects for {authored} material(s).");
         if(previews!=0)Console.Error.WriteLine($"{mode} used an unlit particle preview for {previews} material(s). Custom shader effects are not included.");
         if(surfaces!=0)Console.Error.WriteLine($"{mode} used an unlit surface preview for {surfaces} material(s). Lighting and custom shader effects are not included.");

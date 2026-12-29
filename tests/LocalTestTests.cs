@@ -266,7 +266,7 @@ internal static class LocalTestTests
         check(new FileInfo(anonymous).Length>0 && File.ReadAllText(anonymous+".licenses.txt").StartsWith("test notice"),
             "anonymous marker-free avatar writer and notices");
         string output=Path.Combine(dir.FullName,"Local Test.vrca");
-        int Build(bool replace=false,string source=null,string destination=null,bool preview=false,string compression=null,string shader=null,bool effects=false)
+        int Build(bool replace=false,string source=null,string destination=null,bool preview=false,string compression=null,string shader=null,bool effects=false,bool standardParticles=false)
         {
             var script=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../write-local-test.sh"));
             var info=new ProcessStartInfo(script){UseShellExecute=false,RedirectStandardError=true};
@@ -285,7 +285,8 @@ internal static class LocalTestTests
             p.WaitForExit();
             if(p.ExitCode==0)
                 check(log.Contains("1 missing Texture2D, 1 unsupported cubemap") &&
-                    log.Contains("shadows for 1 Fur material") && log.Contains("particle preview for 1 material") &&
+                    log.Contains("shadows for 1 Fur material") && log.Contains(standardParticles ?
+                        "compiled Particles/Standard Unlit for 1 material" : "particle preview for 1 material") &&
                     (!preview || log.Contains($"surface preview for {(effects?1:2)} material")) &&
                     log.Contains("compiled authored shader effects for 1 material")==effects,
                     "Local Test reports unresolved preview slots, fur and particle approximations");
@@ -405,6 +406,11 @@ internal static class LocalTestTests
             }}
             """);
         check(Build(true,preview:true,effects:true)==0,"Compile explicit vertex and fragment passes with shared source");
+        File.WriteAllText(particlePath,File.ReadAllText(particlePath)
+            .Replace("fileID: 200,", "fileID: 211,")
+            .Replace("  m_SavedProperties:", "  m_ValidKeywords: [_ALPHABLEND_ON, _FADING_ON, _EMISSION]\n  m_SavedProperties:"));
+        check(Build(true,preview:true,effects:true,standardParticles:true)==0,
+            "Use the built-in particle program with emission and camera fading");
     }
 
     static void VerifyMulti(string package,Action<bool,string> check)
