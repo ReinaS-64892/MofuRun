@@ -152,9 +152,8 @@ namespace MofuRun.Unity.Editor
                 info.EnvironmentVariables["ULAC_BUILTIN_SHADERS"] = Path.Combine(package.resolvedPath, "BuiltinShaders~");
 
             // Use the same patched vkd3d compiler for Local Test and upload.
-            var compiler = Path.Combine(binary, "checks", "LocalAvatar", "LilToon", "d3dcompiler_47.dll");
+            var compiler = Path.Combine(binary, "mofurun-shader");
             if (!File.Exists(compiler)) throw new FileNotFoundException("Run build-unity-integration.sh to build vkd3d.", compiler);
-            info.EnvironmentVariables["ULAC_D3DCOMPILER"] = compiler;
             if (blueprint != null) info.EnvironmentVariables["ULAC_AVATAR_ID"] = blueprint;
             return info;
         }

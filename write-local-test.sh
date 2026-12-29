@@ -39,8 +39,6 @@ if [[ ! -x $root/src/cli/bin/Release/net11.0/MofuRun || ! -f $Uni/checks/LocalAv
     echo "Build MofuRun in Release and set Uni to the Unilacrum checkout." >&2
     exit 1
 fi
-ULAC_D3DCOMPILER=${ULAC_D3DCOMPILER:-$("$root/build-vkd3d.sh")}
-export ULAC_D3DCOMPILER
 publish=
 cleanup() {
     if [[ -n $publish ]]; then

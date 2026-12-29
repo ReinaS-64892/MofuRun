@@ -13,7 +13,7 @@ Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl を用意します
 | CLI | `./build-cli.sh` | `src/cli` で `dotnet run -c Release --no-build -- --help` |
 | [Unity 連携](unityeditor-integration/README.md#ソースからの準備) | `./build-unity-integration.sh` | 表示されたリンクまたはコピーの例で Unity プロジェクトの `Packages/` に配置 |
 
-Unity 連携には [Wine と vkd3d のビルド環境](#vrchat-の-local-test-で確認する) も必要です。[TexTransTool](#textranstooltextranscore-と-ttce-wgpu) を使う場合は、どちらのコマンドにも第1引数として `--with-ttce` を指定できます。Rust と Cargo が追加で必要です。
+Unity 連携には [vkd3d のビルド環境](#vrchat-の-local-test-で確認する) も必要です。[TexTransTool](#textranstooltextranscore-と-ttce-wgpu) を使う場合は、どちらのコマンドにも第1引数として `--with-ttce` を指定できます。Rust と Cargo が追加で必要です。
 
 両方のスクリプトが `./fetch.sh` で Unilacrum と `upstream/` の各サブモジュールを固定コミットに揃え、`./build-ufbx.sh` で FBX インポーターをビルドします。Unilacrum のみ再帰的に取得します。別の Unilacrum を使う場合は環境変数 `Uni` に絶対パスを指定します。`dotnet msbuild src/cli/MofuRun.csproj -getProperty:Uni` で参照先を確認できます。
 
@@ -243,7 +243,6 @@ PipelineManager の Blueprint ID を空にして Local Test マーカーの付�
 PC 用の Humanoid と `--project`、次節と同じコンパイラ環境が必要です。
 
 ```sh
-export ULAC_D3DCOMPILER="$(./build-vkd3d.sh)"
 ./with-lavapipe.sh src/cli/bin/Release/net11.0/MofuRun Input.prefab check.vrca --project /path/to/project --avatar-check
 ```
 
@@ -275,13 +274,13 @@ Linux の Unity Editor から生成物を VRChat SDK の公開 API で送信す�
 
 ### VRChat の Local Test で確認する
 
-Linux で Win64 向けの Humanoid を試す場合は、上のビルド手順に加えて Python 3.8 以上、Wine、MinGW-w64 の `x86_64-w64-mingw32-gcc`、`flock`、curl、tar、sha256sum が必要です。プロジェクトの `Packages/jp.lilxyzw.liltoon` に lilToon 本体とライセンス文書を置きます。
+Windows 向けアバターの D3D11 シェーダーは Linux 上で直接コンパイルします。Wine、MinGW クロスコンパイラ、Windows 版 D3DCompiler DLL は不要です。プロジェクトの `Packages/jp.lilxyzw.liltoon` に lilToon 本体とライセンス文書を置いてください。
 
-`./build-unity-integration.sh` と `./write-local-test.sh` は、[build-vkd3d.sh](build-vkd3d.sh) で `Unilacrum/native/vkd3d` の固定コミットから x64 の `d3dcompiler_47.dll` をビルドします。このフォークはステレオ描画で頂点からピクセルへ渡す `SV_InstanceID` に対応しています。DLL は `obj/vkd3d/<コミット>/` にキャッシュします。通常の `.ulac` ビルドには不要です。
+[build-vkd3d.sh](build-vkd3d.sh) は `Unilacrum/native/vkd3d` の固定コミットを使い、`SV_InstanceID` 修正済みの Linux 実行ファイルを `obj/vkd3d/<コミット>/mofurun-shader` に生成します。`./build-unity-integration.sh` はこれをパッケージに同梱します。リポジトリ内の CLI はシェーダーが必要になったときに自動ビルドします。通常の `.ulac` 変換には不要です。
 
-ビルドには Autoconf、Automake、Libtool、GNU Make、Flex、Bison、Perl の JSON モジュール、Wine の `widl`、Vulkan と SPIR-V のヘッダーが必要です。Arch Linux でのパッケージ例は `base-devel mingw-w64-gcc wine perl-json vulkan-headers spirv-headers` です。
+ビルドには Autoconf、Automake、Libtool、GNU Make、Flex、Bison、Perl の JSON モジュール、Vulkan のローダーとヘッダー、SPIR-V ヘッダー、`flock`、`tar`、`sha256sum` を使います。Arch Linux での追加パッケージ例は `base-devel perl-json vulkan-headers vulkan-icd-loader spirv-headers` です。IDL ヘッダー生成用の `widl` がない場合は mingw-w64 v13.0.0 のソースアーカイブを取得して SHA-256 を検証し、Linux 用の `widl` だけを一時ビルドします。
 
-CLI を直接使う場合は `export ULAC_D3DCOMPILER="$(./build-vkd3d.sh)"` でコンパイラを指定します。`ULAC_D3DCOMPILER` に既存の DLL の絶対パスを指定した場合は、`./write-local-test.sh` でもその DLL を優先します。Unity 連携は必ずパッケージに同梱したパッチ済み vkd3d を使います。ビルトインシェーダーのヘッダーもスクリプトが取得・検証します。手元の `Shaders/CGIncludes` と `license.txt` を使うにはその親ディレクトリを `ULAC_BUILTIN_SHADERS` で指定します。
+CLI のビルトインシェーダーは `unityeditor-integration/BuiltinShaders~` を使用します。別のヘッダーを使う場合は `ULAC_BUILTIN_SHADERS` に `Shaders/CGIncludes` と `license.txt` の親ディレクトリを指定します。
 
 ```sh
 ./write-local-test.sh ./Project ./Project/Assets/Avatar.prefab ./Preview.vrca
@@ -295,10 +294,10 @@ CLI を直接使う場合は `export ULAC_D3DCOMPILER="$(./build-vkd3d.sh)"` で
 
 このモードには Humanoid のリグ、Avatar Descriptor、プロジェクトから解決できる lilToon マテリアルが必要です。NDMF 処理後のテクスチャを使って D3D11 シェーダーをコンパイルします。`--local-test` は PC 向けの VRChat 用コンポーネント変換を有効にし、PipelineManager を取り除きます。未対応の MonoBehaviour は最適化まで保持し、最後の変換で件数を警告して除外します。通常の出力では保持し、`--project-components` のみを指定した場合は変換に失敗します。
 
-Unilacrum は未コンパイルのシェーダーを既定で最大 8 並列で処理します。
+MofuRun は未コンパイルのシェーダーを既定で最大 8 並列で処理します。
 `ULAC_SHADER_WORKERS`（1〜64）で並列度を指定できます。
-Linux では `$XDG_CACHE_HOME/Unilacrum/d3d11`（既定は `~/.cache/Unilacrum/d3d11`）に
-コンパイル結果を保存します。`ULAC_SHADER_CACHE=0` でキャッシュを無効にできます。
+Linux では `$XDG_CACHE_HOME/MofuRun/d3d11/v1`（既定は `~/.cache/MofuRun/d3d11/v1`）に
+コンパイラ本体、共有ヘッダー、各ジョブのソースに対応する DXBC とリフレクション結果を保存します。`ULAC_SHADER_CACHE=0` でキャッシュを無効にできます。
 Local Test は既定で非圧縮の UnityFS を出力します（`ULAC_LOCAL_LZMA=none`）。圧縮時間を省けますが、出力サイズは大きくなります。
 LZMA 圧縮を使うには `ULAC_LOCAL_LZMA=fast` を指定します。7-Zip を使う場合は `compact` で圧縮率を優先し、`classic` で従来設定に戻せます。
 
@@ -312,7 +311,7 @@ Local Test のシェーダーは既定で圧縮探索を省き、LZ4 のリテ�
 
 Local Test での描画には次の制約があります。近似や代替を使った場合は標準エラーに件数を出します。
 
-- lilToon Multi はマテリアルに保存されたローカルキーワードをパスごとに選んでコンパイルします。第1発光の `_EMISSION` は宣言されたパスで実行時に切り替えられるように両方のプログラムを生成します。Fur は表面と影に加えて、毛束用のジオメトリシェーダーも必要です。現在の vkd3d（`0bc80c35`）では、合成アバターの Fur のジオメトリシェーダーで E5022 と E5013 が発生し、出力に失敗します。
+- lilToon Multi はマテリアルに保存されたローカルキーワードをパスごとに選んでコンパイルします。第1発光の `_EMISSION` は宣言されたパスで実行時に切り替えられるように両方のプログラムを生成します。Fur は表面と影に加えて、毛束用のジオメトリシェーダーも必要です。現在の vkd3d（`0bc80c35`）では、合成アバターの Fur のジオメトリシェーダーで E5022 が発生し、出力に失敗します。
 - `--preview-shaders` では組み込みの `Particles/Standard Unlit` に BRP のシェーダーヘッダーを使い、保存済みキーワードに応じて透過、発光、色合成、カメラフェード、フリップブックを処理します。ソフトパーティクルの深度フェードと歪みは未対応です。歪みを使う場合やパーティクル専用の独自シェーダーをコンパイルしない場合は、主テクスチャや色を使う簡易的な Unlit 表示になります。無効かつグリッド方式に設定されたテクスチャシートでは、使用されない Sprite 参照を省きます。
 - メッシュに lilToon 以外のシェーダーが混在する場合は、`write-local-test.sh` の出力名の後に `--preview-shaders` を指定すると簡易表示にできます。CLI では `--local-test` と併用します。主テクスチャ、色、UV、透過・カットアウト設定などを使い、照明や独自の効果を省きます。この指定だけではプロジェクト独自のシェーダーをコンパイルしません。
 - 信頼できる入力に限り、`--preview-shaders --surface-shaders` でプロジェクトの Surface Shader や頂点・フラグメントプログラムをコンパイルできます。Local Test と `--avatar-check` 用です。生成した GPU プログラムはアバターを表示する際に実行されます。出力に必要な利用許諾とクレジットは入力ごとに確認してください。
@@ -557,6 +556,7 @@ dotnet run -c Release --project src/verification -- --noheader
 - `--corpus` は上流のテスト・サンプル 122 プレハブを通常設定と Trace and Optimize 追加の両方で処理します。成功した出力は外部アセットディレクトリを指定せずに再ビルドします。エラーを期待するケースは [FixtureMatrix.cs](src/tests/FixtureMatrix.cs) に理由を列挙しています。
 - `--bundle-corpus` は同じ 122 件に `--project-components` を適用し、再ビルド後に Unilacrum のバンドルライターを実行します。通常設定で 113 件、Trace and Optimize 追加時で 114 件が再ビルドに成功し、そのうち 106 件と 107 件がバンドル作成まで通ります。残る各 7 件はルート名、外部マテリアル、画像の欠落、Play Audio のいずれかで書き出しが失敗することを確認します。
 - MA の重み付きカーブの組み合わせを追加で検査するには `dotnet run -c Release --project src/verification -p:CurveStress=true -- --test=nadena.dev.modular_avatar.test.Tests.BlendShapeSyncRemapCurveTest` を使います。
+- `dotnet run -c Release --project src/tests -- --vkd3d` でネイティブコンパイルとキャッシュの再利用、インクルード変更時の再ビルド、破損時の復旧を確認します。
 - Local Test の依存関係を用意した環境では `./with-lavapipe.sh dotnet run -c Release --project src/tests -- --local-test /path/to/jp.lilxyzw.liltoon` で合成 Humanoid に TTT と AAO を適用し、Multi・Fur・パーティクルを含むシェーダーコンパイル、簡易表示の明示指定、バンドルの新規作成、更新と失敗時の保護を検査できます。lilToon 2.4.1 で確認しています。
 - MA Native Facial Tracking の設定では、上流の Inspector から自動入力、Descriptor とのコピー、表情ごとの部分編集、Prefab の継承、取り消しとやり直しを検査します。テスト用の入力と選択、イベント処理をメモリ上で実行します。レイアウトや描画の再現は対象外です。
 - `src/verification` は上流のテストソースを選んで直接コンパイルし、NUnitLite で実行します。AAO のエンドツーエンドテストやプレハブの上書き、NDMF の Animator 再有効化や MA のリアクティブコンポーネントも含みます。[UpstreamTests.csproj](src/verification/UpstreamTests.csproj) に対象ファイルを列挙しています。作業ディレクトリには一時プロジェクトを使います。

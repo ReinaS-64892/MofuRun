@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading.Tasks;
+using Unilacrum.Prefabs;
+
+namespace MofuRun;
+
+internal static class NativeShaderCompiler
+{
+    // Resolve tools relative to the installed CLI, never the input avatar.
+    static string Compiler(string root)
+    {
+        string binary=Path.Combine(AppContext.BaseDirectory,"mofurun-shader");
+        if(File.Exists(binary))return binary;
+        if(root==null)throw new FileNotFoundException("Missing native shader compiler",binary);
+        var info=new ProcessStartInfo("bash"){UseShellExecute=false,RedirectStandardOutput=true};
+        info.ArgumentList.Add(Path.Combine(root,"build-vkd3d.sh"));
+        using var build=Process.Start(info) ?? throw new IOException("Cannot build vkd3d.");
+        string path=build.StandardOutput.ReadToEnd().TrimEnd('\r','\n');
+        build.WaitForExit();
+        if(build.ExitCode!=0 || !Path.IsPathFullyQualified(path) || !File.Exists(path))
+            throw new IOException("Native vkd3d build failed.");
+        return path;
+    }
+
+    internal static string Compile(string folder,int count)
+    {
+        if(count is <1 or >1024)throw new InvalidDataException("Expected 1 to 1024 shader jobs.");
+        var root=SceneBinding.RepositoryDirectory(AppContext.BaseDirectory);
+        string compiler=Compiler(root);
+        string headers=Environment.GetEnvironmentVariable("ULAC_BUILTIN_SHADERS");
+        if(string.IsNullOrEmpty(headers) && root!=null)
+            headers=Path.Combine(root,"unityeditor-integration","BuiltinShaders~");
+        if(string.IsNullOrEmpty(headers))throw new IOException("Set ULAC_BUILTIN_SHADERS to the built-in shader package.");
+        string includes=Directory.CreateDirectory(Path.Combine(folder,"Shaders","CGIncludes")).FullName;
+        foreach(string source in Directory.EnumerateFiles(Path.Combine(headers,"Shaders","CGIncludes")))
+            File.Copy(source,Path.Combine(includes,Path.GetFileName(source)),true);
+        var notices=new StringBuilder(File.ReadAllText(Path.Combine(headers,"license.txt")));
+        notices.AppendLine().Append(File.ReadAllText(Path.Combine(folder,"liltoon-license.txt")));
+        foreach(string file in new[]{"liltoon-notices.md","VRC Light Volumes/license.txt"})
+            if(File.Exists(Path.Combine(folder,file)))notices.AppendLine().Append(File.ReadAllText(Path.Combine(folder,file)));
+
+        int workers=Math.Min(Environment.ProcessorCount,8);
+        if(Environment.GetEnvironmentVariable("ULAC_SHADER_WORKERS") is {} value &&
+           (!int.TryParse(value,out workers) || workers is <1 or >64))
+            throw new ArgumentException("ULAC_SHADER_WORKERS must be between 1 and 64.");
+        string cache=Environment.GetEnvironmentVariable("ULAC_SHADER_CACHE")!="0" && ImportCacheEntry.UserCache is {} home
+            ?Path.Combine(home,"MofuRun","d3d11","v1"):null;
+        string shared=cache==null?null:SharedKey(folder,compiler);
+        var missing=new List<(int Id,ImportCacheEntry Entry,string[] Files)>();
+        for(int id=0;id<count;id++)
+        {
+            ImportCacheEntry entry=null;
+            string[] files=null;
+            if(cache!=null)
+            {
+                byte[] source=File.ReadAllBytes(Path.Combine(folder,$"{id}.hlsl"));
+                entry=new ImportCacheEntry(cache,shared,SHA256.HashData(source));
+                string[] stages=source.AsSpan().StartsWith("// ULAC_GEOMETRY\n"u8)?["vert","frag","geom"]:["vert","frag"];
+                files=stages.SelectMany(stage=>new[]{stage,stage+".dxbc"}).Select(s=>Path.Combine(folder,$"{id}.{s}")).ToArray();
+                if(entry.Read() is {} data && Restore(data,files))continue;
+            }
+            missing.Add((id,entry,files));
+        }
+        Console.Error.WriteLine($"Native vkd3d: {count-missing.Count}/{count} cache hits, {missing.Count} to compile.");
+        int failed=-1;
+        Parallel.ForEach(missing,new ParallelOptions{MaxDegreeOfParallelism=workers},(job,loop)=>
+        {
+            var info=new ProcessStartInfo(compiler){UseShellExecute=false,WorkingDirectory=folder};
+            info.Environment.TryAdd("VKD3D_DEBUG","err");
+            info.Environment.TryAdd("VKD3D_SHADER_DEBUG","err");
+            info.ArgumentList.Add(job.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            using var process=Process.Start(info) ?? throw new IOException("Cannot start native vkd3d.");
+            process.WaitForExit();
+            if(process.ExitCode!=0)
+            {
+                System.Threading.Interlocked.CompareExchange(ref failed,job.Id,-1);
+                loop.Stop();
+                return;
+            }
+            if(job.Entry==null)return;
+            using var output=new MemoryStream();
+            using var writer=new BinaryWriter(output);
+            foreach(var path in job.Files)
+            {
+                byte[] bytes=File.ReadAllBytes(path);
+                writer.Write(bytes.Length);
+                writer.Write(bytes);
+            }
+            job.Entry.Write(output.GetBuffer().AsSpan(0,(int)output.Length));
+        });
+        if(failed>=0)throw new InvalidDataException($"Native vkd3d failed on shader job {failed}.");
+        return notices.ToString();
+    }
+
+    // Job numbers are temporary. Hash every shared include and the exact linked compiler.
+    static string SharedKey(string folder,string compiler)
+    {
+        using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(SHA256.HashData(File.ReadAllBytes(compiler)));
+        foreach(var path in Directory.EnumerateFiles(folder,"*",SearchOption.AllDirectories).Order(StringComparer.Ordinal))
+        {
+            string name=Path.GetRelativePath(folder,path);
+            if(name.EndsWith(".hlsl",StringComparison.Ordinal) && int.TryParse(Path.GetFileNameWithoutExtension(name),out _))continue;
+            hash.AppendData(Encoding.UTF8.GetBytes(name+"\0"));
+            hash.AppendData(SHA256.HashData(File.ReadAllBytes(path)));
+        }
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    static bool Restore(ReadOnlySpan<byte> data,string[] files)
+    {
+        foreach(var file in files)
+        {
+            if(data.Length<4)return false;
+            int size=System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(data);
+            data=data[4..];
+            if((uint)size>(uint)data.Length)return false;
+            File.WriteAllBytes(file,data[..size]);
+            data=data[size..];
+        }
+        return data.IsEmpty;
+    }
+}

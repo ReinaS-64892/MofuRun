@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Build the D3DCompiler entry points used by Unilacrum's Compile.c.
+# Build a Linux HLSL compiler with the pinned vkd3d shader and reflection code.
 set -euo pipefail
 cd "$(dirname "$0")"
 source_dir=${Uni:-"$PWD/Unilacrum"}/native/vkd3d
@@ -13,36 +13,41 @@ out="$PWD/obj/vkd3d/$revision"
 mkdir -p "$out"
 exec 9>"$out/build.lock"
 flock 9
-dll="$out/d3dcompiler_47.dll"
-if [[ -s $dll && $dll -nt $0 ]]; then
-    printf '%s\n' "$dll"
+driver="$PWD/src/unilacrum/shaders/compile.c"
+compiler="$out/mofurun-shader"
+if [[ -x $compiler && $compiler -nt $0 && $compiler -nt $driver ]]; then
+    printf '%s\n' "$compiler"
     exit 0
 fi
 
-# Keep generated files out of the submodule. Only expose platform-neutral
-# header trees to MinGW, never the host's libc headers.
 work=$(mktemp -d "$out/build.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 {
+    # vkd3d needs an IDL generator at build time. Without a system widl,
+    # build only the host tool, without installing Wine or a cross compiler.
+    if [[ -z ${WIDL:-} ]] && ! command -v widl >/dev/null; then
+        archive="$out/mingw-w64-v13.0.0.tar.gz"
+        if [[ ! -f $archive ]]; then
+            curl -fsSL --retry 3 https://codeload.github.com/mingw-w64/mingw-w64/tar.gz/refs/tags/v13.0.0 \
+                -o "$work/widl.tar.gz"
+            mv "$work/widl.tar.gz" "$archive"
+        fi
+        echo "1a910473313a329316025fa4563160deae378884e4b8ee573d1d03ac006b2e61  $archive" | sha256sum -c -
+        tar -xzf "$archive" -C "$work" --strip-components=2 mingw-w64-13.0.0/mingw-w64-tools/widl
+        (cd "$work/widl" && ./configure --target=x86_64-w64-mingw32 && make -j"${JOBS:-$(nproc)}")
+        export WIDL="$work/widl/widl"
+    fi
     git -C "$source_dir" archive "$revision" | tar -x -C "$work"
     cd "$work"
-    mkdir headers
-    for name in vulkan vk_video spirv; do
-        if [[ -d /usr/include/$name ]]; then ln -s "/usr/include/$name" headers/; fi
-    done
     ./autogen.sh
-    # The shader compiler never creates a Vulkan device.
-    CPPFLAGS="-Iheaders ${CPPFLAGS:-}" ./configure --host=x86_64-w64-mingw32 \
-        --disable-tests --disable-demos --disable-shared --enable-static \
-        CFLAGS="-O2 -g0" SONAME_LIBVULKAN=vulkan-1.dll
+    CROSSCC32=no CROSSCC64=no ./configure --disable-tests --disable-demos \
+        --disable-shared --enable-static CFLAGS="-O2 -g0"
     make -j"${JOBS:-$(nproc)}" -f Makefile -f - compiler-libs <<'MAKE'
 compiler-libs: $(BUILT_SOURCES)
 	$(MAKE) libvkd3d-utils.la
 MAKE
-    printf '%s\n' EXPORTS D3DCompile D3DReflect D3DStripShader > compiler.def
-    x86_64-w64-mingw32-gcc -shared -static -s -Wl,--no-insert-timestamp \
-        -o d3dcompiler_47.dll compiler.def -L.libs -lvkd3d-utils -lvkd3d \
-        -lvkd3d-shader -lvkd3d-common -ldxguid -luuid
-    mv d3dcompiler_47.dll "$dll"
+    "${CC:-cc}" -std=c11 -O2 -Iinclude "$driver" -o mofurun-shader \
+        -L.libs -lvkd3d-utils -lvkd3d -lvkd3d-shader -lvkd3d-common -lm -ldl -pthread
+    mv mofurun-shader "$compiler"
 } >&2
-printf '%s\n' "$dll"
+printf '%s\n' "$compiler"

@@ -17,6 +17,12 @@ bool cliSmoke = true;
 var dir = Directory.CreateTempSubdirectory();
 try
 {
+    if (args is ["--vkd3d"])
+    {
+        NativeShaderTests.Verify(dir,Check);
+        Console.WriteLine("PASS native shader cache");
+        return;
+    }
     if (args is ["--local-test",var package])
     {
         LocalTestTests.Write(dir,package,Check);

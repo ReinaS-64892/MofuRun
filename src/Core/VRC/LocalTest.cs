@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using Unilacrum;
@@ -19,16 +17,15 @@ internal sealed partial class SceneBinding
 
     // Direct CLI runs need the same checkout as Directory.Build.props. Look
     // relative to the installed executable, never the input or working directory.
-    internal static string UnilacrumDirectory(string? configured,string baseDirectory,string home)
+    internal static string RepositoryDirectory(string baseDirectory)
     {
-        if(!string.IsNullOrEmpty(configured))return configured;
-        for(var dir=new DirectoryInfo(baseDirectory);dir.Parent!=null;dir=dir.Parent)
-        {
-            if(!File.Exists(Path.Combine(dir.FullName,"MofuRun.slnx")))continue;
-            return Path.Combine(dir.FullName,"Unilacrum");
-        }
-        return Path.Combine(home,"Unilacrum");
+        for(var dir=new DirectoryInfo(baseDirectory);dir!=null;dir=dir.Parent)
+            if(File.Exists(Path.Combine(dir.FullName,"MofuRun.slnx")))return dir.FullName;
+        return null;
     }
+
+    internal static string UnilacrumDirectory(string? configured,string baseDirectory,string home)=>
+        !string.IsNullOrEmpty(configured)?configured:Path.Combine(RepositoryDirectory(baseDirectory)??home,"Unilacrum");
 
     internal static string LocalAvatarDirectory=>Path.Combine(
         UnilacrumDirectory(Environment.GetEnvironmentVariable("Uni"),AppContext.BaseDirectory,
@@ -52,21 +49,8 @@ internal sealed partial class SceneBinding
         string licenses=null;
         void Compile(string folder,int count)
         {
-            var script=Path.Combine(LocalAvatarDirectory,"LilToon","compile.sh");
-            if(!Path.IsPathFullyQualified(script) || !File.Exists(script))
-                throw new FileNotFoundException($"Missing shader compiler at {script}. Set Uni to the absolute path of the Unilacrum checkout.");
-            var info=new ProcessStartInfo("bash"){UseShellExecute=false};
-            // vkd3d reports ignored HLSL pragmas for every variant at its default verbosity.
-            info.Environment.TryAdd("VKD3D_DEBUG","err");
-            info.Environment.TryAdd("VKD3D_SHADER_DEBUG","err");
-            info.ArgumentList.Add(script);
-            info.ArgumentList.Add(folder);
-            info.ArgumentList.Add(count.ToString(Invariant));
             Console.Error.WriteLine($"Compiling {count} lilToon D3D11 variants.");
-            using var process=Process.Start(info) ?? throw new IOException("Cannot start the Unilacrum shader compiler.");
-            process.WaitForExit();
-            if(process.ExitCode!=0)throw new InvalidDataException($"{mode} shader compilation failed.");
-            licenses=File.ReadAllText(Path.Combine(folder,"licenses.txt"));
+            licenses=NativeShaderCompiler.Compile(folder,count);
         }
         // Unilacrum also uses the display name as a binding file name. A
         // generated TTT texture can have a label containing a path separator.

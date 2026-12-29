@@ -14,11 +14,14 @@ tools="$Uni/checks/LocalAvatar"
 out="$PWD/unityeditor-integration/Binary~/Linux-x86_64"
 compiler=$(./build-vkd3d.sh)
 dotnet publish src/cli/MofuRun.csproj -c Release --no-self-contained -o "$out" "$@"
-mkdir -p "$out/checks/LocalAvatar/LilToon"
+mkdir -p "$out/checks/LocalAvatar"
 cp "$tools/local-test.json" "$out/checks/LocalAvatar/"
-cp "$tools"/LilToon/{Compile.c,compile.sh,shader_cache.py} "$out/checks/LocalAvatar/LilToon/"
-# Keep the package relocatable, including when copied into Packages/.
-cp "$compiler" "$out/checks/LocalAvatar/LilToon/d3dcompiler_47.dll"
+install -m755 "$compiler" "$out/mofurun-shader"
+# Remove only files produced by older Windows compiler builds.
+for name in Compile.c compile.sh shader_cache.py d3dcompiler_47.dll; do
+    old="$out/checks/LocalAvatar/LilToon/$name"
+    if [[ -f $old ]]; then unlink "$old"; fi
+done
 mkdir -p "$out/licenses/vkd3d"
 cp "$Uni/native/vkd3d"/{LICENSE,AUTHORS} "$out/licenses/vkd3d/"
 git -C "$Uni/native/vkd3d" rev-parse HEAD > "$out/licenses/vkd3d/revision"

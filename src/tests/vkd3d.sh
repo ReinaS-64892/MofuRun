@@ -4,14 +4,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 binary="$PWD/unityeditor-integration/Binary~/Linux-x86_64"
-export ULAC_BUILTIN_SHADERS="$PWD/unityeditor-integration/BuiltinShaders~"
-ULAC_D3DCOMPILER="$binary/checks/LocalAvatar/LilToon/d3dcompiler_47.dll"
-export ULAC_D3DCOMPILER ULAC_SHADER_CACHE=0 VKD3D_DEBUG=err VKD3D_SHADER_DEBUG=err
-cmp "$ULAC_D3DCOMPILER" "$(./build-vkd3d.sh)"
+export VKD3D_DEBUG=err VKD3D_SHADER_DEBUG=err
+compiler="$binary/mofurun-shader"
+cmp "$compiler" "$(./build-vkd3d.sh)"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-touch "$work/liltoon-license.txt"
+mkdir "$work/Shaders"
+cp -R unityeditor-integration/BuiltinShaders~/Shaders/CGIncludes "$work/Shaders/"
 cat > "$work/0.hlsl" <<'HLSL'
+#define SHADER_API_D3D11 1
+#define SHADER_TARGET 50
+#include "UnityShaderVariables.cginc"
 struct Varyings {
     float4 pos : SV_Position;
     nointerpolation uint id : SV_InstanceID;
@@ -26,7 +29,7 @@ float4 frag(Varyings input) : SV_Target {
     return float4(input.id, 0, 0, 1);
 }
 HLSL
-bash "$binary/checks/LocalAvatar/LilToon/compile.sh" "$work" 1
+(cd "$work" && "$compiler" 0)
 grep -qx 'input POSITION 0' "$work/0.vert"
 for stage in vert frag; do
     test "$(head -c4 "$work/0.$stage.dxbc")" = DXBC

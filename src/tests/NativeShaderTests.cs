@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using System;
+using System.IO;
+using System.Linq;
+using MofuRun;
+
+internal static class NativeShaderTests
+{
+    internal static void Verify(DirectoryInfo root,Action<bool,string> check)
+    {
+        // This test runs in its own process with a private cache.
+        Environment.SetEnvironmentVariable("XDG_CACHE_HOME",root.FullName);
+        Environment.SetEnvironmentVariable("ULAC_SHADER_CACHE","1");
+        var headers=root.CreateSubdirectory("headers");
+        headers.CreateSubdirectory("Shaders/CGIncludes");
+        File.WriteAllText(Path.Combine(headers.FullName,"license.txt"),"header notice");
+        Environment.SetEnvironmentVariable("ULAC_BUILTIN_SHADERS",headers.FullName);
+        byte[] Run(string name,int value)
+        {
+            string dir=root.CreateSubdirectory(name).FullName;
+            File.WriteAllText(Path.Combine(dir,"liltoon-license.txt"),"shader notice");
+            File.WriteAllText(Path.Combine(dir,"lil_test.hlsl"),$"#define RED {value}\n");
+            File.WriteAllText(Path.Combine(dir,"0.hlsl"),"""
+                #include "lil_test.hlsl"
+                float4 vert(float4 pos : POSITION) : SV_Position { return pos; }
+                float4 frag() : SV_Target { return float4(RED,0,0,1); }
+                """);
+            string notices=NativeShaderCompiler.Compile(dir,1);
+            check(notices.Contains("header notice") && notices.Contains("shader notice"),"shader notices");
+            check(File.ReadAllText(Path.Combine(dir,"0.vert")).Contains("input POSITION 0"),"vertex reflection");
+            return File.ReadAllBytes(Path.Combine(dir,"0.frag.dxbc"));
+        }
+        var first=Run("first",0);
+        check(first.AsSpan().StartsWith("DXBC"u8),"native shader bytecode");
+        string cache=Path.Combine(root.FullName,"MofuRun","d3d11","v1");
+        string entry=Directory.GetFiles(cache).Single();
+        var stamp=File.GetLastWriteTimeUtc(entry);
+        check(first.SequenceEqual(Run("cached",0)) && File.GetLastWriteTimeUtc(entry)==stamp,"cache reuse");
+        check(!first.SequenceEqual(Run("changed",1)),"shared include invalidation");
+        File.WriteAllBytes(entry,[1,2,3]);
+        check(first.SequenceEqual(Run("corrupt",0)) && new FileInfo(entry).Length>3,"corrupt cache rebuild");
+    }
+}

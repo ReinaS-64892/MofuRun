@@ -45,11 +45,9 @@ SDK の応答または再取得で Windows 版の更新を確認します。送�
 
 TexTransTool を使う場合は `./build-unity-integration.sh --with-ttce` を実行します。完了時の `ln -sT` または `cp -aT` の例で、プロジェクトのパスを置き換えてください。リンクなら再ビルドがそのまま反映されます。コピーした場合は更新後に再度コピーしてください。
 
-このスクリプトは `Binary~/Linux-x86_64` に CLI とシェーダーコンパイル用のスクリプトを配置します。現在のソース版は Wine、MinGW-w64、Python 3、[パッチ済み vkd3d のビルド環境](../README.md#vrchat-の-local-test-で確認する)、プロジェクトの Packages/jp.lilxyzw.liltoon を使用します。Local Test とアップロードの両方でパッケージ内の `BuiltinShaders~/Shaders/CGIncludes` を使用します。TexTransTool には Vulkan が必要です。
+このスクリプトは [ネイティブビルド環境](../README.md#vrchat-の-local-test-で確認する) を使い、CLI と Linux 用シェーダーコンパイラ `mofurun-shader` を `Binary~/Linux-x86_64/` に配置します。Local Test とアップロードの両方で、`Unilacrum/native/vkd3d` の `SV_InstanceID` 修正版とパッケージ内の `BuiltinShaders~/Shaders/CGIncludes` を使います。Wine や Windows の DLL は不要です。
 
-現在の vkd3d では、lilToon Fur のジオメトリシェーダーを含むアバターでコンパイルに失敗することがあります。
-
-`Unilacrum/native/vkd3d` から `SV_InstanceID` 修正済みの x64 DLL をビルドし、パッケージの `Binary~/Linux-x86_64/checks/LocalAvatar/LilToon/` に配置します。Local Test とアップロードはどちらも同梱した DLL を使い、Unity 起動時の `ULAC_D3DCOMPILER` には依存しません。ビルド後に MofuRun のルートで `./src/tests/vkd3d.sh` を実行すると、Unity を起動せずに頂点・ピクセルシェーダーのコンパイルを確認できます。
+ビルド後に MofuRun のルートで `./src/tests/vkd3d.sh` を実行すると、Unity を起動せずに頂点・ピクセルシェーダーのコンパイルを確認できます。現在の vkd3d では、lilToon Fur のジオメトリシェーダーを含むアバターでコンパイルに失敗することがあります。
 
 別のヘッダーを使う場合は、Unity 起動時の `ULAC_BUILTIN_SHADERS` に Shaders/CGIncludes と license.txt の親ディレクトリを指定します。UnityCG.cginc または license.txt が見つからなければ同梱版を使います。
 
@@ -57,6 +55,6 @@ TexTransTool を使う場合は `./build-unity-integration.sh --with-ttce` を�
 
 ## ライセンス
 
-Editor 拡張とパッケージ定義は MPL-2.0 です（LICENSE.md）。外部プログラムの MofuRun と Unilacrum は AGPL-3.0-or-later で、依存物にはそれぞれのライセンスが適用されます。Binary~/Linux-x86_64/LICENSE と licenses を参照してください。パッチ済み [vkd3d](https://github.com/ReinaS-64892/vkd3d) は LGPL-2.1-or-later です。ビルドした DLL の原本に対応するコミットとライセンスは `Binary~/Linux-x86_64/licenses/vkd3d/` に記録します。
+Editor 拡張とパッケージ定義は MPL-2.0 です（LICENSE.md）。外部プログラムの MofuRun と Unilacrum は AGPL-3.0-or-later で、依存物にはそれぞれのライセンスが適用されます。Binary~/Linux-x86_64/LICENSE と licenses を参照してください。パッチ済み [vkd3d](https://github.com/ReinaS-64892/vkd3d) は LGPL-2.1-or-later です。実行ファイルにリンクした vkd3d のコミットとライセンスは `Binary~/Linux-x86_64/licenses/vkd3d/` に記録します。
 
 [Unity built-in shaders](https://github.com/chsxf/unity-built-in-shaders/tree/97d44605eefebf7f1a761d8ef40e05beb8a18d42/Shaders/CGIncludes) の CGIncludes は Copyright (c) 2016 Unity Technologies、[MIT ライセンス](BuiltinShaders~/license.txt) です。Unilacrum の compile.sh と同じリビジョンから無改変で収録しています。
