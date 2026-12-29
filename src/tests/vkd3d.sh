@@ -61,3 +61,30 @@ for job in 1 2; do
     test -s "$work/$job.frag.dxbc"
 done
 echo 'PASS authored particle entry points'
+
+# Pass the vertex instance ID through a geometry shader and append again
+# after a conditional helper call, as in instanced lilToon Fur.
+{
+    echo '// ULAC_GEOMETRY'
+    cat "$work/0.hlsl"
+    cat <<'HLSL'
+#ifdef SHADER_STAGE_GEOMETRY
+void emitVertex(inout TriangleStream<Varyings> stream, Varyings v) {
+    stream.Append(v);
+}
+[maxvertexcount(3)]
+void geom(triangle Varyings input[3], inout TriangleStream<Varyings> stream) {
+    emitVertex(stream, input[0]);
+    if (input[0].id)
+        emitVertex(stream, input[1]);
+    emitVertex(stream, input[2]);
+    stream.RestartStrip();
+}
+#endif
+HLSL
+} > "$work/3.hlsl"
+(cd "$work" && "$compiler" 3)
+for stage in vert geom frag; do
+    test "$(head -c4 "$work/3.$stage.dxbc")" = DXBC
+done
+echo 'PASS instanced geometry stream helpers'

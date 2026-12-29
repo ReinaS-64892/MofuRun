@@ -49,7 +49,7 @@ TexTransTool を使う場合は `./build-unity-integration.sh --with-ttce` を�
 
 シェーダー生成時に `Native vkd3d:` で始まる行が出れば、C# 側のキャッシュと Linux 版コンパイラが使われています。`shader_cache.py` や `wine compile.exe` が出る場合は、パッケージを再ビルドし、Unity が参照するパスを確認してください。コピーで導入した場合はプロジェクト側のパッケージも更新します。
 
-ビルド後に MofuRun のルートで `./src/tests/vkd3d.sh` を実行すると、Unity を起動せずに頂点・ピクセルシェーダーのコンパイルを確認できます。現在の vkd3d では、lilToon Fur のジオメトリシェーダーを含むアバターでコンパイルに失敗することがあります。
+ビルド後に MofuRun のルートで `./src/tests/vkd3d.sh` を実行すると、Unity を起動せずに頂点・ジオメトリ・ピクセルシェーダーのコンパイルを確認できます。lilToon Fur で使う条件分岐を含むストリーム出力と `SV_InstanceID` の受け渡しも検査します。
 
 別のヘッダーを使う場合は、Unity 起動時の `ULAC_BUILTIN_SHADERS` に Shaders/CGIncludes と license.txt の親ディレクトリを指定します。UnityCG.cginc または license.txt が見つからなければ同梱版を使います。
 
