@@ -287,7 +287,7 @@ internal static class LocalTestTests
                 check(log.Contains("1 missing Texture2D, 1 unsupported cubemap") &&
                     log.Contains("shadows for 1 Fur material") && log.Contains("particle preview for 1 material") &&
                     (!preview || log.Contains($"surface preview for {(effects?1:2)} material")) &&
-                    log.Contains("compiled authored unlit surface effects for 1 material")==effects,
+                    log.Contains("compiled authored surface effects for 1 material")==effects,
                     "Local Test reports unresolved preview slots, fur and particle approximations");
             return p.ExitCode;
         }

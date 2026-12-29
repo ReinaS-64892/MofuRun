@@ -31,7 +31,7 @@ internal static class CommandLine
         --avatar-check          Verify packaging offline with an empty blueprint and no Local Test marker
         --avatar-build          Package an existing avatar matching ULAC_AVATAR_ID offline, never uploads
         --preview-shaders       Allow shader approximations for --local-test or --avatar-check
-        --surface-shaders       Compile trusted unlit surface effects with --preview-shaders
+        --surface-shaders       Compile trusted surface effects with --preview-shaders
         --project-components    Convert supported raw components to player snapshots
         --aao-settings FILE     Use ignored script references from AvatarOptimizerSettings.asset
         --aao-trace AREAS       Log AAO decisions on stderr (All or comma-separated names)
