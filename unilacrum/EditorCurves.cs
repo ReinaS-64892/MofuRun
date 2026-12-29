@@ -43,7 +43,7 @@ internal sealed partial class AvatarPlayback
                 standard.Add(curve);
                 continue;
             }
-            var target=new Binding(type,Hash(property),type==114 && property=="m_Enabled"?24:0,script);
+            var target=PlayerBinding(type,property,script);
             SaveWeights(curve,property,target,null);
             var samples=ReadKeys(curve["curve"],null,rate);
             extra.Add(Row("Curve",Text("path",Str(curve,"path")),Text("property",property),target.Target(),

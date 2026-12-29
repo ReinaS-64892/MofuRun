@@ -122,6 +122,17 @@ static class PlaybackTests
             Pose(7,true);
             Pose(7,false);
             Pose(9,false);
+            foreach(var (type,property,custom) in new[]{
+                (23,"material._Color.g",22),(198,"EmissionModule.enabled",27)})
+            {
+                File.WriteAllText(file,plain.Replace("classID: 137","classID: "+type)
+                    .Replace("blendShape.Smile",property));
+                var files=new System.Collections.Generic.Dictionary<string,string>{{guid,file}};
+                var loader=new Unilacrum.Prefabs.AvatarPlayback(temp.FullName,files,_=>file,_=>"",_=>"");
+                var clip=loader.ImportBuildAssets([Reference(7400000,guid,2)]).Single();
+                check(clip["curves"].Children.Single()["target"].Children.IntOf("custom")==custom,
+                    "editor clip import keeps player binding for "+property);
+            }
         }
         finally { temp.Delete(true); }
     }
@@ -129,6 +140,28 @@ static class PlaybackTests
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check,Func<SceneDocument,SceneDocument> project)
     {
         VerifyClipCache(check);
+        {
+            var root=Fixture();
+            Skin(root,"Face","Smile");
+            F Generic(int type,string property)=>Row("Curve",S("path","Face"),S("property",property),
+                F.Group("target","Property",[I("class",type),I("attribute",UnityEngine.Animator.StringToHash(property)),
+                    I("custom",0),S("script","")]),
+                F.Scalar("keys","float4[]",MemoryMarshal.AsBytes(new float[]{0,0,0,0,1,1,0,0}.AsSpan()).ToArray()));
+            root.AddSnapshot(new("AvatarClip.0","AnimationClip",[S("name","Effect"),N("rate",60),N("stop",1),
+                Vec("curves","Curve",[Generic(137,"material._Color.g"),Generic(198,"EmissionModule.enabled")])]));
+            root.AddSnapshot(Controller());
+            root.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
+            var output=project(root.Scene);
+            foreach(var doc in new[]{output,project(output)})
+            {
+                Bundle(doc);
+                var targets=doc.Roots.Single().Snapshots.Values.Where(v=>v.TypeName=="AnimationClip")
+                    .SelectMany(c=>c.Fields.Rows("curves")).Select(row=>row["target"].Children).ToArray();
+                check(targets.Any(t=>t.IntOf("custom")==22 && t.IntOf("attribute")==0x5daf8b71) &&
+                    targets.Any(t=>t.IntOf("custom")==27 && t.IntOf("attribute")==0x40ca81b5),
+                    "MA round trip repairs legacy material and particle field hashes");
+            }
+        }
         var hidden=UnityEngine.AnimationCurve.Constant(0,1,float.NaN);
         check(hidden.length==2 && hidden.keys.All(k=>float.IsNaN(k.value) && k.inTangent==0 && k.outTangent==0) &&
             float.IsNaN(hidden.Evaluate(.5f)) && UnityEngine.AnimationCurve.Constant(0,0,float.NaN).length==1,

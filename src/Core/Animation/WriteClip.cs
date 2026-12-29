@@ -21,7 +21,15 @@ internal sealed partial class SceneBinding
     {
         var property=binding.propertyName;
         if(source!=null && source.Children.TextOf("property")==property &&
-           AnimationType(source["target"].Children)==binding.type)return source["target"];
+           AnimationType(source["target"].Children)==binding.type)
+        {
+            var fields=source["target"].Children;
+            // Older packages stored ordinary field hashes even for specialized
+            // renderer and particle bindings. Preserve any explicit custom data.
+            if(binding.isPPtrCurve || fields.IntOf("custom")!=0 ||
+                fields.IntOf("class") is not (23 or 25 or 96 or 120 or 137 or 198 or 199))
+                return source["target"];
+        }
         int type=binding.type==typeof(GameObject)?1:binding.type==typeof(Transform)?4:
             binding.type==typeof(MeshRenderer)?23:binding.type==typeof(Renderer)?25:
             binding.type==typeof(Animator)?95:binding.type==typeof(SkinnedMeshRenderer)?137:
@@ -41,17 +49,13 @@ internal sealed partial class SceneBinding
             };
             if(attribute==4)custom=4;
         }
-        else if(type==137 && property.StartsWith("blendShape.",StringComparison.Ordinal))
-        {
-            attribute=Animator.StringToHash(property["blendShape.".Length..]);
-            custom=20;
-        }
+        else if(!binding.isPPtrCurve)
+            return PlayerCurves.NumericTarget(type,property,type==114?binding.type.FullName:"");
         else if(binding.isPPtrCurve && TrySlot(property,out var slot))
         {
             attribute=slot;
             custom=21;
         }
-        else if(type==114 && property=="m_Enabled")custom=24;
         return F.Group("target","Property",[I("class",type),I("attribute",attribute),I("custom",custom),
             S("script",type==114?binding.type.FullName:"")]);
     }
