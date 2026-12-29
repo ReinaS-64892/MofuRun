@@ -1,3 +1,7 @@
 /upstream/
 bin/
 obj/
+
+/unityeditor-integration/Binary~/
+/unityeditor-integration/Binary/
+/unityeditor-integration/Binary.meta
