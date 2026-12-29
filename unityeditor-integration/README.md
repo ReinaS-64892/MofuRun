@@ -37,21 +37,26 @@ SDK の応答または再取得で Windows 版の更新を確認します。送�
 
 ## ソースからの準備
 
-リポジトリの [ビルド手順](../README.md) に従って依存物と Unilacrum サブモジュールを準備し、MofuRun のルートで実行します。
+[ビルド環境](../README.md#ビルドと実行) を用意し、通常のクローン直後に MofuRun のルートで実行します。サブモジュールの初期化と CLI の発行も含みます。
 
 ```bash
-./fetch.sh
 ./build-unity-integration.sh
 ```
 
+TexTransTool を使う場合は `./build-unity-integration.sh --with-ttce` を実行します。完了時の `ln -sT` または `cp -aT` の例で、プロジェクトのパスを置き換えてください。リンクなら再ビルドがそのまま反映されます。コピーした場合は更新後に再度コピーしてください。
+
 このスクリプトは `Binary~/Linux-x86_64` に CLI とシェーダーコンパイル用のスクリプトを配置します。現在のソース版は Wine、MinGW-w64、Python 3、[パッチ済み vkd3d のビルド環境](../README.md#vrchat-の-local-test-で確認する)、プロジェクトの Packages/jp.lilxyzw.liltoon を使用します。Local Test とアップロードの両方でパッケージ内の `BuiltinShaders~/Shaders/CGIncludes` を使用します。TexTransTool には Vulkan が必要です。
 
-既定では `Unilacrum/native/vkd3d` から `SV_InstanceID` 修正済みの x64 DLL をビルドし、`Binary~/Linux-x86_64/ULAC_D3DCOMPILER.path` に DLL の絶対パスを保存します。ビルド後に MofuRun のルートで `./src/tests/vkd3d.sh` を実行すると、Unity を起動せずに頂点・ピクセルシェーダーのコンパイルを確認できます。ビルド時に別の DLL を使う場合は `ULAC_D3DCOMPILER` で指定します。Unity 起動時の同名環境変数が優先されます。配布時には .path を除いてください。DLL 自体は同梱しません。別のヘッダーを使う場合は、Unity 起動時の `ULAC_BUILTIN_SHADERS` に Shaders/CGIncludes と license.txt の親ディレクトリを指定します。UnityCG.cginc または license.txt が見つからなければ同梱版を使います。
+現在の vkd3d では、lilToon Fur のジオメトリシェーダーを含むアバターでコンパイルに失敗することがあります。
+
+`Unilacrum/native/vkd3d` から `SV_InstanceID` 修正済みの x64 DLL をビルドし、パッケージの `Binary~/Linux-x86_64/checks/LocalAvatar/LilToon/` に配置します。Local Test とアップロードはどちらも同梱した DLL を使い、Unity 起動時の `ULAC_D3DCOMPILER` には依存しません。ビルド後に MofuRun のルートで `./src/tests/vkd3d.sh` を実行すると、Unity を起動せずに頂点・ピクセルシェーダーのコンパイルを確認できます。
+
+別のヘッダーを使う場合は、Unity 起動時の `ULAC_BUILTIN_SHADERS` に Shaders/CGIncludes と license.txt の親ディレクトリを指定します。UnityCG.cginc または license.txt が見つからなければ同梱版を使います。
 
 `VRC_PACKAGES=/path/to/Packages bash unityeditor-integration/Tests~/verify.sh` で、自作 Humanoid と模擬アカウントによる予約・生成・読み戻し・新規送信・更新・変更拒否を検査できます。実際の予約と送信は行いません。
 
 ## ライセンス
 
-Editor 拡張とパッケージ定義は MPL-2.0 です（LICENSE.md）。外部プログラムの MofuRun と Unilacrum は AGPL-3.0-or-later で、依存物にはそれぞれのライセンスが適用されます。Binary~/Linux-x86_64/LICENSE と licenses を参照してください。
+Editor 拡張とパッケージ定義は MPL-2.0 です（LICENSE.md）。外部プログラムの MofuRun と Unilacrum は AGPL-3.0-or-later で、依存物にはそれぞれのライセンスが適用されます。Binary~/Linux-x86_64/LICENSE と licenses を参照してください。パッチ済み [vkd3d](https://github.com/ReinaS-64892/vkd3d) は LGPL-2.1-or-later です。ビルドした DLL の原本に対応するコミットとライセンスは `Binary~/Linux-x86_64/licenses/vkd3d/` に記録します。
 
 [Unity built-in shaders](https://github.com/chsxf/unity-built-in-shaders/tree/97d44605eefebf7f1a761d8ef40e05beb8a18d42/Shaders/CGIncludes) の CGIncludes は Copyright (c) 2016 Unity Technologies、[MIT ライセンス](BuiltinShaders~/license.txt) です。Unilacrum の compile.sh と同じリビジョンから無改変で収録しています。

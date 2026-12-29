@@ -151,14 +151,10 @@ namespace MofuRun.Unity.Editor
                 !File.Exists(Path.Combine(headers, "license.txt")))
                 info.EnvironmentVariables["ULAC_BUILTIN_SHADERS"] = Path.Combine(package.resolvedPath, "BuiltinShaders~");
 
-            // Keep the standalone compiler external. Ignore obsolete machine-local paths.
-            const string key = "ULAC_D3DCOMPILER";
-            var config = Path.Combine(binary, key + ".path");
-            if (string.IsNullOrEmpty(info.EnvironmentVariables[key]) && File.Exists(config))
-            {
-                var compiler = File.ReadAllText(config).TrimEnd('\r', '\n');
-                if (File.Exists(compiler)) info.EnvironmentVariables[key] = compiler;
-            }
+            // Use the same patched vkd3d compiler for Local Test and upload.
+            var compiler = Path.Combine(binary, "checks", "LocalAvatar", "LilToon", "d3dcompiler_47.dll");
+            if (!File.Exists(compiler)) throw new FileNotFoundException("Run build-unity-integration.sh to build vkd3d.", compiler);
+            info.EnvironmentVariables["ULAC_D3DCOMPILER"] = compiler;
             if (blueprint != null) info.EnvironmentVariables["ULAC_AVATAR_ID"] = blueprint;
             return info;
         }

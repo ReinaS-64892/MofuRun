@@ -6,20 +6,24 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash を用意します。初回と MofuRun の更新後に `./fetch.sh` を実行すると、Unilacrum（`Unilacrum`）と VPM パッケージなどの上流ソース（`upstream/`）が固定コミットに揃います。Unilacrum のみ再帰的に取得します。通常の `git clone` 後に以下を実行してください。SSH 鍵は不要です。
+Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl を用意します。通常の `git clone` 後、リポジトリのルートで目的に合うコマンドを **どちらか一つ** 実行します。
 
-ビルドと Local Test で別のチェックアウトを使う場合は、環境変数 `Uni` に絶対パスを指定します。`dotnet msbuild src/cli/MofuRun.csproj -getProperty:Uni` でビルド時の参照先を確認できます。
+| 用途 | コマンド | 完了後 |
+|---|---|---|
+| CLI | `./build-cli.sh` | `src/cli` で `dotnet run -c Release --no-build -- --help` |
+| [Unity 連携](unityeditor-integration/README.md#ソースからの準備) | `./build-unity-integration.sh` | 表示されたリンクまたはコピーの例で Unity プロジェクトの `Packages/` に配置 |
 
-CLI を直接使うときは実行ファイルから親ディレクトリをたどり、`MofuRun.slnx` のある場所を基準にします。実行ファイルをリポジトリ外に移した場合は `Uni` を指定するか、`~/Unilacrum` を用意してください。
+Unity 連携には [Wine と vkd3d のビルド環境](#vrchat-の-local-test-で確認する) も必要です。[TexTransTool](#textranstooltextranscore-と-ttce-wgpu) を使う場合は、どちらのコマンドにも第1引数として `--with-ttce` を指定できます。Rust と Cargo が追加で必要です。
+
+両方のスクリプトが `./fetch.sh` で Unilacrum と `upstream/` の各サブモジュールを固定コミットに揃え、`./build-ufbx.sh` で FBX インポーターをビルドします。Unilacrum のみ再帰的に取得します。別の Unilacrum を使う場合は環境変数 `Uni` に絶対パスを指定します。`dotnet msbuild src/cli/MofuRun.csproj -getProperty:Uni` で参照先を確認できます。
+
+CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 
 ```sh
-./fetch.sh
-./build-ufbx.sh
-dotnet build MofuRun.slnx -c Release
 (cd src/cli && dotnet run -c Release --no-build -- ../../avatar.ulac ../../built.ulac)
 ```
 
-FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。このスクリプトは C コンパイラと curl を使い、Unilacrum が指定する ufbx と MikkTSpace のソースをハッシュで検証して `obj/ufbx` にビルドします。
+実行ファイルから親ディレクトリをたどり、`MofuRun.slnx` のある場所を基準にします。実行ファイルをリポジトリ外に移した場合は `Uni` を指定するか、`~/Unilacrum` を用意してください。
 
 ### ソリューションとアセンブリ
 
@@ -277,7 +281,7 @@ Linux で Win64 向けの Humanoid を試す場合は、上のビルド手順に
 
 ビルドには Autoconf、Automake、Libtool、GNU Make、Flex、Bison、Perl の JSON モジュール、Wine の `widl`、Vulkan と SPIR-V のヘッダーが必要です。Arch Linux でのパッケージ例は `base-devel mingw-w64-gcc wine perl-json vulkan-headers spirv-headers` です。
 
-CLI を直接使う場合は `export ULAC_D3DCOMPILER="$(./build-vkd3d.sh)"` でコンパイラを指定します。`ULAC_D3DCOMPILER` に既存の DLL の絶対パスを指定した場合は、上記のスクリプトでもその DLL を優先します。ビルトインシェーダーのヘッダーもスクリプトが取得・検証します。手元の `Shaders/CGIncludes` と `license.txt` を使うにはその親ディレクトリを `ULAC_BUILTIN_SHADERS` で指定します。
+CLI を直接使う場合は `export ULAC_D3DCOMPILER="$(./build-vkd3d.sh)"` でコンパイラを指定します。`ULAC_D3DCOMPILER` に既存の DLL の絶対パスを指定した場合は、`./write-local-test.sh` でもその DLL を優先します。Unity 連携は必ずパッケージに同梱したパッチ済み vkd3d を使います。ビルトインシェーダーのヘッダーもスクリプトが取得・検証します。手元の `Shaders/CGIncludes` と `license.txt` を使うにはその親ディレクトリを `ULAC_BUILTIN_SHADERS` で指定します。
 
 ```sh
 ./write-local-test.sh ./Project ./Project/Assets/Avatar.prefab ./Preview.vrca
@@ -308,7 +312,7 @@ Local Test のシェーダーは既定で圧縮探索を省き、LZ4 のリテ�
 
 Local Test での描画には次の制約があります。近似や代替を使った場合は標準エラーに件数を出します。
 
-- lilToon Multi はマテリアルに保存されたローカルキーワードをパスごとに選んでコンパイルします。第1発光の `_EMISSION` は宣言されたパスで実行時に切り替えられるように両方のプログラムを生成します。Fur は表面と影に加えて、毛束用のジオメトリシェーダーもコンパイルします。
+- lilToon Multi はマテリアルに保存されたローカルキーワードをパスごとに選んでコンパイルします。第1発光の `_EMISSION` は宣言されたパスで実行時に切り替えられるように両方のプログラムを生成します。Fur は表面と影に加えて、毛束用のジオメトリシェーダーも必要です。現在の vkd3d（`0bc80c35`）では、合成アバターの Fur のジオメトリシェーダーで E5022 と E5013 が発生し、出力に失敗します。
 - `--preview-shaders` では組み込みの `Particles/Standard Unlit` に BRP のシェーダーヘッダーを使い、保存済みキーワードに応じて透過、発光、色合成、カメラフェード、フリップブックを処理します。ソフトパーティクルの深度フェードと歪みは未対応です。歪みを使う場合やパーティクル専用の独自シェーダーをコンパイルしない場合は、主テクスチャや色を使う簡易的な Unlit 表示になります。無効かつグリッド方式に設定されたテクスチャシートでは、使用されない Sprite 参照を省きます。
 - メッシュに lilToon 以外のシェーダーが混在する場合は、`write-local-test.sh` の出力名の後に `--preview-shaders` を指定すると簡易表示にできます。CLI では `--local-test` と併用します。主テクスチャ、色、UV、透過・カットアウト設定などを使い、照明や独自の効果を省きます。この指定だけではプロジェクト独自のシェーダーをコンパイルしません。
 - 信頼できる入力に限り、`--preview-shaders --surface-shaders` でプロジェクトの Surface Shader や頂点・フラグメントプログラムをコンパイルできます。Local Test と `--avatar-check` 用です。生成した GPU プログラムはアバターを表示する際に実行されます。出力に必要な利用許諾とクレジットは入力ごとに確認してください。
@@ -537,7 +541,7 @@ dotnet run --project src/cli -c Legacy --no-build -- android.ulac built-android.
 
 ## 検証
 
-FBX のテストを含むため、先に `./build-ufbx.sh` を実行します。
+FBX のテストを含むため、先に `./build-cli.sh` で依存物と FBX インポーターを準備します。
 
 ```sh
 dotnet run -c Release --project src/tests

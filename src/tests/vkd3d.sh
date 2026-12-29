@@ -5,9 +5,9 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 binary="$PWD/unityeditor-integration/Binary~/Linux-x86_64"
 export ULAC_BUILTIN_SHADERS="$PWD/unityeditor-integration/BuiltinShaders~"
-ULAC_D3DCOMPILER=$(<"$binary/ULAC_D3DCOMPILER.path")
+ULAC_D3DCOMPILER="$binary/checks/LocalAvatar/LilToon/d3dcompiler_47.dll"
 export ULAC_D3DCOMPILER ULAC_SHADER_CACHE=0 VKD3D_DEBUG=err VKD3D_SHADER_DEBUG=err
-test "$ULAC_D3DCOMPILER" = "$(./build-vkd3d.sh)"
+cmp "$ULAC_D3DCOMPILER" "$(./build-vkd3d.sh)"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 touch "$work/liltoon-license.txt"

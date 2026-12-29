@@ -15,6 +15,8 @@
     <File Path="Directory.Build.targets" />
     <File Path="BuildProfile.props" />
     <File Path="fetch.sh" />
+    <File Path="build-cli.sh" />
+    <File Path="build-unity-integration.sh" />
     <File Path="build-ufbx.sh" />
     <File Path="build-vkd3d.sh" />
     <File Path="build-ttce.sh" />
