@@ -291,12 +291,13 @@ Local Test のシェーダーは既定で圧縮探索を省き、LZ4 のリテ�
 
 Local Test での描画には次の制約があります。近似や代替を使った場合は標準エラーに件数を出します。
 
-- lilToon Multi はマテリアルに保存されたローカルキーワードをパスごとに選んでコンパイルします。実行時のキーワード切り替えは対象外です。Fur は表面と影に加えて、毛束用のジオメトリシェーダーもコンパイルします。
+- lilToon Multi はマテリアルに保存されたローカルキーワードをパスごとに選んでコンパイルします。第1発光の `_EMISSION` は宣言されたパスで実行時に切り替えられるように両方のプログラムを生成します。Fur は表面と影に加えて、毛束用のジオメトリシェーダーもコンパイルします。
 - `--preview-shaders` では組み込みの `Particles/Standard Unlit` に BRP のシェーダーヘッダーを使い、保存済みキーワードに応じて透過、発光、色合成、カメラフェード、フリップブックを処理します。ソフトパーティクルの深度フェードと歪みは未対応です。歪みを使う場合やパーティクル専用の独自シェーダーをコンパイルしない場合は、主テクスチャや色を使う簡易的な Unlit 表示になります。無効かつグリッド方式に設定されたテクスチャシートでは、使用されない Sprite 参照を省きます。
 - メッシュに lilToon 以外のシェーダーが混在する場合は、`write-local-test.sh` の出力名の後に `--preview-shaders` を指定すると簡易表示にできます。CLI では `--local-test` と併用します。主テクスチャ、色、UV、透過・カットアウト設定などを使い、照明や独自の効果を省きます。この指定だけではプロジェクト独自のシェーダーをコンパイルしません。
 - 信頼できる入力に限り、`--preview-shaders --surface-shaders` でプロジェクトの Surface Shader や頂点・フラグメントプログラムをコンパイルできます。Local Test と `--avatar-check` 用です。生成した GPU プログラムはアバターを表示する際に実行されます。出力に必要な利用許諾とクレジットは入力ごとに確認してください。
-- Surface Shader は組み込みレンダーパイプラインの ForwardBase に対応します。`SurfaceOutput` と `LightingUnlit` を使う単一の Surface プログラム、または法線を書き換えない `SurfaceOutputStandard` のプログラムで、UV、ワールド座標、頂点色、2D テクスチャ、頂点変更、発光と透過を扱います。画面座標、ワールド法線（Standard）、単一の GrabPass にも対応します。Standard の照明は主光源と環境光で近似します。追加光源や影のパスは生成しません。
-- 明示的な `Pass` では先頭の SubShader が組み込みレンダーパイプライン向けの場合、`CGPROGRAM` / `HLSLPROGRAM` の頂点・フラグメント処理を使います。Always、ForwardBase、ForwardAdd、ShadowCaster、GrabPass の記述順を保持し、共有コード、ステンシル、ColorMask、ブレンド、深度設定を読み取ります。マテリアルに保存されたキーワードからバリアントを選びます。ライトの種類、霧、実行時のキーワード切り替えは限定的です。
+- Surface Shader は組み込みレンダーパイプラインの ForwardBase に対応します。`SurfaceOutput` と `LightingUnlit` を使う単一の Surface プログラム、または法線を書き換えない `SurfaceOutputStandard` のプログラムで、UV、ワールド座標、頂点色、2D テクスチャ、頂点変更、発光と透過を扱います。画面座標、ワールド法線（Standard）、単一の GrabPass にも対応します。Standard は距離減衰、頂点ライト、環境光、影、ForwardAdd に対応し、`addshadow` の指定で頂点変更を反映する ShadowCaster も生成します。独自のクリップ処理を伴う影は未対応です。
+- 明示的な `Pass` では先頭の SubShader が組み込みレンダーパイプライン向けの場合、`CGPROGRAM` / `HLSLPROGRAM` の頂点・フラグメント処理を使います。Always、ForwardBase、ForwardAdd、ShadowCaster、GrabPass の記述順を保持し、共有コード、ステンシル、ColorMask、ブレンド、深度設定を読み取ります。ForwardAdd は平行光源、点光源、スポットライト、平行・点光源の Cookie に対応します。追加光源の影はパスの宣言に従います。
+- 独自の Pass と Surface では、照明とステレオを除いて各パス最大4通りまで `shader_feature` と `multi_compile` を展開します。収まらないグループは保存済みの設定に固定します。霧への対応は限定的です。
 - `--preview-shaders` では既定マテリアルなどの Standard 表現に BRP の ForwardBase、ForwardAdd、ShadowCaster を使います。主テクスチャ、色、滑らかさ、法線、発光、透過に対応します。任意の Standard マテリアルの全機能には対応していません。
 - プロジェクトのシェーダーではカメラと共有する `.renderTexture` の参照も保持します。明示的なパスでは描画設定のない `Category`、タグ付き GrabPass に対応し、エディター用の選択パスは省きます。パーティクルの手続き的な GPU インスタンシングは使いません。
 - 組み込みヘッダーに加えて同じディレクトリの `.cginc` と `.hlsl` を展開できます。パスを含む指定、リンク、循環参照は対象外です。ジオメトリシェーダーや非対応のパス構成など、インポートできない場合は簡易表示に戻ります。対応対象と判定したプログラムのコンパイルに失敗するとビルドを中断します。
