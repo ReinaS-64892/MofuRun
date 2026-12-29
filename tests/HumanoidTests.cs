@@ -83,6 +83,10 @@ internal static class HumanoidTests
             var head=root.Find("Pelvis/Spine/Head");
             var hat=head.CreateChild("Hat");
             hat.AddMonoBehaviour(Vha);
+            // Current MA drops redundant targets below an already marked root.
+            var nested=hat.CreateChild("Ribbon");
+            nested.AddMonoBehaviour(Vha);
+            nested.CreateChild("Tip").AddMonoBehaviour(Vha);
             if(trace) root.AddMonoBehaviour(Trace);
             var mesh=root.CreateChild("Hair");
             scene.AddMesh("mesh",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]);
