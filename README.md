@@ -6,9 +6,9 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash を用意します。初回と MofuRun の更新後に `./fetch.sh` を実行すると、Unilacrum（`external/Unilacrum`）と VPM パッケージなどの上流ソース（`upstream/`）が固定コミットに揃います。Unilacrum のみ再帰的に取得します。通常の `git clone` 後に以下を実行してください。SSH 鍵は不要です。
+Linux で .NET 11 SDK、Git、Bash を用意します。初回と MofuRun の更新後に `./fetch.sh` を実行すると、Unilacrum（`Unilacrum`）と VPM パッケージなどの上流ソース（`upstream/`）が固定コミットに揃います。Unilacrum のみ再帰的に取得します。通常の `git clone` 後に以下を実行してください。SSH 鍵は不要です。
 
-ビルドと Local Test で別のチェックアウトを使う場合は、環境変数 `Uni` に絶対パスを指定します。`dotnet msbuild MofuRun.csproj -getProperty:Uni` でビルド時の参照先を確認できます。
+ビルドと Local Test で別のチェックアウトを使う場合は、環境変数 `Uni` に絶対パスを指定します。`dotnet msbuild src/cli/MofuRun.csproj -getProperty:Uni` でビルド時の参照先を確認できます。
 
 CLI を直接使うときは実行ファイルから親ディレクトリをたどり、`MofuRun.slnx` のある場所を基準にします。実行ファイルをリポジトリ外に移した場合は `Uni` を指定するか、`~/Unilacrum` を用意してください。
 
@@ -16,18 +16,18 @@ CLI を直接使うときは実行ファイルから親ディレクトリをた�
 ./fetch.sh
 ./build-ufbx.sh
 dotnet build MofuRun.slnx -c Release
-dotnet run -c Release --no-build -- avatar.ulac built.ulac
+(cd src/cli && dotnet run -c Release --no-build -- ../../avatar.ulac ../../built.ulac)
 ```
 
 FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。このスクリプトは C コンパイラと curl を使い、Unilacrum が指定する ufbx と MikkTSpace のソースをハッシュで検証して `obj/ufbx` にビルドします。
 
 ### ソリューションとアセンブリ
 
-[MofuRun.slnx](MofuRun.slnx) には CLI、ライブラリ、検証用プロジェクトが含まれます。CLI とその依存先だけをビルドするには `dotnet build MofuRun.csproj -c Release` を使います。既定の実行ファイルは `bin/Release/net11.0/MofuRun` です。
+[MofuRun.slnx](MofuRun.slnx) には CLI、ライブラリ、検証用プロジェクトが含まれます。CLI とその依存先だけをビルドするには `dotnet build src/cli/MofuRun.csproj -c Release` を使います。既定の実行ファイルは `src/cli/bin/Release/net11.0/MofuRun` です。
 
 | アセンブリ | 担当範囲 |
 | --- | --- |
-| [MofuRun](MofuRun.csproj) | CLI の引数、ヘルプ、出力、終了コード。Core を呼び出す |
+| [MofuRun](src/cli/MofuRun.csproj) | CLI の引数、ヘルプ、出力、終了コード。Core を呼び出す |
 | [MofuRun.Core](src/Core/MofuRun.Core.csproj) | ScenePackage との変換、ビルドの実行、診断、公開 API、Unilacrum 用の PSD インポーター |
 | [MofuRun.Compatibility](src/Compatibility/MofuRun.Compatibility.csproj) | UnityEngine、UnityEditor、VRCSDK の互換 API とシーンごとの一時状態 |
 | [MofuRun.EditorSupport](src/EditorSupport/MofuRun.EditorSupport.csproj) | CLI で省略したツール固有の画面・プレビュー、旧版 MA のメモリ上のパラメータ記録、AAO の診断コールバック |
@@ -46,10 +46,10 @@ FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。
 | [nekobako の各ツール](src/Nekobako/) | メッシュ、ウェイト、まばたき、ジェスチャーを処理する個別アセンブリ |
 | [LilAnythingReplacer](src/LilAnythingReplacer/)・[LilOutlineSmoother](src/LilOutlineSmoother/) | 参照の置換と輪郭線用の頂点カラー |
 | [ShaderFallbackOverwriter](src/ShaderFallbackOverwriter/)・[TextureReplacer](src/TextureReplacer/) | VRChat 用のフォールバック設定とテクスチャの置換 |
-| [MofuRun.TTCE](ttce/MofuRun.TTCE.csproj) | TexTransCore、TTCE-Wgpu、Rust ビルドで生成される C# バインディング |
+| [MofuRun.TTCE](src/ttce/MofuRun.TTCE.csproj) | TexTransCore、TTCE-Wgpu、Rust ビルドで生成される C# バインディング |
 | [MofuRun.TexTrans.RuntimeSupport](src/TexTransSupport/Runtime/MofuRun.TexTrans.RuntimeSupport.csproj) | 互換 API と TexTransCore の間の型・テクスチャ変換 |
 | [MofuRun.TexTrans.EditorSupport](src/TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj) | TTT のプレビュー代替、TTCE-Wgpu の初期化・解放、テクスチャ入出力 |
-| [MofuRun.Unilacrum](unilacrum/MofuRun.Unilacrum.csproj) | Unilacrum のソースを取り込む内部用の入出力アセンブリ |
+| [MofuRun.Unilacrum](src/unilacrum/MofuRun.Unilacrum.csproj) | Unilacrum のソースを取り込む内部用の入出力アセンブリ |
 
 各ツールのプロジェクトは、サブモジュールで固定した上流の C# ソースだけをコンパイルします。[Upstream.targets](src/Upstream.targets) がパッケージ外のソースの混入をビルド時に検査します。互換 API の公開メンバーを上流が呼び出し、逆に互換 API から上流の処理が必要なときは Core の [BuildPackages](src/Core/BuildPackages.cs) が処理を渡します。
 
@@ -66,7 +66,7 @@ FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。
 
 入力はビルドするアバターを直接指定します。VRChat SDK の [プラットフォーム別アップロード設定](https://creators.vrchat.com/avatars/per-platform-avatar-overrides/) はビルド後にエディター専用コンポーネントとして除去します。
 
-[Narazaka の VPM リポジトリ](https://vpm.narazaka.net/index.json) からは次のパッケージ（Zlib）に対応します。[往復テスト](tests/NarazakaTests.cs) で設定値や生成した参照を検証しています。
+[Narazaka の VPM リポジトリ](https://vpm.narazaka.net/index.json) からは次のパッケージ（Zlib）に対応します。[往復テスト](src/tests/NarazakaTests.cs) で設定値や生成した参照を検証しています。
 
 | パッケージ | バージョン | 確認している処理 |
 |---|---|---|
@@ -77,7 +77,7 @@ FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。
 | [Change Render Queue](https://github.com/Narazaka/ChangeRenderQueue) | 1.1.0 | シェーダー情報を持つマテリアルの枠別の描画順、同じ素材から作った複数の設定の保持 |
 | [Floor Adjuster](https://github.com/Narazaka/FloorAdjuster) | 1.1.2 | Armature と Hips の補正、Skeletal Floor Adjuster による Humanoid のスケール変更、視点の調整 |
 
-[nekobako の VPM リポジトリ](https://vpm.nekobako.net/index.json) からは次のパッケージ（MIT）を取り込んでいます。[往復テスト](tests/NekobakoTests.cs) はメッシュの変形量とウェイト、FX と制約の参照を確認します。
+[nekobako の VPM リポジトリ](https://vpm.nekobako.net/index.json) からは次のパッケージ（MIT）を取り込んでいます。[往復テスト](src/tests/NekobakoTests.cs) はメッシュの変形量とウェイト、FX と制約の参照を確認します。
 
 | パッケージ | バージョン | 対応範囲 |
 |---|---|---|
@@ -88,7 +88,7 @@ FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。
 
 Blend Shape Modifier と Blink Suppressor の設定をアニメーションする場合は、対象の型名とプロパティを含むクリップが入力の `.ulac` に必要です。プロジェクトの `.anim` から読み取れるバインディングは Unilacrum の対応範囲に限られます。
 
-マテリアルや描画に関わる次のパッケージにも対応します。[往復テスト](tests/MaterialToolTests.cs) で置換後の画像、頂点カラー、マテリアルのタグを確認できます。
+マテリアルや描画に関わる次のパッケージにも対応します。[往復テスト](src/tests/MaterialToolTests.cs) で置換後の画像、頂点カラー、マテリアルのタグを確認できます。
 
 | パッケージ | バージョン | ライセンス | 対応範囲 |
 |---|---|---|---|
@@ -106,7 +106,7 @@ Blend Shape Modifier と Blink Suppressor の設定をアニメーションす�
 - **プラグインの選択**　[BuildPackages](src/Core/BuildPackages.cs) はプラグインを生成する前に同梱アセンブリに絞ります。TTT のコンポーネントがない場合は、空のセッションで Vulkan デバイスが作られないよう TTT を除外します。
 - **シーン参照の保存**　NDMF の `AnimatorServicesContext` は終了時にパス変換表を破棄します。AAO の `ObjectMappingContext` は Unity オブジェクトを更新しますが、`.ulac` 内だけにある参照は処理できません。Core は終了直前に対応関係を取得し、アニメーションやレンダラーの参照に反映します。上流の `BuildEvent` はビルド開始、パス実行後、ビルド終了を通知するため、このタイミングは取得できません。
 
-このほか、Core はコントローラーの変更検出、MA によるルート Animator 削除時の復元、AAO の診断記録などをパスの前後で行います。[実行テスト](tests/NdmfExecutionTests.cs) は NDMF が通知した実行順と上流の解決結果を照合し、ホストが公開した別のプラグインが生成されないことも検査します。
+このほか、Core はコントローラーの変更検出、MA によるルート Animator 削除時の復元、AAO の診断記録などをパスの前後で行います。[実行テスト](src/tests/NdmfExecutionTests.cs) は NDMF が通知した実行順と上流の解決結果を照合し、ホストが公開した別のプラグインが生成されないことも検査します。
 
 ### Core を使う
 
@@ -121,7 +121,7 @@ var report = MofuRun.AvatarBuilder.Build("avatar.ulac", "built.ulac",
     });
 ```
 
-`report` には指定した診断情報が JSON で返ります。診断を指定しなければ `null` です。失敗時は例外が送出されます。CLI での引数解釈、標準出力、終了コードへの変換は [CommandLine.cs](cli/CommandLine.cs) が担当します。
+`report` には指定した診断情報が JSON で返ります。診断を指定しなければ `null` です。失敗時は例外が送出されます。CLI での引数解釈、標準出力、終了コードへの変換は [CommandLine.cs](src/cli/CommandLine.cs) が担当します。
 
 ### TexTransTool、TexTransCore と TTCE-Wgpu
 
@@ -133,17 +133,17 @@ Linux x86_64 では [TexTransCore](https://github.com/ReinaS-64892/TexTransCore)
 
 ```sh
 ./build-ttce.sh
-dotnet build -c Release
-./with-lavapipe.sh dotnet run -c Release --project tests -- --ttce
-./with-lavapipe.sh dotnet run -c Release --project tests -- --ttt
-./with-lavapipe.sh ./bin/Release/net11.0/MofuRun avatar.ulac built.ulac --project ./Project
+dotnet build MofuRun.slnx -c Release
+./with-lavapipe.sh dotnet run -c Release --project src/tests -- --ttce
+./with-lavapipe.sh dotnet run -c Release --project src/tests -- --ttt
+./with-lavapipe.sh ./src/cli/bin/Release/net11.0/MofuRun avatar.ulac built.ulac --project ./Project
 ```
 
 `build-ttce.sh` は固定した Cargo.lock で Rust コアをビルドし、生成した C# バインディングが同梱版と一致することを確認します。Microsoft の Linux 版 DXC をハッシュ検証して取得します。ネイティブライブラリを追加・更新したら .NET プロジェクトを再ビルドしてください。ドライバーの JSON を直接指定する場合は環境変数 `LAVAPIPE_ICD` を使えます。`--ttce` テストはアダプター情報を標準エラーに出し、`AlphaMultiply` と TTC 0.3 系の `ClipPostScreen` を上流の Wgpu コンテキストで実行して、全画素の RGBA 値を検査します。
 
 [TexTransTool](https://github.com/ReinaS-64892/TexTransTool)（TTT）のビルド用コンポーネントがあるときだけ NDMF のプラグインを有効にし、TTCE-Wgpu を使います。通常の MA・AAO のみのビルドには Vulkan や Rust は不要です。TTT のコンポーネントは上流の探索規則に従い、アバタールートの子以下に配置してください。
 
-`--ttt` は合成データを使って NDMF の各パスを実行し、出力を再読込して画素値や参照を検査します。[テスト](tests/TexTransTests.cs) には、MA Material Setter と Material Swap が参照するマテリアルへの描画、Tile Atlas Breaker による 2×2 のタイルからの UV・サブメッシュ復元、Modification Only Tag の付いたオブジェクトの除去、Photoshop Gradation Map と Clip Post Screen の描画も含みます。
+`--ttt` は合成データを使って NDMF の各パスを実行し、出力を再読込して画素値や参照を検査します。[テスト](src/tests/TexTransTests.cs) には、MA Material Setter と Material Swap が参照するマテリアルへの描画、Tile Atlas Breaker による 2×2 のタイルからの UV・サブメッシュ復元、Modification Only Tag の付いたオブジェクトの除去、Photoshop Gradation Map と Clip Post Screen の描画も含みます。
 
 小画像と行のバイト数が 256 の倍数でない画像は、読み戻し時だけ領域を広げてから元の範囲を切り出します。グラデーションは色と透明度を別々に評価し、[Fixed](https://docs.unity3d.com/ja/6000.0/ScriptReference/GradientMode.Fixed.html) と [PerceptualBlend](https://docs.unity3d.com/ja/2023.1/ScriptReference/GradientMode.PerceptualBlend.html) にも対応します。
 
@@ -153,7 +153,7 @@ TTT の Inspector、プレビュー、Unity 用の描画バックエンド、旧
 
 `--project` または `--assets` で原本と `.meta` を参照できる状態にします。PrefabInstance の参照先が `.psd` または `.psb` の場合、MofuRun は固定した TTT-PSDImporter の `OnImportAsset` を呼び出します。生成したキャンバスにインスタンスごとの上書きを適用し、TTT のパスが必要な画像とマスクを読み込みます。通常の Texture2D 参照には PSD の合成画像を使います。
 
-Unilacrum をホストにする場合は [接続テスト](integration/Program.cs) のように `Unilacrum.Prefabs` と `MofuRun.Core` を参照し、利用するインポーターを明示します。
+Unilacrum をホストにする場合は [接続テスト](src/integration/Program.cs) のように `Unilacrum.Prefabs` と `MofuRun.Core` を参照し、利用するインポーターを明示します。
 
 ```cs
 var resolver = new Unilacrum.Prefabs.PrefabResolver(
@@ -215,7 +215,7 @@ Linux x64 で通常の Release ビルドと比較する場合は、MofuRun の�
 Server GC はプロセス単位で有効にできます。ここではヒープ数の上限を 4 にしています。
 
 ```sh
-DOTNET_gcServer=1 DOTNET_GCHeapCount=4 ./bin/Release/net11.0/MofuRun avatar.ulac built.ulac --project ./Project
+DOTNET_gcServer=1 DOTNET_GCHeapCount=4 ./src/cli/bin/Release/net11.0/MofuRun avatar.ulac built.ulac --project ./Project
 ```
 
 ReadyToRun は実行前に一部のメソッドをネイティブコードに変換します。
@@ -223,7 +223,7 @@ ReadyToRun は実行前に一部のメソッドをネイティブコードに変
 初回はランタイム用パッケージの取得が必要です。
 
 ```sh
-dotnet publish MofuRun.csproj -c Release -r linux-x64 --no-self-contained \
+dotnet publish src/cli/MofuRun.csproj -c Release -r linux-x64 --no-self-contained \
   -p:PublishReadyToRun=true --artifacts-path "$PWD/obj/ready" -o "$PWD/bin/ready"
 ./bin/ready/MofuRun avatar.ulac ready.ulac --project ./Project
 ```
@@ -239,7 +239,7 @@ PipelineManager の Blueprint ID を空にして Local Test マーカーの付�
 PC 用の Humanoid と `--project`、次節と同じコンパイラ環境が必要です。
 
 ```sh
-./with-lavapipe.sh bin/Release/net11.0/MofuRun Input.prefab check.vrca --project /path/to/project --avatar-check
+./with-lavapipe.sh src/cli/bin/Release/net11.0/MofuRun Input.prefab check.vrca --project /path/to/project --avatar-check
 ```
 
 - 通常は一時的なコンテナ ID を自動生成します。手元の検証プロセスと照合するときは、
@@ -322,11 +322,11 @@ MA がメッシュの一部を隠すために生成した 3 軸すべてが NaN 
 ルートに AAO Trace and Optimize があればそのまま設定を使います。次のコマンドでは未設定のときだけ上流の既定値で追加します。
 
 ```sh
-dotnet run -c Release --no-build -- avatar.ulac optimized.ulac \
+dotnet run --project src/cli -c Release --no-build -- avatar.ulac optimized.ulac \
   --assets ./Assets --trace-and-optimize
 ```
 
-`--trace-settings FILE` はルートに Trace and Optimize がなければ追加し、JSON に書いた項目だけを上書きします。既存のコンポーネントの設定は省略した項目に残ります。編集用の全項目を取得するには `./bin/Release/net11.0/MofuRun --print-trace-settings > trace.json` を実行します。全項目を読み込むと、元の設定もすべて置き換わります。
+`--trace-settings FILE` はルートに Trace and Optimize がなければ追加し、JSON に書いた項目だけを上書きします。既存のコンポーネントの設定は省略した項目に残ります。編集用の全項目を取得するには `./src/cli/bin/Release/net11.0/MofuRun --print-trace-settings > trace.json` を実行します。全項目を読み込むと、元の設定もすべて置き換わります。
 
 たとえば次の `trace.json` で PhysBone の最適化を止め、`Outfit/Hair` を除外します。
 
@@ -340,7 +340,7 @@ dotnet run -c Release --no-build -- avatar.ulac optimized.ulac \
 ```
 
 ```sh
-./bin/Release/net11.0/MofuRun avatar.ulac optimized.ulac --assets ./Assets \
+./src/cli/bin/Release/net11.0/MofuRun avatar.ulac optimized.ulac --assets ./Assets \
   --trace-settings trace.json --dump-aao > report.json
 jq '.configuration' report.json
 ```
@@ -354,7 +354,7 @@ jq '.configuration' report.json
 `--project` のときは入力にテキスト形式の `.prefab` も指定できます。Unilacrum の SceneDocument に読み込んでから通常のビルドを実行します。入力プロジェクトへのインポートや書き戻しは行いません。出力には新しいファイル名を指定してください。
 
 ```sh
-./bin/Release/net11.0/MofuRun ./Project/Assets/Avatar.prefab built.ulac --project ./Project
+./src/cli/bin/Release/net11.0/MofuRun ./Project/Assets/Avatar.prefab built.ulac --project ./Project
 ```
 
 依存元が更新され、Prefab の上書き対象が原本から消えている場合があります。原本 GUID とルートへの上書きを確認できた場合に限り、消失した対象への数値等の変更、残存対象と重複する外部参照、既に消えた GameObject の削除指定を警告付きでスキップします。ScriptedImporter の階層、追加先、stripped の参照、固有のオブジェクト参照は厳密に照合します。
@@ -377,13 +377,13 @@ AAO は未解決のコントローラーや参照型の不一致があると、�
 
 メッシュの `.asset` では、通常の頂点ウェイト、ボーン番号だけを記録した重み 1 の頂点、`m_VariableBoneCountWeights.m_Data` を読み取ります。可変長の表がある場合は、1 頂点あたり最大 255 本のウェイトを MA と AAO に渡します。`m_StreamData` で参照する頂点バッファーは `--assets` 内の `.resS` または `.resource` ファイルから読み込みます。相対パスをメッシュのディレクトリ、次にアセットルートから解決します。`archive:/` で始まる場合は接頭辞を除いた相対パスに展開済みのファイルが必要です。
 
-Mesh、Avatar、Texture2D、Material は YAML に加え、型情報を含むリトルエンディアンの [SerializedFile v22](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/SerializedFile.cs) を読み取ります。複数のオブジェクトがある場合は参照のファイル ID とクラス ID を照合します。[テスト](tests/SerializedAssetTests.cs) では Unilacrum が書き出したデータを使っています。マテリアルと画像を同じファイルに保存した場合のローカル参照にも対応します。外部参照では [UnityGuid の表記](https://github.com/AssetRipper/AssetRipper.Primitives/blob/master/AssetRipper.Primitives/UnityGuid.cs) に変換した GUID を照合します。型情報の省略されたファイルや AssetBundle 自体の入力には対応していません。
+Mesh、Avatar、Texture2D、Material は YAML に加え、型情報を含むリトルエンディアンの [SerializedFile v22](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/SerializedFile.cs) を読み取ります。複数のオブジェクトがある場合は参照のファイル ID とクラス ID を照合します。[テスト](src/tests/SerializedAssetTests.cs) では Unilacrum が書き出したデータを使っています。マテリアルと画像を同じファイルに保存した場合のローカル参照にも対応します。外部参照では [UnityGuid の表記](https://github.com/AssetRipper/AssetRipper.Primitives/blob/master/AssetRipper.Primitives/UnityGuid.cs) に変換した GUID を照合します。型情報の省略されたファイルや AssetBundle 自体の入力には対応していません。
 
 圧縮メッシュは `m_CompressedMesh` から位置、法線、接線、頂点色、UV、ウェイト、インデックスを展開します。[AssetStudio のメッシュ処理](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/Mesh.cs) と [ビット列の形式](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/AnimationClip.cs) を参照し、合成データで検証しています。
 
 画像は PNG、JPEG、TGA、BMP と、[StbImageSharp](https://github.com/StbSharp/StbImageSharp) が読み取れる PSD の合成画像に対応します。TTT のレイヤーは [PSD インポーター](#ttt-の-psd-インポーター) で扱います。`.meta` にあるミップマップやフィルター、ストリーミングなどの設定を SceneTexture と `AvatarTexture.*` に格納します。画像はビルド中に RGBA32 として読み取ります。 ミップを生成するときは画素の重なり面積で重み付けし、[sRGB の色成分](https://www.w3.org/TR/css-color-4/#predefined-sRGB) を線形に変換してから平均します。
 
-Texture2D の `.asset` は画像の向き、ミップマップ、サンプラー設定を保持します。非圧縮の [TextureFormat](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/TextureFormat.html) のうち対応する形式は [TexturePixels.cs](src/Compatibility/TexturePixels.cs) を参照してください。DXT1・3・5、BC4〜7、ASTC の LDR、ETC、ETC2、EAC、ATC、PVRTC は [AssetRipper.TextureDecoder](https://github.com/AssetRipper/AssetRipper.TextureDecoder/tree/2.6.3) で展開します。独立したブロックで圧縮されている画像はビルド中に元データも保持し、Trace and Optimize のアトラス化と Max Texture Size のミップ抽出で AAO がブロック単位のコピーを使えます。PVRTC は隣接ブロックにも依存するため展開して処理します。MA や AAO が作成したテクスチャの圧縮データを別の処理が要求すると、Unilacrum の DirectXTex と astcenc を利用できます。サブモジュールを使用する場合は .NET のビルド前に `bash external/Unilacrum/native/texture/build.sh` を実行します。BC6H、ASTC HDR およびネイティブライブラリがない環境では [BCnEncoder.Net](https://github.com/Nominom/BCnEncoder.NET) または [AstcSharp](https://github.com/Erik-White/AstcSharp/tree/v3.1.0) で各ミップを個別にエンコードします。`.ulac` の画像は RGBA32 で、高精度画像の各成分は 0〜1 に制限し、8 ビットに変換します。ASTC HDR の 6 形式は AstcSharp で展開します。Crunch は未対応です。
+Texture2D の `.asset` は画像の向き、ミップマップ、サンプラー設定を保持します。非圧縮の [TextureFormat](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/TextureFormat.html) のうち対応する形式は [TexturePixels.cs](src/Compatibility/TexturePixels.cs) を参照してください。DXT1・3・5、BC4〜7、ASTC の LDR、ETC、ETC2、EAC、ATC、PVRTC は [AssetRipper.TextureDecoder](https://github.com/AssetRipper/AssetRipper.TextureDecoder/tree/2.6.3) で展開します。独立したブロックで圧縮されている画像はビルド中に元データも保持し、Trace and Optimize のアトラス化と Max Texture Size のミップ抽出で AAO がブロック単位のコピーを使えます。PVRTC は隣接ブロックにも依存するため展開して処理します。MA や AAO が作成したテクスチャの圧縮データを別の処理が要求すると、Unilacrum の DirectXTex と astcenc を利用できます。サブモジュールを使用する場合は .NET のビルド前に `bash Unilacrum/native/texture/build.sh` を実行します。BC6H、ASTC HDR およびネイティブライブラリがない環境では [BCnEncoder.Net](https://github.com/Nominom/BCnEncoder.NET) または [AstcSharp](https://github.com/Erik-White/AstcSharp/tree/v3.1.0) で各ミップを個別にエンコードします。`.ulac` の画像は RGBA32 で、高精度画像の各成分は 0〜1 に制限し、8 ビットに変換します。ASTC HDR の 6 形式は AstcSharp で展開します。Crunch は未対応です。
 
 画像の [TextureImporter 設定](https://docs.unity3d.com/2022.3/Documentation/Manual/texture-type-default.html) から、2 のべき乗への変換、最大サイズ、アルファの生成、法線マップの緑チャンネル反転、[チャンネルの入れ替え](https://docs.unity3d.com/ja/2022.3/ScriptReference/TextureImporterSwizzle.html) を読み取ります。`--build-target` に対応する `Standalone`、`Android`、`iPhone` のサイズ上書きが有効な場合はその値を使います。拡大縮小は面積平均による近似で、端末用の圧縮データは生成しません。
 
@@ -395,7 +395,7 @@ FBX のマテリアルは `.meta` にある名前とファイル ID、外部マ�
 
 FBX の GameObject、Transform、コンポーネント、メッシュ、マテリアル、クリップの保存済み ID は Unilacrum の `FbxObjectIds` を参照します。クリップは `.meta` の `internalIDToNameTable`、`fileIDToRecycleName` またはクリップの `internalID` で解決します。登録にないテイクは名前と同名テイクの出現順から Unilacrum が生成する ID も照合します。GUID だけの簡易メタデータに限り、クリップが 1 個なら従来の ID `7400000` も使えます。ローカル座標、回転、スケール、BlendShape、表示状態などのカーブは Unilacrum がサンプル列から生成します。元の FBX の補間ハンドルの復元には対応していません。
 
-Humanoid の FBX では、Unilacrum がボーン対応と基準姿勢から体の位置と回転、筋肉 95 本、手足の IK 目標を Animator のカーブに変換します。Action レイヤーなどで元の FBX とアバターのボーン名や階層が異なっていても、対象の部位マスクに従って再生できます。[往復テスト](tests/PrefabTests.cs) では、元の FBX を参照せずに Trace and Optimize で再ビルドし、頭の回転値と全身のカーブを検査します。
+Humanoid の FBX では、Unilacrum がボーン対応と基準姿勢から体の位置と回転、筋肉 95 本、手足の IK 目標を Animator のカーブに変換します。Action レイヤーなどで元の FBX とアバターのボーン名や階層が異なっていても、対象の部位マスクに従って再生できます。[往復テスト](src/tests/PrefabTests.cs) では、元の FBX を参照せずに Trace and Optimize で再ビルドし、頭の回転値と全身のカーブを検査します。
 
 重み付きの `.anim` カーブは、Unilacrum の再生用にフレーム境界でサンプリングし、MA などの再ビルド用に元のキーフレームと重みを `mofuRunWeightedKeys` に残します。
 
@@ -431,7 +431,7 @@ using var file = File.Create("avatar.ulac");
 ScenePackage.Write(file, scene);
 ```
 
-この例は設定だけを持つ最小シーンです。メッシュとコントローラーを組み立て、最適化前後の状態と Blend Tree を検査する例は [ControllerTests.cs](tests/ControllerTests.cs) にあります。
+この例は設定だけを持つ最小シーンです。メッシュとコントローラーを組み立て、最適化前後の状態と Blend Tree を検査する例は [ControllerTests.cs](src/tests/ControllerTests.cs) にあります。
 
 AAO の最適化ログでは、メッシュ、PhysBone、パーティクル、制約、Face Tracking などについて、互換 API で集計できる値の変化を確認できます。[VRChat の統計項目](https://creators.vrchat.com/avatars/avatar-performance-ranking-system/) を参考にしたビルド時の概算です。クライアントの Performance Rank は算出しません。ネイティブ制約を含む場合や循環がある場合は制約の深さを省略します。
 
@@ -440,7 +440,7 @@ AAO の最適化ログでは、メッシュ、PhysBone、パーティクル、�
 次の例では AAO による判定と画像の配置に関するトレースを他のログとともに `optimize.log` に、MA のリアクティブコンポーネントの診断結果を `reactive.json` に保存します。リダイレクトを使うときはビルドが済んだ実行ファイルを指定します。
 
 ```sh
-./bin/Release/net11.0/MofuRun avatar.ulac optimized.ulac --assets ./Assets \
+./src/cli/bin/Release/net11.0/MofuRun avatar.ulac optimized.ulac --assets ./Assets \
   --trace-and-optimize --aao-trace TraceAndOptimizeDecision,OptimizeTexture \
   --dump-reactive >reactive.json 2>optimize.log
 ```
@@ -454,7 +454,7 @@ AAO の最適化ログでは、メッシュ、PhysBone、パーティクル、�
 次の例では未使用コンポーネントの削除前後に残ったレンダラーを比較できます。各段階の `dependencies` には AAO が記録したエントリーポイントと参照先が含まれます。
 
 ```sh
-./bin/Release/net11.0/MofuRun avatar.ulac traced.ulac --assets ./Assets \
+./src/cli/bin/Release/net11.0/MofuRun avatar.ulac traced.ulac --assets ./Assets \
   --trace-and-optimize --dump-aao >aao.json
 jq '.metrics | with_entries(select(.value.before != .value.after))' aao.json
 jq '.stages[] | select(.stage == "AfterAutoMergeSkinnedMesh" or .stage == "AfterGcComponents") | {stage,renderers}' aao.json
@@ -477,7 +477,7 @@ MofuRun --help
 - メニューのアイコン画像がない場合、通常出力では警告を出し、アイコンの参照に `MofuRun.MenuIcon.<GUID>:<fileID>:<type>` を保持します。画像と `.meta` を後から `--assets` に渡すと再解決します。`--project-components` を指定した場合は未解決のアイコンが残ると失敗します。
 - VRChat のアバタールートで MA Merge Animator が元の Animator を削除した場合は、AAO が統合済みレイヤーを解析できるよう同じリグの Animator を補います。元のコントローラーは再追加しません。
 - TrailRenderer と LineRenderer では色と幅の設定、マテリアル、線の頂点などを投影します。MA の Fingerpen では、保存後に CPU で軌跡の有効化と描画の切り替えをテストしています。軌跡の描画自体は行いません。外部マテリアルを含むデータはバンドル化する前に参照の解決が必要です。
-- [VRCRaycast](https://creators.vrchat.com/avatars/avatar-components/raycast/) では、始点と結果の Transform、衝突レイヤー、MA が変更したパラメーター名を投影できます。MA のサンプルと公開プロパティーに基づく追加の型定義を [MofuRun 内の Unilacrum ライター](unilacrum/ComponentProjection.cs) で使います。追加定義のないライターではこの型を書き出せません。
+- [VRCRaycast](https://creators.vrchat.com/avatars/avatar-components/raycast/) では、始点と結果の Transform、衝突レイヤー、MA が変更したパラメーター名を投影できます。MA のサンプルと公開プロパティーに基づく追加の型定義を [MofuRun 内の Unilacrum ライター](src/unilacrum/ComponentProjection.cs) で使います。追加定義のないライターではこの型を書き出せません。
 - `--assets` で Animator から参照されたテキスト形式の Avatar（クラス ID 90 の `.asset`）を読み込めます。ヒューマノイドのボーン、基準姿勢、パス表を保存し、シーンの階層が省略されたアバターでも既存の `Animator.avatar` を利用します。
 - `--project-components` では、専用のルートモーションボーンがない Generic リグについて、既存の `Animator.avatar` がなければビルド後の階層から実験的に生成します。MofuRun が生成した骨格表は再ビルドの際に更新し、外部から与えられた Generic リグのスナップショットは維持します。検証範囲は Unilacrum の書き出しまでです。
 - PhysBone の統合で、スナップショットとファイル ID 形式のコライダーが混在する場合は、参照が必要な PhysBone とコライダーを Unilacrum のスナップショットに揃えます。この変換ではプレイヤーのスキーマにあるフィールドを保存します。
@@ -493,8 +493,8 @@ MofuRun --help
 両方のアバターに同じ空でない `PipelineManager.blueprintId` と、同じ主端末を指定した MA Sync Parameter Sequence を設定します。次は PC を主端末にして、PC にだけある同期パラメーターを Android に補う例です。
 
 ```sh
-dotnet run -c Legacy -- pc.ulac built-pc.ulac --build-target pc --trace-and-optimize
-dotnet run -c Legacy --no-build -- android.ulac built-android.ulac --build-target android --sync-from built-pc.ulac --trace-and-optimize
+dotnet run --project src/cli -c Legacy -- pc.ulac built-pc.ulac --build-target pc --trace-and-optimize
+dotnet run --project src/cli -c Legacy --no-build -- android.ulac built-android.ulac --build-target android --sync-from built-pc.ulac --trace-and-optimize
 ```
 
 主端末の出力には同期対象の設定を `MofuRun.ParameterSync` として記録します。各ビルドのレジストリはメモリ上にあり、`--sync-from` で渡した記録だけを読み込みます。副端末のみに存在する同期パラメーターや型の不一致は MA のエラーになります。
@@ -534,23 +534,23 @@ dotnet run -c Legacy --no-build -- android.ulac built-android.ulac --build-targe
 FBX のテストを含むため、先に `./build-ufbx.sh` を実行します。
 
 ```sh
-dotnet run -c Release --project tests
-dotnet run -c Release --project integration
-dotnet run -c Release --project tests -- --corpus
-dotnet run -c Release --project tests -- --bundle-corpus
-dotnet run -c Release --project verification -- --noheader
+dotnet run -c Release --project src/tests
+dotnet run -c Release --project src/integration
+dotnet run -c Release --project src/tests -- --corpus
+dotnet run -c Release --project src/tests -- --bundle-corpus
+dotnet run -c Release --project src/verification -- --noheader
 ```
 
-- `integration` は Unilacrum の公開アセンブリを参照するホストで、Core からのビルドと PSD インポーターの接続を検査します。
-- `tests` は [アセンブリ間の参照](tests/AssemblyTests.cs)、CLI、シーンの再読込、ビルド結果、参照の整合性、複数のシーンの Unilacrum バンドル書き出しを検査します。意図的なエラーのテストも含み、成功時の最終行は `PASS` です。
-- `dotnet run -c Release --project tests -- --packages` で[追加パッケージの往復テスト](tests/PackageTests.cs)だけを実行できます。
-- `--corpus` は上流のテスト・サンプル 122 プレハブを通常設定と Trace and Optimize 追加の両方で処理します。成功した出力は外部アセットディレクトリを指定せずに再ビルドします。エラーを期待するケースは [FixtureMatrix.cs](tests/FixtureMatrix.cs) に理由を列挙しています。
+- `src/integration` は Unilacrum の公開アセンブリを参照するホストで、Core からのビルドと PSD インポーターの接続を検査します。
+- `src/tests` は [アセンブリ間の参照](src/tests/AssemblyTests.cs)、CLI、シーンの再読込、ビルド結果、参照の整合性、複数のシーンの Unilacrum バンドル書き出しを検査します。意図的なエラーのテストも含み、成功時の最終行は `PASS` です。
+- `dotnet run -c Release --project src/tests -- --packages` で[追加パッケージの往復テスト](src/tests/PackageTests.cs)だけを実行できます。
+- `--corpus` は上流のテスト・サンプル 122 プレハブを通常設定と Trace and Optimize 追加の両方で処理します。成功した出力は外部アセットディレクトリを指定せずに再ビルドします。エラーを期待するケースは [FixtureMatrix.cs](src/tests/FixtureMatrix.cs) に理由を列挙しています。
 - `--bundle-corpus` は同じ 122 件に `--project-components` を適用し、再ビルド後に Unilacrum のバンドルライターを実行します。通常設定で 113 件、Trace and Optimize 追加時で 114 件が再ビルドに成功し、そのうち 106 件と 107 件がバンドル作成まで通ります。残る各 7 件はルート名、外部マテリアル、画像の欠落、Play Audio のいずれかで書き出しが失敗することを確認します。
-- MA の重み付きカーブの組み合わせを追加で検査するには `dotnet run -c Release --project verification -p:CurveStress=true -- --test=nadena.dev.modular_avatar.test.Tests.BlendShapeSyncRemapCurveTest` を使います。
-- Local Test の依存関係を用意した環境では `dotnet run -c Release --project tests -- --local-test /path/to/jp.lilxyzw.liltoon` で合成 Humanoid に TTT と AAO を適用し、Multi・Fur・パーティクルを含むシェーダーコンパイル、簡易表示の明示指定、バンドルの新規作成、更新と失敗時の保護を検査できます。lilToon 2.4.1 で確認しています。
+- MA の重み付きカーブの組み合わせを追加で検査するには `dotnet run -c Release --project src/verification -p:CurveStress=true -- --test=nadena.dev.modular_avatar.test.Tests.BlendShapeSyncRemapCurveTest` を使います。
+- Local Test の依存関係を用意した環境では `dotnet run -c Release --project src/tests -- --local-test /path/to/jp.lilxyzw.liltoon` で合成 Humanoid に TTT と AAO を適用し、Multi・Fur・パーティクルを含むシェーダーコンパイル、簡易表示の明示指定、バンドルの新規作成、更新と失敗時の保護を検査できます。lilToon 2.4.1 で確認しています。
 - MA Native Facial Tracking の設定では、上流の Inspector から自動入力、Descriptor とのコピー、表情ごとの部分編集、Prefab の継承、取り消しとやり直しを検査します。テスト用の入力と選択、イベント処理をメモリ上で実行します。レイアウトや描画の再現は対象外です。
-- `verification` は上流のテストソースを選んで直接コンパイルし、NUnitLite で実行します。AAO のエンドツーエンドテストやプレハブの上書き、NDMF の Animator 再有効化や MA のリアクティブコンポーネントも含みます。[UpstreamTests.csproj](verification/UpstreamTests.csproj) に対象ファイルを列挙しています。作業ディレクトリには一時プロジェクトを使います。
-- AAO の `RISNoRoot` と `RISWithRoot` は、パッケージ外のクリップを参照します。[テスト環境](verification/AAO.cs) では `--project` と同じ方法で読み込み、欠落する 2 クリップと参照 3 箇所を照合してから、上流のテストで最適化後のコントローラーを比較します。`--corpus` は `--assets` で同じサンプルを読み込み、依存不足をエラーとして検出できることも確認します。
+- `src/verification` は上流のテストソースを選んで直接コンパイルし、NUnitLite で実行します。AAO のエンドツーエンドテストやプレハブの上書き、NDMF の Animator 再有効化や MA のリアクティブコンポーネントも含みます。[UpstreamTests.csproj](src/verification/UpstreamTests.csproj) に対象ファイルを列挙しています。作業ディレクトリには一時プロジェクトを使います。
+- AAO の `RISNoRoot` と `RISWithRoot` は、パッケージ外のクリップを参照します。[テスト環境](src/verification/AAO.cs) では `--project` と同じ方法で読み込み、欠落する 2 クリップと参照 3 箇所を照合してから、上流のテストで最適化後のコントローラーを比較します。`--corpus` は `--assets` で同じサンプルを読み込み、依存不足をエラーとして検出できることも確認します。
 
 ## ライセンス
 

@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../BuildProfile.props" />
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../cli/MofuRun.csproj" />
+    <ProjectReference Include="../Core/MofuRun.Core.csproj" />
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" />
+    <ProjectReference Include="../AAO/MofuRun.AvatarOptimizer.csproj" />
+    <ProjectReference Include="../TTT/MofuRun.TexTransTool.csproj" />
+    <ProjectReference Include="../LilAnythingReplacer/MofuRun.LilAnythingReplacer.csproj" />
+    <ProjectReference Include="../LilOutlineSmoother/MofuRun.LilOutlineSmoother.csproj" />
+    <ProjectReference Include="../ShaderFallbackOverwriter/MofuRun.ShaderFallbackOverwriter.csproj" />
+    <ProjectReference Include="../TextureReplacer/MofuRun.TextureReplacer.csproj" />
+    <ProjectReference Include="../Nekobako/BlendShapeModifier/MofuRun.BlendShapeModifier.csproj" />
+    <ProjectReference Include="../Nekobako/BoneWeightModifier/MofuRun.BoneWeightModifier.csproj" />
+    <ProjectReference Include="../Nekobako/BlinkSuppressor/MofuRun.BlinkSuppressor.csproj" />
+    <ProjectReference Include="../Nekobako/GestureWeightSmoothing/MofuRun.GestureWeightSmoothing.csproj" />
+    <ProjectReference Include="../Narazaka/SetActiveOnBuild/MofuRun.SetActiveOnBuild.csproj" />
+    <ProjectReference Include="../Narazaka/AddPBCollider/MofuRun.AddPBCollider.csproj" />
+    <ProjectReference Include="../Narazaka/ExcludeChildBones/MofuRun.ExcludeChildBones.csproj" />
+    <ProjectReference Include="../Narazaka/AddMaterialSlots/MofuRun.AddMaterialSlots.csproj" />
+    <ProjectReference Include="../Narazaka/ChangeRenderQueue/MofuRun.ChangeRenderQueue.csproj" />
+    <ProjectReference Include="../Narazaka/FloorAdjuster/MofuRun.FloorAdjuster.csproj" />
+    <ProjectReference Include="../LNU/MofuRun.LilToonUtility.csproj" />
+    <ProjectReference Include="../LilToon/MofuRun.LilToon.csproj" />
+    <ProjectReference Include="../FaceTune/MofuRun.FaceTune.csproj" />
+    <ProjectReference Include="../PASU/MofuRun.PASU.csproj" />
+    <ProjectReference Include="../FaceEmo/MofuRun.FaceEmo.csproj" />
+    <ProjectReference Include="../ttce/MofuRun.TTCE.csproj" />
+    <ProjectReference Include="../unilacrum/MofuRun.Unilacrum.csproj" />
+  </ItemGroup>
+</Project>

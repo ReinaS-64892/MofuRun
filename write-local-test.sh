@@ -14,7 +14,7 @@ if (( $# < 3 )) || [[ $3 != *.vrca ]]; then
     exit 2
 fi
 root=$(dirname "$(realpath -e -- "$0")")
-Uni=${Uni:-$(dotnet msbuild -nologo "$root/MofuRun.csproj" -getProperty:Uni)}
+Uni=${Uni:-$(dotnet msbuild -nologo "$root/src/cli/MofuRun.csproj" -getProperty:Uni)}
 export Uni
 project=$(realpath -e -- "$1")
 input=$(realpath -e -- "$2")
@@ -35,7 +35,7 @@ check_destination() {
     fi
 }
 check_destination
-if [[ ! -x $root/bin/Release/net11.0/MofuRun || ! -f $Uni/checks/LocalAvatar/local-test.json ]]; then
+if [[ ! -x $root/src/cli/bin/Release/net11.0/MofuRun || ! -f $Uni/checks/LocalAvatar/local-test.json ]]; then
     echo "Build MofuRun in Release and set Uni to the Unilacrum checkout." >&2
     exit 1
 fi
@@ -50,7 +50,7 @@ cleanup() {
 }
 trap cleanup EXIT
 publish=$(mktemp -d -- "$destination/.mofurun.XXXXXXXX")
-"$root/with-lavapipe.sh" "$root/bin/Release/net11.0/MofuRun" "$input" "$publish/avatar.vrca" \
+"$root/with-lavapipe.sh" "$root/src/cli/bin/Release/net11.0/MofuRun" "$input" "$publish/avatar.vrca" \
     --project "$project" --local-test "$@"
 # Stage on the destination filesystem so the client only sees complete bundles.
 test -s "$publish/avatar.vrca"

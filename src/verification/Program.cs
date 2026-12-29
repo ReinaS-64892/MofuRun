@@ -34,7 +34,7 @@ finally
 
 internal static class Fixtures
 {
-    internal static readonly string Root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../upstream"));
+    internal static readonly string Root=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../upstream"));
     internal static SceneDocument Prefab(string path)
     {
         using var input=File.OpenRead(path);

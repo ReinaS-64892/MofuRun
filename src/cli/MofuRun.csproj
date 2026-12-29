@@ -7,8 +7,8 @@
     <EnableDefaultItems>false</EnableDefaultItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="cli/*.cs" />
-    <ProjectReference Include="src/Core/MofuRun.Core.csproj" />
+    <Compile Include="*.cs" />
+    <ProjectReference Include="../Core/MofuRun.Core.csproj" />
     <InternalsVisibleTo Include="Tests" />
   </ItemGroup>
 </Project>

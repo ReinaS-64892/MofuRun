@@ -9,7 +9,7 @@ using static MofuRun.PlaybackFields;
 // CLI always receives a ScenePackage, including for these editor fixtures.
 internal static class UpstreamTests
 {
-    internal static readonly string Source=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../upstream"));
+    internal static readonly string Source=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../upstream"));
     internal static SceneDocument Read(string path)
     {
         using var stream=File.OpenRead(path);

@@ -1,14 +1,24 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <Project>
   <Import Project="../Directory.Build.props" />
-  <Import Project="../BuildProfile.props" />
+  <!-- Standalone hosts, tests and bindings keep their own compiler settings. -->
   <PropertyGroup>
+    <UseToolProfile Condition="'$(MSBuildProjectName)' != 'MofuRun' and
+                              '$(MSBuildProjectName)' != 'Tests' and
+                              '$(MSBuildProjectName)' != 'UpstreamTests' and
+                              '$(MSBuildProjectName)' != 'AAOTestRuntime' and
+                              '$(MSBuildProjectName)' != 'ImporterHost' and
+                              '$(MSBuildProjectName)' != 'MofuRun.TTCE' and
+                              '$(MSBuildProjectName)' != 'MofuRun.Unilacrum'">true</UseToolProfile>
+  </PropertyGroup>
+  <Import Project="../BuildProfile.props" Condition="'$(UseToolProfile)' == 'true'" />
+  <PropertyGroup Condition="'$(UseToolProfile)' == 'true'">
     <TargetFramework>net11.0</TargetFramework>
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
     <Nullable>annotations</Nullable>
     <DefineConstants>$(DefineConstants);UNITY_2019_3_OR_NEWER;CONTAINS_TTCE_WGPU;CONTAINS_NDMF;NDMF_1_8_0_OR_NEWER;CONTAINS_MA;CONTAINS_AAO;VRC_BASE</DefineConstants>
   </PropertyGroup>
-  <ItemGroup>
+  <ItemGroup Condition="'$(UseToolProfile)' == 'true'">
     <InternalsVisibleTo Include="Tests" />
     <InternalsVisibleTo Include="UpstreamTests" />
   </ItemGroup>

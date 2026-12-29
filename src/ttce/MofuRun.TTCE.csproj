@@ -4,10 +4,10 @@
     <TargetFramework>net11.0</TargetFramework>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>enable</Nullable>
-    <PackageDir>../upstream</PackageDir>
+    <PackageDir>../../upstream</PackageDir>
     <Core>$(PackageDir)/TexTransCore/src</Core>
     <Wgpu>$(PackageDir)/TTCE-Wgpu/TTCE-Wgpu</Wgpu>
-    <Native>../obj/ttt/bin</Native>
+    <Native>../../obj/ttt/bin</Native>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(Core)/**/*.cs;$(Wgpu)/*.cs" Exclude="$(Wgpu)/TTCEWgpuRustCore.g.cs" />
@@ -16,13 +16,13 @@
     <UpstreamGeneratedBinding Include="TTCEWgpuRustCore.g.cs" />
     <None Include="$(Core)/ShaderAssets/**/*.ttcomp;$(Core)/ShaderAssets/**/*.ttblend;$(Core)/ShaderAssets/**/*.hlsl"
           Link="TexTransCore/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../upstream/TexTransCore/LICENSE.md" Link="licenses/TexTransCore.md" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../upstream/TTCE-Wgpu/LICENSE" Link="licenses/TTCE-Wgpu.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../upstream/TexTransCore/LICENSE.md" Link="licenses/TexTransCore.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../upstream/TTCE-Wgpu/LICENSE" Link="licenses/TTCE-Wgpu.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(Native)/libttce_wgpu_rust_core.so" Condition="Exists('$(Native)/libttce_wgpu_rust_core.so')"
           Link="libttce_wgpu_rust_core.so" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(Native)/libdxcompiler.so" Condition="Exists('$(Native)/libdxcompiler.so')"
           Link="TexTransCore/libdxcompiler.so" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(Native)/*.txt" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <Import Project="../src/Upstream.targets" />
+  <Import Project="../Upstream.targets" />
 </Project>

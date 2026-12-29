@@ -2,7 +2,7 @@
 # Build Unilacrum's optional FBX importer without writing into its checkout.
 set -euo pipefail
 cd "$(dirname "$0")"
-Uni=${Uni:-$(dotnet msbuild -nologo MofuRun.csproj -getProperty:Uni)}
+Uni=${Uni:-$(dotnet msbuild -nologo src/cli/MofuRun.csproj -getProperty:Uni)}
 source_dir=$(realpath "$Uni/native/ufbx")
 mkdir -p obj/ufbx
 cp "$source_dir"/{build.sh,*.c,*.h} obj/ufbx/
@@ -18,5 +18,5 @@ bash obj/ufbx/build.sh
 (
     cd obj/ufbx
     "${CC:-cc}" -std=c11 -O2 -fPIC -fvisibility=hidden -shared \
-        -I"${UFBX_SOURCE:-obj/${ufbx##*/}}" ../../unilacrum/ufbx_texture.c -o bin/libmofurun_ufbx.so
+        -I"${UFBX_SOURCE:-obj/${ufbx##*/}}" ../../src/unilacrum/ufbx_texture.c -o bin/libmofurun_ufbx.so
 )

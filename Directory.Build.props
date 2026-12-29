@@ -4,7 +4,7 @@
     <Configurations>Debug;Release;Legacy</Configurations>
     <!-- Keep the chosen configuration for Uni projects outside this solution. -->
     <ShouldUnsetParentConfigurationAndPlatform>false</ShouldUnsetParentConfigurationAndPlatform>
-    <Uni Condition="'$(Uni)' == ''">$(MSBuildThisFileDirectory)external/Unilacrum</Uni>
+    <Uni Condition="'$(Uni)' == ''">$(MSBuildThisFileDirectory)Unilacrum</Uni>
     <!-- NuGet needs the same path for direct and transitive project references.
          A linked Unilacrum checkout otherwise gives Prefabs two project roots. -->
     <_UniTarget Condition="Exists('$(Uni)/src')">$([System.IO.Directory]::GetParent('$(Uni)/src').ResolveLinkTarget(true))</_UniTarget>

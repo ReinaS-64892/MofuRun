@@ -11,7 +11,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/mfr-verify.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 cp -r "$VRC_PACKAGES"/com.vrchat.{base,avatars} "$work/"
 export VRC_PACKAGES="$work" TMPDIR="$work"
-cd "${Uni:-external/Unilacrum}"
+cd "${Uni:-Unilacrum}"
 source checks/LocalAvatar/project.sh
 create_local_avatar_project sdk
 unity+=(-job-worker-count 2)

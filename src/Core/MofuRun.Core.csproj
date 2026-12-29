@@ -29,10 +29,10 @@
     <ProjectReference Include="../PASU/MofuRun.PASU.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../FaceEmo/MofuRun.FaceEmo.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj" PrivateAssets="compile" />
-    <ProjectReference Include="../../ttce/MofuRun.TTCE.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../ttce/MofuRun.TTCE.csproj" PrivateAssets="compile" />
     <!-- Hosts share the importer contract but use their own public Unilacrum types. -->
     <ProjectReference Include="$(Uni)/src/Unilacrum.Importers/Unilacrum.Importers.csproj" />
-    <ProjectReference Include="../../unilacrum/MofuRun.Unilacrum.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../unilacrum/MofuRun.Unilacrum.csproj" PrivateAssets="compile" />
   </ItemGroup>
   <ItemGroup>
     <None Include="$(Uni)/LICENSE" Condition="Exists('$(Uni)/LICENSE')" Link="licenses/Unilacrum.txt" CopyToOutputDirectory="PreserveNewest" />

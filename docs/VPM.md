@@ -36,7 +36,7 @@ NDMF のビルドパスを持ち、上流ソースをそのライセンスに従
 
 - [サブモジュール一覧](../.gitmodules) に取得先を登録し、MofuRun のコミットで各依存のリビジョンを固定しています。`./fetch.sh` は `upstream/` の未コミットの変更を検査し、必要なサブモジュールを初期化・更新します。VPM の最新版への自動更新や入力プロジェクトへのインストールは行いません。
 - [追加の NDMF パッケージ](../README.md#追加の-ndmf-パッケージ) に対応する機能、バージョン、ライセンスと制約をまとめています。ビルド出力の `licenses` に上流のライセンス文書をコピーします。
-- [ビルド](../README.md#ビルドと実行) 後、`dotnet run -c Release --no-build -- --list-components` で認識するスクリプトを確認できます。`dotnet run -c Release --project tests -- --packages` で追加ツールを使ったビルドと再読込を検証します。
+- [ビルド](../README.md#ビルドと実行) 後、`dotnet run -c Release --no-build -- --list-components` で認識するスクリプトを確認できます。`dotnet run -c Release --project src/tests -- --packages` で追加ツールを使ったビルドと再読込を検証します。
 
 ## 入れ子のサブモジュールを HTTPS で取得する場合
 

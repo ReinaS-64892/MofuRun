@@ -55,12 +55,12 @@ internal static class LocalTestTests
             var fallback=home.CreateSubdirectory("Unilacrum");
             var workspace=dir.CreateSubdirectory("workspace");
             var repo=workspace.CreateSubdirectory("MofuRun");
-            var bin=repo.CreateSubdirectory("bin/Release/net11.0");
+            var bin=repo.CreateSubdirectory("src/cli/bin/Release/net11.0");
             File.WriteAllText(Path.Combine(repo.FullName,"MofuRun.slnx"),"<Solution/>");
             string Locate(string configured=null)=>
                 MofuRun.SceneBinding.UnilacrumDirectory(configured,bin.FullName,home.FullName);
             workspace.CreateSubdirectory("Unilacrum");
-            var module=Path.Combine(repo.FullName,"external","Unilacrum");
+            var module=Path.Combine(repo.FullName,"Unilacrum");
             check(Locate()==module,"Do not switch checkouts before submodule initialization");
             Directory.CreateDirectory(module);
             check(Locate("")==module,"Use the pinned submodule by default");
@@ -351,7 +351,7 @@ internal static class LocalTestTests
         string output=Path.Combine(dir.FullName,"Local Test.vrca");
         int Build(bool replace=false,string source=null,string destination=null,bool preview=false,string compression=null,string shader=null,bool effects=false,bool standardParticles=false)
         {
-            var script=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../write-local-test.sh"));
+            var script=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../write-local-test.sh"));
             var info=new ProcessStartInfo(script){UseShellExecute=false,RedirectStandardError=true};
             if(compression==null)info.Environment.Remove("ULAC_LOCAL_LZMA");
             else info.Environment["ULAC_LOCAL_LZMA"]=compression;

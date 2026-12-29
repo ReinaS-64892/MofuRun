@@ -10,7 +10,7 @@
     <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
     <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" />
     <ProjectReference Include="../AAO/MofuRun.AvatarOptimizer.csproj" />
-    <ProjectReference Include="../../ttce/MofuRun.TTCE.csproj" />
+    <ProjectReference Include="../ttce/MofuRun.TTCE.csproj" />
     <ProjectReference Include="Runtime/MofuRun.TexTransTool.Runtime.csproj" />
     <ProjectReference Include="../TexTransSupport/Runtime/MofuRun.TexTrans.RuntimeSupport.csproj" />
     <ProjectReference Include="../TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj" />

@@ -1,12 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="../BuildProfile.props" />
+  <Import Project="../../BuildProfile.props" />
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <DefineConstants Condition="'$(CurveStress)' == 'true'">$(DefineConstants);MODULAR_AVATAR_FUZZ_TESTING</DefineConstants>
     <OutputType>Exe</OutputType>
-    <AA>../upstream/AvatarOptimizer/Test~</AA>
-    <MA>../upstream/modular-avatar/UnitTests~</MA>
-    <ND>../upstream/ndmf/UnitTests~</ND>
+    <AA>../../upstream/AvatarOptimizer/Test~</AA>
+    <MA>../../upstream/modular-avatar/UnitTests~</MA>
+    <ND>../../upstream/ndmf/UnitTests~</ND>
     <MG>$(MA)/GenericTests</MG>
     <MV>$(MA)/VRChatTests</MV>
   </PropertyGroup>
@@ -14,11 +14,11 @@
     <!-- NUnit invokes parameterized cases through reflection. Generated
          InvokeStub methods have no DeclaringType for NDMF's stack walker. -->
     <RuntimeHostConfigurationOption Include="Switch.System.Reflection.ForceInterpretedInvoke" Value="true" />
-    <ProjectReference Include="../src/Core/MofuRun.Core.csproj" />
-    <ProjectReference Include="../src/Compatibility/MofuRun.Compatibility.csproj" />
-    <ProjectReference Include="../src/NDMF/MofuRun.NDMF.csproj" />
-    <ProjectReference Include="../src/MA/MofuRun.ModularAvatar.csproj" />
-    <ProjectReference Include="../src/AAO/MofuRun.AvatarOptimizer.csproj" />
+    <ProjectReference Include="../Core/MofuRun.Core.csproj" />
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" />
+    <ProjectReference Include="../AAO/MofuRun.AvatarOptimizer.csproj" />
     <ProjectReference Include="../unilacrum/MofuRun.Unilacrum.csproj" />
     <ProjectReference Include="Runtime/AAOTestRuntime.csproj" />
     <Compile Remove="Runtime/**/*.cs" />

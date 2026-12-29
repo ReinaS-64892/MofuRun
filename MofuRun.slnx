@@ -5,7 +5,7 @@
     <BuildType Name="Release" />
     <BuildType Name="Legacy" />
   </Configurations>
-  <Project Path="MofuRun.csproj" />
+  <Project Path="src/cli/MofuRun.csproj" />
   <Project Path="src/Core/MofuRun.Core.csproj" />
   <Folder Name="/Repository/">
     <File Path="AGENTS.md" />
@@ -61,13 +61,13 @@
     <Project Path="src/EditorSupport/MofuRun.EditorSupport.csproj" />
     <Project Path="src/TexTransSupport/Runtime/MofuRun.TexTrans.RuntimeSupport.csproj" />
     <Project Path="src/TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj" />
-    <Project Path="ttce/MofuRun.TTCE.csproj" />
-    <Project Path="unilacrum/MofuRun.Unilacrum.csproj" />
+    <Project Path="src/ttce/MofuRun.TTCE.csproj" />
+    <Project Path="src/unilacrum/MofuRun.Unilacrum.csproj" />
   </Folder>
   <Folder Name="/Verification/">
-    <Project Path="tests/Tests.csproj" />
-    <Project Path="verification/UpstreamTests.csproj" />
-    <Project Path="verification/Runtime/AAOTestRuntime.csproj" />
-    <Project Path="integration/ImporterHost.csproj" />
+    <Project Path="src/tests/Tests.csproj" />
+    <Project Path="src/verification/UpstreamTests.csproj" />
+    <Project Path="src/verification/Runtime/AAOTestRuntime.csproj" />
+    <Project Path="src/integration/ImporterHost.csproj" />
   </Folder>
 </Solution>

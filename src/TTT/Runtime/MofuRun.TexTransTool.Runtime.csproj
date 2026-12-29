@@ -5,7 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../Compatibility/MofuRun.Compatibility.csproj" />
-    <ProjectReference Include="../../../ttce/MofuRun.TTCE.csproj" />
+    <ProjectReference Include="../../ttce/MofuRun.TTCE.csproj" />
     <ProjectReference Include="../../TexTransSupport/Runtime/MofuRun.TexTrans.RuntimeSupport.csproj" />
     <InternalsVisibleTo Include="MofuRun.TexTransTool" />
     <InternalsVisibleTo Include="MofuRun.TexTrans.EditorSupport" />

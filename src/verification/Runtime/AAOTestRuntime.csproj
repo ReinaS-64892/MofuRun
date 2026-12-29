@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../../BuildProfile.props" />
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+  <!-- The AAO tests use a namespace called Test.PrefabSafeSet. Keep the
+       runtime component in its own assembly for C# name resolution. -->
+  <ItemGroup>
+    <ProjectReference Include="../../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../../AAO/MofuRun.AvatarOptimizer.csproj" />
+    <Compile Include="../../../upstream/AvatarOptimizer/Test~/Runtime/PrefabSafeSetComponent.cs" />
+  </ItemGroup>
+</Project>

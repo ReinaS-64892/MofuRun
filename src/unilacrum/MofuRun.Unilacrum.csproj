@@ -4,7 +4,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Models>$(Uni)/src/Unilacrum.Prefabs</Models>
-    <UfbxPath Condition="'$(UfbxPath)' == '' and Exists('$(MSBuildProjectDirectory)/../obj/ufbx/bin/libunilacrum_ufbx.so')">$(MSBuildProjectDirectory)/../obj/ufbx/bin</UfbxPath>
+    <UfbxPath Condition="'$(UfbxPath)' == '' and Exists('$(MSBuildProjectDirectory)/../../obj/ufbx/bin/libunilacrum_ufbx.so')">$(MSBuildProjectDirectory)/../../obj/ufbx/bin</UfbxPath>
     <UfbxPath Condition="'$(UfbxPath)' == ''">$(Uni)/native/ufbx/bin</UfbxPath>
   </PropertyGroup>
   <ItemGroup>

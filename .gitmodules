@@ -1,5 +1,5 @@
 [submodule "external/Unilacrum"]
-	path = external/Unilacrum
+	path = Unilacrum
 	url = https://github.com/ReinaS-64892/Unilacrum
 [submodule "upstream/ndmf"]
 	path = upstream/ndmf
