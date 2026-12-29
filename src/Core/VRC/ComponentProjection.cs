@@ -56,6 +56,8 @@ internal sealed partial class SceneBinding
                 value=Field(data,"m_IsContraintActive")??Field(data,"m_IsConstraintActive");
             if(value==null && type is "ParticleSystem" or "ParticleSystemRenderer")
                 value=ParticleDefault(data,owner,name);
+            if(value==null && owner=="Rigidbody" && name=="m_InertiaTensor")
+                value=Position(Vector3.one);
             if(value==null && owner=="Camera")
                 value=CameraDefault(name);
             if(value==null && owner=="RenderTexture")

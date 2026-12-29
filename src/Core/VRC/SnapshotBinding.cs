@@ -111,6 +111,18 @@ namespace MofuRun
                     values=>V.Sequence(values.Select(LocalPointer).ToArray()),
                     values=>F.Group(name,"vector",values.Select(item=>F.Reference("data",targetType,AssetKey(item))),targetType));
             }
+            // Armature merging can make an implicit dynamics root explicit
+            // or move it to a different transform before export.
+            void RootTransform(Func<Transform> read) =>
+                Watch("rootTransform",()=>Replacement(read()) as Transform,
+                    item=>item ? LocalPointer(item) : V.Reference(0),
+                    item=>F.Reference("rootTransform","PPtr<$Transform>",AssetKey(item)));
+            switch(c)
+            {
+                case ContactBase sensor: RootTransform(()=>sensor.rootTransform); break;
+                case VRCPhysBoneBase chain: RootTransform(()=>chain.rootTransform); break;
+                case VRCPhysBoneColliderBase collider: RootTransform(()=>collider.rootTransform); break;
+            }
             // Typed constraints have their own SceneConstraint projection.
             if(c is Constraint && (c.Source!=null || snapshots.ContainsKey(c)))
             {

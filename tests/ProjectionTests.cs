@@ -209,6 +209,7 @@ internal static class ProjectionTests
             hair.AddMonoBehaviour(Physics,1661641543,("colliders",Sequence(collider.Reference)),("parameter",Text("Hair")));
             foot.AddMonoBehaviour(Contacts,-1450912254,("parameter",Text("Touch")),("rootTransform",hair.TransformReference),
                 ("height",Text("1.25")),("collisionTags",Sequence(Text("Test"))));
+            foot.AddMonoBehaviour(Contacts,-802764141,("collisionTags",Sequence(Text("Test"))));
             var result=run(scene,true,["--project-components"]);
             for(int n=0;n<2;n++)
             {
@@ -223,6 +224,9 @@ internal static class ProjectionTests
                     a[descriptor.TextOf("expressionParameters")].TypeName=="VRCExpressionParameters" &&
                     descriptor.Rows("networkIDs").Single().Children.TextOf("gameObject")==hair.Id,"Projected descriptor links");
                 var nodes=result.Nodes.SelectMany(node=>node.Snapshots.Values).Where(s=>s.Key.StartsWith("AvatarComponent.")).ToDictionary(s=>s.TypeName);
+                check(nodes["VRCContactSender"].Fields.TextOf("rootTransform")==foot.Id &&
+                    nodes["VRCPhysBoneCollider"].Fields.TextOf("rootTransform")==foot.Id &&
+                    nodes["VRCPhysBone"].Fields.TextOf("rootTransform")==hair.Id,"MA assigned dynamics roots");
                 var receiver=nodes["VRCContactReceiver"].Fields;
                 check(receiver.TextOf("rootTransform")==hair.Id && receiver.FloatOf("height")==1.25f &&
                     receiver.Rows("collisionTags").Single().GetValue<string>()=="Test","Projected contact");
@@ -309,6 +313,16 @@ internal static class ProjectionTests
                 "Particle shape and renderer share a built-in mesh resource");
             PlaybackTests.Bundle(output);
         }
+        var physics=new SceneDocument();
+        var body=physics.CreateGameObject("Body");
+        body.AddComponent(54,"Rigidbody");
+        body.CreateChild("Explicit").AddComponent(54,"Rigidbody",("m_ImplicitTensor",Text("0")),
+            ("m_InertiaTensor",Mapping(("x",Text("2")),("y",Text("3")),("z",Text("4")))));
+        var bodies=run(physics,true,["--project-components"]).Roots.Single();
+        var tensor=bodies.Snapshots.Values.Single(s=>s.TypeName=="Rigidbody")["m_InertiaTensor"];
+        check(tensor.Children.All(axis=>axis.GetValue<float>()==1) &&
+            bodies.Find("Explicit").Snapshots.Values.Single(s=>s.TypeName=="Rigidbody")["m_InertiaTensor"]["z"].GetValue<float>()==4,
+            "Legacy Rigidbody inertia defaults and explicit tensor");
         var unsupported=new SceneDocument();
         unsupported.CreateGameObject("Unrecognized").AddMonoBehaviour("f1111111111111111111111111111111");
         run(unsupported,false,["--project-components"]);
