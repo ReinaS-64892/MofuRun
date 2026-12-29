@@ -1,0 +1,5 @@
+{
+  "name": "MofuRun.Unity.Editor",
+  "includePlatforms": ["Editor"],
+  "autoReferenced": false
+}

@@ -1,0 +1,9 @@
+{
+  "name": "io.github.reinas-64892.mofurun.unity",
+  "displayName": "MofuRun-Unilacrum",
+  "version": "0.1.0",
+  "unity": "2022.3",
+  "description": "Build a saved avatar prefab for VRChat Local Test on Linux.",
+  "license": "SEE LICENSE IN README.md",
+  "vpmDependencies": {}
+}
