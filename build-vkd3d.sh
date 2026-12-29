@@ -13,11 +13,16 @@ host=()
 libs=(-lm -ldl -pthread)
 suffix=
 out="$PWD/obj/vkd3d/$revision"
-if [[ ${MOFU_RID:-} == win-x64 ]]; then
-    host=(--host=x86_64-w64-mingw32)
+if [[ ${MOFU_RID:-} == win-* ]]; then
+    case "$MOFU_RID" in
+        win-x64) triplet=x86_64-w64-mingw32 ;;
+        win-arm64) triplet=aarch64-w64-mingw32 ;;
+        *) echo "Unsupported Windows target: $MOFU_RID" >&2; exit 1 ;;
+    esac
+    host=(--host="$triplet")
     libs=(-static -lm -lpthread -lole32 -luuid)
     suffix=.exe
-    out="$out/win-x64"
+    out="$out/$MOFU_RID"
 elif [[ $OSTYPE == darwin* ]]; then
     libs=(-lm -pthread -framework Foundation -framework Metal -framework QuartzCore)
 fi
@@ -56,8 +61,12 @@ trap 'rm -rf -- "$work"' EXIT
         mkdir headers
         ln -s /usr/include/{vulkan,vk_video,spirv} headers/
         export CPPFLAGS="-I$work/headers ${CPPFLAGS:-}"
+        # LLVM-MinGW cannot resolve dllimport references between our static archives.
+        if [[ $MOFU_RID == win-arm64 ]]; then
+            CPPFLAGS+=" -DLIBVKD3D_SOURCE -DLIBVKD3D_SHADER_SOURCE"
+        fi
         export SONAME_LIBVULKAN=vulkan-1.dll
-        export CC=x86_64-w64-mingw32-gcc
+        export CC="$triplet-gcc"
     fi
     ./autogen.sh
     CROSSCC32=no CROSSCC64=no ./configure "${host[@]}" --disable-tests --disable-demos \

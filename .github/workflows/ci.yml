@@ -41,12 +41,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-24.04, rid: linux-x64, target: Linux-x86_64 }
-          - { runner: ubuntu-24.04-arm, rid: linux-arm64, target: Linux-Arm64 }
+          - { runner: ubuntu-24.04, rid: linux-x64, target: Linux-x86_64, unity: true }
+          - { runner: ubuntu-24.04-arm, rid: linux-arm64, target: Linux-Arm64, unity: false }
           # Build the Windows native libraries and shader compiler with MinGW.
-          - { runner: ubuntu-24.04, rid: win-x64, target: Win-x86_64 }
-          - { runner: macos-15-intel, rid: osx-x64, target: Mac-x86_64 }
-          - { runner: macos-15, rid: osx-arm64, target: Mac-Arm64 }
+          - { runner: ubuntu-24.04, rid: win-x64, target: Win-x86_64, unity: true }
+          - { runner: ubuntu-24.04, rid: win-arm64, target: Win-Arm64, unity: false }
+          - { runner: macos-15-intel, rid: osx-x64, target: Mac-x86_64, unity: true }
+          - { runner: macos-15, rid: osx-arm64, target: Mac-Arm64, unity: true }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,7 +63,20 @@ jobs:
           sudo apt-get install -y autoconf automake libtool flex bison libjson-perl libvulkan-dev spirv-headers
           if [[ '${{ matrix.rid }}' == win-x64 ]]; then
             sudo apt-get install -y gcc-mingw-w64-x86-64-posix
+          elif [[ '${{ matrix.rid }}' == linux-arm64 ]]; then
+            # Grpc.Tools 2.78's bundled linux_arm64 protoc can crash.
+            sudo apt-get install -y protobuf-compiler
+            echo "PROTOBUF_PROTOC=/usr/bin/protoc" >> "$GITHUB_ENV"
           fi
+      - name: Install LLVM-MinGW for Windows Arm64
+        if: matrix.rid == 'win-arm64'
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz -o llvm-mingw.tar.xz
+          echo "7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be  llvm-mingw.tar.xz" | sha256sum -c -
+          mkdir llvm-mingw
+          tar -xf llvm-mingw.tar.xz -C llvm-mingw --strip-components=1
+          echo "$RUNNER_TEMP/llvm-mingw/bin" >> "$GITHUB_PATH"
       - name: Install macOS build dependencies
         if: runner.os == 'macOS'
         run: |
@@ -78,8 +92,8 @@ jobs:
           for tool in bison flex; do
             echo "$(brew --prefix "$tool")/bin" >> "$GITHUB_PATH"
           done
-      - name: Publish CLI and Unity package
-        run: bash .github/package.sh ${{ matrix.rid }} ${{ matrix.target }}
+      - name: Build release packages
+        run: bash .github/package.sh ${{ matrix.rid }} ${{ matrix.target }} ${{ matrix.unity }}
       - uses: actions/upload-artifact@v4
         with:
           name: MofuRun-CLI-${{ matrix.target }}
@@ -87,6 +101,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@v4
+        if: matrix.unity
         with:
           name: MofuRun-UnityIntegration-${{ matrix.target }}
           path: artifacts/*-UnityIntegration-*.tar.gz
@@ -95,7 +110,13 @@ jobs:
 
   windows-smoke:
     needs: package
-    runs-on: windows-2025
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, target: Win-x86_64 }
+          - { runner: windows-11-arm, target: Win-Arm64 }
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -103,10 +124,10 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: MofuRun-CLI-Win-x86_64
+          name: MofuRun-CLI-${{ matrix.target }}
       - name: Verify Windows CLI and shader compiler
         shell: bash
         run: |
-          tar -xzf MofuRun-CLI-Win-x86_64.tar.gz
+          tar -xzf MofuRun-CLI-${{ matrix.target }}.tar.gz
           ./MofuRun/MofuRun.exe --help
           bash src/tests/vkd3d.sh "$PWD/MofuRun/mofurun-shader.exe"
