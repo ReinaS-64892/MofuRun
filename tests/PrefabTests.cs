@@ -55,6 +55,7 @@ internal static class PrefabTests
                 ("target",Reference(id,guid)),("propertyPath",Text(name)),("value",Text(value)),("objectReference",pointer??Reference(0)));
             var nested=outer.AddNestedPrefab(1234,guid,owner.Transform,3456,avatar.UnityIds().Value.Transform,0,
                 Change(owner.GameObject,"m_Name","Instance"),Change(owner.Transform,"m_LocalPosition.y","3.5"),
+                Change(owner.Transform,"m_LocalRotation.x","0.3"),Change(owner.Transform,"m_LocalRotation.y","0.6"),
                 Change(-87654321,"m_LocalPosition.x","7"),
                 Change(parent.Components.Last().FileId,"setting","9007199254740993"),
                 Change(parent.Components.Last().FileId,"managedReferences[9007199254740993].mask","",avatar.GameObjectReference),
@@ -78,6 +79,10 @@ internal static class PrefabTests
             var root=built.Roots.Single();
             var changed=root.Find("Instance");
             var unmodified=root.Find("Prefab");
+            var rotation=Quaternion.Normalize(new Quaternion(.3f,.6f,0,1));
+            check(Quaternion.Dot(rotation,changed.LocalRotation)>.999999f &&
+                Math.Abs(changed.LocalRotation.LengthSquared()-1)<1e-6f && unmodified.LocalRotation==Quaternion.Identity,
+                "partial prefab rotation is normalized once per instance");
             var script=changed.Components.Single().Properties;
             var registry=script["references"]["RefIds"];
             check(script["setting"]["rid"].Scalar=="9007199254740993" &&

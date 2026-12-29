@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Numerics;
 using Unilacrum;
 using Unilacrum.Importers;
 using Unilacrum.Prefabs;
@@ -205,6 +206,7 @@ internal sealed partial class SceneBinding
             return liveAssets.Contains(Asset(link));
         }
         int stale=0;
+        var rotations=new HashSet<SceneNode>();
         // A managed reference can be declared after its property edits.
         // Register types first, keeping the authored order of all other edits.
         foreach(var (mod,link) in edits.OrderByDescending(edit=>
@@ -225,11 +227,24 @@ internal sealed partial class SceneBinding
                 else if(transforms.TryGetValue(target,out var tr))
                 {
                     if(path=="m_RootOrder")order[ids[target]]=int.Parse(mod["value"].Scalar,Invariant);
-                    else OverrideTransform(tr,path,mod["value"].Scalar);
+                    else
+                    {
+                        OverrideTransform(tr,path,mod["value"].Scalar);
+                        if(path.StartsWith("m_LocalRotation.",StringComparison.Ordinal))rotations.Add(tr);
+                    }
                 }
                 else if(components.TryGetValue(target,out var c))OverrideComponent(c.component,path,mod);
             }
             catch(Exception e){throw new InvalidDataException($"Override {target}.{path}: {e.Message}",e);}
+        }
+        // The instance deserializes one quaternion after applying the whole
+        // group of overrides. Normalizing each axis would change later edits.
+        foreach(var tr in rotations)
+        {
+            var q=tr.LocalRotation;
+            float length=q.LengthSquared();
+            if(!float.IsFinite(length))throw new InvalidDataException("Non-finite prefab rotation");
+            tr.LocalRotation=length==0 ? Quaternion.Identity : Quaternion.Normalize(q);
         }
         if(stale!=0)Console.Error.WriteLine($"Skipped {stale} prefab property overrides whose source objects no longer exist.");
         long rootTransform=ids[rootIds.Transform];
