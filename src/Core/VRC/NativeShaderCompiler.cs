@@ -99,7 +99,8 @@ internal static class NativeShaderCompiler
         return notices.ToString();
     }
 
-    // Job numbers are temporary. Hash every shared include and the exact linked compiler.
+    // Match compile.c's include allowlist. A retry may see outputs from a
+    // partially completed batch, which must not invalidate successful jobs.
     static string SharedKey(string folder,string compiler)
     {
         using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -107,7 +108,10 @@ internal static class NativeShaderCompiler
         foreach(var path in Directory.EnumerateFiles(folder,"*",SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
             string name=Path.GetRelativePath(folder,path);
-            if(name.EndsWith(".hlsl",StringComparison.Ordinal) && int.TryParse(Path.GetFileNameWithoutExtension(name),out _))continue;
+            if(!name.StartsWith("Shaders/CGIncludes/",StringComparison.Ordinal) &&
+               !name.StartsWith("lil_",StringComparison.Ordinal) &&
+               name is not ("openlit_core.hlsl" or "VRC Light Volumes/LightVolumes.cginc" or
+                            "VRC Light Volumes/LightVolumesBuildConfig.cginc"))continue;
             hash.AppendData(Encoding.UTF8.GetBytes(name+"\0"));
             hash.AppendData(SHA256.HashData(File.ReadAllBytes(path)));
         }

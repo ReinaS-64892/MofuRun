@@ -35,6 +35,8 @@ internal static class NativeShaderTests
         string cache=Path.Combine(root.FullName,"MofuRun","d3d11","v1");
         string entry=Directory.GetFiles(cache).Single();
         var stamp=File.GetLastWriteTimeUtc(entry);
+        check(first.SequenceEqual(Run("first",0)) && Directory.GetFiles(cache).Length==1 &&
+            File.GetLastWriteTimeUtc(entry)==stamp,"retry ignores previous DXBC and reflection outputs");
         check(first.SequenceEqual(Run("cached",0)) && File.GetLastWriteTimeUtc(entry)==stamp,"cache reuse");
         check(!first.SequenceEqual(Run("changed",1)),"shared include invalidation");
         File.WriteAllBytes(entry,[1,2,3]);
