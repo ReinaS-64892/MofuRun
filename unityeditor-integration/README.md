@@ -1,8 +1,10 @@
 # MofuRun-Unilacrum
 
-Linux x86_64 の Unity Editor で、Humanoid アバターを VRChat の Local Test に追加します。
+Linux x86_64 の Unity Editor から外部 CLI を呼び、Humanoid アバターの Local Test と Windows 版のアップロードを行います。
 
-UPM の Add package from disk で package.json を選ぶか、VPM のローカルパッケージとしてこのフォルダーを追加します。Unity から PATH 上の dotnet を起動できるようにし、.NET 11 Runtime をインストールしてください。SDK と別途の MofuRun、Unilacrum チェックアウトは不要です。
+UPM の Add package from disk で package.json を選ぶか、VPM のローカルパッケージとしてこのフォルダーを追加します。Unity から PATH 上の dotnet を起動できるようにし、.NET 11 Runtime をインストールしてください。Local Test だけなら SDK は不要です。ソースから使う場合は、先に下記の CLI を生成します。
+
+## Build And Test
 
 対象を一つ選び、右クリックから **MofuRun / Build And Test** を選択します。
 
@@ -21,23 +23,32 @@ Console に終了コードと成功時の出力先が表示されます。毎回
 
 ~/.steam/steam と Flatpak の Steam も探索します。WINEPREFIX 内の drive_c/users/$USER/AppData/LocalLow/VRChat/VRChat/Avatars が存在すれば優先します。別の Steam ライブラリなどでは Unity 起動前に環境変数 MOFURUN_AVATARS に Avatars ディレクトリの絶対パスを指定すると最優先になります。
 
-## 外部ツール
+## Build And Upload（実験版）
 
-lilToon のコンパイルには同梱の Linux 版 vkd3d（glibc 2.38 以上）を使用します。Wine、MinGW、Microsoft D3DCompiler、ULAC_D3DCOMPILER の設定は不要です。プロジェクト内の Packages/jp.lilxyzw.liltoon、Bash、Python 3.8 以上、curl、tar を用意してください。ビルトインシェーダーのヘッダーは必要時に取得します。手元の Shaders/CGIncludes と license.txt の親ディレクトリを ULAC_BUILTIN_SHADERS に指定することもできます。TexTransTool には Vulkan が必要です。
+Unity 6000.0.67f1、Windows x64 ターゲット、VRChat SDK Base と Avatars が必要です。3.11.0-beta.1 と beta.3 で模擬送信を検証しています。信頼できるプロジェクトでのみ使用してください。
 
-## ライセンスと同梱物
+1. SDK で投稿可能なアカウントにログインします。Hierarchy でシーン上のアバターのルートを右クリックし、**MofuRun → Build And Upload...** を選びます。
+2. ID が空なら名前、説明、サムネイルを指定します。予約を承認すると名前と説明が VRChat に送信されます。所有者と非公開の予約を確認して、シーンの PipelineManager に ID を書き込みます。必要ならシーンを保存してください。元の Prefab には自動適用しません。途中で中止しても予約は残り、同じ ID で再試行できます。サムネイルは中央を 4:3 に切り抜いて 800 × 600 の PNG に変換します。
+3. MofuRun がシーンの一時 Prefab を `--avatar-build --surface-shaders` で処理します。SDK の Build を呼ばず、NDMF と互換前処理、Unilacrum Writer を通ったファイルをそのまま使用します。簡易シェーダーへの置換は許可しません。
+4. 同じ Editor で Bundle を読み戻し、コンテナ、ID、リグ、メッシュ、テストマーカー、禁止コンポーネント、Missing Script と同期容量を検査します。SDK の全バリデーションを網羅していません。
+5. 名前、ID、公開範囲、サイズを確認してから送信します。SDK の権利確認を通り、検査後のファイル変更と送信先の変更を確認して SDK の公開 API に渡します。既存アバターは公開範囲や画像を維持して Windows 版だけを更新します。公開中なら更新後も公開されます。
 
-Editor 拡張とパッケージ定義は MPL-2.0 です（LICENSE.md）。Binary~/Linux-x86_64 は Unity のインポート対象から外した外部プログラムです。MofuRun (e37b68e) と Unilacrum (57e0b4e) は AGPL-3.0-or-later で、依存物にはそれぞれのライセンスが適用されます。Binary~/Linux-x86_64/LICENSE と Binary~/Linux-x86_64/licenses を参照してください。
+SDK の応答または再取得で Windows 版の更新を確認します。送信中に中断やエラーがあれば、再試行前に SDK で反映状況を確認してください。一時ファイルは終了時に削除します。強制終了後に残る `Temp/MofuRun-*` は非公開データとして扱ってください。
 
-同梱の vkd3d は LGPL-2.1-or-later です。[上流のソース](https://codeberg.org/vkd3d/vkd3d/src/commit/3d463080636327108bfed063deb0e3dc80181362) に licenses/vkd3d-instance-id.patch を適用した版（0bc80c35）を使用しています。著作権表示、著者一覧、ライセンス本文は Binary~/Linux-x86_64/licenses/vkd3d-* にあります。
+## ソースからの準備
 
-再ビルドする場合は、上記ソースにパッチを適用したディレクトリで次を実行してください。最後のコマンドはパッケージ内のコンパイル用ライブラリを更新します。
+リポジトリの [ビルド手順](../README.md) に従って依存物と隣の Unilacrum を準備し、MofuRun のルートで実行します。
 
-```sh
-autoreconf -if
-./configure --disable-tests --disable-demos CFLAGS="-O2 -std=gnu11 -fno-math-errno"
-make
-bash /path/to/unityeditor-integration/Binary~/Linux-x86_64/checks/LocalAvatar/LilToon/build-native.sh "$PWD"
+```bash
+bash build-unity-integration.sh
 ```
 
-ラッパーの再ビルドには C コンパイラと patchelf を使います。実行時は同じフォルダーに置いた共有ライブラリを動的に読み込みます。
+このスクリプトは `Binary~/Linux-x86_64` に CLI とシェーダーコンパイル用のスクリプトを配置します。現在のソース版は Wine、MinGW-w64、Python 3、スタンドアロンの x64 D3DCompiler_47、プロジェクトの Packages/jp.lilxyzw.liltoon を使用します。ビルトインシェーダーのヘッダーは必要時に取得します。TexTransTool には Vulkan が必要です。
+
+ビルド時に `ULAC_D3DCOMPILER` に DLL、`ULAC_BUILTIN_SHADERS` に Shaders/CGIncludes と license.txt の親ディレクトリを指定すると、絶対パスだけを Binary~ 配下の .path に保存します。Unity 起動時の同名環境変数が優先されます。配布時には .path を除いてください。
+
+`VRC_PACKAGES=/path/to/Packages bash unityeditor-integration/Tests~/verify.sh` で、自作 Humanoid と模擬アカウントによる予約・生成・読み戻し・新規送信・更新・変更拒否を検査できます。実際の予約と送信は行いません。
+
+## ライセンス
+
+Editor 拡張とパッケージ定義は MPL-2.0 です（LICENSE.md）。外部プログラムの MofuRun と Unilacrum は AGPL-3.0-or-later で、依存物にはそれぞれのライセンスが適用されます。Binary~/Linux-x86_64/LICENSE と licenses を参照してください。

@@ -1,0 +1,14 @@
+{
+  "name": "MofuRun.Unity.Upload.Editor",
+  "includePlatforms": ["Editor"],
+  "autoReferenced": false,
+  "references": [
+    "MofuRun.Unity.Editor", "VRC.SDKBase", "VRC.SDKBase.Editor",
+    "VRC.SDK3A", "VRC.SDK3A.Editor"
+  ],
+  "defineConstraints": ["MFR_BASE", "MFR_AVATARS"],
+  "versionDefines": [
+    { "name": "com.vrchat.base", "expression": "3.11.0-beta.1", "define": "MFR_BASE" },
+    { "name": "com.vrchat.avatars", "expression": "3.11.0-beta.1", "define": "MFR_AVATARS" }
+  ]
+}

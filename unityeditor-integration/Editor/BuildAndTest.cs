@@ -3,10 +3,13 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using UnityEditor;
 using UnityEngine;
 using Debug = UnityEngine.Debug;
+
+[assembly: InternalsVisibleTo("MofuRun.Unity.Upload.Editor")]
 
 namespace MofuRun.Unity.Editor
 {
@@ -15,11 +18,11 @@ namespace MofuRun.Unity.Editor
         const string Menu = "MofuRun/Build And Test";
         const string ProjectMenu = "Assets/" + Menu;
         const string HierarchyMenu = "GameObject/" + Menu;
-        static bool running;
+        internal static bool Running { get; set; }
 
         [MenuItem(ProjectMenu, true)]
         static bool ValidateProject() =>
-            !running && Selection.objects.Length == 1 && Selection.activeObject is GameObject &&
+            !Running && Selection.objects.Length == 1 && Selection.activeObject is GameObject &&
             AssetDatabase.GetAssetPath(Selection.activeObject).EndsWith(".prefab", StringComparison.OrdinalIgnoreCase);
 
         [MenuItem(ProjectMenu)]
@@ -29,10 +32,10 @@ namespace MofuRun.Unity.Editor
         }
 
         [MenuItem(HierarchyMenu, true)]
-        static bool ValidateHierarchy()
+        internal static bool ValidateHierarchy()
         {
             var avatar = Selection.activeGameObject;
-            return !running && Selection.objects.Length == 1 && avatar && avatar.scene.IsValid() &&
+            return !Running && Selection.objects.Length == 1 && avatar && avatar.scene.IsValid() &&
                 (!PrefabUtility.IsPartOfPrefabInstance(avatar) || PrefabUtility.IsAnyPrefabInstanceRoot(avatar));
         }
 
@@ -44,7 +47,7 @@ namespace MofuRun.Unity.Editor
 
         // Save without connecting the scene object. Remove the imported asset before
         // yielding to the Editor so that a reload cannot leave it in the project.
-        static void Snapshot(GameObject avatar, string destination)
+        internal static void Snapshot(GameObject avatar, string destination)
         {
             var asset = AssetDatabase.GenerateUniqueAssetPath($"Assets/MofuRun-{Guid.NewGuid():N}.prefab");
             try
@@ -63,7 +66,7 @@ namespace MofuRun.Unity.Editor
         static async void Build(GameObject avatar, bool fromScene)
         {
             if (!avatar) return;
-            running = true;
+            Running = true;
             string snapshot = null;
             try
             {
@@ -74,15 +77,16 @@ namespace MofuRun.Unity.Editor
                     Snapshot(avatar, snapshot);
                 }
                 var prefab = snapshot ?? Path.Combine(project, AssetDatabase.GetAssetPath(avatar));
-                var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BuildAndTest).Assembly);
-                var binary = Path.Combine(package.resolvedPath, "Binary~", "Linux-x86_64");
                 var avatars = OutputDirectory();
                 var label = fromScene ? avatar.name : Path.GetFileNameWithoutExtension(prefab);
                 foreach (var invalid in Path.GetInvalidFileNameChars()) label = label.Replace(invalid, '_');
                 var name = label.Replace('\\', '_') + "-" + Guid.NewGuid().ToString("N");
                 var output = Path.Combine(avatars, name + ".vrca");
                 Debug.Log($"MofuRun starting Local Test build for {prefab}");
-                int code = await Task.Run(() => Run(binary, project, prefab, output));
+                var stage = Path.Combine(avatars, ".mofurun-" + Guid.NewGuid().ToString("N"));
+                var bundle = Path.Combine(stage, "avatar.vrca");
+                var info = Command(project, prefab, bundle, null);
+                int code = await Task.Run(() => Run(info, bundle, output));
                 if (code == 0) Debug.Log($"MofuRun exited with 0. Local Test file: {output}");
                 else Debug.LogError($"MofuRun exited with {code}. See Editor.log for details.");
             }
@@ -92,7 +96,7 @@ namespace MofuRun.Unity.Editor
             }
             finally
             {
-                running = false;
+                Running = false;
                 if (snapshot != null) File.Delete(snapshot);
             }
         }
@@ -127,22 +131,39 @@ namespace MofuRun.Unity.Editor
 
         static string Quote(string path) => "\"" + path.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
 
-        static int Run(string binary, string project, string prefab, string output)
+        internal static ProcessStartInfo Command(string project, string prefab, string bundle, string blueprint)
+        {
+            var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BuildAndTest).Assembly);
+            var binary = Path.Combine(package.resolvedPath, "Binary~", "Linux-x86_64");
+            var cli = Path.Combine(binary, "MofuRun.dll");
+            if (!File.Exists(cli)) throw new FileNotFoundException("Run build-unity-integration.sh first.", cli);
+            var mode = blueprint == null ? "--local-test" : "--avatar-build --surface-shaders";
+            var info = new ProcessStartInfo("dotnet",
+                $"{Quote(cli)} {Quote(prefab)} {Quote(bundle)} --project {Quote(project)} {mode}")
+            {
+                WorkingDirectory = project,
+                UseShellExecute = false
+            };
+            info.EnvironmentVariables["Uni"] = binary;
+            // Source builds can use a machine-local compiler without bundling the DLL.
+            foreach (var key in new[] { "ULAC_D3DCOMPILER", "ULAC_BUILTIN_SHADERS" })
+            {
+                var config = Path.Combine(binary, key + ".path");
+                if (string.IsNullOrEmpty(info.EnvironmentVariables[key]) && File.Exists(config))
+                    info.EnvironmentVariables[key] = File.ReadAllText(config).TrimEnd('\r', '\n');
+            }
+            if (blueprint != null) info.EnvironmentVariables["ULAC_AVATAR_ID"] = blueprint;
+            return info;
+        }
+
+        static int Run(ProcessStartInfo info, string bundle, string output)
         {
             // Keep incomplete bundles out of the client's avatar list.
-            var stage = Path.Combine(Path.GetDirectoryName(output), ".mofurun-" + Guid.NewGuid().ToString("N"));
+            var stage = Path.GetDirectoryName(bundle);
             Directory.CreateDirectory(stage);
-            var bundle = Path.Combine(stage, "avatar.vrca");
             const string notices = ".licenses.txt";
             try
             {
-                var info = new ProcessStartInfo("dotnet",
-                    $"{Quote(Path.Combine(binary, "MofuRun.dll"))} {Quote(prefab)} {Quote(bundle)} --project {Quote(project)} --local-test")
-                {
-                    WorkingDirectory = project,
-                    UseShellExecute = false
-                };
-                info.EnvironmentVariables["Uni"] = binary;
                 using (var process = Process.Start(info))
                 {
                     process.WaitForExit();

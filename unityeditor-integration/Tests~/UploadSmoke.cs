@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: MPL-2.0
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using MofuRun.Unity.Editor;
+using UnityEditor;
+using UnityEngine;
+using VRC.Core;
+using VRC.SDK3.Avatars.Components;
+using VRC.SDKBase.Editor.Api;
+
+// Run in a disposable project only. No login or network calls.
+public static class UploadSmoke
+{
+    sealed class Fake : IPublisher
+    {
+        public string Account => "owner";
+        internal VRCAvatar row;
+        internal int reservations, uploads, consents;
+        public Task<string> Reserve(string name, string description, CancellationToken token)
+        {
+            reservations++;
+            row = new VRCAvatar { ID = "avtr_" + Guid.NewGuid().ToString("D"), AuthorId = Account,
+                Name = name, ReleaseStatus = "private", PendingUpload = true };
+            return Task.FromResult(row.ID);
+        }
+        public Task<VRCAvatar> Read(string id, CancellationToken token) => Task.FromResult(row);
+        public Task Consent(PipelineManager manager, VRCAvatar avatar)
+        {
+            consents++;
+            return Task.CompletedTask;
+        }
+        public Task<VRCAvatar> Upload(VRCAvatar avatar, string file, string image, Action<string, float> progress, CancellationToken token)
+        {
+            Assert(consents > uploads && File.Exists(file) && (avatar.PendingUpload ? File.Exists(image) : image == null));
+            uploads++;
+            row.Version++;
+            row.PendingUpload = false;
+            row.UnityPackages = new List<VRCUnityPackage> { new VRCUnityPackage {
+                Platform = "standalonewindows", AssetVersion = uploads, AssetUrl = "offline-" + uploads } };
+            return Task.FromResult(new VRCAvatar { ID = row.ID }); // force confirmation by re-read
+        }
+    }
+
+    static void Assert(bool success)
+    {
+        if (!success) throw new Exception("MofuRun upload assertion failed.");
+    }
+
+    public static async void Run()
+    {
+        try
+        {
+            var root = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Human.fbx"));
+            root.AddComponent<VRCAvatarDescriptor>();
+            var animator = root.GetComponent<Animator>();
+            var rig = UnityEngine.Object.Instantiate(animator.avatar);
+            AssetDatabase.CreateAsset(rig, "Assets/Rig.asset");
+            animator.avatar = rig;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(animator);
+            var material = new Material(Shader.Find("Standard"));
+            AssetDatabase.CreateAsset(material, "Assets/Test.mat");
+            var renderer = root.GetComponentInChildren<Renderer>();
+            renderer.sharedMaterial = material;
+            PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+            var sdk = new Fake();
+            var token = CancellationToken.None;
+            var first = await Publication.Prepare(sdk, root, "Test", "", token);
+            var manager = root.GetComponent<PipelineManager>();
+            Assert(manager.blueprintId == sdk.row.ID && sdk.row.PendingUpload);
+            var dir = Directory.CreateDirectory("Temp/" + Guid.NewGuid().ToString("N")).FullName;
+            var bundle = await UploadBundle.Build(root, dir, first, new byte[] { 1 }, token);
+            await first.Send(bundle, null, token);
+            var update = await Publication.Prepare(sdk, root, "", "", token);
+            Assert(!update.Destination.PendingUpload && sdk.reservations == 1);
+            var next = new UploadBundle(bundle.Path, sdk.row.ID, null);
+            sdk.row.Version++;
+            try { await update.Send(next, null, token); Assert(false); }
+            catch (InvalidOperationException) { }
+            sdk.row.Version--;
+            await update.Send(next, null, token);
+            Assert(sdk.uploads == 2);
+            var retry = await Publication.Prepare(sdk, root, "", "", token);
+            File.AppendAllText(next.Path, "changed");
+            try { await retry.Send(next, null, token); Assert(false); }
+            catch (InvalidDataException) { }
+            sdk.row.AuthorId = "other";
+            try { await Publication.Prepare(sdk, root, "", "", token); Assert(false); }
+            catch (InvalidOperationException) { }
+            Assert(sdk.uploads == 2 && sdk.reservations == 1);
+            Debug.Log("MFR_UPLOAD_OFFLINE_OK");
+            EditorApplication.Exit(0);
+        }
+        catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
+    }
+}
