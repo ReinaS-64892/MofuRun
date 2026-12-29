@@ -6,14 +6,13 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash を用意します。Unilacrum は `external/Unilacrum` の Git サブモジュールです。初回と MofuRun の更新後は、以下の `git submodule update` で固定されたコミットに合わせてください。ビルド時にサブモジュール内にも `bin` と `obj` が作られます。
+Linux で .NET 11 SDK、Git、Bash を用意します。初回と MofuRun の更新後に `./fetch.sh` を実行すると、Unilacrum（`external/Unilacrum`）と VPM パッケージなどの上流ソース（`upstream/`）が固定コミットに揃います。Unilacrum のみ再帰的に取得します。通常の `git clone` 後に以下を実行してください。SSH 鍵は不要です。
 
 ビルドと Local Test で別のチェックアウトを使う場合は、環境変数 `Uni` に絶対パスを指定します。`dotnet msbuild MofuRun.csproj -getProperty:Uni` でビルド時の参照先を確認できます。
 
 CLI を直接使うときは実行ファイルから親ディレクトリをたどり、`MofuRun.slnx` のある場所を基準にします。実行ファイルをリポジトリ外に移した場合は `Uni` を指定するか、`~/Unilacrum` を用意してください。
 
 ```sh
-git submodule update --init --recursive
 ./fetch.sh
 ./build-ufbx.sh
 dotnet build MofuRun.slnx -c Release
@@ -52,7 +51,7 @@ FBX を参照しないビルドでは `./build-ufbx.sh` を省略できます。
 | [MofuRun.TexTrans.EditorSupport](src/TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj) | TTT のプレビュー代替、TTCE-Wgpu の初期化・解放、テクスチャ入出力 |
 | [MofuRun.Unilacrum](unilacrum/MofuRun.Unilacrum.csproj) | Unilacrum のソースを取り込む内部用の入出力アセンブリ |
 
-各ツールのプロジェクトは、[fetch.sh](fetch.sh) で固定した上流の C# ソースだけをコンパイルします。[Upstream.targets](src/Upstream.targets) がパッケージ外のソースの混入をビルド時に検査します。互換 API の公開メンバーを上流が呼び出し、逆に互換 API から上流の処理が必要なときは Core の [BuildPackages](src/Core/BuildPackages.cs) が処理を渡します。
+各ツールのプロジェクトは、サブモジュールで固定した上流の C# ソースだけをコンパイルします。[Upstream.targets](src/Upstream.targets) がパッケージ外のソースの混入をビルド時に検査します。互換 API の公開メンバーを上流が呼び出し、逆に互換 API から上流の処理が必要なときは Core の [BuildPackages](src/Core/BuildPackages.cs) が処理を渡します。
 
 ### 追加の NDMF パッケージ
 
@@ -126,7 +125,7 @@ var report = MofuRun.AvatarBuilder.Build("avatar.ulac", "built.ulac",
 
 ### TexTransTool、TexTransCore と TTCE-Wgpu
 
-TTT はプレリリースを使います。[TTT 1.1.0-beta.9](https://github.com/ReinaS-64892/TexTransTool/tree/v1.1.0-beta.9) と [TTC 0.3.0-beta.2](https://github.com/ReinaS-64892/TexTransCore/tree/v0.3.0-beta.2) を組にして固定しています。TTT のデカール処理などが使う `TriangleVertexIndices` は TTC 0.2.0 にはありません。`./fetch.sh` は直前の固定版（TTT 1.0.2、TTC 0.2.0）のクリーンなチェックアウトを更新します。ブランチは動かさず、新しい固定コミットを直接チェックアウトします。
+TTT はプレリリースを使います。[TTT 1.1.0-beta.9](https://github.com/ReinaS-64892/TexTransTool/tree/v1.1.0-beta.9) と [TTC 0.3.0-beta.2](https://github.com/ReinaS-64892/TexTransCore/tree/v0.3.0-beta.2) を組にして固定しています。TTT のデカール処理などが使う `TriangleVertexIndices` は TTC 0.2.0 にはありません。
 
 [TTCE-Wgpu 0.2.0 の VPM 依存宣言](https://github.com/ReinaS-64892/TTCE-Wgpu/blob/cbe610c3c991fdb18c64fd3b8ec19d5c9ddb44d2/TTCE-Wgpu/UnityPackageMetaData/package.json) は TTC `^0.2.0` で、上記の beta は宣言範囲外です。MofuRun は TTC と TTCE-Wgpu の C# ソースを直接コンパイルし、上流の Rust コアと合わせて動作を検証します。上流のソースや依存宣言は変更しません。
 
@@ -502,7 +501,7 @@ dotnet run -c Legacy --no-build -- android.ulac built-android.ulac --build-targe
 
 ## 実装範囲
 
-[fetch.sh](fetch.sh) で NDMF 1.15.4、Modular Avatar 1.20.1、Avatar Optimizer 1.9.27-beta.0、TexTransTool 1.1.0-beta.9、TexTransCore 0.3.0-beta.2、TTCE-Wgpu 0.2.0 の各コミットを固定し、チェックアウトに差分があれば停止します。[ソリューション](MofuRun.slnx) 内の各ライブラリに列挙した上流のビルド関連ソースを無改変でコンパイルします。[BuildProfile.props](BuildProfile.props) が有効にする VRCSDK 向け分岐も含みます。
+サブモジュールで NDMF 1.15.4、Modular Avatar 1.20.1、Avatar Optimizer 1.9.27-beta.0、TexTransTool 1.1.0-beta.9、TexTransCore 0.3.0-beta.2、TTCE-Wgpu 0.2.0 の各コミットを固定しています。[fetch.sh](fetch.sh) は `upstream/` の作業ツリーに変更があれば停止します。[ソリューション](MofuRun.slnx) 内の各ライブラリに列挙した上流のビルド関連ソースを無改変でコンパイルします。[BuildProfile.props](BuildProfile.props) が有効にする VRCSDK 向け分岐も含みます。
 
 | 対象 | 主な処理 |
 | --- | --- |

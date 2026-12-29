@@ -1,3 +1,103 @@
 [submodule "external/Unilacrum"]
 	path = external/Unilacrum
 	url = https://github.com/ReinaS-64892/Unilacrum
+[submodule "upstream/ndmf"]
+	path = upstream/ndmf
+	url = https://github.com/bdunderscore/ndmf.git
+	shallow = true
+[submodule "upstream/modular-avatar"]
+	path = upstream/modular-avatar
+	url = https://github.com/bdunderscore/modular-avatar.git
+	shallow = true
+[submodule "upstream/AvatarOptimizer"]
+	path = upstream/AvatarOptimizer
+	url = https://github.com/anatawa12/AvatarOptimizer.git
+	shallow = true
+[submodule "upstream/TexTransTool"]
+	path = upstream/TexTransTool
+	url = https://github.com/ReinaS-64892/TexTransTool.git
+	shallow = true
+[submodule "upstream/TexTransCore"]
+	path = upstream/TexTransCore
+	url = https://github.com/ReinaS-64892/TexTransCore.git
+	shallow = true
+[submodule "upstream/TTCE-Wgpu"]
+	path = upstream/TTCE-Wgpu
+	url = https://github.com/ReinaS-64892/TTCE-Wgpu.git
+	shallow = true
+[submodule "upstream/ReinaS-P-Angels-Stealers-Utility"]
+	path = upstream/ReinaS-P-Angels-Stealers-Utility
+	url = https://github.com/ReinaS-64892/ReinaS-P-Angels-Stealers-Utility.git
+	shallow = true
+[submodule "upstream/FaceTune"]
+	path = upstream/FaceTune
+	url = https://github.com/aoyonn/FaceTune.git
+	shallow = true
+[submodule "upstream/ReinaS-lilToonNDMFUtility"]
+	path = upstream/ReinaS-lilToonNDMFUtility
+	url = https://github.com/ReinaS-64892/ReinaS-lilToonNDMFUtility.git
+	shallow = true
+[submodule "upstream/face-emo"]
+	path = upstream/face-emo
+	url = https://github.com/suzuryg/face-emo.git
+	shallow = true
+[submodule "upstream/lilToon"]
+	path = upstream/lilToon
+	url = https://github.com/lilxyzw/lilToon.git
+	shallow = true
+[submodule "upstream/set-active-on-build"]
+	path = upstream/set-active-on-build
+	url = https://github.com/Narazaka/set-active-on-build.git
+	shallow = true
+[submodule "upstream/AddPBCollider"]
+	path = upstream/AddPBCollider
+	url = https://github.com/Narazaka/AddPBCollider.git
+	shallow = true
+[submodule "upstream/ExcludeChildBones"]
+	path = upstream/ExcludeChildBones
+	url = https://github.com/Narazaka/ExcludeChildBones.git
+	shallow = true
+[submodule "upstream/AddMaterialSlots"]
+	path = upstream/AddMaterialSlots
+	url = https://github.com/Narazaka/AddMaterialSlots.git
+	shallow = true
+[submodule "upstream/ChangeRenderQueue"]
+	path = upstream/ChangeRenderQueue
+	url = https://github.com/Narazaka/ChangeRenderQueue.git
+	shallow = true
+[submodule "upstream/FloorAdjuster"]
+	path = upstream/FloorAdjuster
+	url = https://github.com/Narazaka/FloorAdjuster.git
+	shallow = true
+[submodule "upstream/BlendShapeModifier"]
+	path = upstream/BlendShapeModifier
+	url = https://github.com/nekobako/BlendShapeModifier.git
+	shallow = true
+[submodule "upstream/BoneWeightModifier"]
+	path = upstream/BoneWeightModifier
+	url = https://github.com/nekobako/BoneWeightModifier.git
+	shallow = true
+[submodule "upstream/BlinkSuppressor"]
+	path = upstream/BlinkSuppressor
+	url = https://github.com/nekobako/BlinkSuppressor.git
+	shallow = true
+[submodule "upstream/GestureWeightSmoothing"]
+	path = upstream/GestureWeightSmoothing
+	url = https://github.com/nekobako/GestureWeightSmoothing.git
+	shallow = true
+[submodule "upstream/lilAnythingReplacer"]
+	path = upstream/lilAnythingReplacer
+	url = https://github.com/lilxyzw/lilAnythingReplacer.git
+	shallow = true
+[submodule "upstream/lilOutlineSmoother"]
+	path = upstream/lilOutlineSmoother
+	url = https://github.com/lilxyzw/lilOutlineSmoother.git
+	shallow = true
+[submodule "upstream/shader-fallback-overwriter"]
+	path = upstream/shader-fallback-overwriter
+	url = https://github.com/Rerigferl/shader-fallback-overwriter.git
+	shallow = true
+[submodule "upstream/Texture-Replacer"]
+	path = upstream/Texture-Replacer
+	url = https://github.com/puk06/Texture-Replacer.git
+	shallow = true
