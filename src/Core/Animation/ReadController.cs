@@ -58,7 +58,7 @@ internal sealed partial class SceneBinding
         {
             var entry=groups[i].Children;
             int parent=entry.IntOf("parent",-1);
-            var path=entry.TextOf("path");
+            var path=i==0 ? data.TextOf("rootMachineName",entry.TextOf("path")) : entry.TextOf("path");
             if(i==0 ? parent!=-1 : parent<0 || parent>=i) throw new InvalidDataException("Invalid state machine hierarchy");
             if(i>0)
             {

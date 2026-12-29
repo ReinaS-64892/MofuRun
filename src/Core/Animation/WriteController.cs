@@ -95,7 +95,8 @@ internal sealed partial class SceneBinding
             return F.Group("data","State",state.Children.Append(B("motionOverride",changeMotion))
                 .Append(B("behaviourOverride",behaviourOverride!=null)));
         }
-        var result=Row("Layer",S("name",layer.name),N("weight",layer.defaultWeight),I("mode",(int)layer.blendingMode),B("ik",layer.iKPass),
+        var result=Row("Layer",S("name",layer.name),S("rootMachineName",source.stateMachine.name),
+            N("weight",layer.defaultWeight),I("mode",(int)layer.blendingMode),B("ik",layer.iKPass),
             Link("mask","AvatarMask",AssetKey(layer.avatarMask)),
             Vec("machines","Machine",machines.Select(Machine)),Vec("states","State",states.Select(State)));
         if(!sync)return result;

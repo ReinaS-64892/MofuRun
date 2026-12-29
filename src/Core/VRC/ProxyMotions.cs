@@ -27,6 +27,21 @@ internal sealed partial class SceneBinding
             S("sdkProxy",guid),N("rate",60),N("stop",0),Vec("curves","Curve",[])])
     };
 
+    // NDMF discovers marker motions by searching the SDK package. Expose
+    // the imported .anim itself so all playables keep the same reference.
+    void RegisterSdkClip(AnimationClip clip)
+    {
+        const string prefix="AvatarClip.";
+        const string suffix=":7400000";
+        var key=clip.Origin.Key;
+        if(!key.StartsWith(prefix,StringComparison.Ordinal) || !key.EndsWith(suffix,StringComparison.Ordinal))return;
+        var guid=key[prefix.Length..^suffix.Length];
+        var path=clip.Origin.Fields.TextOf("assetPath");
+        if(Guid.TryParseExact(guid,"N",out _) && path.StartsWith("Packages/com.vrchat.avatars/",StringComparison.Ordinal)
+            && path.EndsWith(".anim",StringComparison.OrdinalIgnoreCase))
+            RegisterAssetPath(guid,path,clip);
+    }
+
     void RegisterProxies()
     {
         foreach(var (guid,clip) in proxyMotions)

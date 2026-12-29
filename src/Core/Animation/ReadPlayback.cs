@@ -105,7 +105,10 @@ namespace MofuRun
                 switch(asset)
                 {
                     case AudioClip: break;
-                    case AnimationClip clip: ReadClip(clip,f);break;
+                    case AnimationClip clip:
+                        ReadClip(clip,f);
+                        RegisterSdkClip(clip);
+                        break;
                     case AvatarMask mask:
                         mask.body=f.Rows("body").Select(x=>x.GetValue<bool>()).ToArray();
                         if(mask.body.Length!=13)throw new InvalidDataException("Expected 13 avatar mask body parts");

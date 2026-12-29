@@ -13,8 +13,20 @@ namespace UnityEngine
         public float frameRate=60;
         public bool legacy;
         public bool empty=>curves.Count==0 && objectCurves.Count==0;
-        public float length=>curves.Values.Select(c=>c.length==0 ? 0 : c[c.length-1].time)
-            .Concat(objectCurves.Values.Select(c=>c.Length==0 ? 0 : c[^1].time)).DefaultIfEmpty().Max();
+        // Empty clips play for a second. A discrete object key occupies
+        // its final frame, whereas a float curve ends at its last key.
+        public float length
+        {
+            get
+            {
+                float end=float.NegativeInfinity;
+                foreach(var curve in curves.Values)
+                    if(curve.length>0)end=Math.Max(end,curve[curve.length-1].time);
+                foreach(var keys in objectCurves.Values)
+                    if(keys.Length>0)end=Math.Max(end,keys[^1].time+1f/frameRate);
+                return float.IsNegativeInfinity(end)?1f:end;
+            }
+        }
         public void SetCurve(string path,Type type,string property,AnimationCurve curve)
             => UnityEditor.AnimationUtility.SetEditorCurve(this,new(path,type,property),curve);
     }
@@ -191,6 +203,8 @@ namespace UnityEditor
         public record struct ChildAnimatorStateMachine(AnimatorStateMachine stateMachine,Vector3 position);
         public partial class AnimatorStateMachine : Object
         {
+            // Dots delimit full state paths. Layer names remain unchanged.
+            public override string name { get=>base.name; set=>base.name=value?.Replace('.', '_')??""; }
             public ChildAnimatorState[] states=[];
             public ChildAnimatorStateMachine[] stateMachines=[];
             public AnimatorState defaultState;
@@ -254,6 +268,7 @@ namespace UnityEditor
         }
         public partial class AnimatorState
         {
+            public override string name { get=>base.name; set=>base.name=value?.Replace('.', '_')??""; }
             public T AddStateMachineBehaviour<T>() where T:StateMachineBehaviour
             {
                 var value=(T)Activator.CreateInstance(typeof(T),true);

@@ -143,8 +143,11 @@ internal static class PackageTests
         {
             if (i != 0) output = run(output, true, []);
             var assets = output.Roots.Single().Snapshots.Values;
-            var states = assets.Where(x => x.TypeName == "AnimatorController").SelectMany(x => x.Fields.Rows("layers"))
-                .Single(l => l.Children.TextOf("name").Contains("StealingStop")).Children.Rows("states");
+            var layer = assets.Where(x => x.TypeName == "AnimatorController").SelectMany(x => x.Fields.Rows("layers"))
+                .Single(l => l.Children.TextOf("name").Contains("StealingStop")).Children;
+            check(layer.TextOf("rootMachineName") == layer.TextOf("name") + "-state-machine",
+                "PASU retains the distinct root machine name across builds");
+            var states = layer.Rows("states");
             var conditions = states.SelectMany(s => s.Children.Rows("transitions"))
                 .SelectMany(t => t.Children.Rows("conditions")).Select(c => c.Children.TextOf("parameter"));
             check(conditions.SequenceEqual(["AFK", "AFK", "Stealer-AFK-Exit-Wait"]), "PASU AFK transition conditions");

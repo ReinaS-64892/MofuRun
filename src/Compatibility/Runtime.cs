@@ -34,6 +34,8 @@ namespace UnityEngine
     public class MonoBehaviour : Behaviour {}
     public partial class Component
     {
+        // MA uses component descriptions when naming reactive effect layers.
+        public override string ToString() => gameObject ? $"{name} ({GetType().FullName})" : base.ToString();
         public override string name { get => gameObject.name; set => gameObject.name = value; }
         public T GetComponent<T>() => gameObject.GetComponent<T>();
         public T[] GetComponents<T>() => gameObject.GetComponents<T>();
@@ -42,6 +44,7 @@ namespace UnityEngine
     public partial class GameObject
     {
         public GameObject gameObject=>this;
+        public override string ToString() => $"{name} (UnityEngine.GameObject)";
         public override string name { get => Node.Name; set => Node.Name = value; }
         internal SceneManagement.Scene RootScene;
         public SceneManagement.Scene scene => transform.root.gameObject.RootScene;

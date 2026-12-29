@@ -141,6 +141,42 @@ static class PlaybackTests
     {
         VerifyClipCache(check);
         {
+            var timed=new UnityEngine.AnimationClip {frameRate=30};
+            check(timed.length==1,"Empty animation duration");
+            timed.SetCurve("",typeof(UnityEngine.GameObject),"m_IsActive",UnityEngine.AnimationCurve.Constant(0,0,1));
+            check(timed.length==0,"A single numeric key has zero duration");
+            var slot=UnityEditor.EditorCurveBinding.PPtrCurve("",typeof(UnityEngine.MeshRenderer),"m_Materials.Array.data[0]");
+            UnityEditor.AnimationUtility.SetObjectReferenceCurve(timed,slot,[new(){time=1}]);
+            check(timed.length==1+1f/30,"Object-reference key includes the last frame");
+            timed.ClearCurves();
+            check(timed.length==1,"Clearing curves restores empty animation duration");
+        }
+        {
+            const string sdk="Packages/com.vrchat.avatars";
+            const string guid="0123456789abcdef0123456789abcdef";
+            const string path=sdk+"/Samples/Animation/proxy_example.anim";
+            var root=Fixture();
+            root.AddSnapshot(new("AvatarClip."+guid+":7400000","AnimationClip",
+                [S("name","proxy_example"),S("assetPath",path),N("rate",60),N("stop",1),Vec("curves","Curve",[])]));
+            var stage=new MofuRun.SceneBinding(root.Scene);
+            stage.Enter();
+            try
+            {
+                var target=stage.Root.transform;
+                var label="Effect: "+target+".m_LocalScale.x";
+                var machine=new UnityEditor.Animations.AnimatorStateMachine {name=label};
+                var layer=new UnityEditor.Animations.AnimatorControllerLayer {name=label,stateMachine=machine};
+                check(layer.name=="Effect: "+target.name+" (UnityEngine.Transform).m_LocalScale.x" &&
+                    machine.name==label.Replace('.', '_') && machine.AddState("A.B").name=="A_B",
+                    "Reactive layer labels preserve dots only in layer names");
+                check(UnityEditor.AssetDatabase.FindAssets("t:AnimationClip",[sdk]).Contains(guid) &&
+                    UnityEditor.AssetDatabase.GUIDToAssetPath(guid)==path &&
+                    UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Motion>(path) is UnityEngine.AnimationClip {name:"proxy_example"},
+                    "NDMF can discover imported SDK animation clips by package path");
+            }
+            finally {stage.Exit();}
+        }
+        {
             var root=Fixture();
             Skin(root,"Face","Smile");
             F Generic(int type,string property)=>Row("Curve",S("path","Face"),S("property",property),
