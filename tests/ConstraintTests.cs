@@ -227,7 +227,6 @@ internal static class ConstraintTests
             var source=root.CreateChild("Space");
             item.SetConstraints([new(ConstraintKind.Position,All,true,1,default,default,
                 Enumerable.Range(0,17).Select(i=>(source.Id,i==16?1f:0f)))]);
-            item.AddMonoBehaviour(Convert);
             root.AddSnapshot(new("AvatarClip.0","AnimationClip",[
                 S("name","Position"),N("rate",60),N("stop",1),Vec("curves","Curve",[
                     Row("Curve",S("path","Item"),S("property","m_Sources.Array.data[16].weight"),
@@ -237,6 +236,12 @@ internal static class ConstraintTests
             ]));
             root.AddSnapshot(PlaybackTests.Controller());
             root.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
+            var native=run(root.Scene,true);
+            var target=native.Roots.Single().Snapshots.Values.Where(s=>s.TypeName=="AnimationClip")
+                .SelectMany(s=>s.Fields.Rows("curves")).Single(c=>c.Children.TextOf("property")=="m_Sources.Array.data[16].weight")["target"].Children;
+            check(target.IntOf("custom")==31 && target.IntOf("attribute")==268,"native source index binding");
+            PlaybackTests.Bundle(native);
+            item.AddMonoBehaviour(Convert);
             root.AddMonoBehaviour(Trace);
             var output=run(root.Scene,true);
             var built=output.Roots.Single();
