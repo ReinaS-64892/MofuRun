@@ -22,4 +22,4 @@ lilToon のコンパイルにはプロジェクト内の Packages/jp.lilxyzw.lil
 
 ## ライセンスと同梱物
 
-Editor 拡張とパッケージ定義は MPL-2.0 です（LICENSE.md）。Binary/Linux~ は Unity のインポート対象から外した外部プログラムです。MofuRun (e37b68e) と Unilacrum (57e0b4e) は AGPL-3.0-or-later で、依存物にはそれぞれのライセンスが適用されます。Binary/Linux~/LICENSE と Binary/Linux~/licenses を参照してください。
+Editor 拡張とパッケージ定義は MPL-2.0 です（LICENSE.md）。Binary~/Linux-x86_64 は Unity のインポート対象から外した外部プログラムです。MofuRun (e37b68e) と Unilacrum (57e0b4e) は AGPL-3.0-or-later で、依存物にはそれぞれのライセンスが適用されます。Binary~/Linux-x86_64/LICENSE と Binary~/Linux-x86_64/licenses を参照してください。

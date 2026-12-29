@@ -30,7 +30,7 @@ namespace MofuRun.Unity.Editor
                 var project = Directory.GetParent(Application.dataPath).FullName;
                 var prefab = Path.Combine(project, AssetDatabase.GetAssetPath(Selection.activeObject));
                 var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BuildAndTest).Assembly);
-                var binary = Path.Combine(package.resolvedPath, "Binary", "Linux~");
+                var binary = Path.Combine(package.resolvedPath, "Binary~", "Linux-x86_64");
                 var avatars = OutputDirectory();
                 var name = Path.GetFileNameWithoutExtension(prefab) + "-" + Guid.NewGuid().ToString("N");
                 var output = Path.Combine(avatars, name + ".vrca");
