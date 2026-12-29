@@ -27,6 +27,8 @@ cp "$mofu/upstream/lilToon/LICENSE" "$lil/"
 cp "$mofu/unityeditor-integration/Tests~/UploadSmoke.cs" "$project/Assets/Editor/Smoke/"
 echo '{"reference":"MofuRun.Unity.Upload.Editor"}' > "$project/Assets/Editor/Smoke/Upload.asmref"
 import_local_avatar_sdk || { tail -80 "$project/import.log"; exit 1; }
+# Exercise package-relative includes even if the host has a stale override.
+export ULAC_BUILTIN_SHADERS="$work/missing-includes"
 run_local_avatar_editor -logFile "$project/smoke.log" -executeMethod UploadSmoke.Run ||
     { tail -80 "$project/smoke.log"; exit 1; }
 grep '^MFR_UPLOAD_OFFLINE_OK' "$project/smoke.log"

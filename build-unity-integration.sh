@@ -9,10 +9,8 @@ dotnet publish MofuRun.csproj -c Release --no-self-contained -o "$out" "$@"
 mkdir -p "$out/checks/LocalAvatar/LilToon"
 cp "$tools/local-test.json" "$out/checks/LocalAvatar/"
 cp "$tools"/LilToon/{Compile.c,compile.sh,shader_cache.py} "$out/checks/LocalAvatar/LilToon/"
-# Optional, local absolute paths only. Do not distribute these machine settings.
-for key in ULAC_D3DCOMPILER ULAC_BUILTIN_SHADERS; do
-    if [[ -n ${!key:-} ]]; then
-        path=$(realpath -e -- "${!key}")
-        printf '%s\n' "$path" > "$out/$key.path"
-    fi
-done
+# Keep the standalone compiler external. Do not distribute the local path.
+if [[ -n ${ULAC_D3DCOMPILER:-} ]]; then
+    path=$(realpath -e -- "$ULAC_D3DCOMPILER")
+    printf '%s\n' "$path" > "$out/ULAC_D3DCOMPILER.path"
+fi

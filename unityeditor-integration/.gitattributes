@@ -1,1 +1,2 @@
 Binary~/Linux-x86_64/** -text -diff
+BuiltinShaders~/Shaders/CGIncludes/** -text -diff whitespace=-trailing-space,-space-before-tab

@@ -145,12 +145,19 @@ namespace MofuRun.Unity.Editor
                 UseShellExecute = false
             };
             info.EnvironmentVariables["Uni"] = binary;
-            // Source builds can use a machine-local compiler without bundling the DLL.
-            foreach (var key in new[] { "ULAC_D3DCOMPILER", "ULAC_BUILTIN_SHADERS" })
+            // Package-relative headers work from both embedded and symlinked packages.
+            var headers = info.EnvironmentVariables["ULAC_BUILTIN_SHADERS"];
+            if (string.IsNullOrEmpty(headers) || !File.Exists(Path.Combine(headers, "Shaders/CGIncludes/UnityCG.cginc")) ||
+                !File.Exists(Path.Combine(headers, "license.txt")))
+                info.EnvironmentVariables["ULAC_BUILTIN_SHADERS"] = Path.Combine(package.resolvedPath, "BuiltinShaders~");
+
+            // Keep the standalone compiler external. Ignore obsolete machine-local paths.
+            const string key = "ULAC_D3DCOMPILER";
+            var config = Path.Combine(binary, key + ".path");
+            if (string.IsNullOrEmpty(info.EnvironmentVariables[key]) && File.Exists(config))
             {
-                var config = Path.Combine(binary, key + ".path");
-                if (string.IsNullOrEmpty(info.EnvironmentVariables[key]) && File.Exists(config))
-                    info.EnvironmentVariables[key] = File.ReadAllText(config).TrimEnd('\r', '\n');
+                var compiler = File.ReadAllText(config).TrimEnd('\r', '\n');
+                if (File.Exists(compiler)) info.EnvironmentVariables[key] = compiler;
             }
             if (blueprint != null) info.EnvironmentVariables["ULAC_AVATAR_ID"] = blueprint;
             return info;

@@ -43,12 +43,14 @@ SDK の応答または再取得で Windows 版の更新を確認します。送�
 bash build-unity-integration.sh
 ```
 
-このスクリプトは `Binary~/Linux-x86_64` に CLI とシェーダーコンパイル用のスクリプトを配置します。現在のソース版は Wine、MinGW-w64、Python 3、スタンドアロンの x64 D3DCompiler_47、プロジェクトの Packages/jp.lilxyzw.liltoon を使用します。ビルトインシェーダーのヘッダーは必要時に取得します。TexTransTool には Vulkan が必要です。
+このスクリプトは `Binary~/Linux-x86_64` に CLI とシェーダーコンパイル用のスクリプトを配置します。現在のソース版は Wine、MinGW-w64、Python 3、スタンドアロンの x64 D3DCompiler_47、プロジェクトの Packages/jp.lilxyzw.liltoon を使用します。Local Test とアップロードの両方でパッケージ内の `BuiltinShaders~/Shaders/CGIncludes` を使用します。TexTransTool には Vulkan が必要です。
 
-ビルド時に `ULAC_D3DCOMPILER` に DLL、`ULAC_BUILTIN_SHADERS` に Shaders/CGIncludes と license.txt の親ディレクトリを指定すると、絶対パスだけを Binary~ 配下の .path に保存します。Unity 起動時の同名環境変数が優先されます。配布時には .path を除いてください。
+ビルド時に `ULAC_D3DCOMPILER` で DLL を指定すると、絶対パスだけを Binary~ 配下の .path に保存します。Unity 起動時の同名環境変数が優先されます。配布時には .path を除いてください。DLL 自体は同梱しません。別のヘッダーを使う場合は、Unity 起動時の `ULAC_BUILTIN_SHADERS` に Shaders/CGIncludes と license.txt の親ディレクトリを指定します。UnityCG.cginc または license.txt が見つからなければ同梱版を使います。
 
 `VRC_PACKAGES=/path/to/Packages bash unityeditor-integration/Tests~/verify.sh` で、自作 Humanoid と模擬アカウントによる予約・生成・読み戻し・新規送信・更新・変更拒否を検査できます。実際の予約と送信は行いません。
 
 ## ライセンス
 
 Editor 拡張とパッケージ定義は MPL-2.0 です（LICENSE.md）。外部プログラムの MofuRun と Unilacrum は AGPL-3.0-or-later で、依存物にはそれぞれのライセンスが適用されます。Binary~/Linux-x86_64/LICENSE と licenses を参照してください。
+
+[Unity built-in shaders](https://github.com/chsxf/unity-built-in-shaders/tree/97d44605eefebf7f1a761d8ef40e05beb8a18d42/Shaders/CGIncludes) の CGIncludes は Copyright (c) 2016 Unity Technologies、[MIT ライセンス](BuiltinShaders~/license.txt) です。Unilacrum の compile.sh と同じリビジョンから無改変で収録しています。
