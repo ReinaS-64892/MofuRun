@@ -116,6 +116,9 @@ namespace MofuRun
                     default: Populate(asset,V.Mapping(f.Select(v=>(v.Name,SnapshotValue(v))).ToArray()));break;
                 }
             }
+            if(assetAliases.TryGetValue(DefaultExpressionParameters+":11400000",out var defaults) &&
+                defaults is VRCExpressionParameters && resourceFiles.TryGetValue(DefaultExpressionParameters,out var path))
+                RegisterAssetPath(DefaultExpressionParameters,path,defaults);
             foreach(var source in Root.Node.Snapshots.Values.Where(s=>s.TypeName=="BlendTree"))
             {
                 var tree=ReadMotion(source.Fields.Rows("motions")) as BlendTree ?? throw new InvalidDataException("Expected a blend tree");

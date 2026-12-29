@@ -108,8 +108,44 @@ internal static class ProjectionTests
         finally { assets.Delete(true); }
     }
 
+    static void DefaultParameters(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        var assets=Directory.CreateTempSubdirectory();
+        try
+        {
+            var file=Path.Combine(assets.FullName,"Defaults.asset");
+            File.WriteAllText(file+".meta","guid: 03a6d797deb62f0429471c4e17ea99a7\n");
+            File.WriteAllText(file,"""
+                --- !u!114 &11400000
+                MonoBehaviour:
+                  m_Name: Test Defaults
+                  m_Script: {fileID: -1506855854, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}
+                  parameters:
+                  - {name: FromPackage, valueType: 1, defaultValue: 0.25, networkSynced: 1}
+                  - {name: LocalOnly, valueType: 2, networkSynced: 0}
+                """);
+            var scene=new SceneDocument();
+            var root=scene.CreateGameObject("Avatar");
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242);
+            root.AddMonoBehaviour("71a96d4ea0c344f39e277d82035bf9bd",("parameters",Sequence(
+                Mapping(("nameOrPrefix",Text("FromMA")),("syncType",Text("2"))))));
+            var output=run(scene,true,["--assets",assets.FullName,"--project-components"]);
+            foreach(var doc in new[]{output,run(output,true,[])})
+            {
+                var all=doc.Roots.Single().Snapshots;
+                var list=all[all["AvatarDescriptor"].Fields.TextOf("expressionParameters")].Fields.Rows("parameters");
+                check(list.Select(p=>p.Children.TextOf("name")).SequenceEqual(new[]{"FromPackage","LocalOnly","FromMA"}) &&
+                    list[0].Children.FloatOf("defaultValue")==.25f && list[0].Children.FlagOf("networkSynced") &&
+                    !list[1].Children.FlagOf("networkSynced"),"MA inherits the indexed SDK parameter asset once");
+                PlaybackTests.Bundle(doc);
+            }
+        }
+        finally {assets.Delete(true);}
+    }
+
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
+        DefaultParameters(run,check);
         CameraTarget(run,check);
         MergedViseme(run,check);
         Raycast(run,check);

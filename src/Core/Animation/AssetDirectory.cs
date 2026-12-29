@@ -85,6 +85,10 @@ internal sealed partial class SceneBinding
         return bytes;
     }
 
+    // MA asks AssetDatabase for this SDK resource when a descriptor has
+    // no parameter asset. It can be reachable without a serialized PPtr.
+    const string DefaultExpressionParameters="03a6d797deb62f0429471c4e17ea99a7";
+
     void LoadPlaybackDirectory(string directory)
     {
         var files=resourceFiles;
@@ -137,8 +141,12 @@ internal sealed partial class SceneBinding
         if(directory==null)roots=roots.Where(p=>Field(p,"fileID")?.Scalar is "31900000" or "7400000");
         else if(Build.DefaultsToVRChat(Root) || Root.Node.Snapshots.ContainsKey("AvatarDescriptor") ||
             Root.Node.Snapshots.TryGetValue("AvatarPlayback",out var legacy) && legacy.Fields.Any(f=>f.Name=="baseAnimationLayers"))
+        {
             roots=roots.Concat(DefaultControllers.Guids.Where(files.ContainsKey)
                 .Select(guid=>V.Reference(9100000,guid,2)));
+            if(files.ContainsKey(DefaultExpressionParameters))
+                roots=roots.Append(V.Reference(11400000,DefaultExpressionParameters,2));
+        }
         var assets=projectLayout?Path.Combine(assetRoot,"Assets"):assetRoot??"";
         var loader=new AvatarPlayback(assets,files,Resolve,Image,MaterialId)
             {
