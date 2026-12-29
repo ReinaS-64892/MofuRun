@@ -266,7 +266,7 @@ internal static class LocalTestTests
         check(new FileInfo(anonymous).Length>0 && File.ReadAllText(anonymous+".licenses.txt").StartsWith("test notice"),
             "anonymous marker-free avatar writer and notices");
         string output=Path.Combine(dir.FullName,"Local Test.vrca");
-        int Build(bool replace=false,string source=null,string destination=null,bool preview=false,string compression=null,string shader=null)
+        int Build(bool replace=false,string source=null,string destination=null,bool preview=false,string compression=null,string shader=null,bool effects=false)
         {
             var script=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../write-local-test.sh"));
             var info=new ProcessStartInfo(script){UseShellExecute=false,RedirectStandardError=true};
@@ -278,6 +278,7 @@ internal static class LocalTestTests
             foreach(string option in new[]{project.FullName,source??input,destination??output,"--trace-and-optimize"})
                 info.ArgumentList.Add(option);
             if(preview)info.ArgumentList.Add("--preview-shaders");
+            if(effects)info.ArgumentList.Add("--surface-shaders");
             using var p=Process.Start(info);
             string log=p.StandardError.ReadToEnd();
             Console.Error.Write(log);
@@ -285,7 +286,8 @@ internal static class LocalTestTests
             if(p.ExitCode==0)
                 check(log.Contains("1 missing Texture2D, 1 unsupported cubemap") &&
                     log.Contains("shadows for 1 Fur material") && log.Contains("particle preview for 1 material") &&
-                    (!preview || log.Contains("surface preview for 2 material")),
+                    (!preview || log.Contains($"surface preview for {(effects?1:2)} material")) &&
+                    log.Contains("compiled authored unlit surface effects for 1 material")==effects,
                     "Local Test reports unresolved preview slots, fur and particle approximations");
             return p.ExitCode;
         }
@@ -315,7 +317,37 @@ internal static class LocalTestTests
         const string surface="adc965028df84ec998f6a5ee079e7398";
         string extra=Path.Combine(assets.FullName,"surface.mat");
         File.WriteAllText(extra+".meta","guid: "+surface+"\n");
-        File.WriteAllText(extra,File.ReadAllText(particlePath).Replace("_MainTex","_BaseMap")
+        const string glow="3d8491fed0774fb493085c236347ca10";
+        var effectFile=Path.Combine(assets.FullName,"Pulse.shader");
+        File.WriteAllText(effectFile+".meta","guid: "+glow+"\n");
+        File.WriteAllText(effectFile,"""
+            Shader "Test/Pulse" {
+            Properties {
+                _BaseMap ("Map", 2D) = "white" {}
+                _BaseColor ("Tint", Color) = (1,1,1,1)
+            }
+            SubShader {
+                CGPROGRAM
+                #pragma surface Paint Unlit vertex:Pulse keepalpha
+                struct Input { float2 uv_BaseMap; };
+                sampler2D _BaseMap;
+                float4 _BaseColor;
+                void Pulse(inout appdata_full v, out Input o) {
+                    UNITY_INITIALIZE_OUTPUT(Input,o);
+                    v.vertex.y += cos(_Time.y) * v.texcoord.x;
+                }
+                half4 LightingUnlit(SurfaceOutput s, half3 l, half a) { return 0; }
+                void Paint(Input i, inout SurfaceOutput s) {
+                    float4 c = tex2D(_BaseMap, i.uv_BaseMap) * _BaseColor;
+                    s.Emission = c.rgb;
+                    s.Alpha = c.a;
+                }
+                ENDCG
+            }}
+            """);
+        File.WriteAllText(extra,File.ReadAllText(particlePath)
+            .Replace("200, guid: 0000000000000000f000000000000000","4800000, guid: "+glow)
+            .Replace("_MainTex","_BaseMap")
             .Replace("_Color","_BaseColor").Replace("  m_Name: Cloth","  m_Name: Cutout\n  m_CustomRenderQueue: 2450"));
         scene.AddExternalMaterial("alt",surface,2100000);
         scene.AddStandardMaterial("simple",Vector3.UnitX,.5f);
@@ -332,6 +364,7 @@ internal static class LocalTestTests
             File.ReadAllText(output+".licenses.txt").StartsWith("updated notice") &&
             dir.EnumerateFiles("*.vrca").Single().FullName==output && !dir.EnumerateDirectories(".mofurun.*").Any(),
             "Replace the same Local Test slot and clean up staging");
+        check(Build(true,preview:true,effects:true)==0,"Compile a project surface shader only on request");
     }
 
     static void VerifyMulti(string package,Action<bool,string> check)

@@ -31,6 +31,7 @@ internal static class CommandLine
         --avatar-check          Verify packaging offline with an empty blueprint and no Local Test marker
         --avatar-build          Package an existing avatar matching ULAC_AVATAR_ID offline, never uploads
         --preview-shaders       Allow shader approximations for --local-test or --avatar-check
+        --surface-shaders       Compile trusted unlit surface effects with --preview-shaders
         --project-components    Convert supported raw components to player snapshots
         --aao-settings FILE     Use ignored script references from AvatarOptimizerSettings.asset
         --aao-trace AREAS       Log AAO decisions on stderr (All or comma-separated names)
@@ -60,6 +61,7 @@ internal static class CommandLine
             return 0;
         }
         bool trace=false,projection=false,dump=false,dumpAao=false,project=false,localTest=false,previewShaders=false;
+        bool surfaceShaders=false;
         bool? check=null;
         string areas=null;
         AvatarBuildTarget? target=null;
@@ -74,6 +76,7 @@ internal static class CommandLine
                 case "--avatar-check" when check==null:check=true;break;
                 case "--avatar-build" when check==null:check=false;break;
                 case "--preview-shaders" when !previewShaders:previewShaders=true;break;
+                case "--surface-shaders" when !surfaceShaders:surfaceShaders=true;break;
                 case "--project-components" when !projection:projection=true;break;
                 case "--dump-aao" when !dump && !dumpAao:dumpAao=true;break;
                 case "--dump-reactive" when !dump && !dumpAao:dump=true;break;
@@ -139,6 +142,7 @@ internal static class CommandLine
             LocalTest = localTest,
             AvatarBundle = avatar,
             PreviewShaders = previewShaders,
+            SurfaceShaders = surfaceShaders,
             Dump = dump ? AvatarBuildDump.ReactiveObjects :
                 dumpAao ? AvatarBuildDump.AvatarOptimizer : AvatarBuildDump.None
         };

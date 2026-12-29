@@ -29,6 +29,8 @@ public sealed record AvatarBuildOptions
     public bool LocalTest { get; init; }
     public AvatarBundleOptions? AvatarBundle { get; init; }
     public bool PreviewShaders { get; init; }
+    /// <summary>Compile supported unlit surface programs from trusted project sources during preview.</summary>
+    public bool SurfaceShaders { get; init; }
     public AvatarBuildDump Dump { get; init; }
 
     internal TracingArea Tracing
@@ -52,6 +54,8 @@ public sealed record AvatarBuildOptions
             throw new ArgumentException("Choose either Local Test or an avatar bundle.");
         if (PreviewShaders && !LocalTest && AvatarBundle?.Anonymous != true)
             throw new ArgumentException("Preview shaders require Local Test or an anonymous check.");
+        if (SurfaceShaders && !PreviewShaders)
+            throw new ArgumentException("Surface shader compilation requires preview shaders.");
         if ((LocalTest || AvatarBundle != null) && (ProjectDirectory == null || Target != AvatarBuildTarget.PC ||
             Platform != null && Platform != WellKnownPlatforms.VRChatAvatar30))
             throw new ArgumentException("Avatar export requires a project directory and the PC VRChat avatar platform.");
@@ -117,7 +121,7 @@ public static class AvatarBuilder
             avatarBundle: export, preview: options.PreviewShaders);
         var profile = options.AvatarBundle?.Prepare(build.Output.Roots.Single());
         string licenses = options.LocalTest || export
-            ? build.Binding.CompileAvatarMaterials(options.PreviewShaders, options.LocalTest) : null;
+            ? build.Binding.CompileAvatarMaterials(options.PreviewShaders, options.LocalTest, options.SurfaceShaders) : null;
         scene = build.Output;
         // Reindex wire edits made by the projection without serializing the
         // scene. Unilacrum validates it in PrefabPlan or ScenePackage.Write.

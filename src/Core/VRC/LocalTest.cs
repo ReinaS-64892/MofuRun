@@ -38,7 +38,7 @@ internal sealed partial class SceneBinding
     // Normal .ulac builds never invoke a shader compiler.
     // Use Unilacrum's material importer with the values AFTER the NDMF passes,
     // including texture IDs that have no corresponding source file.
-    internal string CompileAvatarMaterials(bool previewShaders,bool localTest)
+    internal string CompileAvatarMaterials(bool previewShaders,bool localTest,bool surfaceShaders)
     {
         var root=Root.Node;
         bool allowApproximation=localTest || previewShaders;
@@ -84,7 +84,7 @@ internal sealed partial class SceneBinding
         particles.ExceptWith(Scene.Nodes.SelectMany(n=>n.MaterialIds));
         particles.ExceptWith(snapshots.Where(s=>s.TypeName!="ParticleSystemRenderer")
             .SelectMany(s=>s.Fields.Rows("m_Materials")).Select(f=>f.GetValue<string>()));
-        int previews=0,surfaces=0,fur=0,missing=0,cubemaps=0;
+        int previews=0,surfaces=0,fur=0,missing=0,cubemaps=0,unlit=0;
         foreach(var material in Scene.Materials.Values.ToArray())
         {
             root.Snapshots.TryGetValue("AvatarMaterial."+material.Id,out var data);
@@ -113,6 +113,8 @@ internal sealed partial class SceneBinding
             {
                 if(lilToon.Material(material.Id,fields,previewFur:allowApproximation))fur++;
             }
+            else if(surfaceShaders && path!=null && lilToon.TryUnlitSurface(material.Id,fields,guid))
+                unlit++;
             else if(particle)
             {
                 lilToon.PreviewParticleMaterial(material.Id,fields);
@@ -128,6 +130,7 @@ internal sealed partial class SceneBinding
             throw new InvalidDataException("Avatar export requires resolved texture slots and supported shaders.");
         if(missing+cubemaps>0)
             Console.Error.WriteLine($"{mode} used shader defaults for {missing+cubemaps} texture slot(s) ({missing} missing Texture2D, {cubemaps} unsupported cubemap).");
+        if(unlit!=0)Console.Error.WriteLine($"{mode} compiled authored unlit surface effects for {unlit} material(s) (ForwardBase only).");
         if(previews!=0)Console.Error.WriteLine($"{mode} used an unlit particle preview for {previews} material(s). Custom shader effects are not included.");
         if(surfaces!=0)Console.Error.WriteLine($"{mode} used an unlit surface preview for {surfaces} material(s). Lighting and custom shader effects are not included.");
         if(fur!=0)Console.Error.WriteLine($"{mode} compiled the base surface and shadows for {fur} Fur material(s). Geometry shader strands are not included.");

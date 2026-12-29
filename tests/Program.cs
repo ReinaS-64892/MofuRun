@@ -58,6 +58,7 @@ try
             MofuRun.CommandLine.Main(["in","out","--project",".","--avatar-build","--preview-shaders"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--project",".","--avatar-check","--build-target","ios"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--preview-shaders"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--project",".","--local-test","--surface-shaders"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--local-test","--project",".","--build-target","android"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--build-target","quest"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--sync-from"])==2 &&

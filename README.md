@@ -293,7 +293,9 @@ Local Test での描画には次の制約があります。近似や代替を使
 
 - lilToon Multi はマテリアルに保存されたローカルキーワードをパスごとに選んでコンパイルします。実行時のキーワード切り替えは対象外です。Fur は表面と影を描画し、ジオメトリシェーダーによる毛束は省略します。
 - パーティクル専用の独自シェーダーは、主テクスチャや色を使う簡易的な Unlit 表示になります。無効かつグリッド方式に設定されたテクスチャシートでは、使用されない Sprite 参照を省きます。
-- メッシュに lilToon 以外のシェーダーが混在する場合は、`write-local-test.sh` の出力名の後に `--preview-shaders` を指定すると簡易表示にできます。CLI では `--local-test` と併用します。主テクスチャ、色、UV、透過・カットアウト設定などを使い、照明や独自の効果を省きます。独自シェーダーのコードは実行しません。
+- メッシュに lilToon 以外のシェーダーが混在する場合は、`write-local-test.sh` の出力名の後に `--preview-shaders` を指定すると簡易表示にできます。CLI では `--local-test` と併用します。主テクスチャ、色、UV、透過・カットアウト設定などを使い、照明や独自の効果を省きます。この指定だけではプロジェクト独自のシェーダーをコンパイルしません。
+- 信頼できる入力に限り、`--preview-shaders --surface-shaders` でプロジェクトの Unlit Surface Shader をコンパイルできます。Local Test と `--avatar-check` 用です。生成した GPU プログラムはアバターを表示する際に実行されます。出力に必要な利用許諾とクレジットは入力ごとに確認してください。
+- 対応するのは組み込みレンダーパイプラインの ForwardBase です。`SurfaceOutput` と `LightingUnlit` を使う単一の Surface プログラムで、UV、ワールド座標、頂点色、2D テクスチャ、頂点変更、発光と透過を扱います。追加パスや影は生成しません。対象外の構文は簡易表示に戻り、対象と判定したプログラムのコンパイルに失敗するとビルドを中断します。
 - GUID に対応する画像がない Texture2D と、画像から作る未対応のキューブマップはシェーダーの既定値を使います。解決できた他のスロットは TTT の処理対象です。
 
 MA がメッシュの一部を隠すために生成した 3 軸すべてが NaN の定数スケールと、初期状態を保つ単一ソースの VRCScaleConstraint の重みは、そのまま書き出します。
@@ -446,7 +448,7 @@ jq '.stages[] | select(.stage == "AfterAutoMergeSkinnedMesh" or .stage == "After
 ミップを含む非圧縮の画像が多いビルドでは、ScenePackage のシーン本体が大きくなります。CLI は読み書きに `ScenePackage.ExtendedAvatarSceneLimit`（1 GiB）を使用します。別のプログラムで大きな出力を読むときもこの上限を明示してください。
 
 ```text
-MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY | --project DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--local-test | --avatar-check | --avatar-build] [--preview-shaders] [--aao-trace AREAS] [--dump-reactive | --dump-aao] [--build-target TARGET] [--sync-from PRIMARY]
+MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY | --project DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--local-test | --avatar-check | --avatar-build] [--preview-shaders [--surface-shaders]] [--aao-trace AREAS] [--dump-reactive | --dump-aao] [--build-target TARGET] [--sync-from PRIMARY]
 MofuRun --list-components
 MofuRun --help
 ```
