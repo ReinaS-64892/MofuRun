@@ -115,6 +115,19 @@ internal sealed partial class SceneBinding
         root.AddSnapshot(snapshot);
     }
 
+    // A captured debug table can become stale after MA merges controllers
+    // or AAO prunes states. Refresh it after projecting the final layer links.
+    internal void RefreshAnimationHashes()
+    {
+        var root=Root.Node;
+        if(!root.Snapshots.TryGetValue("AvatarDescriptor",out var descriptor) ||
+            descriptor.Fields.Find("baseAnimationLayers") is not {} layers ||
+            Unilacrum.AssetBundle.AvatarScriptData.AnimationHashes(root,layers) is not {} hashes)return;
+        Store(new(descriptor.Key,descriptor.TypeName,
+            descriptor.Fields.Where(f=>f.Name!="animationHashSet").Append(hashes),
+            descriptor.TypeNamespace,descriptor.AssemblyName,descriptor.MonoScriptAssemblyName));
+    }
+
     static bool HasContent(RuntimeAnimatorController ac)=>ac is AnimatorController controller &&
         (controller.Origin!=null || controller.layers.Any(l=>
             l.avatarMask || l.stateMachine && (l.stateMachine.stateMachines.Length>0 || l.stateMachine.behaviours.Length>0 ||

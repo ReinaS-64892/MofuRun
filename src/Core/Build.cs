@@ -124,6 +124,7 @@ internal class Build
         binding.RemapLegacyBindings();
         binding.WritePlayback();
         if(projectComponents)binding.ProjectComponents(allowPreview);
+        binding.RefreshAnimationHashes();
         binding.RefreshComponentOrder();
         binding.PruneReplacedResources();
         Unilacrum.AssetBundle.HumanoidRigBuilder.UpdateGeneric(binding.Scene,projectComponents);

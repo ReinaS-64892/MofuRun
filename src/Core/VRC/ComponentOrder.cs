@@ -64,9 +64,9 @@ internal sealed partial class SceneBinding
             }
         }
         int next=10;
-        foreach(var owner in owners.Where(go=>!assigned.Contains(go))
-            .OrderBy(go=>Anatawa12.AvatarOptimizer.Utils.RelativePath(Root.transform,go.transform),StringComparer.Ordinal)
-            .ThenBy(go=>go.Node.Id,StringComparer.Ordinal))
+        foreach(var owner in Unilacrum.Prefabs.AvatarPlayback.OrderNetworkOwners(
+            bones.Select(c=>c.gameObject).Distinct().Where(go=>!assigned.Contains(go)),
+            go=>Anatawa12.AvatarOptimizer.Utils.RelativePath(Root.transform,go.transform)))
         {
             while(!used.Add(next))next++;
             if(raw!=null)

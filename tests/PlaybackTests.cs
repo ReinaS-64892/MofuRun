@@ -155,6 +155,11 @@ static class PlaybackTests
             foreach(var doc in new[]{output,project(output)})
             {
                 Bundle(doc);
+                var avatar=doc.Roots.Single().Snapshots["AvatarDescriptor"];
+                check(avatar.Fields.Rows("animationHashSet").Any(entry=>
+                    entry.Children.TextOf("name")=="A" &&
+                    entry.Children.IntOf("hash")==UnityEngine.Animator.StringToHash("Layer.A")),
+                    "MA state hash uses the full merged layer path");
                 var targets=doc.Roots.Single().Snapshots.Values.Where(v=>v.TypeName=="AnimationClip")
                     .SelectMany(c=>c.Fields.Rows("curves")).Select(row=>row["target"].Children).ToArray();
                 check(targets.Any(t=>t.IntOf("custom")==22 && t.IntOf("attribute")==0x5daf8b71) &&
