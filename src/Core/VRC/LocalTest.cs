@@ -35,18 +35,20 @@ internal sealed partial class SceneBinding
         UnilacrumDirectory(Environment.GetEnvironmentVariable("Uni"),AppContext.BaseDirectory,
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),"checks","LocalAvatar");
 
-    // Local Test is opt-in. Normal .ulac builds never invoke a shader compiler.
+    // Normal .ulac builds never invoke a shader compiler.
     // Use Unilacrum's material importer with the values AFTER the NDMF passes,
     // including texture IDs that have no corresponding source file.
-    internal string CompileLocalTest(bool previewShaders=false)
+    internal string CompileAvatarMaterials(bool previewShaders,bool localTest)
     {
         var root=Root.Node;
-        if(root.HumanoidAvatar==null)throw new InvalidDataException("Local Test requires a Humanoid avatar.");
-        if(!root.Snapshots.ContainsKey("Animator.avatar"))throw new InvalidDataException("Local Test requires a compiled Humanoid rig.");
-        if(!root.Snapshots.ContainsKey("AvatarDescriptor"))throw new InvalidDataException("Local Test requires an AvatarDescriptor.");
+        bool allowApproximation=localTest || previewShaders;
+        string mode=localTest?"Local Test":"Avatar export";
+        if(root.HumanoidAvatar==null)throw new InvalidDataException($"{mode} requires a Humanoid avatar.");
+        if(!root.Snapshots.ContainsKey("Animator.avatar"))throw new InvalidDataException($"{mode} requires a compiled Humanoid rig.");
+        if(!root.Snapshots.ContainsKey("AvatarDescriptor"))throw new InvalidDataException($"{mode} requires an AvatarDescriptor.");
         if(Scene.Materials.Count==0)
-            throw new InvalidDataException("Local Test requires at least one lilToon material.");
-        if(root.Snapshots.TryGetValue("PipelineManager",out var pipeline))root.RemoveSnapshot(pipeline);
+            throw new InvalidDataException($"{mode} requires at least one material.");
+        if(localTest && root.Snapshots.TryGetValue("PipelineManager",out var pipeline))root.RemoveSnapshot(pipeline);
         string package=Path.Combine(assetRoot,"Packages","jp.lilxyzw.liltoon","Shader");
         string licenses=null;
         void Compile(string folder,int count)
@@ -61,7 +63,7 @@ internal sealed partial class SceneBinding
             Console.Error.WriteLine($"Compiling {count} lilToon D3D11 variant pairs.");
             using var process=Process.Start(info) ?? throw new IOException("Cannot start the Unilacrum shader compiler.");
             process.WaitForExit();
-            if(process.ExitCode!=0)throw new InvalidDataException("Local Test shader compilation failed.");
+            if(process.ExitCode!=0)throw new InvalidDataException($"{mode} shader compilation failed.");
             licenses=File.ReadAllText(Path.Combine(folder,"licenses.txt"));
         }
         // Unilacrum also uses the display name as a binding file name. A
@@ -90,8 +92,8 @@ internal sealed partial class SceneBinding
                 ? shader.Fields.TextOf("guid") : "";
             bool projectShader=resourceFiles.TryGetValue(guid,out var path) && Path.GetDirectoryName(path)==package;
             bool particle=particles.Contains(material.Id);
-            if(!previewShaders && !projectShader && !(particle && material.External!=null))
-                throw new NotSupportedException("Expected a project lilToon shader. Use --preview-shaders for an unlit surface preview.");
+            if(!previewShaders && !projectShader && !(localTest && particle && material.External!=null))
+                throw new NotSupportedException("Expected a project lilToon shader. Surface approximations require --local-test or --avatar-check with --preview-shaders.");
             // Count only slots still unresolved after optimization, including
             // generated copies referenced by material animation curves.
             if(data!=null)
@@ -109,7 +111,7 @@ internal sealed partial class SceneBinding
             if(data!=null)root.RemoveSnapshot(data);
             if(projectShader)
             {
-                if(lilToon.Material(material.Id,fields,previewFur:true))fur++;
+                if(lilToon.Material(material.Id,fields,previewFur:allowApproximation))fur++;
             }
             else if(particle)
             {
@@ -122,11 +124,13 @@ internal sealed partial class SceneBinding
                 surfaces++;
             }
         }
+        if(!allowApproximation && missing+cubemaps+fur+previews+surfaces!=0)
+            throw new InvalidDataException("Avatar export requires resolved texture slots and supported shaders.");
         if(missing+cubemaps>0)
-            Console.Error.WriteLine($"Local Test used shader defaults for {missing+cubemaps} texture slot(s) ({missing} missing Texture2D, {cubemaps} unsupported cubemap).");
-        if(previews!=0)Console.Error.WriteLine($"Local Test used an unlit particle preview for {previews} material(s). Custom shader effects are not included.");
-        if(surfaces!=0)Console.Error.WriteLine($"Local Test used an unlit surface preview for {surfaces} material(s). Lighting and custom shader effects are not included.");
-        if(fur!=0)Console.Error.WriteLine($"Local Test compiled the base surface and shadows for {fur} Fur material(s). Geometry shader strands are not included.");
+            Console.Error.WriteLine($"{mode} used shader defaults for {missing+cubemaps} texture slot(s) ({missing} missing Texture2D, {cubemaps} unsupported cubemap).");
+        if(previews!=0)Console.Error.WriteLine($"{mode} used an unlit particle preview for {previews} material(s). Custom shader effects are not included.");
+        if(surfaces!=0)Console.Error.WriteLine($"{mode} used an unlit surface preview for {surfaces} material(s). Lighting and custom shader effects are not included.");
+        if(fur!=0)Console.Error.WriteLine($"{mode} compiled the base surface and shadows for {fur} Fur material(s). Geometry shader strands are not included.");
         lilToon.Build();
         return licenses;
     }

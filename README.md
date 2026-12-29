@@ -232,6 +232,31 @@ dotnet publish MofuRun.csproj -c Release -r linux-x64 --no-self-contained \
 インポーターの依存ライブラリやキャッシュバージョンが変わると再生成されるため、同じ入力で各構成を一度実行してから計測してください。
 Server GC はピークメモリが増える場合があります。ReadyToRun は発行時間とディスク使用量が増えます。
 
+### PC アバターのパッケージをオフラインで確認する
+
+`--avatar-check` は最適化後にコンポーネントとシェーダーを変換し、
+PipelineManager の Blueprint ID を空にして Local Test マーカーの付かないバンドルを作ります。
+PC 用の Humanoid と `--project`、次節と同じコンパイラ環境が必要です。
+
+```sh
+./with-lavapipe.sh bin/Release/net11.0/MofuRun Input.prefab check.vrca --project /path/to/project --avatar-check
+```
+
+- 通常は一時的なコンテナ ID を自動生成します。手元の検証プロセスと照合するときは、
+  あらかじめ新しく生成した `avtr_<小文字の UUID>` を環境変数 `ULAC_CHECK_CONTAINER_ID` で指定できます。
+  これはバンドル名用の識別子です。素材、名前、その他の個人情報が匿名化されるわけではありません。
+- `--avatar-check --preview-shaders` は Local Test と同じ描画の簡略化と、
+  非対応スクリプトなどの警告付き除外を許可します。外観や SDK の検査結果は別途確認してください。
+- 既に割り当てられたアバターの確認には、環境変数 `ULAC_AVATAR_ID` に同じ ID を指定し、
+  `--avatar-build` を使います。PipelineManager の ID が異なる場合、未設定の場合、
+  および `--preview-shaders` の併用時は失敗します。入力の ID を自動的に宛先には使いません。
+- どちらも出力先を `.ulac` にすると Writer に渡す前のデータを保存できます。
+  `.vrca` の場合は Unilacrum がブロック圧縮、LZMA 圧縮と容量の検査を行います。
+  同名の出力やライセンスファイルは上書きしません。
+
+MofuRun は SDK のビルド済みフラグを新たに設定しません。SDK の公開条件の検査、
+アップロードやクライアントの起動も行いません。
+
 ### VRChat の Local Test で確認する
 
 Linux で Win64 向けの Humanoid を試す場合は、上のビルド手順に加えて Python 3.8 以上、Wine、MinGW-w64 の `x86_64-w64-mingw32-gcc`、`flock`、curl、tar、sha256sum が必要です。プロジェクトの `Packages/jp.lilxyzw.liltoon` に lilToon 本体とライセンス文書を置きます。Unilacrum のコンパイルスクリプトに、スタンドアロンの x64 D3DCompiler_47 を `ULAC_D3DCOMPILER` で指定します。同スクリプトによるハッシュ検証付きの取得を許可する場合は、代わりに `ULAC_FETCH_D3DCOMPILER=1` を指定できます。ビルトインシェーダーのヘッダーもスクリプトが取得・検証します。手元の `Shaders/CGIncludes` と `license.txt` を使うにはその親ディレクトリを `ULAC_BUILTIN_SHADERS` で指定します。
@@ -416,7 +441,7 @@ jq '.stages[] | select(.stage == "AfterAutoMergeSkinnedMesh" or .stage == "After
 ミップを含む非圧縮の画像が多いビルドでは、ScenePackage のシーン本体が大きくなります。CLI は読み書きに `ScenePackage.ExtendedAvatarSceneLimit`（1 GiB）を使用します。別のプログラムで大きな出力を読むときもこの上限を明示してください。
 
 ```text
-MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY | --project DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--local-test [--preview-shaders]] [--aao-trace AREAS] [--dump-reactive | --dump-aao] [--build-target TARGET] [--sync-from PRIMARY]
+MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY | --project DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--local-test | --avatar-check | --avatar-build] [--preview-shaders] [--aao-trace AREAS] [--dump-reactive | --dump-aao] [--build-target TARGET] [--sync-from PRIMARY]
 MofuRun --list-components
 MofuRun --help
 ```

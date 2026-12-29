@@ -24,6 +24,22 @@ internal static class LocalTestTests
         test.Run(null,localTest:true);
         check(!test.Output.Nodes.SelectMany(n=>n.Components).Any() &&
             test.Output.Roots.Single().Snapshots.ContainsKey("AvatarDescriptor"),"Local Test player components");
+        var projected=test.Output.Roots.Single();
+        string assigned="avtr_"+Guid.NewGuid().ToString("D");
+        var upload=MofuRun.AvatarBundleOptions.Assigned(assigned);
+        try {upload.Prepare(projected);check(false,"missing PipelineManager must fail");}
+        catch(InvalidDataException) {}
+        projected.AddSnapshot(new ObjectSnapshot("PipelineManager","PipelineManager",[
+            S("blueprintId",assigned),B("completedSDKPipeline",true)],"VRC.Core","VRCCore-Editor.dll"));
+        check(upload.Prepare(projected).BlueprintId==assigned && projected.Snapshots["PipelineManager"]
+            .Fields.FlagOf("completedSDKPipeline"),"explicit destination preserves matching pipeline");
+        var anonymous=MofuRun.AvatarBundleOptions.Check().Prepare(projected);
+        check(anonymous.TestMarker==null && anonymous.BlueprintId=="" &&
+            projected.Snapshots["PipelineManager"].Fields.TextOf("blueprintId")=="" &&
+            !projected.Snapshots["PipelineManager"].Fields.FlagOf("completedSDKPipeline"),
+            "anonymous avatar export omits test markers, assignment and pipeline claims");
+        try {upload.Prepare(projected);check(false,"an anonymous check cannot be reassigned by export");}
+        catch(InvalidDataException) {}
         check(MofuRun.SceneBinding.BindingName("TTT:Image/1\\A")=="TTT_Image_1_A","generated texture label");
         VerifyUnilacrumDirectory(check);
         VerifyGridSprites(run,check);
@@ -153,7 +169,8 @@ internal static class LocalTestTests
         var root=HumanoidTests.Model();
         var scene=root.Scene;
         root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,("ViewPosition",Mapping(("y",Text("1.5")))));
-        root.AddMonoBehaviour("4ecd63eff847044b68db9453ce219299",-1427037861,("blueprintId",Text("test-only")));
+        string assigned="avtr_"+Guid.NewGuid().ToString("D");
+        root.AddMonoBehaviour("4ecd63eff847044b68db9453ce219299",-1427037861,("blueprintId",Text(assigned)));
         var tri=root.CreateChild("Triangle");
         scene.AddMesh("mesh",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2],null,null,null,
             [Vector2.Zero,Vector2.UnitX,Vector2.UnitY],[3],null);
@@ -184,6 +201,13 @@ internal static class LocalTestTests
                 m_Colors:
                 - _Color: {r: 1, g: 1, b: 1, a: 1}
             """);
+        var offline=dir.CreateSubdirectory("offline");
+        string strictInput=Path.Combine(offline.FullName,"source.ulac");
+        using(var f=File.Create(strictInput))ScenePackage.Write(f,scene);
+        string strictOutput=Path.Combine(offline.FullName,"assigned.vrca");
+        MofuRun.AvatarBuilder.Build(strictInput,strictOutput,new MofuRun.AvatarBuildOptions{
+            ProjectDirectory=project.FullName,AvatarBundle=MofuRun.AvatarBundleOptions.Assigned(assigned)});
+        check(new FileInfo(strictOutput).Length>0,"matching assigned ID with a supported shader");
         // Exercise a second, particle-only shader alongside the skinned
         // lilToon renderer. The referenced image is an original 2x2 TGA.
         const string particleMat="adc965028df84ec998f6a5ee079e7469";
@@ -236,6 +260,11 @@ internal static class LocalTestTests
         string input=Path.Combine(dir.FullName,"input.ulac");
         using(var f=File.Create(input))ScenePackage.Write(f,scene);
         File.WriteAllText(input+".licenses.txt","test notice");
+        var anonymous=Path.Combine(offline.FullName,"anonymous.vrca");
+        MofuRun.AvatarBuilder.Build(input,anonymous,new MofuRun.AvatarBuildOptions{
+            ProjectDirectory=project.FullName,AvatarBundle=MofuRun.AvatarBundleOptions.Check(),PreviewShaders=true});
+        check(new FileInfo(anonymous).Length>0 && File.ReadAllText(anonymous+".licenses.txt").StartsWith("test notice"),
+            "anonymous marker-free avatar writer and notices");
         string output=Path.Combine(dir.FullName,"Local Test.vrca");
         int Build(bool replace=false,string source=null,string destination=null,bool preview=false,string compression=null,string shader=null)
         {

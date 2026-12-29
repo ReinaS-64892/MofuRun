@@ -160,12 +160,12 @@ internal sealed partial class SceneBinding
 
     // This optional projection runs last. Raw input can carry SDK fields
     // outside the current player's schema, so the default output retains it.
-    internal void ProjectComponents(bool localTest=false)
+    internal void ProjectComponents(bool allowPreview=false)
     {
         RequireMenuIcons();
         ProjectRenderers();
         var raw=Scene.Nodes.SelectMany(node=>node.Components.Select(source=>(node,source))).ToList();
-        if(localTest)
+        if(allowPreview)
         {
             // Preserve opaque scripts throughout NDMF and dependency tracing.
             // They have no runtime in the SDK test avatar. Omit them only at
@@ -176,7 +176,7 @@ internal sealed partial class SceneBinding
                 pair.node.Remove(pair.source);
                 return true;
             });
-            if(omitted!=0)Console.Error.WriteLine($"Local Test omitted {omitted} unrecognized MonoBehaviour(s).");
+            if(omitted!=0)Console.Error.WriteLine($"Avatar preview omitted {omitted} unrecognized MonoBehaviour(s).");
         }
         var keys=new Dictionary<long,string>();
         SceneComponent pipeline=null;
@@ -237,7 +237,7 @@ internal sealed partial class SceneBinding
                 // strict projection still reject missing or unknown assets.
                 if(source.ClassId==198 && Field(fields,"UVModule") is {} uv &&
                     !Flag(uv,"enabled",true) && Field(uv,"mode")?.Scalar=="0" && Field(uv,"sprites") is {} sprites &&
-                    (localTest || Items(sprites).All(KnownSprite)))
+                    (allowPreview || Items(sprites).All(KnownSprite)))
                 {
                     int unused=Items(sprites).Count(item=>Field(item,"sprite") is {} ptr &&
                         Field(ptr,"fileID")!=null && !new ResourceReference(ptr).IsNull);

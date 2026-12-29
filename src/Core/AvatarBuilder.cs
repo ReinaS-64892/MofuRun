@@ -27,6 +27,7 @@ public sealed record AvatarBuildOptions
     public string? TraceAreas { get; init; }
     public bool ProjectComponents { get; init; }
     public bool LocalTest { get; init; }
+    public AvatarBundleOptions? AvatarBundle { get; init; }
     public bool PreviewShaders { get; init; }
     public AvatarBuildDump Dump { get; init; }
 
@@ -47,11 +48,13 @@ public sealed record AvatarBuildOptions
         if (!Enum.IsDefined(Dump)) throw new ArgumentOutOfRangeException(nameof(Dump));
         if (ProjectDirectory != null && AssetDirectory != null)
             throw new ArgumentException("Specify only one of ProjectDirectory and AssetDirectory.");
-        if (PreviewShaders && !LocalTest)
-            throw new ArgumentException("Preview shaders require Local Test.");
-        if (LocalTest && (ProjectDirectory == null || Target != AvatarBuildTarget.PC ||
+        if (LocalTest && AvatarBundle != null)
+            throw new ArgumentException("Choose either Local Test or an avatar bundle.");
+        if (PreviewShaders && !LocalTest && AvatarBundle?.Anonymous != true)
+            throw new ArgumentException("Preview shaders require Local Test or an anonymous check.");
+        if ((LocalTest || AvatarBundle != null) && (ProjectDirectory == null || Target != AvatarBuildTarget.PC ||
             Platform != null && Platform != WellKnownPlatforms.VRChatAvatar30))
-            throw new ArgumentException("Local Test requires a project directory and the PC VRChat avatar platform.");
+            throw new ArgumentException("Avatar export requires a project directory and the PC VRChat avatar platform.");
         _ = Tracing;
     }
 }
@@ -66,7 +69,7 @@ public static class AvatarBuilder
 
     /// <summary>
     /// Builds a ScenePackage or project prefab into a new .ulac file, preserving license notices.
-    /// Local Test also accepts a .vrca destination and passes the scene to Unilacrum in process.
+    /// Local Test and AvatarBundle also accept a .vrca destination and pass the scene to Unilacrum in process.
     /// Returns the requested JSON diagnostic dump, or null when no dump was requested.
     /// </summary>
     public static string? Build(string input, string output, AvatarBuildOptions? options = null)
@@ -74,7 +77,8 @@ public static class AvatarBuilder
         options ??= new AvatarBuildOptions();
         options.Validate();
         bool bundle = output.EndsWith(".vrca", StringComparison.OrdinalIgnoreCase);
-        if (bundle && !options.LocalTest) throw new ArgumentException("A .vrca destination requires Local Test.");
+        if (bundle && !options.LocalTest && options.AvatarBundle == null)
+            throw new ArgumentException("A .vrca destination requires an explicit avatar export mode.");
         var target = options.Target switch
         {
             AvatarBuildTarget.PC => BuildTarget.StandaloneWindows64,
@@ -103,18 +107,28 @@ public static class AvatarBuilder
                 : ScenePackage.Read(stream, ScenePackage.ExtendedAvatarSceneLimit);
         using var logging = new BuildLogging(options.Tracing, options.Dump == AvatarBuildDump.ReactiveObjects,
             target, options.Dump == AvatarBuildDump.AvatarOptimizer);
+        bool preview = options.LocalTest || options.PreviewShaders;
+        bool export = options.AvatarBundle != null;
         var build = new Build(scene, options.ProjectDirectory ?? options.AssetDirectory, project,
-            previewMaterials: options.LocalTest);
+            previewMaterials: preview);
         if (options.OptimizerSettings != null) build.Binding.ReadOptimizerSettings(options.OptimizerSettings);
         if (options.TraceSettings != null) build.Binding.ReadTraceSettings(options.TraceSettings);
-        build.Run(options.Platform, options.ProjectComponents, options.TraceAndOptimize, syncFrom, options.LocalTest);
-        string licenses = options.LocalTest ? build.Binding.CompileLocalTest(options.PreviewShaders) : null;
+        build.Run(options.Platform, options.ProjectComponents, options.TraceAndOptimize, syncFrom, options.LocalTest,
+            avatarBundle: export, preview: options.PreviewShaders);
+        var profile = options.AvatarBundle?.Prepare(build.Output.Roots.Single());
+        string licenses = options.LocalTest || export
+            ? build.Binding.CompileAvatarMaterials(options.PreviewShaders, options.LocalTest) : null;
         scene = build.Output;
         // Reindex wire edits made by the projection without serializing the
         // scene. Unilacrum validates it in PrefabPlan or ScenePackage.Write.
         var projected = new SceneDocument(scene.Manifest, scene.Data);
         var json = logging.ReadDump();
-        if (bundle)
+        if (bundle && profile != null)
+        {
+            WriteOutput(input, output, stream =>
+                Unilacrum.AssetBundle.AvatarBundleWriter.Write(stream, projected, profile), licenses);
+        }
+        else if (bundle)
         {
             string metadata = Path.Combine(SceneBinding.LocalAvatarDirectory, "local-test.json");
             WriteOutput(input, output, stream =>

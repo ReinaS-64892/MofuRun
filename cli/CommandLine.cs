@@ -12,6 +12,7 @@ internal static class CommandLine
     const string Usage="""
         MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [OPTIONS]
         MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --local-test [OPTIONS]
+        MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --avatar-check [OPTIONS]
         MofuRun --list-components
         MofuRun --print-trace-settings
 
@@ -27,7 +28,9 @@ internal static class CommandLine
         --trace-settings FILE   Add or override Trace and Optimize settings using JSON
         --print-trace-settings  Print AAO component defaults as editable JSON
         --local-test            Build a Win64 Humanoid .vrca or .ulac for Local Test (requires --project)
-        --preview-shaders       Allow unlit previews of non-lilToon surfaces (requires --local-test)
+        --avatar-check          Verify packaging offline with an empty blueprint and no Local Test marker
+        --avatar-build          Package an existing avatar matching ULAC_AVATAR_ID offline, never uploads
+        --preview-shaders       Allow shader approximations for --local-test or --avatar-check
         --project-components    Convert supported raw components to player snapshots
         --aao-settings FILE     Use ignored script references from AvatarOptimizerSettings.asset
         --aao-trace AREAS       Log AAO decisions on stderr (All or comma-separated names)
@@ -57,6 +60,7 @@ internal static class CommandLine
             return 0;
         }
         bool trace=false,projection=false,dump=false,dumpAao=false,project=false,localTest=false,previewShaders=false;
+        bool? check=null;
         string areas=null;
         AvatarBuildTarget? target=null;
         string assets=null,syncFile=null,optimizerSettings=null,traceSettings=null;
@@ -67,6 +71,8 @@ internal static class CommandLine
             {
                 case "--trace-and-optimize" when !trace:trace=true;break;
                 case "--local-test" when !localTest:localTest=true;break;
+                case "--avatar-check" when check==null:check=true;break;
+                case "--avatar-build" when check==null:check=false;break;
                 case "--preview-shaders" when !previewShaders:previewShaders=true;break;
                 case "--project-components" when !projection:projection=true;break;
                 case "--dump-aao" when !dump && !dumpAao:dumpAao=true;break;
@@ -107,6 +113,17 @@ internal static class CommandLine
             }
         }
         if(paths.Count is <2 or >3)return InvalidArguments();
+        AvatarBundleOptions avatar=null;
+        try
+        {
+            if(check==true)avatar=AvatarBundleOptions.Check(Environment.GetEnvironmentVariable("ULAC_CHECK_CONTAINER_ID"));
+            if(check==false)avatar=AvatarBundleOptions.Assigned(Environment.GetEnvironmentVariable("ULAC_AVATAR_ID"));
+        }
+        catch(ArgumentException e)
+        {
+            Console.Error.WriteLine((check==true?"ULAC_CHECK_CONTAINER_ID":"ULAC_AVATAR_ID")+" - "+e.Message);
+            return 2;
+        }
         var options = new AvatarBuildOptions
         {
             Platform = paths.Count == 3 ? paths[2] : null,
@@ -120,6 +137,7 @@ internal static class CommandLine
             TraceAreas = areas,
             ProjectComponents = projection,
             LocalTest = localTest,
+            AvatarBundle = avatar,
             PreviewShaders = previewShaders,
             Dump = dump ? AvatarBuildDump.ReactiveObjects :
                 dumpAao ? AvatarBuildDump.AvatarOptimizer : AvatarBuildDump.None

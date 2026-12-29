@@ -70,9 +70,10 @@ internal class Build
                 or ModularAvatarVisibleHeadAccessory or ModularAvatarFloorAdjuster or ModularAvatarSyncParameterSequence
                 or ModularAvatarNativeFT or ModularAvatarGlobalCollider or ModularAvatarConvertConstraints
                 or ModularAvatarWorldFixedObject or ModularAvatarWorldScaleObject);
-    internal void Run(string platform,bool projectComponents=false,bool trace=false,ObjectSnapshot syncFrom=null,bool localTest=false)
+    internal void Run(string platform,bool projectComponents=false,bool trace=false,ObjectSnapshot syncFrom=null,bool localTest=false,
+        bool avatarBundle=false,bool preview=false)
     {
-        if(localTest)
+        if(localTest || avatarBundle)
         {
             platform=WellKnownPlatforms.VRChatAvatar30;
             projectComponents=true;
@@ -96,7 +97,7 @@ internal class Build
             using var textureWork=new TextureWork();
             binding.Enter();
             if(ttt)TexTrans.BeginBuild();
-            Execute(provider,projectComponents,syncFrom,ttt,localTest);
+            Execute(provider,projectComponents,syncFrom,ttt,localTest || preview);
         }
         finally
         {
@@ -104,7 +105,7 @@ internal class Build
             finally { binding.Exit(); }
         }
     }
-    private void Execute(INDMFPlatformProvider platform,bool projectComponents,ObjectSnapshot syncFrom,bool ttt,bool localTest)
+    private void Execute(INDMFPlatformProvider platform,bool projectComponents,ObjectSnapshot syncFrom,bool ttt,bool allowPreview)
     {
         binding.PrepareShapeChannels();
         BuildPackages.PrepareFaceTune(binding.Root);
@@ -122,7 +123,7 @@ internal class Build
         binding.RemapBindings();
         binding.RemapLegacyBindings();
         binding.WritePlayback();
-        if(projectComponents)binding.ProjectComponents(localTest);
+        if(projectComponents)binding.ProjectComponents(allowPreview);
         binding.RefreshComponentOrder();
         binding.PruneReplacedResources();
         Unilacrum.AssetBundle.HumanoidRigBuilder.UpdateGeneric(binding.Scene,projectComponents);
