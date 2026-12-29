@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.IO;
 using UnityEngine;
+using UnityEngine.Animations;
 using Unilacrum;
 using VRC.Dynamics;
 using Object = UnityEngine.Object;
@@ -109,6 +110,27 @@ namespace MofuRun
                 Watch(name,()=>read().Select(item=>Replacement(item)).OfType<Component>().Where(item=>item).ToArray(),
                     values=>V.Sequence(values.Select(LocalPointer).ToArray()),
                     values=>F.Group(name,"vector",values.Select(item=>F.Reference("data",targetType,AssetKey(item))),targetType));
+            }
+            // Typed constraints have their own SceneConstraint projection.
+            if(c is Constraint && (c.Source!=null || snapshots.ContainsKey(c)))
+            {
+                void Rest(string name,Func<Vector3> value)=>Watch(name,value,Position,p=>PositionField(name,p));
+                switch(c)
+                {
+                    case PositionConstraint position:
+                        Rest("m_TranslationAtRest",()=>position.m_TranslationAtRest);
+                        break;
+                    case RotationConstraintBase rotation:
+                        Rest("m_RotationAtRest",()=>rotation.m_RotationAtRest);
+                        break;
+                    case ScaleConstraint scale:
+                        Rest("m_ScaleAtRest",()=>scale.m_ScaleAtRest);
+                        break;
+                    case ParentConstraint parent:
+                        Rest("m_TranslationAtRest",()=>parent.m_TranslationAtRest);
+                        Rest("m_RotationAtRest",()=>parent.m_RotationAtRest);
+                        break;
+                }
             }
             if(c is AudioSource audio)
                 Watch("m_Enabled",()=>audio.enabled,b=>V.Text(b?"1":"0"),b=>F.Scalar("m_Enabled","bool",b));

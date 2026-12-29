@@ -63,8 +63,10 @@ internal static class ConstraintTests
                 var keys=output.Roots.Single().Snapshots;
                 var anchor=keys[$"AvatarConstraintSource.{asset.Guid}:{id}"];
                 var source=keys[anchor.Fields.TextOf("m_Father")];
-                var rows=output.Nodes.SelectMany(n=>n.Snapshots.Values).Single(s=>s.TypeName=="PositionConstraint")
-                    .Fields.Rows("m_Sources").ToArray();
+                var position=output.Nodes.SelectMany(n=>n.Snapshots.Values).Single(s=>s.TypeName=="PositionConstraint");
+                var rows=position.Fields.Rows("m_Sources").ToArray();
+                check(position["m_TranslationAtRest"].Children.FloatOf("z")==3,
+                    "project the build copy pose for raw and captured constraints");
                 check(rows.Length==2 && rows.All(r=>r.Children.TextOf("sourceTransform")==anchor.Key) &&
                     anchor["m_LocalPosition"].Children.FloatOf("x")==1 && source["m_LocalPosition"].Children.FloatOf("z")==1 &&
                     output.Nodes.All(n=>n.Name!="Focus" && n.Name!="Anchor"),"reuse external constraint transform and hierarchy");
@@ -121,8 +123,56 @@ internal static class ConstraintTests
         }
     }
 
+    static void ClonePose(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
+    {
+        var root=Model();
+        var target=root.Find("Item");
+        target.LocalRotation=Quaternion.CreateFromAxisAngle(Vector3.UnitY,-MathF.PI/6);
+        target.LocalScale=new(2,3,4);
+        var from=root.CreateChild("From");
+        (string,float)[] sources=[(from.Id,.5f)];
+        target.SetConstraints([
+            new(ConstraintKind.Position,X,false,.3f,Vector3.Zero,Vector3.UnitX,sources),
+            new(ConstraintKind.Rotation,Y,true,1,Vector3.Zero,Vector3.UnitY,sources),
+            new(ConstraintKind.Scale,Z,true,1,Vector3.One,Vector3.UnitZ,sources),
+            new(ConstraintKind.Parent,All,true,1,Vector3.Zero,Vector3.Zero,sources,
+                new(All,Vector3.Zero,[(Vector3.UnitX,Vector3.UnitZ)])),
+            new(ConstraintKind.Aim,All,true,1,Vector3.Zero,Vector3.UnitY,sources,
+                aim:new(Vector3.UnitZ,Vector3.UnitY,Vector3.UnitY,ConstraintWorldUp.SceneUp))]);
+        var result=run(root.Scene,true).Roots.Single().Find("Item");
+        var pose=result.Constraints.ToDictionary(c=>c.Kind);
+        var parent=pose[ConstraintKind.Parent];
+        bool Yaw(Vector3 a)=>Vector3.Distance(a,new(0,-30,0))<.001f;
+        check(pose[ConstraintKind.Position].AtRest==new Vector3(1,2,3) && !pose[ConstraintKind.Position].Active &&
+            pose[ConstraintKind.Position].Offset==Vector3.UnitX && pose[ConstraintKind.Scale].AtRest==new Vector3(2,3,4) &&
+            Yaw(pose[ConstraintKind.Rotation].AtRest) && Yaw(pose[ConstraintKind.Aim].AtRest) &&
+            parent.AtRest==new Vector3(1,2,3) && Yaw(parent.Parent.RotationAtRest) &&
+            parent.Parent.Offsets.Single()==(Vector3.UnitX,Vector3.UnitZ),"capture typed constraint pose once");
+
+        var scene=new MofuRun.SceneBinding(result.Scene);
+        scene.Enter();
+        try
+        {
+            var original=scene.Objects[result.Id];
+            var pos=original.GetComponent<UnityEngine.Animations.PositionConstraint>();
+            pos.enabled=false;
+            pos.locked=true;
+            var look=original.AddComponent<UnityEngine.Animations.LookAtConstraint>();
+            look.m_RotationAtRest=UnityEngine.Vector3.up;
+            original.transform.localPosition=UnityEngine.Vector3.forward;
+            var copy=UnityEngine.Object.Instantiate(original);
+            var cloned=copy.GetComponent<UnityEngine.Animations.PositionConstraint>();
+            check(cloned.m_TranslationAtRest==UnityEngine.Vector3.forward && !cloned.enabled &&
+                cloned.m_TranslationOffset==UnityEngine.Vector3.right && pos.m_TranslationAtRest.z==3 &&
+                copy.GetComponent<UnityEngine.Animations.LookAtConstraint>().m_RotationAtRest==UnityEngine.Vector3.up,
+                "Instantiate preserves offsets, the source and LookAt rest angles");
+        }
+        finally {scene.Exit();}
+    }
+
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
+        ClonePose(run,check);
         Aiming(run,check);
         foreach(bool optimize in new[]{false,true})
         {
@@ -235,6 +285,7 @@ internal static class ConstraintTests
                 var pos=all["VRCPositionConstraint"].Fields;
                 var parent=all["VRCParentConstraint"]["Sources"]["source0"].Children;
                 check(pos.FloatOf("GlobalWeight")==.6f && pos.Rows("PositionAtRest").FloatOf("x")==1 &&
+                    pos.Rows("PositionAtRest").FloatOf("z")==3 && pos.Rows("PositionOffset").FloatOf("y")==1 &&
                     pos.FlagOf("AffectsPositionX") && !pos.FlagOf("AffectsPositionY") && pos.FlagOf("AffectsPositionZ"),"constraint axes");
                 check(parent.FloatOf("Weight")==.125f && parent.Rows("ParentPositionOffset").FloatOf("x")==1 &&
                     parent.Rows("ParentRotationOffset").FloatOf("z")==1,"parent offsets");

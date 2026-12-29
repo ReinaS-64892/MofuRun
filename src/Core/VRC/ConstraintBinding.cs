@@ -212,8 +212,19 @@ internal sealed partial class SceneBinding
             var item=component.GetSource(i);
             return (ConstraintTarget(item.sourceTransform,s.NodeId),item.weight);
         });
+        System.Numerics.Vector3 rest=component switch
+        {
+            PositionConstraint position=>position.m_TranslationAtRest,
+            RotationConstraintBase rotation=>rotation.m_RotationAtRest,
+            ScaleConstraint scale=>scale.m_ScaleAtRest,
+            ParentConstraint parent=>parent.m_TranslationAtRest,
+            _=>source.AtRest
+        };
+        var settings=source.Parent;
+        if(component is ParentConstraint p)
+            settings=new ParentSettings(settings.RotationAxes,p.m_RotationAtRest,settings.Offsets);
         return new SceneConstraint(source.Kind,source.Axes,component.constraintActive,component.weight,
-            source.AtRest,source.Offset,targets,source.Parent,aim);
+            rest,source.Offset,targets,settings,aim);
     }
 
     void WriteConstraints()

@@ -34,6 +34,7 @@ public partial class Object
         {
             if(before is not Component || before is Transform)continue;
             AssetGraph.Copy(before,after,copies);
+            if(after is Animations.Constraint constraint)constraint.CaptureClonePose();
             if(before is MeshComponent mesh)((MeshComponent)after).sharedMesh=mesh.sharedMesh;
             if(before is Renderer renderer)((Renderer)after).enabled=renderer.enabled;
             if(before is SkinnedMeshRenderer skin && skin.sharedMesh)

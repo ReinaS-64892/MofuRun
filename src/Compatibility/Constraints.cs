@@ -39,6 +39,32 @@ public abstract class Constraint:Behaviour,IConstraint
     public bool constraintActive {get=>m_Active;set=>m_Active=value;}
     public bool locked {get=>m_IsLocked;set=>m_IsLocked=value;}
     public float weight {get=>m_Weight;set=>m_Weight=value;}
+
+    // Object.Instantiate captures the clone's local pose even for disabled
+    // or locked constraints. LookAt keeps its serialized rotation at rest.
+    // Source weights, axes and offsets survive the copy unchanged.
+    internal void CaptureClonePose()
+    {
+        switch(this)
+        {
+            case PositionConstraint position:
+                position.m_TranslationAtRest=transform.localPosition;
+                break;
+            case RotationConstraint rotation:
+                rotation.m_RotationAtRest=transform.localEulerAngles;
+                break;
+            case ScaleConstraint scale:
+                scale.m_ScaleAtRest=transform.localScale;
+                break;
+            case ParentConstraint parent:
+                parent.m_TranslationAtRest=transform.localPosition;
+                parent.m_RotationAtRest=transform.localEulerAngles;
+                break;
+            case AimConstraint aim:
+                aim.m_RotationAtRest=transform.localEulerAngles;
+                break;
+        }
+    }
 }
 
 public class PositionConstraint:Constraint

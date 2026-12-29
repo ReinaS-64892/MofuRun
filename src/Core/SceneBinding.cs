@@ -22,6 +22,10 @@ internal sealed partial class SceneBinding : EditorContext
         previous=EditorContext.Active;
         EditorContext.Active=this;
         registry=new(new SceneRegistry(Root.transform));
+        // Binding creates the SDK build copy directly. Apply the clone
+        // semantics once, before MA can move bones or convert constraints.
+        foreach(var constraint in Root.GetComponentsInChildren<UnityEngine.Animations.Constraint>(true))
+            constraint.CaptureClonePose();
         RegisterShaderProviders();
         UnityEditor.EditorApplication.FlushDelayed();
         // Imported prefab layers now belong to a standalone scene. Let AAO
