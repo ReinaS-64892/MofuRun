@@ -16,6 +16,9 @@ internal sealed class AnimationIndex
 {
     internal readonly HashSet<GameObject> Referenced = new();
     internal bool OpaqueController;
+    internal bool MissingProjectClip;
+    internal bool PlayerProjection;
+    internal bool ProtectAll => OpaqueController || MissingProjectClip && !PlayerProjection;
     internal void Index(SceneBinding binding,ComponentMutationsCollector collector)
     {
         var root=binding.Root;
@@ -71,7 +74,7 @@ internal sealed class AnimationIndex
         foreach (var go in objects.Values.Where(g=>g))
         {
             foreach (var snapshot in go.Node.Snapshots.Values)
-                foreach (var field in binding.OpaqueFields(snapshot)) Scan(field);
+                foreach (var field in binding.OpaqueFields(go.Node,snapshot)) Scan(field);
             if (go.Node.Constraints.Count != 0 || go.Node.LookAt != null) Motion(go.Node.Id);
         }
         // AAO uses the SDK playable layers in place of the root Animator on
@@ -80,7 +83,10 @@ internal sealed class AnimationIndex
             foreach(var clip in local.animationClips)
                 foreach(var key in clip.curves.Keys.Concat(clip.objectCurves.Keys))
                     Add(key.path==""?root:root.transform.Find(key.path)?.gameObject,key.propertyName);
-        if (OpaqueController)
+        // The projected player has a null motion when the complete project
+        // contains no such clip. Editable packages keep broader protection
+        // for a future build that can supply the missing asset.
+        if (ProtectAll)
         {
             foreach (var obj in objects.Values.Where(g=>g))
             {

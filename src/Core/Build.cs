@@ -78,6 +78,7 @@ internal class Build
             platform=WellKnownPlatforms.VRChatAvatar30;
             projectComponents=true;
         }
+        binding.AnimationIndex.PlayerProjection=projectComponents;
         if(trace && !binding.Root.GetComponent<TraceAndOptimize>())binding.Root.AddComponent<TraceAndOptimize>();
         platform??=DefaultsToVRChat(binding.Root) ? WellKnownPlatforms.VRChatAvatar30 : WellKnownPlatforms.Generic;
         if(platform==WellKnownPlatforms.VRChatAvatar30)

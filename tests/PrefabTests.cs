@@ -337,9 +337,23 @@ internal static class PrefabTests
             }
             File.WriteAllText(motionController,modelRef);
             run(scene,false,["--assets",assets.FullName]);
+            root.CreateChild("Spare");
             var missing=run(scene,true,["--project",project.FullName]);
             CheckMissing(missing,guid,2,"MissingAsset");
             CheckMissing(run(missing,true,["--trace-and-optimize"]),guid,2,"MissingAsset");
+            SceneDocument Optimize(bool player)=>run(scene,true,player
+                ? ["--project",project.FullName,"--trace-and-optimize","--project-components"]
+                : ["--project",project.FullName,"--trace-and-optimize"]);
+            bool Retained(SceneDocument result)=>result.Roots.Single().Find("Spare")!=null;
+            var projected=Optimize(true);
+            CheckMissing(projected,guid,2,"MissingAsset");
+            var editable=Optimize(false);
+            check(!Retained(projected) && Retained(editable),
+                "a confirmed null clip leaves unrelated nodes eligible only in the projected player");
+            var opaque=Path.Combine(assets.FullName,"unknown.custom.meta");
+            File.WriteAllText(opaque,"guid: "+guid+"\n");
+            check(Retained(Optimize(true)),"an unindexed importer keeps broad protection");
+            File.Delete(opaque);
 
             // An imported clip and a native .anim can share fileID 7400000.
             // Verify the PPtr type separately from GUID and importer ID resolution.
@@ -349,6 +363,7 @@ internal static class PrefabTests
             string metadata=File.ReadAllText(Path.Combine(fixtures,"Bounce.fbx.meta"));
             File.WriteAllText(model+".meta",metadata.Replace(id.ToString(),"7400000"));
             CheckMissing(run(scene,true,["--project",project.FullName]),guid,2,"ReferenceTypeMismatch");
+            check(Retained(Optimize(true)),"mismatched motion pointer types keep broad protection");
             File.WriteAllText(motionController,Imported(modelRef,guid));
             var restored=run(scene,true,["--project",project.FullName]);
             VerifyCurve(restored,"Ball",7400000);

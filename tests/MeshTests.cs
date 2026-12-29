@@ -85,6 +85,18 @@ static class MeshTests
                 uv.Select(v=>v.w).SequenceEqual(new float[]{8,4,8}),"MA duplicates vertices with all UV and skin components");
         }
         DuplicateChannels(run,check);
+        {
+            var root=Model();
+            var skin=Skin(root,"Unused");
+            skin.Active=false;
+            skin.AddComponent(137,"SkinnedMeshRenderer");
+            var editable=run(root.Scene,true);
+            check(editable.Roots.Single().Find("Unused").Snapshots.ContainsKey("Renderer.settings"),
+                "renderer settings are present before optimization");
+            editable.Roots.Single().AddMonoBehaviour(Trace);
+            var built=run(editable,true);
+            check(built.Roots.Single().Find("Unused")==null,"stored settings do not pin a disabled, unreferenced skin");
+        }
         foreach(bool auto in new[]{true,false})
         {
             var root=Model();

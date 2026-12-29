@@ -48,6 +48,15 @@ internal static class HumanoidTests
 
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
     {
+        {
+            var avatar=Model();
+            var accessory=avatar.CreateChild("Unused").CreateChild("Head");
+            var head=avatar.Scene.Nodes.Single(n=>n.Name=="Head" && n.Id!=accessory.Id);
+            avatar.AddMonoBehaviour(Trace);
+            var optimized=run(avatar.Scene,true);
+            check(optimized.Nodes.Any(n=>n.Id==head.Id) && !optimized.Nodes.Any(n=>n.Id==accessory.Id),
+                "the compiled humanoid protects the mapped joint without unrelated namesakes");
+        }
         foreach(bool trace in new[]{false,true})
         {
             var root=Model();

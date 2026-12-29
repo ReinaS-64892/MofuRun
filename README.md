@@ -344,10 +344,15 @@ jq '.configuration' report.json
 
 AnimatorState や BlendTree の Motion は Unilacrum の `AvatarPlayback` が GUID、fileID、参照の `type` で解決します。単体の `.anim`（`type: 2`）と FBX 内のクリップ（`type: 3`）は、同じ fileID `7400000` を持つ場合があります。元のファイル形式は fileID だけでは特定できません。
 
-`--project` で fileID が `7400000` のとき、次の 2 つの場合はビルド用のモーションを空にして警告します。`.ulac` の `MofuRun.MissingMotion.*` に理由、参照先の GUID と fileID、参照元ごとの ID と `type` を残し、AAO の参照解析は保守的に行います。
+`--project` で fileID が `7400000` のとき、次の 2 つの場合はビルド用のモーションを空にして警告します。`.ulac` の `MofuRun.MissingMotion.*` に理由、参照先の GUID と fileID、参照元ごとの ID と `type` を残します。
 
 - `MissingAsset` は GUID に対応するアセットを解決できなかった場合です。`Assets` または `Packages` に依存ファイルと元の `.meta` があるか確認してください。
 - `ReferenceTypeMismatch` は `type: 2` で FBX を参照した場合、または `type: 3` で `.anim` を参照した場合です。
+
+AAO は未解決のコントローラーや参照型の不一致があると、アニメーション対象になり得るオブジェクトを広く保持します。
+プレイヤー用の変換では、読み込み済みのコントローラーにある参照のうち、`Assets` と `Packages` の
+`.meta` にも GUID がないクリップだけを空のモーションとして扱い、他のステートや依存関係を通常どおり解析します。
+編集用の出力と既に欠損情報を含む入力は引き続き保護します。
 
 入力を修正した後は原本から再ビルドしてください。`--assets` での欠落や型の不一致、存在するファイルの読み込み失敗、FBX 内のクリップ ID の解決失敗はエラーになります。
 

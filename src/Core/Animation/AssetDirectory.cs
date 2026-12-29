@@ -98,7 +98,11 @@ internal sealed partial class SceneBinding
         var missing=new HashSet<UnresolvedMotion>();
         void MissingMotion(UnresolvedMotion motion)
         {
-            AnimationIndex.OpaqueController=true;
+            // A fully read controller with one null clip does not make its
+            // other states opaque. Keep type mismatches conservative.
+            if(motion.Reason==MotionReferenceError.MissingAsset && motion.ReferenceType is 2 or 3)
+                AnimationIndex.MissingProjectClip=true;
+            else AnimationIndex.OpaqueController=true;
             missing.Add(motion);
         }
         static IEnumerable<V> References(V value)
@@ -161,6 +165,9 @@ internal sealed partial class SceneBinding
                 Root.Node.AddSnapshot(asset);
                 playbackInputs.Add(asset.Key);
             }
+        if(AnimationIndex.MissingProjectClip && !AnimationIndex.OpaqueController &&
+            HasUnindexedMotion(missing.Select(m=>m.AssetGuid).ToHashSet(StringComparer.OrdinalIgnoreCase)))
+            AnimationIndex.OpaqueController=true;
         foreach(var owners in missing.GroupBy(m=>(m.AssetGuid,m.FileId,m.Reason)))
         {
             var (asset,clip,error)=owners.Key;
@@ -185,5 +192,25 @@ internal sealed partial class SceneBinding
                 PlaybackFields.S("reason",error.ToString()),
                 PlaybackFields.Vec("sources","Source",owners.Select(Source)) ]));
         }
+    }
+
+    // The fast index intentionally filters extensions. A GUID owned by
+    // another importer is unresolved, not an absent clip. Only pay for the
+    // second scan on projects reporting missing clip references.
+    bool HasUnindexedMotion(HashSet<string> missing)
+    {
+        var options=new EnumerationOptions { RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint,
+            IgnoreInaccessible=false };
+        foreach(var folder in new[]{"Assets","Packages"})
+        {
+            string path=Path.Combine(assetRoot,folder);
+            if(!Directory.Exists(path))continue;
+            foreach(var meta in Directory.EnumerateFiles(path,"*.meta",options))
+            {
+                var line=File.ReadLines(meta).FirstOrDefault(s=>s.StartsWith("guid:",StringComparison.Ordinal));
+                if(line!=null && missing.Contains(line[5..].Trim()))return true;
+            }
+        }
+        return false;
     }
 }

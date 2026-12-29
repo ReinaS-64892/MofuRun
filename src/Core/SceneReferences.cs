@@ -49,12 +49,24 @@ internal sealed partial class SceneBinding
         }
     }
 
-    // Let the SDK's AAO providers decide which modeled links are live.
-    // Bookkeeping such as component order and network IDs is regenerated
-    // after the build and must not pin otherwise disposable components.
-    internal IEnumerable<SnapshotField> OpaqueFields(ObjectSnapshot snapshot)
+    // BindMeshes projects these records onto an actual renderer. Retaining
+    // the record as a separate component also keeps inactive skins alive.
+    static bool RendererRecord(SceneNode node,ObjectSnapshot snapshot) =>
+        node.MeshId.Length!=0 && snapshot.Key is "Renderer.settings" or "Renderer.materials" or "SkinnedMeshRenderer.settings";
+
+    // Let AAO's providers decide which modeled links are live. Component
+    // order and network IDs are regenerated after the build.
+    internal IEnumerable<SnapshotField> OpaqueFields(SceneNode node,ObjectSnapshot snapshot)
     {
         if(IsPlaybackInput(snapshot.Key) || snapshot.Key=="GameObject.components")yield break;
+        if(RendererRecord(node,snapshot))
+        {
+            // Unmodeled links such as m_StaticBatchRoot still require protection.
+            foreach(var field in snapshot.Fields)
+                if(field.Name is not ("m_ProbeAnchor" or "m_LightProbeVolumeOverride" or "m_RootBone" or "m_Materials"))
+                    yield return field;
+            yield break;
+        }
         if(!snapshotTargets.TryGetValue(snapshot.Key,out var target))
         {
             foreach(var field in snapshot.Fields)yield return field;
@@ -69,6 +81,10 @@ internal sealed partial class SceneBinding
     void BindSceneReferences()
     {
         var referenced=new HashSet<Object>();
+        // MA sweeps transform-only nodes before AAO collects mutations.
+        // Make the same unresolved animation dependencies visible to both.
+        if(AnimationIndex.ProtectAll)
+            foreach(var go in Objects.Values)referenced.Add(go.transform);
         // MA's garbage collection handles Animator controller paths. An
         // Animation curve can also address a transform-only GameObject.
         foreach(var targets in legacyTargets.Values)
@@ -113,14 +129,30 @@ internal sealed partial class SceneBinding
         {
             var node=go.Node;
             var description=node.HumanoidAvatar ?? node.CopiedHumanDescription;
-            if(description!=null)skeleton.UnionWith(description.Skeleton.Select(b=>b.Name));
+            if(description!=null)
+            {
+                // A compiled avatar or the original FBX stores its own pose, including
+                // accessory nodes. Only mapped joints must survive by virtue
+                // of the humanoid rig. Mesh, animation and script links are
+                // tracked separately. Avoid pinning namesakes on other rigs.
+                if((node.Snapshots.ContainsKey("Animator.avatar") || go==Root && RigSource!=null) &&
+                    go.GetComponent<Animator>() is {isHuman:true} animator)
+                {
+                    foreach(var human in description.Human)
+                        if(Enum.TryParse<HumanBodyBones>(human.HumanName.Replace(" ",""),true,out var id) &&
+                            animator.GetBoneTransform(id) is {} joint)referenced.Add(joint);
+                        else skeleton.Add(human.BoneName);
+                }
+                else skeleton.UnionWith(description.Skeleton.Select(b=>b.Name));
+            }
             if(node.GenericAvatar!=null)skeleton.Add(node.GenericAvatar.RootMotionTransform);
         }
         foreach(var go in Objects.Values)
         {
             var n=go.Node;
             if(skeleton.Contains(n.Name) || n.Camera!=null || n.Light!=null || n.MeshCollider || n.Lods.Count!=0 ||
-                n.Snapshots.Values.Any(s=>s.Key!="GameObject.components" && !snapshotTargets.ContainsKey(s.Key)) || n.LookAt!=null || n.Constraints.Count!=0 || n.LegacyPlayer!=null ||
+                n.Snapshots.Values.Any(s=>s.Key!="GameObject.components" && !RendererRecord(n,s) && !snapshotTargets.ContainsKey(s.Key)) ||
+                n.LookAt!=null || n.Constraints.Count!=0 || n.LegacyPlayer!=null ||
                 n.HumanoidAvatarSource!=null || n.GenericAvatarSource!=null) referenced.Add(go);
             if(n.MeshCollider && go.GetComponent<Renderer>() is {} r)referenced.Add(r);
             // A renderer with unresolved geometry is not an empty mesh.
@@ -140,7 +172,7 @@ internal sealed partial class SceneBinding
                 Use(constraint.Aim?.WorldUpId);
             }
             foreach(var snapshot in n.Snapshots.Values)
-                foreach(var f in OpaqueFields(snapshot)) Snapshot(f);
+                foreach(var f in OpaqueFields(n,snapshot)) Snapshot(f);
             foreach(var c in go.GetComponents<StoredComponent>())
                 c.references=LocalReferences(c.Source.Properties).ToArray();
         }
