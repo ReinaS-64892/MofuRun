@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `b31efc67e5a7ab7bd76a32a22819fd951342067d` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
+Linux で .NET 11 SDK、Git、Bash、Unilacrum のソースを用意します。検証した Unilacrum のコミットは `4bd996196478eb3e83a97f3399655c55e221ab77` です。プロジェクト参照のビルドでは Unilacrum 側にも `bin` と `obj` が作られます。
 
 ビルドと Local Test は環境変数 `Uni` に指定した絶対パスを最優先します。未指定なら MofuRun の隣の `../Unilacrum` を使い、そのディレクトリがない場合だけ `~/Unilacrum` を使います。隣の版が古い場合は、その版を更新するか `Uni` で別の場所を指定してください。`dotnet msbuild MofuRun.csproj -getProperty:Uni` でビルド時の参照先を確認できます。
 
@@ -250,6 +250,12 @@ PC 用の Humanoid と `--project`、次節と同じコンパイラ環境が必�
 - 既に割り当てられたアバターの確認には、環境変数 `ULAC_AVATAR_ID` に同じ ID を指定し、
   `--avatar-build` を使います。PipelineManager の ID が異なる場合、未設定の場合、
   および `--preview-shaders` の併用時は失敗します。入力の ID を自動的に宛先には使いません。
+- 信頼できるプロジェクトに限り、`--avatar-build --surface-shaders` または
+  `--avatar-check --surface-shaders` で対応する独自の Pass、Surface Shader、
+  組み込み Standard と Particles/Standard Unlit のコンパイルを有効にできます。
+  この指定だけでは簡易 Unlit への置き換えや未対応スクリプトの除外を許可しません。
+  未解決の画像参照や非対応のシェーダーがあると失敗します。
+  生成した GPU コードは表示時に実行されます。配布に必要な利用許諾とクレジットも確認してください。
 - どちらも出力先を `.ulac` にすると Writer に渡す前のデータを保存できます。
   `.vrca` の場合は Unilacrum がブロック圧縮、LZMA 圧縮と容量の検査を行います。
   同名の出力やライセンスファイルは上書きしません。

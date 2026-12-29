@@ -99,8 +99,8 @@ internal sealed partial class SceneBinding
                 ? shader.Fields.TextOf("guid") : "";
             bool projectShader=resourceFiles.TryGetValue(guid,out var path) && Path.GetDirectoryName(path)==package;
             bool particle=particles.Contains(material.Id);
-            if(!previewShaders && !projectShader && !(localTest && particle && material.External!=null))
-                throw new NotSupportedException("Expected a project lilToon shader. Surface approximations require --local-test or --avatar-check with --preview-shaders.");
+            if(!previewShaders && !surfaceShaders && !projectShader && !(localTest && particle && material.External!=null))
+                throw new NotSupportedException("Expected a project lilToon shader. Use --surface-shaders to compile supported trusted project shaders.");
             // Count only slots still unresolved after optimization, including
             // generated copies referenced by material animation curves.
             if(data!=null)
@@ -128,17 +128,19 @@ internal sealed partial class SceneBinding
             {
                 if(lilToon.Material(material.Id,fields))fur++;
             }
-            else if(previewShaders && !particle && data==null && material.External==null && material.Smoothness.HasValue)
+            else if((previewShaders || surfaceShaders) && !particle && data==null && material.External==null && material.Smoothness.HasValue)
             {
                 lilToon.StandardMaterial(material,fields);
                 standard++;
             }
-            else if(previewShaders && Field(fields,"m_Shader") is {} pointer &&
+            else if((previewShaders || surfaceShaders) && Field(fields,"m_Shader") is {} pointer &&
                 new ResourceReference(pointer) is { Guid:BuiltinExtra, FileId:211 } &&
                 lilToon.TryStandardParticles(material.Id,fields))
                 standardParticles++;
             else if(surfaceShaders && path!=null && lilToon.TryAuthoredMaterial(material.Id,fields,guid))
                 authored++;
+            else if(!allowApproximation)
+                throw new NotSupportedException("Avatar export requires a supported shader. Unlit previews are disabled.");
             else if(particle)
             {
                 lilToon.PreviewParticleMaterial(material.Id,fields);
@@ -151,7 +153,7 @@ internal sealed partial class SceneBinding
             }
         }
         if(!allowApproximation && missing+cubemaps+previews+surfaces!=0)
-            throw new InvalidDataException("Avatar export requires resolved texture slots and supported shaders.");
+            throw new InvalidDataException($"Avatar export requires resolved texture slots and supported shaders ({missing} missing Texture2D, {cubemaps} unsupported cubemap).");
         if(missing+cubemaps>0)
             Console.Error.WriteLine($"{mode} used shader defaults for {missing+cubemaps} texture slot(s) ({missing} missing Texture2D, {cubemaps} unsupported cubemap).");
         if(standard!=0)Console.Error.WriteLine($"{mode} compiled Standard for {standard} material(s).");

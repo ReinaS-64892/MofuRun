@@ -209,6 +209,47 @@ internal static class LocalTestTests
         MofuRun.AvatarBuilder.Build(strictInput,strictOutput,new MofuRun.AvatarBuildOptions{
             ProjectDirectory=project.FullName,AvatarBundle=MofuRun.AvatarBundleOptions.Assigned(assigned)});
         check(new FileInfo(strictOutput).Length>0,"matching assigned ID with a supported shader");
+        // An explicit opt-in can compile actual project passes without
+        // accepting a preview fallback or relaxing the blueprint check.
+        var trusted=new MofuRun.AvatarBuildOptions{
+            ProjectDirectory=project.FullName,AvatarBundle=MofuRun.AvatarBundleOptions.Assigned(assigned),SurfaceShaders=true};
+        const string sourceGuid="ae1afea79afa4605b590e8a0206be399";
+        var shaderFile=Path.Combine(assets.FullName,"Lit.shader");
+        File.WriteAllText(shaderFile+".meta","guid: "+sourceGuid+"\n");
+        string original=File.ReadAllText(mat);
+        File.WriteAllText(mat,original.Replace(guid,sourceGuid));
+        string compiled=Path.Combine(offline.FullName,"compiled.vrca");
+        File.WriteAllText(shaderFile,"""
+            Shader "Test/Lit" {
+            Properties {
+                _MainTex ("Map", 2D) = "white" {}
+                _Color ("Color", Color) = (1,1,1,1)
+            }
+            SubShader {
+                CGPROGRAM
+                #pragma surface Paint Standard fullforwardshadows
+                struct Input { float2 uv_MainTex; };
+                sampler2D _MainTex;
+                float4 _Color;
+                void Paint(Input i, inout SurfaceOutputStandard s) {
+                    s.Albedo = tex2D(_MainTex, i.uv_MainTex).rgb * _Color.rgb;
+                }
+                ENDCG
+            }
+            }
+            """);
+        MofuRun.AvatarBuilder.Build(strictInput,compiled,trusted);
+        check(new FileInfo(compiled).Length>0,"Assigned export with a trusted Surface shader");
+        File.WriteAllText(shaderFile,File.ReadAllText(shaderFile).Replace("Paint Standard","Paint Unsupported"));
+        string rejected=Path.Combine(offline.FullName,"rejected.vrca");
+        try
+        {
+            MofuRun.AvatarBuilder.Build(strictInput,rejected,trusted);
+            throw new Exception("Assigned export fell back to a preview");
+        }
+        catch(NotSupportedException e) when(e.Message.Contains("Unlit previews are disabled")) {}
+        check(!File.Exists(rejected),"Unsupported project shader must not be published");
+        File.WriteAllText(mat,original);
         // Exercise a second, particle-only shader alongside the skinned
         // lilToon renderer. The referenced image is an original 2x2 TGA.
         const string particleMat="adc965028df84ec998f6a5ee079e7469";
