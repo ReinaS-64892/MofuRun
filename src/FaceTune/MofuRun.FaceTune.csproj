@@ -32,7 +32,6 @@
     <Compile Include="$(PackageDir)/Editor/ProjectSettings.cs" />
     <Compile Include="$(PackageDir)/Editor.VRChat/Build/**/*.cs" />
     <Compile Include="$(PackageDir)/Editor.VRChat/VRChatSupport.cs" />
-    <Compile Include="$(PackageDir)/Editor.Importer/Legacy/LegacyFaceTuneImporter.cs" />
   </ItemGroup>
   <Import Project="../Upstream.targets" />
 </Project>

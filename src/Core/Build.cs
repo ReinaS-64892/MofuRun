@@ -109,7 +109,6 @@ internal class Build
     private void Execute(INDMFPlatformProvider platform,bool projectComponents,ObjectSnapshot syncFrom,bool ttt,bool allowPreview)
     {
         binding.PrepareShapeChannels();
-        BuildPackages.PrepareFaceTune(binding.Root);
         var ctx = new BuildContext(binding.Root, "Assets/MofuRun", platform, isClone: false);
         using var diagnostics = new BuildDiagnostics(ctx.ErrorReport);
         new NdmfBuildSteps(binding, ctx, diagnostics).Run(ttt, syncFrom);

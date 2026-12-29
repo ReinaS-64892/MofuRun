@@ -109,10 +109,14 @@ internal static class PackageTests
             var assets = output.Roots.Single().Snapshots.Values;
             var shapes = assets.Where(s => s.TypeName == "AnimationClip").SelectMany(s => s.Fields.Rows("curves"))
                 .Where(c => c.Children.TextOf("property") == "blendShape.Smile" && c.Children.TextOf("path") == "Surface");
-            check(shapes.Any(c => BitConverter.ToSingle(c["keys"].GetValue<ReadOnlyMemory<byte>>().Span[4..]) == 75),
-                $"FaceTune FX shape weight (legacy={legacy})");
             check(!output.Nodes.SelectMany(n => n.Components).Any(ScriptCatalog.IsBuildScript), "FaceTune purge");
-            if (legacy) continue;
+            if (legacy)
+            {
+                check(!shapes.Any(), "FaceTune legacy expressions must not generate FX curves");
+                continue;
+            }
+            check(shapes.Any(c => BitConverter.ToSingle(c["keys"].GetValue<ReadOnlyMemory<byte>>().Span[4..]) == 75),
+                "FaceTune FX shape weight");
             var control = assets.Where(s => s.TypeName == "VRCExpressionsMenu").SelectMany(s => s.Fields.Rows("controls"))
                 .Single(c => c.Children.TextOf("name") == "Happy");
             var icon = output.Textures[control.Children.TextOf("icon")];
