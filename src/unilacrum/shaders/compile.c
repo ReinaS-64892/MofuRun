@@ -93,14 +93,45 @@ static int reflect(ID3D11ShaderReflection *s, FILE *out, int vertex)
     return !ferror(out);
 }
 
-static int compile(int id, int stage, const void *text, UINT len)
+// Unilacrum emits "#define MyVertex vert" after the BRP headers for
+// authored passes. Keep the declared entry name: UnityStandardParticles
+// already defines an unrelated vert(), and vkd3d rejects overloaded entries.
+static void entry_names(char *source, char vertex[256], char fragment[256])
+{
+    static const char headers[] =
+        "#include \"HLSLSupport.cginc\"\n"
+        "#include \"UnityShaderVariables.cginc\"\n"
+        "#include \"UnityShaderUtilities.cginc\"\n";
+    char *line = strstr(source, headers);
+    if (!line) return;
+    line += sizeof headers - 1;
+    while (!strncmp(line, "#define ", 8)) {
+        char *end = strchr(line, '\n');
+        if (!end) break;
+        char *name = line + 8;
+        size_t length = strspn(name, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_");
+        if (!length || length >= 256 || name[length] != ' ') break;
+        char *value = name + length + 1;
+        if (end - value == 4) {
+            char *entry = !memcmp(value, "vert", 4) ? vertex : !memcmp(value, "frag", 4) ? fragment : NULL;
+            if (entry) {
+                memcpy(entry, name, length);
+                entry[length] = 0;
+                // Preserve line numbers and leave the staged source unchanged on disk.
+                memset(line, ' ', end - line);
+            }
+        }
+        line = end + 1;
+    }
+}
+
+static int compile(int id, int stage, const char *entry, const void *text, UINT len)
 {
     char path[64];
     static const char *entries[] = {"vert", "frag", "geom"};
     static const char *profiles[] = {"vs_5_0", "ps_5_0", "gs_5_0"};
     static const char *macros[] = {"SHADER_STAGE_VERTEX", "SHADER_STAGE_FRAGMENT", "SHADER_STAGE_GEOMETRY"};
-    const char *entry = entries[stage];
-    snprintf(path, sizeof path, "%d.%s", id, entry);
+    snprintf(path, sizeof path, "%d.%s", id, entries[stage]);
     D3D_SHADER_MACRO defs[] = {{macros[stage], "1"}, {NULL, NULL}};
     ID3DBlob *code = NULL, *errors = NULL, *stripped = NULL;
     HRESULT hr = D3DCompile(text, len, path, defs, &includes, entry, profiles[stage],
@@ -140,8 +171,10 @@ int main(int argc, char **argv)
     if (FAILED(read_file(path, &text, &len))) return 1;
     static const char marker[] = "// ULAC_GEOMETRY\n";
     int geometry = len >= sizeof marker - 1 && !memcmp(text, marker, sizeof marker - 1);
-    int ok = compile(id, 0, text, len) && compile(id, 1, text, len) &&
-             (!geometry || compile(id, 2, text, len));
+    char vertex[256] = "vert", fragment[256] = "frag";
+    entry_names((char *)text, vertex, fragment);
+    int ok = compile(id, 0, vertex, text, len) && compile(id, 1, fragment, text, len) &&
+             (!geometry || compile(id, 2, "geom", text, len));
     free((void *)text);
     return ok ? 0 : 1;
 }
