@@ -59,11 +59,14 @@ internal static class LocalTestTests
             File.WriteAllText(Path.Combine(repo.FullName,"MofuRun.slnx"),"<Solution/>");
             string Locate(string configured=null)=>
                 MofuRun.SceneBinding.UnilacrumDirectory(configured,bin.FullName,home.FullName);
-            check(Locate()==fallback.FullName,"Use the home checkout only when there is no sibling");
-            var sibling=workspace.CreateSubdirectory("Unilacrum");
-            check(Locate()==sibling.FullName && Locate("")==sibling.FullName,
-                "Prefer the sibling even when it lacks a required source file");
-            check(Locate(fallback.FullName)==fallback.FullName,"An explicit Uni overrides the sibling");
+            workspace.CreateSubdirectory("Unilacrum");
+            var module=Path.Combine(repo.FullName,"external","Unilacrum");
+            check(Locate()==module,"Do not switch checkouts before submodule initialization");
+            Directory.CreateDirectory(module);
+            check(Locate("")==module,"Use the pinned submodule by default");
+            check(Locate(fallback.FullName)==fallback.FullName,"An explicit Uni overrides the submodule");
+            check(MofuRun.SceneBinding.UnilacrumDirectory(null,workspace.FullName,home.FullName)==fallback.FullName,
+                "Use the home checkout for a standalone CLI");
         }
         finally {dir.Delete(true);}
     }

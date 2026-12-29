@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 set -euo pipefail
 cd "$(dirname "$0")"
-export Uni="${Uni:-$(realpath ../Unilacrum)}"
+export Uni="${Uni:-$(realpath external/Unilacrum)}"
 tools="$Uni/checks/LocalAvatar"
 out="$PWD/unityeditor-integration/Binary~/Linux-x86_64"
 dotnet publish MofuRun.csproj -c Release --no-self-contained -o "$out" "$@"

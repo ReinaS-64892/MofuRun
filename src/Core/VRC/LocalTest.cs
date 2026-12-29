@@ -24,9 +24,7 @@ internal sealed partial class SceneBinding
         for(var dir=new DirectoryInfo(baseDirectory);dir.Parent!=null;dir=dir.Parent)
         {
             if(!File.Exists(Path.Combine(dir.FullName,"MofuRun.slnx")))continue;
-            var sibling=Path.Combine(dir.Parent.FullName,"Unilacrum");
-            if(Directory.Exists(sibling))return sibling;
-            break;
+            return Path.Combine(dir.FullName,"external","Unilacrum");
         }
         return Path.Combine(home,"Unilacrum");
     }

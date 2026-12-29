@@ -37,7 +37,7 @@ SDK の応答または再取得で Windows 版の更新を確認します。送�
 
 ## ソースからの準備
 
-リポジトリの [ビルド手順](../README.md) に従って依存物と隣の Unilacrum を準備し、MofuRun のルートで実行します。
+リポジトリの [ビルド手順](../README.md) に従って依存物と Unilacrum サブモジュールを準備し、MofuRun のルートで実行します。
 
 ```bash
 bash build-unity-integration.sh
