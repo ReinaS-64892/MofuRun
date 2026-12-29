@@ -226,6 +226,12 @@ internal static class ProjectionTests
                 var receiver=nodes["VRCContactReceiver"].Fields;
                 check(receiver.TextOf("rootTransform")==hair.Id && receiver.FloatOf("height")==1.25f &&
                     receiver.Rows("collisionTags").Single().GetValue<string>()=="Test","Projected contact");
+                check(receiver.IntOf("contentTypes")==-1 && receiver.Rows("size").FloatOf("x")==1 &&
+                    receiver.FloatOf("radius")==.5f && receiver.FloatOf("minVelocity")==.05f &&
+                    receiver.FlagOf("allowSelf") && receiver.FlagOf("allowOthers"),
+                    "Serialized contacts have full size and default permissions");
+                check(!nodes["VRCPhysBone"].Fields.FlagOf("ignoreOtherPhysBones",true),
+                    "Older serialized PhysBones without the ignore flag load as false");
                 if(!trace)
                 {
                     check(nodes["VRCPhysBone"].Fields.Rows("colliders").Single().GetValue<string>()==nodes["VRCPhysBoneCollider"].Key,
@@ -386,6 +392,7 @@ internal static class ProjectionTests
                 ("rootTransform",origin.TransformReference),("shapeType",Text("2")),("receiverType",Text("2")),
                 ("size",Mapping(("x",Text("1")),("y",Text("1.5")),("z",Text(".1")))),
                 ("contentTypes",Text("-1")),("minVelocity",Text(".75")),("allowSelf",Text("1")),
+                ("allowOthers",Text("0")),
                 ("useFaceProximity",Text("1")),("writeToMaterialsContactTags",Text("1")),
                 ("writeToMaterials",Text("1")),("separateShaderParameter",Text("ScreenData")),
                 ("collisionTags",Sequence(Text("Finger"))),

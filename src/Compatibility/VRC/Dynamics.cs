@@ -137,11 +137,11 @@ namespace VRC.Dynamics
     {
         public enum ShapeType { Sphere,Capsule,Box }
         public ShapeType shapeType;
-        public DynamicsUsageFlags contentTypes;
+        public DynamicsUsageFlags contentTypes=DynamicsUsageFlags.Everything;
         public Transform rootTransform;
         public Transform GetRootTransform()=>rootTransform ? rootTransform : transform;
-        public float radius, height;
-        public Vector3 position, size;
+        public float radius=.5f, height=2;
+        public Vector3 position, size=Vector3.one;
         public Quaternion rotation = Quaternion.identity;
         public List<string> collisionTags = new();
         public bool localOnly;
@@ -152,8 +152,8 @@ namespace VRC.Dynamics
         public enum ReceiverType {Constant,OnEnter,Proximity}
         public ReceiverType receiverType;
         public string parameter = "";
-        public bool allowSelf, allowOthers,useFaceProximity,writeToMaterialsContactTags;
-        public float minVelocity;
+        public bool allowSelf=true, allowOthers=true,useFaceProximity,writeToMaterialsContactTags;
+        public float minVelocity=.05f;
     }
 }
 namespace VRC.SDK3.Dynamics.PhysBone.Components

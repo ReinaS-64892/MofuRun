@@ -229,6 +229,10 @@ internal sealed partial class SceneBinding : EditorContext
         if (component is MakeChildren && Field(fields,"children") == null)
             throw new InvalidDataException("Missing children set");
         if(component is ModularAvatarMenuItem item && Field(fields,"Control")==null)item.InitSettings();
+        // Reset() enables this on a freshly created component. Loading an
+        // older serialized component with the field absent leaves it off.
+        if(component is VRC.Dynamics.VRCPhysBoneBase bone && Field(fields,"ignoreOtherPhysBones")==null)
+            bone.ignoreOtherPhysBones=false;
         BeginManagedReferences(fields);
         Populate(component,fields);
         BindNativeDependencies(component,fields);

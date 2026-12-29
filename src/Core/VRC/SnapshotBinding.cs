@@ -120,6 +120,8 @@ namespace MofuRun
             {
                 Watch("parameter",()=>bone.parameter,V.Text,v=>F.Scalar("parameter","string",v));
                 Watch("isAnimated",()=>bone.isAnimated,b=>V.Text(b?"1":"0"),b=>F.Scalar("isAnimated","bool",b));
+                Watch("ignoreOtherPhysBones",()=>bone.ignoreOtherPhysBones,b=>V.Text(b?"1":"0"),
+                    b=>F.Scalar("ignoreOtherPhysBones","bool",b));
                 Watch("endpointPosition",()=>bone.endpointPosition,Position,p=>PositionField("endpointPosition",p));
                 References("ignoreTransforms","Transform",()=>bone.ignoreTransforms);
                 References("colliders","VRCPhysBoneColliderBase",()=>bone.colliders);

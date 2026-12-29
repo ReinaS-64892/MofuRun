@@ -60,6 +60,17 @@ internal sealed partial class SceneBinding
                 value=CameraDefault(name);
             if(value==null && owner=="RenderTexture")
                 value=RenderTargetDefault(data,name);
+            if(value==null && owner is "VRCContactReceiver" or "VRCContactSender")
+                value=name switch
+                {
+                    "contentTypes"=>V.Text("-1"),
+                    "size"=>Position(Vector3.one),
+                    "radius"=>V.Text("0.5"),
+                    "height"=>V.Text("2"),
+                    "allowSelf" or "allowOthers"=>V.Text("1"),
+                    "minVelocity"=>V.Text("0.05"),
+                    _=>null
+                };
             if(value==null && owner==nameof(VRCRaycast))
                 value=name switch
                 {
