@@ -287,7 +287,7 @@ internal static class LocalTestTests
                 check(log.Contains("1 missing Texture2D, 1 unsupported cubemap") &&
                     log.Contains("shadows for 1 Fur material") && log.Contains("particle preview for 1 material") &&
                     (!preview || log.Contains($"surface preview for {(effects?1:2)} material")) &&
-                    log.Contains("compiled authored surface effects for 1 material")==effects,
+                    log.Contains("compiled authored shader effects for 1 material")==effects,
                     "Local Test reports unresolved preview slots, fur and particle approximations");
             return p.ExitCode;
         }
@@ -365,6 +365,46 @@ internal static class LocalTestTests
             dir.EnumerateFiles("*.vrca").Single().FullName==output && !dir.EnumerateDirectories(".mofurun.*").Any(),
             "Replace the same Local Test slot and clean up staging");
         check(Build(true,preview:true,effects:true)==0,"Compile a project surface shader only on request");
+        File.WriteAllText(effectFile,"""
+            Shader "Test/Overlay" {
+            Properties {
+                _BaseMap ("Map", 2D) = "white" {}
+                _BaseColor ("Tint", Color) = (1,1,1)
+            }
+            SubShader {
+                Tags { "Queue"="Transparent" }
+                Blend SrcAlpha OneMinusSrcAlpha
+                Stencil { Ref 1 Comp Always Pass Replace }
+                CGINCLUDE
+                #include "UnityCG.cginc"
+                struct InputData { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_OUTPUT_STEREO };
+                InputData ProjectVertex(appdata_full v) {
+                    UNITY_SETUP_INSTANCE_ID(v);
+                    InputData o;
+                    UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                    o.pos = UnityObjectToClipPos(v.vertex);
+                    o.uv = v.texcoord.xy;
+                    return o;
+                }
+                sampler2D _BaseMap;
+                float4 _BaseColor;
+                float4 Shade(InputData i) : SV_Target { return tex2D(_BaseMap,i.uv)*_BaseColor; }
+                ENDCG
+                Pass { Name "Mask" ColorMask 0
+                    CGPROGRAM
+                    #pragma vertex ProjectVertex
+                    #pragma fragment Shade
+                    ENDCG
+                }
+                Pass { Stencil { Comp Equal Pass Keep } ZWrite Off
+                    CGPROGRAM
+                    #pragma vertex ProjectVertex
+                    #pragma fragment Shade
+                    ENDCG
+                }
+            }}
+            """);
+        check(Build(true,preview:true,effects:true)==0,"Compile explicit vertex and fragment passes with shared source");
     }
 
     static void VerifyMulti(string package,Action<bool,string> check)

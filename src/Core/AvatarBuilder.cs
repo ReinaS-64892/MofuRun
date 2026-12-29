@@ -29,7 +29,7 @@ public sealed record AvatarBuildOptions
     public bool LocalTest { get; init; }
     public AvatarBundleOptions? AvatarBundle { get; init; }
     public bool PreviewShaders { get; init; }
-    /// <summary>Compile supported surface programs from trusted project sources during preview.</summary>
+    /// <summary>Compile supported ShaderLab programs from trusted project sources during preview.</summary>
     public bool SurfaceShaders { get; init; }
     public AvatarBuildDump Dump { get; init; }
 

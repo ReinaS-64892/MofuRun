@@ -100,6 +100,7 @@ internal sealed partial class SceneBinding
                 Expect("(");
                 foreach(var axis in new[]{"x","y","z","w"})
                 {
+                    if(axis=="w" && token==")") { fields.Add(N(axis,1)); break; }
                     if(axis!="x")Expect(",");
                     fields.Add(N(axis,Numeric()));
                 }
