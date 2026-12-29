@@ -125,7 +125,7 @@ namespace UnityEngine
         {
             if(format==TextureFormat.RGBA32)return NativeArray<T>.Wrap(pixels);
             if(GraphicsFormatUtility.IsCrunchFormat(format))return default;
-            encoded??=TexturePixels.Encode(width,height,mipmapCount,format,pixels);
+            encoded??=TexturePixels.Encode(width,height,mipmapCount,format,pixels,isDataSRGB);
             return NativeArray<T>.Wrap(encoded);
         }
 

@@ -38,13 +38,15 @@ internal static class ImportCacheTests
             try
             {
                 var meta=file+".meta";
-                File.WriteAllText(meta,"TextureImporter:\n  mipmapLimitGroupName: test\n  textureSettings: {mipBias: 0.5}\n  maxTextureSize: 64\n  platformSettings:\n  - {buildTarget: Android, overridden: 1, maxTextureSize: 32}\n");
+                File.WriteAllText(meta,"TextureImporter:\n  mipmapLimitGroupName: test\n  textureSettings: {mipBias: 0.5}\n  maxTextureSize: 64\n  platformSettings:\n  - {buildTarget: Android, overridden: 1, maxTextureSize: 32, textureFormat: 50, textureCompression: 1}\n");
                 EditorUserBuildSettings.activeBuildTarget=BuildTarget.Android;
                 SceneBinding.TextureOptions(meta,out _,out _).Clear();
                 check(SceneBinding.TextureOptions(meta,out var bias,out var group)["maxTextureSize"]==32 &&
+                    SceneBinding.TextureOptions(meta,out _,out _)["textureFormat"]==50 &&
                     bias==0.5f && group=="test","independent cached texture settings");
                 EditorUserBuildSettings.activeBuildTarget=BuildTarget.StandaloneWindows64;
-                check(SceneBinding.TextureOptions(meta,out _,out _)["maxTextureSize"]==64,"platform-specific sidecar");
+                check(SceneBinding.TextureOptions(meta,out _,out _)["maxTextureSize"]==64 &&
+                    !SceneBinding.TextureOptions(meta,out _,out _).ContainsKey("textureFormat"),"platform-specific sidecar");
                 File.WriteAllText(meta,"TextureImporter: {maxTextureSize: 16}");
                 check(SceneBinding.TextureOptions(meta,out _,out _)["maxTextureSize"]==16,"edited texture sidecar");
                 foreach(int id in new[]{4300001,4300001,4300002})

@@ -52,6 +52,7 @@ internal sealed partial class SceneBinding
             (TextureWrap)Wrap("U"),(TextureWrap)Wrap("V"),(TextureFilter)Int(settings,"m_FilterMode",1),
             Int(settings,"m_Aniso",1),Number(settings,"m_MipBias"));
         Store(new("AvatarTexture."+id,"Texture2D",[
+            I("m_TextureFormat",(int)format),
             B("m_IsAlphaChannelOptional",Flag(data,"m_IsAlphaChannelOptional")),
             B("m_IsReadable",Flag(data,"m_IsReadable",true)),
             B("m_IgnoreMipmapLimit",Flag(data,"m_IgnoreMipmapLimit",Flag(data,"m_IgnoreMasterTextureLimit",true))),

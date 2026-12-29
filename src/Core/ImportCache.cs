@@ -18,7 +18,7 @@ internal sealed class ImportCache
 
     // Bump the affected product when its conversion rules or wire layout change.
     // Rebuilding editor emulation (jobs, animator etc.) must not evict imports.
-    internal const int TexturePixelsVersion=1, TextureSettingsVersion=1, FbxVersion=1, PsdVersion=1;
+    internal const int TexturePixelsVersion=1, TextureSettingsVersion=2, FbxVersion=1, PsdVersion=1;
 
     internal static ImportCache Open(string kind,int revision,string settings,Stream source)
     {

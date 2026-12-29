@@ -92,9 +92,13 @@ internal sealed partial class SceneBinding
         string guid=image.Id;
         var options=job.Options;
         AddImage(image);
+        int format=options.GetValueOrDefault("textureFormat",-1);
+        if(format<0 && options.GetValueOrDefault("textureCompression",1)==0)format=(int)TextureFormat.RGBA32;
         // Build passes always have access to decoded RGBA. Readability here
         // describes the texture written by Unilacrum's player bundle writer.
         Store(new("AvatarTexture."+guid,"Texture2D",[
+            I("m_TextureFormat",format),
+            B("normalMap",options.GetValueOrDefault("textureType")==1),
             B("m_IsReadable",options.GetValueOrDefault("isReadable",1)!=0),
             B("m_IgnoreMipmapLimit",options.GetValueOrDefault("ignoreMipmapLimit",1)!=0),
             S("m_MipmapLimitGroupName",job.Group),

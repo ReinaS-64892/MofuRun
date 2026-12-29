@@ -136,8 +136,10 @@ internal sealed partial class SceneBinding
             mipCount:(texture as Texture2D)?.mipmapCount ?? 1,linear:!texture.isDataSRGB,
             wrapU:(TextureWrap)texture.wrapModeU,wrapV:(TextureWrap)texture.wrapModeV,filter:(TextureFilter)texture.filterMode,
             aniso:texture.anisoLevel,mipBias:texture.mipMapBias);
-        if(texture is Texture2D image && (image.streamingMipmaps || image.streamingMipmapsPriority!=0))
+        if(texture is Texture2D image && (image.streamingMipmaps || image.streamingMipmapsPriority!=0 ||
+            image.format!=TextureFormat.RGBA32))
             Store(new("AvatarTexture."+id,"Texture2D",[
+                I("m_TextureFormat",image.format==TextureFormat.RGBA32 ? -1 : (int)image.format),
                 B("m_StreamingMipmaps",image.streamingMipmaps),
                 I("m_StreamingMipmapsPriority",image.streamingMipmapsPriority)]));
         return outputTextures[texture]=id;

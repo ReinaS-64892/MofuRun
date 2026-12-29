@@ -84,6 +84,9 @@ internal sealed partial class SceneBinding
                 ??rows.FirstOrDefault(row=>Scalar(row,"buildTarget")=="DefaultTexturePlatform");
             if(int.TryParse(Scalar(selected,"maxTextureSize"),NumberStyles.Integer,Invariant,out int max) && max>0)
                 options["maxTextureSize"]=max;
+            foreach(var field in new[]{"textureFormat","textureCompression"})
+                if(int.TryParse(Scalar(selected,field),NumberStyles.Integer,Invariant,out int value))
+                    options[field]=value;
         }
         return options;
     }

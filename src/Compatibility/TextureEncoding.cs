@@ -6,6 +6,7 @@ using AstcSharp;
 using AstcSharp.Core;
 using BCnEncoder.Encoder;
 using BCnEncoder.Shared;
+using Unilacrum.AssetBundle;
 using UnityEngine;
 using static System.Buffers.Binary.BinaryPrimitives;
 
@@ -39,26 +40,21 @@ internal static partial class TexturePixels
     // Material and menu passes can request target compression even if the
     // result will go straight to Unilacrum. Encode lazily for raw-data users.
     // Each level has already been filtered in the correct color space.
-    internal static byte[] Encode(int width, int height, int levels, TextureFormat format, ReadOnlySpan<Color32> pixels)
+    internal static byte[] Encode(int width, int height, int levels, TextureFormat format, ReadOnlySpan<Color32> pixels,
+        bool srgb = false)
     {
         var layout = PixelLayout(format);
-        CompressionFormat? bc = format switch
+        if (format is TextureFormat.DXT1 or TextureFormat.DXT3 or TextureFormat.DXT5 or
+            TextureFormat.BC4 or TextureFormat.BC5 or TextureFormat.BC7 ||
+            (format is >= TextureFormat.ASTC_4x4 and <= TextureFormat.ASTC_RGBA_12x12 && TextureBlockEncoder.NativeAvailable))
         {
-            TextureFormat.DXT1 => CompressionFormat.Bc1WithAlpha,
-            TextureFormat.DXT3 => CompressionFormat.Bc2,
-            TextureFormat.DXT5 => CompressionFormat.Bc3,
-            TextureFormat.BC4 => CompressionFormat.Bc4,
-            TextureFormat.BC5 => CompressionFormat.Bc5,
-            TextureFormat.BC6H => CompressionFormat.Bc6U,
-            TextureFormat.BC7 => CompressionFormat.Bc7,
-            _ => null
-        };
-        BcEncoder encoder = null;
-        if (bc.HasValue)
-        {
-            encoder = new BcEncoder(bc.Value);
-            encoder.OutputOptions.GenerateMipMaps = false;
+            int target = (int)format;
+            if (format >= TextureFormat.ASTC_RGBA_4x4) target -= 6;
+            return TextureBlockEncoder.Encode(MemoryMarshal.AsBytes(pixels), width, height, levels,
+                (TextureBlockFormat)target, srgb);
         }
+        var encoder = format == TextureFormat.BC6H ? new BcEncoder(CompressionFormat.Bc6U) : null;
+        if (encoder != null) encoder.OutputOptions.GenerateMipMaps = false;
         using var stream = new MemoryStream();
         for (int i = 0; i < levels; i++)
         {
@@ -73,8 +69,6 @@ internal static partial class TexturePixels
                     hdr[j] = new(level[j].r / 255f, level[j].g / 255f, level[j].b / 255f);
                 stream.Write(encoder.EncodeToRawBytesHdr(new(hdr, h, w))[0]);
             }
-            else if (encoder != null)
-                stream.Write(encoder.EncodeToRawBytes(MemoryMarshal.AsBytes(level), w, h, PixelFormat.Rgba32)[0]);
             else if (format is >= TextureFormat.ASTC_4x4 and <= TextureFormat.ASTC_RGBA_12x12)
             {
                 using var input = new MemoryStream(MemoryMarshal.AsBytes(level).ToArray(), false);

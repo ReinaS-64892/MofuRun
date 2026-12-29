@@ -206,8 +206,7 @@ internal static class SerializedAssetTests
         byte[] rgba=[5,10,15,20,25,30,35,40,45,50,55,60,65,70,75,80,90,100,110,120];
         var image=fixture.AddTexture("map","Tartan",2,2,rgba,2,true,TextureWrap.Clamp,TextureWrap.Mirror,TextureFilter.Trilinear,5,-.25f);
         var mask=fixture.AddTexture("mask","Cut",1,2,[255,255,255,255,0,0,0,255]);
-        var write=typeof(PrefabBundleWriter).GetMethod("Texture",BindingFlags.NonPublic|BindingFlags.Static);
-        var file=Asset(true,(28,2800000,w=>write.Invoke(null,[w,mask,null])),(28,-7911244053,w=>write.Invoke(null,[w,image,null])));
+        var file=Asset(true,(28,2800000,w=>PrefabBundleWriter.Texture(w,mask,null,default)),(28,-7911244053,w=>PrefabBundleWriter.Texture(w,image,null,default)));
         File.WriteAllBytes(path,file);
         var material=Path.Combine(directory,"dress.mat");
         File.WriteAllText(material+".meta","guid: "+mat+"\n");
@@ -258,8 +257,8 @@ internal static class SerializedAssetTests
         VerifyBuild();
         File.WriteAllBytes(material,Asset(true,(21,2100000,w=>Material(w,2))));
         VerifyBuild(binaryMaterial:true);
-        File.WriteAllBytes(path,Asset(false,(28,2800000,w=>write.Invoke(null,[w,mask,null])),
-            (28,-7911244053,w=>write.Invoke(null,[w,image,null])),(21,2100000,w=>Material(w,0))));
+        File.WriteAllBytes(path,Asset(false,(28,2800000,w=>PrefabBundleWriter.Texture(w,mask,null,default)),
+            (28,-7911244053,w=>PrefabBundleWriter.Texture(w,image,null,default)),(21,2100000,w=>Material(w,0))));
         VerifyBuild(true,true);
         File.WriteAllBytes(path+".resS",[1,2,3,..rgba]);
         File.WriteAllText(path,$$"""
@@ -441,7 +440,8 @@ internal static class SerializedAssetTests
         raw[4]=37;
         check(view[0].r==37,"native slice observes shared texture storage");
         foreach(var format in new[]{TextureFormat.DXT1,TextureFormat.DXT5,TextureFormat.BC7,
-            TextureFormat.ASTC_4x4,TextureFormat.ASTC_6x6,TextureFormat.ASTC_12x12,TextureFormat.BC6H,
+            TextureFormat.ASTC_4x4,TextureFormat.ASTC_5x5,TextureFormat.ASTC_6x6,TextureFormat.ASTC_8x8,
+            TextureFormat.ASTC_10x10,TextureFormat.ASTC_12x12,TextureFormat.ASTC_RGBA_6x6,TextureFormat.BC6H,
             TextureFormat.ASTC_HDR_4x4,TextureFormat.ASTC_HDR_5x5,TextureFormat.ASTC_HDR_6x6,
             TextureFormat.ASTC_HDR_8x8,TextureFormat.ASTC_HDR_10x10,TextureFormat.ASTC_HDR_12x12})
         {
@@ -454,6 +454,18 @@ internal static class SerializedAssetTests
             var decoded=MofuRun.TexturePixels.Decode(11,9,2,format,packed.ToArray());
             check(tex.format==format && decoded[0]>=248 && decoded[1]<=7 && decoded[2]<=7 &&
                 decoded[^2]>=248 && decoded[^4]<=7 && decoded[^1]>=248,"Encode authored mips "+format);
+        }
+        // Cross-check the bundle encoder using independent BC/ASTC decoders.
+        var plain=Enumerable.Repeat(new UnityEngine.Color32(48,136,80,73),35).ToArray();
+        foreach(var format in new[]{TextureFormat.DXT3,TextureFormat.DXT5,TextureFormat.BC4,TextureFormat.BC5,
+                TextureFormat.BC7,TextureFormat.ASTC_5x5,TextureFormat.ASTC_10x10})
+        {
+            var bytes=MofuRun.TexturePixels.Encode(7,5,1,format,plain,true);
+            var values=MofuRun.TexturePixels.Decode(7,5,1,format,bytes);
+            int channels=format==TextureFormat.BC4 ? 1 : format==TextureFormat.BC5 ? 2 : 4;
+            byte[] expected=[48,136,80,73];
+            for(int i=0;i<35;i++)for(int c=0;c<channels;c++)
+                check(Math.Abs(values[4*i+c]-expected[c])<=10,"block and edge channels "+format);
         }
         var yuv=MofuRun.TexturePixels.Decode(2,1,1,TextureFormat.YUY2,[16,128,235,128]);
         check(yuv.SequenceEqual(new byte[]{0,0,0,255,255,255,255,255}),"YUY2 pairs");
