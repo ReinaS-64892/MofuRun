@@ -77,14 +77,21 @@ internal sealed partial class SceneBinding
             if(link.IsLocal || link.IsNull)throw new InvalidDataException("Invalid preview texture reference.");
             return ReadTextureAsset(link.Guid,link.FileId);
         }
-        var lilToon=new LilToon(Scene,package,guid=>resourceFiles[guid],TextureId,Compile);
+        string RenderTargetId(V pointer)
+        {
+            if(Field(pointer,"guid")==null)return null;
+            var link=new ResourceReference(pointer);
+            return link.Guid!=null && resourceFiles.TryGetValue(link.Guid,out var file) &&
+                file.EndsWith(".renderTexture",StringComparison.OrdinalIgnoreCase)?ProjectRenderTarget(file,link):null;
+        }
+        var lilToon=new LilToon(Scene,package,guid=>resourceFiles[guid],TextureId,Compile,RenderTargetId);
         var snapshots=Scene.Nodes.SelectMany(n=>n.Snapshots.Values).ToArray();
         var particles=snapshots.Where(s=>s.TypeName=="ParticleSystemRenderer")
             .SelectMany(s=>s.Fields.Rows("m_Materials")).Select(f=>f.GetValue<string>()).ToHashSet();
         particles.ExceptWith(Scene.Nodes.SelectMany(n=>n.MaterialIds));
         particles.ExceptWith(snapshots.Where(s=>s.TypeName!="ParticleSystemRenderer")
             .SelectMany(s=>s.Fields.Rows("m_Materials")).Select(f=>f.GetValue<string>()));
-        int previews=0,surfaces=0,fur=0,missing=0,cubemaps=0,authored=0,standardParticles=0;
+        int previews=0,surfaces=0,fur=0,missing=0,cubemaps=0,authored=0,standardParticles=0,standard=0;
         foreach(var material in Scene.Materials.Values.ToArray())
         {
             root.Snapshots.TryGetValue("AvatarMaterial."+material.Id,out var data);
@@ -107,11 +114,24 @@ internal sealed partial class SceneBinding
                 material.External!=null ? MaterialFields(material.External) : SurfaceFields(material);
             if(Field(fields,"m_SavedProperties")==null)
                 throw new NotSupportedException("Missing project material properties.");
+            // Materials with camera targets can retain their external .mat
+            // instead of an AvatarMaterial snapshot after the build.
+            if(surfaceShaders && data==null && Field(fields,"m_Shader") is {} original &&
+                new ResourceReference(original) is {FileId:4800000,Guid:{} shaderGuid})
+            {
+                guid=shaderGuid;
+                resourceFiles.TryGetValue(guid,out path);
+            }
             Scene.DetachMaterial(material);
             if(data!=null)root.RemoveSnapshot(data);
             if(projectShader)
             {
                 if(lilToon.Material(material.Id,fields,previewFur:allowApproximation))fur++;
+            }
+            else if(previewShaders && !particle && data==null && material.External==null && material.Smoothness.HasValue)
+            {
+                lilToon.StandardMaterial(material,fields);
+                standard++;
             }
             else if(previewShaders && Field(fields,"m_Shader") is {} pointer &&
                 new ResourceReference(pointer) is { Guid:BuiltinExtra, FileId:211 } &&
@@ -134,6 +154,7 @@ internal sealed partial class SceneBinding
             throw new InvalidDataException("Avatar export requires resolved texture slots and supported shaders.");
         if(missing+cubemaps>0)
             Console.Error.WriteLine($"{mode} used shader defaults for {missing+cubemaps} texture slot(s) ({missing} missing Texture2D, {cubemaps} unsupported cubemap).");
+        if(standard!=0)Console.Error.WriteLine($"{mode} compiled Standard for {standard} material(s).");
         if(standardParticles!=0)Console.Error.WriteLine($"{mode} compiled Particles/Standard Unlit for {standardParticles} material(s).");
         if(authored!=0)Console.Error.WriteLine($"{mode} compiled authored shader effects for {authored} material(s).");
         if(previews!=0)Console.Error.WriteLine($"{mode} used an unlit particle preview for {previews} material(s). Custom shader effects are not included.");
@@ -158,10 +179,13 @@ internal sealed partial class SceneBinding
                 ("m_Scale",Pair(uv.M11,uv.M22)),("m_Offset",Pair(uv.M31,uv.M32)))));
         }
         var color=material.BaseColor;
+        var e=material.EmissionColor??default;
+        var emission=V.Mapping(("r",Number(e.X)),("g",Number(e.Y)),("b",Number(e.Z)),("a",Number(e.W)));
         var rgba=V.Mapping(("r",Number(color.X)),("g",Number(color.Y)),("b",Number(color.Z)),("a",Number(material.Opacity)));
         return V.Mapping(("m_Name",V.Text(material.Id)),("m_SavedProperties",V.Mapping(
-            ("m_Colors",V.Sequence(V.Mapping(("_Color",rgba)))),
-            ("m_Floats",V.Sequence(V.Mapping(("_Mode",Number(material.IsTransparent?2:0))))),
+            ("m_Colors",V.Sequence(V.Mapping(("_Color",rgba)),V.Mapping(("_EmissionColor",emission)))),
+            ("m_Floats",V.Sequence(V.Mapping(("_Mode",Number(material.IsTransparent?2:0))),
+                V.Mapping(("_Glossiness",Number(material.Smoothness??.5f))),V.Mapping(("_BumpScale",Number(material.NormalScale??1))))),
             ("m_TexEnvs",V.Sequence(material.Textures.Select(Slot).ToArray())))));
     }
 

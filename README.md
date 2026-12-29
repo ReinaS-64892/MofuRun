@@ -297,6 +297,8 @@ Local Test での描画には次の制約があります。近似や代替を使
 - 信頼できる入力に限り、`--preview-shaders --surface-shaders` でプロジェクトの Surface Shader や頂点・フラグメントプログラムをコンパイルできます。Local Test と `--avatar-check` 用です。生成した GPU プログラムはアバターを表示する際に実行されます。出力に必要な利用許諾とクレジットは入力ごとに確認してください。
 - Surface Shader は組み込みレンダーパイプラインの ForwardBase に対応します。`SurfaceOutput` と `LightingUnlit` を使う単一の Surface プログラム、または法線を書き換えない `SurfaceOutputStandard` のプログラムで、UV、ワールド座標、頂点色、2D テクスチャ、頂点変更、発光と透過を扱います。画面座標、ワールド法線（Standard）、単一の GrabPass にも対応します。Standard の照明は主光源と環境光で近似します。追加光源や影のパスは生成しません。
 - 明示的な `Pass` では先頭の SubShader が組み込みレンダーパイプライン向けの場合、`CGPROGRAM` / `HLSLPROGRAM` の頂点・フラグメント処理を使います。Always、ForwardBase、ForwardAdd、ShadowCaster、GrabPass の記述順を保持し、共有コード、ステンシル、ColorMask、ブレンド、深度設定を読み取ります。マテリアルに保存されたキーワードからバリアントを選びます。ライトの種類、霧、実行時のキーワード切り替えは限定的です。
+- `--preview-shaders` では既定マテリアルなどの Standard 表現に BRP の ForwardBase、ForwardAdd、ShadowCaster を使います。主テクスチャ、色、滑らかさ、法線、発光、透過に対応します。任意の Standard マテリアルの全機能には対応していません。
+- プロジェクトのシェーダーではカメラと共有する `.renderTexture` の参照も保持します。明示的なパスでは描画設定のない `Category`、タグ付き GrabPass に対応し、エディター用の選択パスは省きます。パーティクルの手続き的な GPU インスタンシングは使いません。
 - 組み込みヘッダーに加えて同じディレクトリの `.cginc` と `.hlsl` を展開できます。パスを含む指定、リンク、循環参照は対象外です。ジオメトリシェーダーや非対応のパス構成など、インポートできない場合は簡易表示に戻ります。対応対象と判定したプログラムのコンパイルに失敗するとビルドを中断します。
 - GUID に対応する画像がない Texture2D と、画像から作る未対応のキューブマップはシェーダーの既定値を使います。解決できた他のスロットは TTT の処理対象です。
 
