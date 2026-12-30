@@ -147,7 +147,12 @@ internal sealed partial class SceneBinding
         string file=resourceFiles[instance.SourceGuid];
         bool identified=!Importers.Supports(file) && edits.Any(e=>
             SameSource(e.target) && (e.target.FileId==rootIds.GameObject || e.target.FileId==rootIds.Transform));
-        bool Missing(ResourceReference link)=>identified && SameSource(link) && !ids.ContainsKey(link.FileId);
+        bool Missing(ResourceReference link)=>SameSource(link) && !ids.ContainsKey(link.FileId);
+        // A parent variant may already have removed this object. A removal
+        // needs no property edits on the root to be valid. For generated
+        // model IDs, require independent evidence that the root still matches.
+        bool AlreadyRemoved(V ptr)=>(file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase) || identified)
+            && Missing(new ResourceReference(ptr));
         long Target(V ptr)
         {
             var link=new ResourceReference(ptr);
@@ -160,7 +165,7 @@ internal sealed partial class SceneBinding
         var pending=new Stack<SceneNode>();
         foreach(var ptr in instance.RemovedGameObjects)
         {
-            if(file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase) && Missing(new ResourceReference(ptr)))
+            if(AlreadyRemoved(ptr))
             {
                 Console.Error.WriteLine("Skipped removal of a GameObject already absent from the source prefab.");
                 continue;
@@ -178,6 +183,11 @@ internal sealed partial class SceneBinding
         }
         foreach(var ptr in instance.RemovedComponents)
         {
+            if(AlreadyRemoved(ptr))
+            {
+                Console.Error.WriteLine("Skipped removal of a component already absent from the source prefab.");
+                continue;
+            }
             long id=Target(ptr);
             var (owner,c)=components[id];
             owner.Remove(c);
@@ -213,7 +223,7 @@ internal sealed partial class SceneBinding
             edit.mod["propertyPath"].Scalar.StartsWith("managedReferences[",StringComparison.Ordinal) &&
             !edit.mod["propertyPath"].Scalar.Contains('.')))
         {
-            if(Missing(link) && StaleProperty(mod))
+            if(identified && Missing(link) && StaleProperty(mod))
             {
                 stale++;
                 continue;
@@ -271,13 +281,27 @@ internal sealed partial class SceneBinding
         foreach(var item in instance.ComponentDocuments)
         {
             var document=item.ToDocument();
-            if(!additions.TryGetValue(item.FileId,out var entry))throw new InvalidDataException("Missing component addition");
-            var id=Target(entry["targetCorrespondingSourceObject"]);
+            // Older instances can omit m_AddedComponents. The component still
+            // identifies its owner through a stripped GameObject in this instance.
+            long id;
+            int index=-1;
+            if(additions.TryGetValue(item.FileId,out var entry))
+            {
+                id=Target(entry["targetCorrespondingSourceObject"]);
+                index=(int)Number(entry,"insertIndex",-1);
+            }
+            else
+            {
+                long local=LocalId(item.Properties["m_GameObject"]);
+                var stripped=instance.Stripped.SingleOrDefault(d=>d.FileId==local && d.ClassId==1)
+                    ?? throw new InvalidDataException("Missing component addition owner");
+                id=Target(V.FromDocument(stripped).Entries.Single().Value["m_CorrespondingSourceObject"]);
+                Console.Error.WriteLine("Appended prefab component using its stripped GameObject owner.");
+            }
             if(ids[id]==0)throw new InvalidDataException("Cannot add a component to a removed prefab object");
             var owner=objects[id];
             var component=new SceneComponent(document);
             component.Owner().Scalar=owner.UnityIds().Value.GameObject.ToString(Invariant);
-            int index=(int)Number(entry,"insertIndex",-1);
             if(index<0 || index>=owner.Data.Components.Count)owner.Data.Components.Add(document);
             else owner.Data.Components.Insert(index,document);
             if(owner.Data.ComponentOrder.Count!=0)

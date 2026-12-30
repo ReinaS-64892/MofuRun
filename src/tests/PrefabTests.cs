@@ -69,7 +69,7 @@ internal static class PrefabTests
                 Reference(child.UnityIds().Value.GameObject,guid),Reference(-87654322,guid)));
             // Access the field again after modifying the serialized tree.
             removed=new ScenePrefabInstance(nested.Data).Modification;
-            removed.SetEntry("m_RemovedComponents",removed["m_RemovedComponents"],Sequence(Reference(collider.FileId,guid)));
+            removed.SetEntry("m_RemovedComponents",removed["m_RemovedComponents"],Sequence(Reference(collider.FileId,guid),Reference(-87654323,guid)));
             outer.AddNestedPrefab(5678,guid,owner.Transform,7654,avatar.UnityIds().Value.Transform,1);
             string container=Save("container",new SceneDocument(outer.Manifest,outer.Data));
             var input=new SceneDocument();
@@ -123,6 +123,59 @@ internal static class PrefabTests
             var expanded=run(new SceneDocument(variant.Manifest,variant.Data),true,["--assets",folder.FullName]);
             check(expanded.Roots.Single().Find("Prefab").Children.Select(n=>n.Name)
                 .SequenceEqual(["First","Child","Middle","Last"]),"nested prefab insertion and append order");
+
+            // Both variants authored a removal. The parent's edit is now
+            // applied before the child's, and the child has no root overrides.
+            SceneDocument Removing(string source,long instanceId,long gameObject,long component,string target)
+            {
+                var doc=new SceneDocument();
+                var link=doc.AddPrefabInstance(instanceId,source);
+                var mods=link.Modification;
+                mods.SetEntry("m_RemovedGameObjects",mods["m_RemovedGameObjects"],Sequence(Reference(gameObject,target)));
+                mods=new ScenePrefabInstance(link.Data).Modification;
+                mods.SetEntry("m_RemovedComponents",mods["m_RemovedComponents"],Sequence(Reference(component,target)));
+                return new SceneDocument(doc.Manifest,doc.Data);
+            }
+            string middle=Save("middle",Removing(guid,31415,child.UnityIds().Value.GameObject,collider.FileId,guid));
+            long InMiddle(long id)=>Unilacrum.Importers.ImportedObjectIds.Instance(id,31415);
+            var twice=Removing(middle,27182,InMiddle(child.UnityIds().Value.GameObject),InMiddle(collider.FileId),middle);
+            var result=run(twice,true,["--assets",folder.FullName]).Roots.Single();
+            check(!result.Children.Any() && result.Components.Single().ClassId==114,
+                "A repeated GameObject and component removal in a child variant is a no-op");
+            run(Removing(middle,27182,InMiddle(child.UnityIds().Value.GameObject),InMiddle(collider.FileId),guid),
+                false,["--assets",folder.FullName]);
+
+            // A component document can be attached to a stripped owner without
+            // an entry in m_AddedComponents. Resolve the selected child, not the root.
+            var legacy=SceneYaml.Import(UnityYamlFile.Parse($$"""
+                --- !u!1001 &100
+                PrefabInstance:
+                  m_Modification:
+                    m_TransformParent: {fileID: 0}
+                    m_Modifications: []
+                    m_RemovedComponents: []
+                    m_RemovedGameObjects:
+                    - {fileID: -8888, guid: {{guid}}, type: 3}
+                  m_SourcePrefab: {fileID: 100100000, guid: {{guid}}, type: 3}
+                --- !u!4 &101 stripped
+                Transform:
+                  m_CorrespondingSourceObject: {fileID: {{owner.Transform}}, guid: {{guid}}, type: 3}
+                  m_PrefabInstance: {fileID: 100}
+                --- !u!1 &102 stripped
+                GameObject:
+                  m_CorrespondingSourceObject: {fileID: {{child.UnityIds().Value.GameObject}}, guid: {{guid}}, type: 3}
+                  m_PrefabInstance: {fileID: 100}
+                --- !u!114 &103
+                MonoBehaviour:
+                  m_GameObject: {fileID: 102}
+                  m_Script: {fileID: 11500000, guid: ec63d6267eea44079dcba13e919cc40b, type: 3}
+                  custom: legacy
+                """)).Document;
+            var restored=run(legacy,true,["--assets",folder.FullName]).Roots.Single().Find("Child");
+            var added=restored.Components.Single();
+            check(added.Properties["custom"].Scalar=="legacy" &&
+                added.Properties["m_GameObject"]["fileID"].Scalar==restored.GameObjectReference["fileID"].Scalar,
+                "Restore unlisted prefab component and remap stripped owner");
 
             // A stale scalar edit is only safe after identifying the source.
             // A unique object assignment cannot be discarded even then.
