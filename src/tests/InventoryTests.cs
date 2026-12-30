@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using System;
+using System.IO;
+using System.Linq;
+using MofuRun;
+using Unilacrum;
+using Unilacrum.Yaml;
+using static Unilacrum.ComponentValue;
+
+internal static class InventoryTests
+{
+    internal static void Verify(Action<bool,string> check)
+    {
+        var project=Directory.CreateTempSubdirectory();
+        try
+        {
+            var assets=project.CreateSubdirectory("Assets");
+            string Save(string name,SceneDocument scene)
+            {
+                var asset=SceneYaml.Export(scene,name).First();
+                string file=Path.Combine(assets.FullName,name);
+                File.WriteAllText(file,asset.Content.Source);
+                File.WriteAllText(file+".meta",asset.Metadata.Source);
+                return asset.Guid;
+            }
+            void Descriptor(SceneNode n)=>n.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242);
+            SceneComponent Pipeline(SceneNode n)=>n.AddMonoBehaviour("4ecd63eff847044b68db9453ce219299",-1427037861);
+            var root=new SceneDocument().CreateGameObject("Secret");
+            Descriptor(root);
+            var pipeline=Pipeline(root);
+            string guid=Save("base.prefab",root.Scene);
+            var variant=new SceneDocument();
+            var instance=variant.AddPrefabInstance(12345,guid);
+            Save("variant.prefab",variant);
+            var modification=instance.Modification;
+            modification.SetEntry("m_RemovedComponents",modification["m_RemovedComponents"],
+                Sequence(Reference(pipeline.FileId,guid)));
+            Save("removed.prefab",variant);
+            var scene=new SceneDocument();
+            var parent=scene.CreateGameObject("Container");
+            Descriptor(parent);
+            Pipeline(parent.CreateChild("Separate"));
+            var nested=parent.CreateChild("Duplicate");
+            nested.Active=false;
+            Descriptor(nested);
+            Pipeline(nested);
+            nested.CreateChild("Keep");
+            var other=scene.CreateGameObject("Duplicate");
+            Descriptor(other);
+            Pipeline(other);
+            Save("avatars.unity",scene);
+            var broken=new SceneDocument();
+            broken.AddPrefabInstance(45678,"abcdefabcdefabcdefabcdefabcdefab");
+            Save("broken.prefab",broken);
+            var items=LocalTestInventory.Scan(project.FullName).ToDictionary(i=>Path.GetFileName(i.Path));
+            check(items.Count==5 && items["base.prefab"].Avatars.Length==1 &&
+                items["variant.prefab"].Avatars.Length==1 && items["removed.prefab"] is {Error:null,Avatars.Length:0}
+                && items["broken.prefab"].Error!=null,"Scan inherited and removed components, report missing dependencies");
+            var avatars=items["avatars.unity"].Avatars;
+            check(avatars.Length==2 && avatars.Select(a=>a.Id).Distinct().Count()==2,
+                "Include inactive and same-name avatars, require both components on one node");
+            var selected=SceneBinding.SelectAvatar(scene,nested.Id);
+            check(selected.Nodes.Count==2 && selected.Roots.Single().Find("Keep")!=null,"Isolate a nested scene avatar");
+        }
+        finally { project.Delete(true); }
+    }
+}

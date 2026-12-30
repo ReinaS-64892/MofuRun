@@ -13,6 +13,7 @@ internal static class CommandLine
         MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [OPTIONS]
         MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --local-test [OPTIONS]
         MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --avatar-check [OPTIONS]
+        MofuRun --scan-local-test PROJECT INVENTORY.jsonl
         MofuRun --list-components
         MofuRun --print-trace-settings
 
@@ -27,6 +28,8 @@ internal static class CommandLine
         --trace-and-optimize    Add AAO Trace and Optimize if absent on the root
         --trace-settings FILE   Add or override Trace and Optimize settings using JSON
         --print-trace-settings  Print AAO component defaults as editable JSON
+        --timings FILE          Write stage start times in milliseconds to a new file
+        --local-test-root ID    Select a scanned avatar in a project prefab or .unity scene
         --local-test            Build a Win64 Humanoid .vrca or .ulac for Local Test (requires --project)
         --avatar-check          Verify packaging offline with an empty blueprint and no Local Test marker
         --avatar-build          Package an existing avatar matching ULAC_AVATAR_ID offline, never uploads
@@ -60,6 +63,19 @@ internal static class CommandLine
             foreach(var (guid,name) in AvatarBuilder.BuildScripts)Console.WriteLine($"{guid}\t{name}");
             return 0;
         }
+        if(args is ["--scan-local-test",var directory,var inventory])
+        {
+            try
+            {
+                using var output=new System.IO.StreamWriter(System.IO.File.Open(inventory,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write));
+                output.AutoFlush=true;
+                foreach(var item in LocalTestInventory.Scan(directory))
+                    output.WriteLine(System.Text.Json.JsonSerializer.Serialize(item));
+                return 0;
+            }
+            catch(Exception ex) { Console.Error.WriteLine(ex); return 1; }
+        }
+        string localRoot=null,timings=null;
         bool trace=false,projection=false,dump=false,dumpAao=false,project=false,localTest=false,previewShaders=false;
         bool surfaceShaders=false;
         bool? check=null;
@@ -72,6 +88,8 @@ internal static class CommandLine
             switch(args[i])
             {
                 case "--trace-and-optimize" when !trace:trace=true;break;
+                case "--timings" when timings==null && i+1<args.Length:timings=args[++i];break;
+                case "--local-test-root" when localRoot==null && i+1<args.Length:localRoot=args[++i];break;
                 case "--local-test" when !localTest:localTest=true;break;
                 case "--avatar-check" when check==null:check=true;break;
                 case "--avatar-build" when check==null:check=false;break;
@@ -140,6 +158,7 @@ internal static class CommandLine
             TraceAreas = areas,
             ProjectComponents = projection,
             LocalTest = localTest,
+            LocalTestRoot = localRoot,
             AvatarBundle = avatar,
             PreviewShaders = previewShaders,
             SurfaceShaders = surfaceShaders,
@@ -157,7 +176,14 @@ internal static class CommandLine
 
         try
         {
-            var json = AvatarBuilder.Build(paths[0], paths[1], options);
+            using var output=timings==null ? null : new System.IO.StreamWriter(
+                System.IO.File.Open(timings,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write)) { AutoFlush=true };
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            void Mark(string stage)=>output?.WriteLine(FormattableString.Invariant($"{stage} {timer.ElapsedMilliseconds}"));
+            if(output!=null)options=options with { StageStarted=Mark };
+            string json;
+            try { json=AvatarBuilder.Build(paths[0],paths[1],options); }
+            finally { Mark("end"); }
             if(json!=null)Console.WriteLine(json);
             return 0;
         }

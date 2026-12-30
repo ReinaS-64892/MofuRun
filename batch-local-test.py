@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Run isolated MofuRun Local Tests and emit a shareable coverage report."""
+import argparse
+from collections import Counter
+import json
+import math
+import os
+from pathlib import Path
+import resource
+import signal
+import statistics
+import subprocess
+import time
+
+ROOT = Path(__file__).resolve().parent
+CLI = ROOT / "src/cli/bin/Release/net11.0/MofuRun"
+STAGES = ("import", "ndmf", "materials", "write")
+
+
+def elapsed(start):
+    return round((time.monotonic() - start) * 1000)
+
+
+def run(command, log, timeout):
+    start = time.monotonic()
+    with log.open("xb") as output:
+        with subprocess.Popen(command, stdout=output, stderr=subprocess.STDOUT,
+                              start_new_session=True, cwd=ROOT) as process:
+            try:
+                code = process.wait(timeout=timeout)
+            except (subprocess.TimeoutExpired, KeyboardInterrupt) as ex:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.wait()
+                if isinstance(ex, KeyboardInterrupt):
+                    raise
+                code = None
+    return code, elapsed(start)
+
+
+def reason(code, diagnostic):
+    # Only return fixed categories. Arbitrary text, including stack traces,
+    # project-controlled exception messages and asset identifiers stays private.
+    if code is None:
+        return "timeout"
+    if code < 0:
+        return "signal"
+    for token, category in (
+        ("Duplicate asset GUID", "duplicate_guid"),
+        ("Missing prefab dependency", "missing_prefab"),
+        ("Circular or excessively deep", "prefab_cycle_or_depth"),
+        ("requires a Humanoid", "missing_humanoid"),
+        ("requires a compiled Humanoid", "missing_rig"),
+        ("requires at least one material", "missing_material"),
+        ("Expected a project lilToon", "unsupported_shader"),
+        ("Missing playback dependency", "missing_playback_dependency"),
+        ("Missing menu icon", "missing_menu_icon"),
+        ("Unresolved source object", "unresolved_prefab_object"),
+        ("Missing component addition", "missing_component_addition"),
+        ("Expected a sequence", "expected_sequence"),
+        ("Missing prefab parent", "missing_prefab_parent"),
+        ("Native vkd3d build failed", "compiler_setup"),
+        ("Native vkd3d failed", "shader_compiler"),
+        ("Unsupported script", "unsupported_script"),
+        ("FileNotFoundException", "missing_file"),
+        ("DllNotFoundException", "missing_library"),
+        ("NotSupportedException", "unsupported"),
+        ("InvalidDataException", "invalid_data"),
+        ("NullReferenceException", "null_reference"),
+        ("ArgumentException", "argument"),
+        ("InvalidOperationException", "invalid_operation"),
+        ("IOException", "io"),
+    ):
+        if token in diagnostic:
+            return category
+    return "other"
+
+
+def stages(path):
+    marks = []
+    if path.exists():
+        for line in path.read_text().splitlines():
+            parts = line.split()
+            if len(parts) == 2 and parts[0] in (*STAGES, "end") and parts[1].isdigit():
+                marks.append((parts[0], int(parts[1])))
+    times = {a: y - x for (a, x), (_, y) in zip(marks, marks[1:])}
+    return times, next((stage for stage, _ in reversed(marks) if stage in STAGES), "startup")
+
+
+def emit(file, row):
+    print(json.dumps(row, ensure_ascii=True), file=file, flush=True)
+
+
+def build(args, folder, project, path, avatar, case, base, flags):
+    bundle = folder / (case + ".vrca")
+    notices = Path(str(bundle) + ".licenses.txt")
+    timing = folder / (case + ".timings")
+    log = folder / (case + ".log")
+    command = [ROOT / "with-lavapipe.sh", CLI, path, bundle,
+               "--project", project, "--local-test", "--local-test-root",
+               avatar["Id"], "--timings", timing, *flags]
+    code, ms = run(command, log, args.timeout)
+    times, last = stages(timing)
+    ok = code == 0 and all(p.is_file() and p.stat().st_size for p in (bundle, notices))
+    row = dict(base, kind="build", case=case, ms=ms, stages_ms=times,
+               status="ok" if ok else "failed")
+    if not ok:
+        category = reason(code, log.read_text(errors="replace")) if code != 0 else "missing_output"
+        row.update(stage=last, reason=category)
+
+    detail = dict(row, path=path, avatar=avatar, exit_code=code, log=str(log), command=list(map(str, command)))
+    if not args.keep_bundles:
+        bundle.unlink(missing_ok=True)
+        notices.unlink(missing_ok=True)
+    return row, detail
+
+
+def batch(args, projects, private, public):
+    start = time.monotonic()
+    failures = Counter()
+    builds = []
+    scan_errors = assets = empty = scan_ms = candidates = 0
+    flags = [flag for flag, enabled in (("--preview-shaders", args.preview_shaders),
+                                        ("--trace-and-optimize", args.trace_and_optimize)) if enabled]
+    with (private / "results.jsonl").open("x") as details, (public / "results.jsonl").open("x") as results:
+        for number, project in enumerate(projects, 1):
+            pid = f"P{number:04d}"
+            folder = private / pid
+            folder.mkdir()
+            inventory = folder / "inventory.jsonl"
+            log = folder / "scan.log"
+            print(f"{pid} scanning ({number}/{len(projects)})", flush=True)
+            code, ms = run([CLI, "--scan-local-test", project, inventory], log, args.timeout)
+            scan_ms += ms
+            row = dict(project=pid, kind="scan", ms=ms, status="failed" if code != 0 else "ok")
+            if code != 0:
+                row["reason"] = reason(code, log.read_text(errors="replace"))
+                scan_errors += 1
+                failures["scan/" + row["reason"]] += 1
+            emit(results, row)
+            emit(details, dict(row, directory=str(project), exit_code=code))
+            if not inventory.exists():
+                continue
+            with inventory.open() as lines:
+                for index, line in enumerate(lines, 1):
+                    try:
+                        asset = json.loads(line)
+                    except json.JSONDecodeError:
+                        if code != 0:  # last record interrupted by a crash or timeout
+                            break
+                        raise
+                    assets += 1
+                    aid = f"{pid}-F{index:05d}"
+                    kind = "scene" if asset["Path"].lower().endswith(".unity") else "prefab"
+                    base = dict(project=pid, asset=aid, source=kind)
+                    if asset["Error"]:
+                        scan_errors += 1
+                        category = reason(1, asset["Error"])
+                        failures["scan/" + category] += 1
+                        row = dict(base, kind="asset", status="failed", reason=category)
+                        emit(results, row)
+                        emit(details, dict(row, path=asset["Path"], error=asset["Error"]))
+                    elif not asset["Avatars"]:
+                        empty += 1
+                    for instance, avatar in enumerate(asset["Avatars"], 1):
+                        case = f"{aid}-A{instance:03d}"
+                        candidates += 1
+                        if args.scan_only:
+                            row = dict(base, kind="candidate", case=case)
+                            emit(results, row)
+                            emit(details, dict(row, path=asset["Path"], avatar=avatar))
+                            continue
+                        row, detail = build(args, folder, project, asset["Path"], avatar, case, base, flags)
+                        if row["status"] == "failed":
+                            failures[row["stage"] + "/" + row["reason"]] += 1
+                        builds.append(row)
+                        emit(results, row)
+                        emit(details, detail)
+                        print(case, row["status"], row["ms"], "ms", row.get("reason", ""), flush=True)
+
+    durations = sorted(b["ms"] for b in builds if b["status"] == "ok")
+    summary = dict(projects=len(projects), assets=assets, without_avatar=empty, scan_errors=scan_errors,
+                   candidates=candidates, scan_only=args.scan_only, builds=len(builds),
+                   succeeded=len(durations), failed=len(builds) - len(durations),
+                   elapsed_ms=elapsed(start), scan_ms=scan_ms, build_ms=sum(b["ms"] for b in builds),
+                   failures=failures, flags=flags, timeout_seconds=args.timeout,
+                   import_cache=os.getenv("MFR_IMPORT_CACHE") != "0",
+                   shader_cache=os.getenv("ULAC_SHADER_CACHE") != "0")
+    if durations:
+        summary["success_ms"] = dict(median=statistics.median(durations),
+                                     p95=durations[math.ceil(.95 * len(durations)) - 1], max=max(durations))
+    report = json.dumps(summary, indent=2)
+    (public / "summary.json").write_text(report + "\n")
+    print(report)
+    return int(bool(failures) or not candidates)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path, help="Unity project or directory containing Unity projects")
+    parser.add_argument("output", type=Path, help="new report directory outside the projects")
+    parser.add_argument("--timeout", type=int, default=1800, help="seconds per scan or build")
+    parser.add_argument("--scan-only", action="store_true", help="inventory without building")
+    parser.add_argument("--keep-bundles", action="store_true")
+    parser.add_argument("--preview-shaders", action="store_true")
+    parser.add_argument("--trace-and-optimize", action="store_true")
+    args = parser.parse_args()
+    os.umask(0o077)
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    os.environ["MOFURUN_DEBUG"] = "1"
+    directory = args.directory.resolve()
+    output = args.output.resolve()
+    if not directory.is_dir() or args.timeout <= 0 or not CLI.is_file():
+        parser.error("Check the input directory, positive timeout and Release CLI build.")
+    projects = [directory] if (directory / "Assets").is_dir() else sorted(
+        p for p in directory.iterdir() if not p.is_symlink() and (p / "Assets").is_dir())
+    if not projects or any(p in output.parents for p in projects) or args.output.is_symlink() or output.exists():
+        parser.error("Expected projects with Assets and a new output directory outside them.")
+    output.mkdir(parents=True)
+    private, public = output / "private", output / "public"
+    private.mkdir()
+    public.mkdir()
+    return batch(args, projects, private, public)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

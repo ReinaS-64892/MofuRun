@@ -91,11 +91,17 @@ internal static class ScriptCatalog
         var script = SceneBinding.Field(source.ScriptReference,"guid")?.Scalar.ToLowerInvariant();
         if (script != null && Scripts.TryGetValue(script,out var entry))
             return entry.Type ?? throw new NotSupportedException($"Unsupported script {entry.Name}");
+        return ResolveSdk(source,schema) ?? typeof(StoredComponent);
+    }
+
+    internal static Type ResolveSdk(SceneComponent source,string schema)
+    {
+        var script = SceneBinding.Field(source.ScriptReference,"guid")?.Scalar.ToLowerInvariant();
         var identifier = SceneBinding.Field(source.Properties,"m_EditorClassIdentifier")?.Scalar;
         var name = schema ?? identifier?.Split("::").Last();
         var id = SceneBinding.Field(source.ScriptReference,"fileID")?.Scalar;
         if(long.TryParse(id,System.Globalization.NumberStyles.Integer,System.Globalization.CultureInfo.InvariantCulture,out var local)
             && SdkScript(script,local) is {} sdkType)return sdkType;
-        return SdkType(name) ?? typeof(StoredComponent);
+        return SdkType(name);
     }
 }

@@ -332,6 +332,26 @@ Local Test での描画には次の制約があります。近似や代替を使
 
 MA がメッシュの一部を隠すために生成した 3 軸すべてが NaN の定数スケールと、初期状態を保つ単一ソースの VRCScaleConstraint の重みは、そのまま書き出します。
 
+### Local Test の一括検証と計測
+
+Linux で Release CLI と上記の Local Test の依存関係、Lavapipe、Python 3.9 以降を用意します。出力にはプロジェクト外の**新しい**ディレクトリを指定します。
+
+```sh
+# UnityProject/proj1、UnityProject/proj2、… の全候補を順番に検証
+./batch-local-test.py ~/UnityProject ../LocalTest/run-01
+# 探索だけを行う場合
+./batch-local-test.py ~/UnityProject ../LocalTest/scan-01 --scan-only
+```
+
+入力直下の `Assets` を持つ各プロジェクト、または指定した単一プロジェクトの `Assets` と `Packages` 以下で、シンボリックリンクをたどらずに `.prefab` と `.unity` を探索します。Prefab Variant とネストを展開し、同一 GameObject 上の VRCAvatarDescriptor と PipelineManager で判定します。非アクティブ、同名、同じ Blueprint ID、同一 Prefab の複数のインスタンスも個別に数えます。シーンでは該当オブジェクトと子孫を切り出すため、外部オブジェクトへの参照は解決できないことがあります。ファイル全体の展開に失敗した場合は探索エラーとなり、その中の候補数は未確定です。
+
+各ビルドは別プロセスで実行します。成功条件は Local Test が正常終了し、空でない `.vrca` とライセンスファイルを生成することです。VRChat での表示や動作は未検証です。既定では検査後にこの2ファイルを削除します。`--keep-bundles` で非公開側に残せます。`--preview-shaders`、`--trace-and-optimize` も指定できます。タイムアウトはプロジェクトの探索ごと、ビルドごとに `--timeout 1800` 秒です。途中で失敗しても次へ進み、探索エラー、ビルド失敗、候補ゼロのいずれかがあれば終了コード 1 を返します。
+
+- **共有するのは `public/` のみ**です。`summary.json` に件数、失敗分類、実行条件、経過時間、成功時の中央値・95パーセンタイル・最大値を、`results.jsonl` に実行内の連番、入力種別、結果、工程別の時間を記録します。集計単位はファイルとアバターで異なります。件数や処理時間、同じファイルに属する候補の関係は公開されます。
+- **`private/` は共有しないでください。** `results.jsonl` で同じ `case` の入力パス、名前、再現コマンドを確認できます。プロジェクト別の `inventory.jsonl` は対象外を含む全ファイルと探索例外、`scan.log` は探索ログ、各 `.log` は警告と例外の詳細です。再実行時は出力と `--timings` に新しいパスを指定してください。
+
+時間の単位はミリ秒です。`ms` はプロセス起動を含み、`stages_ms` は読み込みとバインド、NDMF、マテリアルとシェーダー、書き出しの順です。強制終了時は完了した工程のみ計測できます。探索や先行ビルドでキャッシュが温まります。比較時は同じビルド、フラグ、キャッシュ条件を使ってください。`MFR_IMPORT_CACHE=0 ULAC_SHADER_CACHE=0` で両キャッシュを無効にできます。レポートの分離と失敗後の継続は `python3 src/tests/batch-local-test.py` で検査できます。
+
 ### Trace and Optimize
 
 ルートに AAO Trace and Optimize があればそのまま設定を使います。次のコマンドでは未設定のときだけ上流の既定値で追加します。

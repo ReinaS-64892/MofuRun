@@ -26,6 +26,8 @@ public sealed record AvatarBuildOptions
     public string? OptimizerSettings { get; init; }
     public string? TraceAreas { get; init; }
     public bool ProjectComponents { get; init; }
+    public Action<string>? StageStarted { get; init; }
+    public string? LocalTestRoot { get; init; }
     public bool LocalTest { get; init; }
     public AvatarBundleOptions? AvatarBundle { get; init; }
     public bool PreviewShaders { get; init; }
@@ -50,6 +52,7 @@ public sealed record AvatarBuildOptions
         if (!Enum.IsDefined(Dump)) throw new ArgumentOutOfRangeException(nameof(Dump));
         if (ProjectDirectory != null && AssetDirectory != null)
             throw new ArgumentException("Specify only one of ProjectDirectory and AssetDirectory.");
+        if (LocalTestRoot != null && !LocalTest) throw new ArgumentException("Root selection requires Local Test.");
         if (LocalTest && AvatarBundle != null)
             throw new ArgumentException("Choose either Local Test or an avatar bundle.");
         if (PreviewShaders && !LocalTest && AvatarBundle?.Anonymous != true)
@@ -103,10 +106,12 @@ public static class AvatarBuilder
 #endif
         }
 
+        options.StageStarted?.Invoke("import");
         bool project = options.ProjectDirectory != null;
         SceneDocument scene;
         using (var stream = File.OpenRead(input))
-            scene = project && input.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)
+            scene = project && (input.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase) ||
+                options.LocalTestRoot != null && input.EndsWith(".unity", StringComparison.OrdinalIgnoreCase))
                 ? ImportCache.Yaml.ReadScene(stream)
                 : ScenePackage.Read(stream, ScenePackage.ExtendedAvatarSceneLimit);
         using var logging = new BuildLogging(options.Tracing, options.Dump == AvatarBuildDump.ReactiveObjects,
@@ -114,17 +119,20 @@ public static class AvatarBuilder
         bool captureCubemaps = options.LocalTest || options.PreviewShaders || options.SurfaceShaders;
         bool export = options.AvatarBundle != null;
         var build = new Build(scene, options.ProjectDirectory ?? options.AssetDirectory, project,
-            captureCubemapReferences: captureCubemaps);
+            captureCubemapReferences: captureCubemaps, localTestRoot: options.LocalTestRoot);
         if (options.OptimizerSettings != null) build.Binding.ReadOptimizerSettings(options.OptimizerSettings);
         if (options.TraceSettings != null) build.Binding.ReadTraceSettings(options.TraceSettings);
+        options.StageStarted?.Invoke("ndmf");
         build.Run(options.Platform, options.ProjectComponents, options.TraceAndOptimize, syncFrom, options.LocalTest,
             avatarBundle: export, preview: options.PreviewShaders);
         var profile = options.AvatarBundle?.Prepare(build.Output.Roots.Single());
+        options.StageStarted?.Invoke("materials");
         string licenses = options.LocalTest || export
             ? build.Binding.CompileAvatarMaterials(options.PreviewShaders, options.LocalTest, options.SurfaceShaders) : null;
         scene = build.Output;
         // Reindex wire edits made by the projection without serializing the
         // scene. Unilacrum validates it in PrefabPlan or ScenePackage.Write.
+        options.StageStarted?.Invoke("write");
         var projected = new SceneDocument(scene.Manifest, scene.Data);
         var json = logging.ReadDump();
         if (bundle && profile != null)

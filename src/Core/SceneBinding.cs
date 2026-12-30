@@ -91,7 +91,7 @@ internal sealed partial class SceneBinding : EditorContext
     }
     readonly IReadOnlyDictionary<string,Type> extraBehaviours;
     internal SceneBinding(SceneDocument scene,string assets=null,IReadOnlyDictionary<string,Type> behaviours=null,
-        IReadOnlyDictionary<string,Type> components=null,bool project=false,bool captureCubemapReferences=false)
+        IReadOnlyDictionary<string,Type> components=null,bool project=false,bool captureCubemapReferences=false,string localTestRoot=null)
     {
         Build.EnsureInitialized();
         this.captureCubemapReferences=captureCubemapReferences;
@@ -102,6 +102,7 @@ internal sealed partial class SceneBinding : EditorContext
         {
             IndexAssetDirectory(assets,project);
             scene=ExpandPrefabs(scene);
+            if(localTestRoot!=null)scene=SelectAvatar(scene,localTestRoot);
             BindModelRigs(scene);
         }
         RegisterProxies();

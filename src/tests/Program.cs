@@ -349,6 +349,7 @@ try
         Check(dump.ToString()=="" && !log.ToString().Contains("[AAO TRACING:"),"Diagnostic options are local to a run");
     }
     finally {Console.SetOut(stdout); Console.SetError(stderr);}
+    InventoryTests.Verify(Check);
     PrefabTests.Verify(RunOptions,Check);
     PackageTests.Verify(RunOptions,Check);
     JobTests.Verify(Check);
