@@ -12,6 +12,8 @@ internal sealed partial class ComponentLayout
         // dedicated MeshRenderer and root Animator paths (RenderingTree,
         // TypeTree.Create). The tree type and the reference resolver's
         // snapshot type are different for runtime animator controllers.
+        Layouts.TryAdd("MeshFilter",new("UnityEngine.CoreModule","UnityEngine","MeshFilter",[
+            Link("m_Mesh","Mesh")],33,fixedSize:true));
         Layouts.TryAdd("MeshRenderer",new("UnityEngine.CoreModule","UnityEngine","MeshRenderer",[
             ..RendererFields(),Link("m_AdditionalVertexStreams","Mesh",1),Link("m_EnlightenVertexStream","Mesh",1)],23));
         Layouts.TryAdd("SkinnedMeshRenderer",new("UnityEngine.CoreModule","UnityEngine","SkinnedMeshRenderer",[

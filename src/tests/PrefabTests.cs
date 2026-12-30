@@ -657,6 +657,29 @@ internal static class PrefabTests
                     File.Copy(path,Path.Combine(assets.FullName,Path.GetFileName(path)));
             var items=MofuRun.LocalTestInventory.Scan(project.FullName,false,4,fullScan:true).ToArray();
             check(items.Length>=10 && items.All(i=>i.Error==null),"Expand TexTransTool AtlasTexture prefab variants with OBJ overrides");
+            const string guid="11111111111111111111111111111111";
+            string obj=Path.Combine(assets.FullName,"Triangle.obj");
+            File.WriteAllText(obj,"o Triangle\nv 0 0 0\nv 0 1 0\nv 1 0 0\nf 1 2 3\n");
+            File.WriteAllText(obj+".meta","guid: "+guid+"\nModelImporter:\n  serializedVersion: 22102\n");
+            SceneDocument MissingMesh()
+            {
+                var root=new SceneDocument().CreateGameObject("Avatar");
+                var mesh=Reference(4300999,guid,3);
+                var child=root.CreateChild("Static");
+                child.AddComponent(33,"MeshFilter",("m_Mesh",mesh));
+                child.AddComponent(23,"MeshRenderer",("m_Materials",Sequence()));
+                root.CreateChild("Skin").AddComponent(137,"SkinnedMeshRenderer",("m_Mesh",mesh),("m_Materials",Sequence()));
+                return root.Scene;
+            }
+            try {new MofuRun.SceneBinding(MissingMesh(),project.FullName,project:true);check(false,"Missing mesh must fail strict import");}
+            catch(InvalidDataException e) when(e.Message.Contains("Missing model mesh subasset")) {}
+            var preview=new MofuRun.Build(MissingMesh(),project.FullName,project:true,tolerateMissing:true);
+            preview.Run(null,localTest:true);
+            var slots=preview.Output.Nodes.SelectMany(n=>n.Snapshots.Values)
+                .Where(s=>s.TypeName is "MeshFilter" or "SkinnedMeshRenderer").ToArray();
+            check(slots.Length==2 && slots.All(s=>s["m_Mesh"].GetValue<string>()==""),
+                "An unresolved model mesh leaves empty static and skinned slots without substituting a different mesh");
+            PlaybackTests.Bundle(preview.Output);
         }
         finally {project.Delete(true);}
         foreach(var (name,count) in new[]{("OverCrossIslandMesh",8),("SomeVerTexCrossSubMeshUseIslandMesh",6)})

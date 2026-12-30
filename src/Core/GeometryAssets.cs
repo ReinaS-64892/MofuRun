@@ -35,7 +35,7 @@ internal sealed partial class SceneBinding
             var data=renderer.Source?.Properties;
             var pointer=Field(filter?.Source?.Properties??data,"m_Mesh");
             if(pointer==null || data==null)continue;
-            var mesh=LinkedMesh(node,pointer);
+            var mesh=LinkedMesh(node,pointer,filter?.Source??renderer.Source);
             if(!mesh)continue;
             renderer.sharedMesh=mesh;
             if(filter)filter.sharedMesh=mesh;
@@ -72,7 +72,7 @@ internal sealed partial class SceneBinding
     readonly Dictionary<(string,long),Mesh> externalMeshes=new();
     readonly Dictionary<string,Mesh> particleMeshes=new();
 
-    Mesh LinkedMesh(SceneNode node,V pointer)
+    Mesh LinkedMesh(SceneNode node,V pointer,SceneComponent rendererSource=null)
     {
         var link=new ResourceReference(pointer);
         if(link.IsNull || link.IsLocal || !resourceFiles.TryGetValue(link.Guid,out var path))return null;
@@ -84,7 +84,14 @@ internal sealed partial class SceneBinding
                 {
                     var model=LoadModel(link.Guid,meshSource:true);
                     if(!model.Meshes.TryGetValue(link.FileId,out var source))
-                        throw new InvalidDataException("Missing model mesh subasset");
+                    {
+                        if(!tolerateMissing || rendererSource==null)
+                            throw new InvalidDataException("Missing model mesh subasset");
+                        WarnMissing($"Unresolved model mesh {link.Guid}:{link.FileId} on {node.Id} "+
+                            $"({model.Meshes.Count} imported meshes). Leaving the renderer without geometry for Local Test.");
+                        rendererSource.SetField("m_Mesh",V.Reference(0));
+                        return null;
+                    }
                     mesh=ImportMesh(model.Scene.Meshes[source.MeshId],source.Deformation);
                 }
                 else if(path.EndsWith(".asset",StringComparison.OrdinalIgnoreCase))mesh=ReadMeshAsset(path,link.FileId);
