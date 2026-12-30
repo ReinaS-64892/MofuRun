@@ -121,6 +121,27 @@ internal static class AudioTests
             }
             finally {scene.Exit();}
             PlaybackTests.Bundle(result);
+            // Three silent MPEG-1 Layer III frames, 128 kb/s, no padding.
+            string mp3=Path.ChangeExtension(path,"mp3");
+            File.Move(path+".meta",mp3+".meta");
+            foreach(bool mono in new[]{true,false})
+            {
+                var frame=new byte[417];
+                frame[0]=0xff;frame[1]=0xfb;frame[2]=0x90;frame[3]=mono?(byte)0xc0:(byte)0;
+                File.WriteAllBytes(mp3,[..frame,..frame,..frame]);
+                var decoded=run(pending,true,["--assets",dir.FullName,"--project-components"]);
+                var sound=decoded.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="AudioClip");
+                var audio=decoded.Nodes.SelectMany(n=>n.Snapshots.Values).Single(s=>s.TypeName=="AudioSource");
+                var play=decoded.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="VRCAnimatorPlayAudio");
+                check(sound.Fields.IntOf("frequency")==44100 && sound.Fields.IntOf("channels")== (mono?1:2) &&
+                    sound["pcm16"].GetValue<ReadOnlyMemory<byte>>().Length>0 &&
+                    audio.Fields.TextOf("m_Resource")==sound.Key && play["Clips"].Children.Single().GetValue<string>()==sound.Key,
+                    "Share one MP3 clip between controller and AudioSource");
+                PlaybackTests.Bundle(decoded);
+            }
+            File.WriteAllBytes(mp3,[1,2,3]);
+            run(source,false,["--assets",dir.FullName]);
+            File.Move(mp3+".meta",path+".meta");
             Write(path,1,16,[0,0]);
             run(source,false,["--assets",dir.FullName]);
             var unresolved=run(source,true,[]);

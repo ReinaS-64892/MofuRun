@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="NLayer" Version="3.1.1" />
     <!-- The command line and importer hosts only compile against the public Core API. -->
     <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" PrivateAssets="compile" />

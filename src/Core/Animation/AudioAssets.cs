@@ -12,7 +12,7 @@ namespace MofuRun;
 
 internal sealed partial class SceneBinding
 {
-    // Convert source WAV pointers before creating component and behaviour
+    // Convert source audio pointers before creating component and behaviour
     // objects. An unresolved external is retained in its original record.
     void ImportAudio()
     {
@@ -25,9 +25,15 @@ internal sealed partial class SceneBinding
             if(link.FileId!=8300000 || link.IsLocal)return null;
             string key="AvatarAudio."+link.Guid+":"+link.FileId;
             if(Root.Node.Snapshots.ContainsKey(key))return key;
-            if(!resourceFiles.TryGetValue(link.Guid,out string path) ||
-                !path.EndsWith(".wav",StringComparison.OrdinalIgnoreCase))return null;
-            Root.Node.AddSnapshot(Wave.Read(path,key));
+            if(!resourceFiles.TryGetValue(link.Guid,out string path))return null;
+            var clip=Path.GetExtension(path).ToLowerInvariant() switch
+            {
+                ".wav"=>Wave.Read(path,key),
+                ".mp3"=>ReadMp3(path,key),
+                _=>null
+            };
+            if(clip==null)return null;
+            Root.Node.AddSnapshot(clip);
             playbackInputs.Add(key);
             return key;
         }
@@ -49,6 +55,32 @@ internal sealed partial class SceneBinding
             Store(new(data.Key,data.TypeName,data.Fields.Select(f=>f.Name=="Clips"?updated:f),
                 data.TypeNamespace,data.AssemblyName,data.MonoScriptAssemblyName));
         }
+    }
+
+    static ObjectSnapshot ReadMp3(string path,string key)
+    {
+        using var stream=File.OpenRead(path);
+        using var decoder=new NLayer.MpegFile(stream);
+        int channels=decoder.Channels,rate=decoder.SampleRate;
+        if(channels is not (1 or 2) || rate is <4000 or >192000)
+            throw new InvalidDataException("Unsupported MP3 channel count or sample rate.");
+        using var pcm=new MemoryStream();
+        using var writer=new BinaryWriter(pcm);
+        var buffer=new float[8192];
+        int count;
+        while((count=decoder.ReadSamples(buffer,0,buffer.Length))>0)
+        {
+            if(pcm.Length+count*2>ScenePackage.AvatarSceneLimit)
+                throw new InvalidDataException("Decoded MP3 exceeds the avatar scene limit.");
+            foreach(float sample in buffer.AsSpan(0,count))
+            {
+                if(!float.IsFinite(sample))throw new InvalidDataException("Invalid MP3 sample.");
+                writer.Write((short)Math.Clamp(MathF.Round(sample*32768),short.MinValue,short.MaxValue));
+            }
+        }
+        if(pcm.Length==0 || pcm.Length%(channels*2)!=0)throw new InvalidDataException("Incomplete MP3 audio.");
+        return new(key,"AudioClip",[S("name",Path.GetFileNameWithoutExtension(path)),I("channels",channels),
+            I("frequency",rate),F.Scalar("pcm16","bytes",pcm.ToArray())]);
     }
 
     static AudioClip ReadAudio(ObjectSnapshot data)
