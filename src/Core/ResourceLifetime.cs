@@ -143,5 +143,9 @@ internal sealed partial class SceneBinding
         Scene.PruneResources(id=>inputMeshes.Contains(id) && !live.Contains(new(ResourceKind.Mesh,id)),
             id=>inputMaterials.Contains(id) && !live.Contains(new(ResourceKind.Material,id)),
             id=>inputTextures.Contains(id) && !live.Contains(new(ResourceKind.Texture,id)));
+        // Late material compilation can request a pruned external image again.
+        // The binding cache must not outlive the corresponding scene entry.
+        foreach(string id in inputTextures)
+            if(!Scene.Textures.ContainsKey(id))textures.Remove(id);
     }
 }

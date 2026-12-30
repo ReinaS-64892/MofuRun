@@ -160,6 +160,18 @@ internal static class TextureSamplingTests
               - {buildTarget: Standalone, maxTextureSize: 32, overridden: 0}
             """);
         Meta(1,2,0x03000502);
+        {
+            var empty=new SceneDocument();
+            empty.CreateGameObject("Root");
+            var binding=new MofuRun.SceneBinding(empty,directory);
+            var before=binding.LoadTexture(texture);
+            binding.PruneReplacedResources();
+            check(!binding.Scene.Textures.ContainsKey(texture),"Discard unused image before shader compilation");
+            var after=binding.LoadTexture(texture);
+            check(after.width==before.width && binding.Scene.Textures.Count==1 &&
+                binding.Scene.Roots.Single().Snapshots.ContainsKey("AvatarTexture."+texture) &&
+                binding.LoadTexture(texture)==after,"Reimport pruned image once for a late shader reference");
+        }
         foreach(var (target,expected) in new[]{("pc",128),("android",64),("ios",32)})
         {
             var result=run(input,true,["--assets",directory,"--build-target",target]);
