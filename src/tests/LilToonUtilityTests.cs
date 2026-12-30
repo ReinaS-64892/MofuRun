@@ -171,5 +171,20 @@ internal static class LilToonUtilityTests
             built.Textures[Slot(stop, "_MainTex").Children.TextOf("texture")].Width == 4 &&
             Slot(stop, "_ShadowColorTex").Children.TextOf("texture") == "mask",
             "PASU retains the shader and auxiliary slots on an animated AFK clone");
+
+        // The pinned PASU pass looks up every slot once one material matches.
+        // Preserve empty slots and their animation indices, and surface the upstream error.
+        afk.Roots.Single().Find("Surface").AddSnapshot(new("Renderer.materials", "MeshRenderer", [
+            Vec("m_Materials", "PPtr<Material>", [Link("data", "Material", Original), Link("data", "Material", "")])]));
+        var stderr = Console.Error;
+        using var log = new System.IO.StringWriter();
+        try
+        {
+            Console.SetError(log);
+            run(afk, false, []);
+        }
+        finally { Console.SetError(stderr); }
+        check(log.ToString().Contains("ArgumentNullException") && log.ToString().Contains("WriteMaterialStealingStopping"),
+            "PASU reports an empty slot alongside the AFK material");
     }
 }

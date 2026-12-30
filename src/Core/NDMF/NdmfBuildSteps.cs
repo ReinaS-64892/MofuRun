@@ -112,7 +112,7 @@ internal sealed class NdmfBuildSteps(SceneBinding binding, BuildContext context,
             if (instance is CaptureOptimizationMetricsBefore) report.CaptureTexturesBefore(binding.Root);
             else report.CaptureMetrics(context);
         }
-        if (!binding.Root) throw new InvalidDataException("Avatar root was removed");
+        if (!binding.Root) throw new InvalidDataException($"Avatar root was removed during {step.PhaseName} / {pass.Description}");
         if (merging && !binding.Root.GetComponent<Animator>())
             binding.Root.AddComponent<Animator>().avatar = rig;
         if (instance is SyncPlatformConfigPass && binding.Root.GetComponent<VRCAvatarDescriptor>() is { } descriptor)
