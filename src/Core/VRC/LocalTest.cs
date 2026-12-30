@@ -51,7 +51,7 @@ internal sealed partial class SceneBinding
         string licenses=null;
         void Compile(string folder,int count)
         {
-            Console.Error.WriteLine($"Compiling {count} lilToon D3D11 variants.");
+            Console.Error.WriteLine($"Compiling {count} D3D11 variants.");
             licenses=NativeShaderCompiler.Compile(folder,count);
         }
         // Unilacrum also uses the display name as a binding file name. A
@@ -79,16 +79,13 @@ internal sealed partial class SceneBinding
         particles.ExceptWith(Scene.Nodes.SelectMany(n=>n.MaterialIds));
         particles.ExceptWith(snapshots.Where(s=>s.TypeName!="ParticleSystemRenderer")
             .SelectMany(s=>s.Fields.Rows("m_Materials")).Select(f=>f.GetValue<string>()));
-        int stale=0,previews=0,surfaces=0,fur=0,missing=0,cubemaps=0,authored=0,standardParticles=0,standard=0;
+        int stale=0,previews=0,surfaces=0,fur=0,missing=0,cubemaps=0,authored=0,standardParticles=0,standard=0,mobileLit=0,mobileAdd=0;
         foreach(var material in Scene.Materials.Values.ToArray())
         {
             root.Snapshots.TryGetValue("AvatarMaterial."+material.Id,out var data);
             string guid=data!=null && root.Snapshots.TryGetValue(data.Fields.TextOf("shader"),out var shader)
                 ? shader.Fields.TextOf("guid") : "";
-            bool projectShader=resourceFiles.TryGetValue(guid,out var path) && Path.GetDirectoryName(path)==package;
             bool particle=particles.Contains(material.Id);
-            if(!previewShaders && !surfaceShaders && !projectShader && !(localTest && particle && material.External!=null))
-                throw new NotSupportedException("Expected a project lilToon shader. Use --surface-shaders to compile supported trusted project shaders.");
             string Resolve(F link)
             {
                 string asset=link.Children.TextOf("guid");
@@ -107,29 +104,41 @@ internal sealed partial class SceneBinding
                 throw new NotSupportedException("Missing project material properties.");
             // Materials with camera targets can retain their external .mat
             // instead of an AvatarMaterial snapshot after the build.
-            if(surfaceShaders && data==null && Field(fields,"m_Shader") is {} original &&
+            if(data==null && Field(fields,"m_Shader") is {} original &&
                 new ResourceReference(original) is {FileId:4800000,Guid:{} shaderGuid})
-            {
                 guid=shaderGuid;
-                resourceFiles.TryGetValue(guid,out path);
-            }
+            bool projectShader=resourceFiles.TryGetValue(guid,out var path) && Path.GetDirectoryName(path)==package;
             Scene.DetachMaterial(material);
             if(data!=null)root.RemoveSnapshot(data);
             if(projectShader)
             {
                 if(lilToon.Material(material.Id,fields))fur++;
             }
-            else if((previewShaders || surfaceShaders) && !particle && data==null && material.External==null && material.Smoothness.HasValue)
+            // Known SDK mobile materials use fixed local programs. No project
+            // shader source enters the compiler without an explicit opt-in.
+            else if(localTest && guid=="0b7113dea2069fc4e8943843eff19f70")
+            {
+                lilToon.MobileStandardLite(material.Id,fields);
+                mobileLit++;
+            }
+            else if(localTest && guid=="9200bec112b65ec4fbbbd33fa89c20f4")
+            {
+                lilToon.MobileAdditive(material.Id,fields);
+                mobileAdd++;
+            }
+            else if((allowApproximation || surfaceShaders) && !particle && data==null && material.External==null && material.Smoothness.HasValue)
             {
                 lilToon.StandardMaterial(material,fields);
                 standard++;
             }
-            else if((previewShaders || surfaceShaders) && Field(fields,"m_Shader") is {} pointer &&
+            else if((allowApproximation || surfaceShaders) && Field(fields,"m_Shader") is {} pointer &&
                 new ResourceReference(pointer) is { Guid:BuiltinExtra, FileId:211 } &&
                 lilToon.TryStandardParticles(material.Id,fields))
                 standardParticles++;
             else if(surfaceShaders && path!=null && lilToon.TryAuthoredMaterial(material.Id,fields,guid))
                 authored++;
+            else if(!previewShaders && !surfaceShaders && !(localTest && particle && material.External!=null))
+                throw new NotSupportedException($"Unsupported avatar shader on material {material.Id} (GUID {guid}). For Local Test use --preview-shaders. Add --surface-shaders only for trusted project shaders.");
             else if(!allowApproximation)
                 throw new NotSupportedException("Avatar export requires a supported shader. Unlit previews are disabled.");
             else if(particle)
@@ -149,6 +158,8 @@ internal sealed partial class SceneBinding
             throw new InvalidDataException($"Avatar export requires resolved texture slots and supported shaders ({missing} missing Texture2D, {cubemaps} unsupported cubemap).");
         if(missing+cubemaps>0)
             Console.Error.WriteLine($"{mode} used shader defaults for {missing+cubemaps} texture slot(s) ({missing} missing Texture2D, {cubemaps} unsupported cubemap).");
+        if(mobileLit!=0)Console.Error.WriteLine($"{mode} mapped {mobileLit} Mobile/Standard Lite material(s) to Standard lighting.");
+        if(mobileAdd!=0)Console.Error.WriteLine($"{mode} used additive blending for {mobileAdd} Mobile particle material(s).");
         if(standard!=0)Console.Error.WriteLine($"{mode} compiled Standard for {standard} material(s).");
         if(standardParticles!=0)Console.Error.WriteLine($"{mode} compiled Particles/Standard Unlit for {standardParticles} material(s).");
         if(authored!=0)Console.Error.WriteLine($"{mode} compiled authored shader effects for {authored} material(s).");

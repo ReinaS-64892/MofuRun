@@ -33,6 +33,7 @@ internal static class PrefabTests
                 !target.TrySetArrayItem("slots",3,_=>Text("unused")) &&
                 target.Properties["slots"].Items.Select(v=>v.Scalar).SequenceEqual(new[]{"a","x","c"}) &&
                 target.Properties["tail"].Scalar=="kept","Variable-size overrides preserve neighboring wire entries");
+            VerifyObj(check);
             VerifyModelMaterials(run,check);
             VerifyModelAnimation(folder.FullName,run,check);
             var template=new SceneDocument();
@@ -142,6 +143,20 @@ internal static class PrefabTests
             var result=run(twice,true,["--assets",folder.FullName]).Roots.Single();
             check(!result.Children.Any() && result.Components.Single().ClassId==114,
                 "A repeated GameObject and component removal in a child variant is a no-op");
+            var ancestor=Removing(middle,27182,child.UnityIds().Value.GameObject,collider.FileId,guid);
+            var repeated=run(ancestor,true,["--assets",folder.FullName]).Roots.Single();
+            check(!repeated.Children.Any() && repeated.Components.Single().ClassId==114,
+                "A removal referring to an already removed ancestor object is harmless");
+            var inherited=new SceneDocument();
+            inherited.AddPrefabInstance(12346,guid);
+            string direct=Save("direct",inherited);
+            var deeper=new SceneDocument();
+            deeper.AddPrefabInstance(12347,direct);
+            string indirect=Save("indirect",deeper);
+            var live=Removing(indirect,27182,child.UnityIds().Value.GameObject,collider.FileId,guid);
+            var translated=run(live,true,["--assets",folder.FullName]).Roots.Single();
+            check(!translated.Children.Any() && translated.Components.Single().ClassId==114,
+                "Live ancestor removals cross two layers of variant file IDs");
             run(Removing(middle,27182,InMiddle(child.UnityIds().Value.GameObject),InMiddle(collider.FileId),guid),
                 false,["--assets",folder.FullName]);
 
@@ -511,6 +526,35 @@ internal static class PrefabTests
                     path==(owner.Name=="Left"?"Mount/Body":"Body") && owner.Find(path)!=null,
                     "Shared legacy clip resolves relative to "+owner.Name);
             }
+        }
+    }
+
+    static void VerifyObj(Action<bool,string> check)
+    {
+        var folder=Path.Combine(UpstreamTests.Source,"TexTransTool","TestCode","AtlasTexture");
+        var backend=new Unilacrum.Prefabs.UfbxBackend();
+        var project=Directory.CreateTempSubdirectory();
+        try
+        {
+            var assets=project.CreateSubdirectory("Assets");
+            foreach(var path in Directory.EnumerateFiles(folder))
+                if(Path.GetExtension(path) is ".obj" or ".prefab" or ".meta")
+                    File.Copy(path,Path.Combine(assets.FullName,Path.GetFileName(path)));
+            var items=MofuRun.LocalTestInventory.Scan(project.FullName).ToArray();
+            check(items.Length>=10 && items.All(i=>i.Error==null),"Expand TexTransTool AtlasTexture prefab variants with OBJ overrides");
+        }
+        finally {project.Delete(true);}
+        foreach(var (name,count) in new[]{("OverCrossIslandMesh",8),("SomeVerTexCrossSubMeshUseIslandMesh",6)})
+        {
+            var path=Path.Combine(folder,name+".obj");
+            var model=backend.Import(path);
+            var child=model.Roots.Single().Children.Single();
+            var mesh=model.Meshes[child.MeshId];
+            check(child.Name=="default" && mesh.Name=="default" && mesh.Vertices.Count==count &&
+                mesh.UV0.Count==count && mesh.SubMeshIndexCounts.SequenceEqual(new[]{6,6}) &&
+                child.MaterialIds.Select(id=>model.Materials[id].External?.Guid).SequenceEqual(
+                    new[]{"1aa661405586ebfcbb8a2bb26e7bd679","2316f38ee0bacd4d3b1ed8be0c66c0b7"}),
+                "OBJ hierarchy, UV seams, quad triangulation and material remaps: "+name);
         }
     }
 

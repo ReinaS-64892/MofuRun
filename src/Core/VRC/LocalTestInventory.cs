@@ -56,6 +56,7 @@ internal sealed partial class SceneBinding
         {
             // Imported models can be large. Only keep the project index across assets.
             templates.Clear();
+            variantBases.Clear();
             pendingPrefabs.Clear();
             models.Clear();
             modelIds.Clear();

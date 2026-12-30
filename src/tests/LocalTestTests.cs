@@ -182,6 +182,41 @@ internal static class LocalTestTests
             "Surface previews preserve base color, UVs and opacity and separate render modes");
     }
 
+    internal static void VerifyMobile(DirectoryInfo dir,Action<bool,string> check)
+    {
+        var project=dir.CreateSubdirectory("Mobile");
+        var assets=project.CreateSubdirectory("Assets");
+        var root=HumanoidTests.Model();
+        root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,("ViewPosition",Mapping(("y",Text("1.5")))));
+        root.AddMonoBehaviour("4ecd63eff847044b68db9453ce219299",-1427037861);
+        root.Scene.AddMesh("tri",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]);
+        foreach(var (name,shader,guid) in new[]{
+            ("lit","0b7113dea2069fc4e8943843eff19f70",Material),
+            ("add","9200bec112b65ec4fbbbd33fa89c20f4",Texture)})
+        {
+            var file=Path.Combine(assets.FullName,name+".mat");
+            File.WriteAllText(file+".meta","guid: "+guid+"\n");
+            File.WriteAllText(file,$$"""
+                --- !u!21 &2100000
+                Material:
+                  m_Name: {{name}}
+                  m_Shader: {fileID: 4800000, guid: {{shader}}, type: 3}
+                  m_SavedProperties:
+                    m_Colors:
+                    - _Color: {r: 1, g: 1, b: 1, a: 1}
+                """);
+            root.Scene.AddExternalMaterial(name,guid,2100000);
+            var child=root.CreateChild(name);
+            child.MeshId="tri";
+            child.MaterialId=name;
+        }
+        string input=Path.Combine(dir.FullName,"robot.ulac"),output=Path.Combine(dir.FullName,"robot.vrca");
+        using(var stream=File.Create(input))ScenePackage.Write(stream,root.Scene);
+        MofuRun.AvatarBuilder.Build(input,output,new MofuRun.AvatarBuildOptions{ProjectDirectory=project.FullName,LocalTest=true});
+        check(new FileInfo(output).Length>0 && new FileInfo(output+".licenses.txt").Length>0,
+            "Build mobile shader materials without lilToon, preview flags or project shader source");
+    }
+
     // Optional end-to-end check. Use only the shader sources and notices from
     // the specified OSS package. The avatar, material and pixels are synthetic.
     internal static void Write(DirectoryInfo dir,string package,Action<bool,string> check)

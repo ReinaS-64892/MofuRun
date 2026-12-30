@@ -27,7 +27,7 @@ internal sealed partial class SceneBinding
     SceneMaterial ModelMaterial(ResourceReference link)
     {
         if(link.Guid==null || !resourceFiles.TryGetValue(link.Guid,out var path) ||
-            !path.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))return null;
+            !IsModel(path))return null;
         return ResourcesForModel(link.Guid).Materials.GetValueOrDefault(link.FileId);
     }
 
@@ -63,7 +63,9 @@ internal sealed partial class SceneBinding
         if(!declared && !materials.Any(m=>m.Textures.Count!=0))return resources;
         var bytes=File.ReadAllBytes(path);
         var error=new byte[1024];
-        var handle=UfbxNative.ul_load(bytes,(nuint)bytes.Length,error,(nuint)error.Length);
+        var handle=path.EndsWith(".obj",StringComparison.OrdinalIgnoreCase)
+            ? UfbxNative.ul_load_obj(bytes,(nuint)bytes.Length,error,(nuint)error.Length)
+            : UfbxNative.ul_load(bytes,(nuint)bytes.Length,error,(nuint)error.Length);
         if(handle==IntPtr.Zero)throw new InvalidDataException(Encoding.UTF8.GetString(error).TrimEnd('\0'));
         try
         {

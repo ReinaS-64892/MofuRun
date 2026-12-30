@@ -8,6 +8,7 @@ internal static class NativeShaderTests
 {
     internal static void Verify(DirectoryInfo root,Action<bool,string> check)
     {
+        LocalTestTests.VerifyMobile(root,check);
         // This test runs in its own process with a private cache.
         Environment.SetEnvironmentVariable("XDG_CACHE_HOME",root.FullName);
         Environment.SetEnvironmentVariable("ULAC_SHADER_CACHE","1");
@@ -41,5 +42,11 @@ internal static class NativeShaderTests
         check(!first.SequenceEqual(Run("changed",1)),"shared include invalidation");
         File.WriteAllBytes(entry,[1,2,3]);
         check(first.SequenceEqual(Run("corrupt",0)) && new FileInfo(entry).Length>3,"corrupt cache rebuild");
+        var plain=root.CreateSubdirectory("plain");
+        File.WriteAllText(Path.Combine(plain.FullName,"0.hlsl"),"""
+            float4 vert(float4 pos : POSITION) : SV_Position { return pos; }
+            float4 frag() : SV_Target { return 1; }
+            """);
+        check(NativeShaderCompiler.Compile(plain.FullName,1)=="header notice","Built-in shaders need no lilToon installation");
     }
 }

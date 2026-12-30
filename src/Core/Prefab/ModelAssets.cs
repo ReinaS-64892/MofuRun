@@ -31,7 +31,7 @@ internal sealed partial class SceneBinding
         try { model=meshSource?ImportModel(path,true):pendingPrefabs.Remove(path,out var prepared)?prepared():ImportModel(path,false); }
         catch(NotSupportedException e) when(e.InnerException is DllNotFoundException or EntryPointNotFoundException)
         {
-            throw new NotSupportedException("FBX import requires the Unilacrum ufbx bridge. Run ./build-ufbx.sh and rebuild MofuRun.",e);
+            throw new NotSupportedException("FBX or OBJ import requires the Unilacrum ufbx bridge. Run ./build-ufbx.sh and rebuild MofuRun.",e);
         }
         var ids=ModelIdentities(path);
         var template=new SceneDocument();

@@ -44,8 +44,7 @@ internal static class NativeShaderCompiler
         foreach(string source in Directory.EnumerateFiles(Path.Combine(headers,"Shaders","CGIncludes")))
             File.Copy(source,Path.Combine(includes,Path.GetFileName(source)),true);
         var notices=new StringBuilder(File.ReadAllText(Path.Combine(headers,"license.txt")));
-        notices.AppendLine().Append(File.ReadAllText(Path.Combine(folder,"liltoon-license.txt")));
-        foreach(string file in new[]{"liltoon-notices.md","VRC Light Volumes/license.txt"})
+        foreach(string file in new[]{"liltoon-license.txt","liltoon-notices.md","VRC Light Volumes/license.txt"})
             if(File.Exists(Path.Combine(folder,file)))notices.AppendLine().Append(File.ReadAllText(Path.Combine(folder,file)));
 
         int workers=Math.Min(Environment.ProcessorCount,8);

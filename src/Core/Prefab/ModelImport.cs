@@ -26,6 +26,8 @@ internal sealed partial class SceneBinding
         catch(Exception e) when(e is IOException or UnauthorizedAccessException) { return null; }
     });
 
+    static bool IsModel(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".fbx" or ".obj";
+
     static SceneDocument ImportModel(string path,bool meshSource)
     {
         var cache=bridgeVersion.Value is {} version
@@ -63,7 +65,7 @@ internal sealed partial class SceneBinding
         var paths=source.PrefabInstances.Select(p=>p.SourceGuid).Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(g=>!models.ContainsKey(g) && resourceFiles.TryGetValue(g,out var file) &&
                 !pendingPrefabs.ContainsKey(file) && !templates.ContainsKey(g) &&
-                Path.GetExtension(file).ToLowerInvariant() is ".fbx" or ".prefab")
+                (IsModel(file) || file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase)))
             .Select(g=>resourceFiles[g]).ToArray();
         if(paths.Length<2)return;
         var results=new Func<SceneDocument>[paths.Length];
@@ -71,7 +73,7 @@ internal sealed partial class SceneBinding
         {
             try
             {
-                var scene=paths[i].EndsWith(".fbx",StringComparison.OrdinalIgnoreCase)
+                var scene=IsModel(paths[i])
                     ? ImportModel(paths[i],false) : ReadYamlPrefab(paths[i]);
                 results[i]=()=>scene;
             }

@@ -16,6 +16,9 @@ internal sealed partial class SceneBinding
 {
     static string NodeId(long go,long transform)=>FormattableString.Invariant($"unity:{go}:{transform}");
     readonly Dictionary<string,SceneDocument> templates=new(StringComparer.OrdinalIgnoreCase);
+    // Only the root instance establishes variant ancestry. Nested instances
+    // of the same prefab must never become candidates for a cross-GUID removal.
+    readonly Dictionary<string,(string Guid,long Instance)> variantBases=new(StringComparer.OrdinalIgnoreCase);
     readonly HashSet<string> resolving=new(StringComparer.OrdinalIgnoreCase);
 
     SceneDocument ResolvePrefab(string guid)
@@ -27,14 +30,21 @@ internal sealed partial class SceneBinding
         {
             if(!resourceFiles.TryGetValue(guid,out var file))
                 throw new InvalidDataException("Missing prefab dependency "+guid);
-            if(file.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))
+            if(IsModel(file))
                 return templates[guid]=LoadModel(guid).Template;
             if(Importers.Supports(file))
                 return templates[guid]=Importers.Import(file,guid);
             if(!file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("No registered prefab importer for "+Path.GetExtension(file));
             var doc=pendingPrefabs.Remove(file,out var prepared)?prepared():ReadYamlPrefab(file);
-            return templates[guid]=ExpandPrefabs(doc);
+            var expanded=ExpandPrefabs(doc);
+            foreach(var parent in doc.PrefabInstances.Where(i=>i.ParentFileId==0))
+            {
+                long root=templates[parent.SourceGuid].Roots.Single().UnityIds().Value.GameObject;
+                if(expanded.Roots.Single().UnityIds().Value.GameObject==ImportedObjectIds.Instance(root,parent.FileId))
+                    variantBases[guid]=(parent.SourceGuid,parent.FileId);
+            }
+            return templates[guid]=expanded;
         }
         finally {resolving.Remove(guid);}
     }
@@ -151,8 +161,38 @@ internal sealed partial class SceneBinding
         // A parent variant may already have removed this object. A removal
         // needs no property edits on the root to be valid. For generated
         // model IDs, require independent evidence that the root still matches.
-        bool AlreadyRemoved(V ptr)=>(file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase) || identified)
-            && Missing(new ResourceReference(ptr));
+        long Removal(V ptr,bool gameObject)
+        {
+            var link=new ResourceReference(ptr);
+            if(SameSource(link))
+            {
+                if((file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase) || identified) && Missing(link))return 0;
+                return Target(ptr);
+            }
+            // Some variants retain an ancestor's original GUID and fileID.
+            // Prove the original object's type, then translate one layer at a
+            // time. Once removed it cannot refer to a later unrelated addition.
+            bool Contains(SceneDocument doc,long id)=>gameObject
+                ? doc.Nodes.Any(n=>n.UnityIds()?.GameObject==id)
+                : doc.Nodes.Any(n=>n.Components.Any(c=>c.FileId==id));
+            var chain=new Stack<(SceneDocument Doc,long Instance)>();
+            string guid=instance.SourceGuid;
+            while(variantBases.TryGetValue(guid,out var parent))
+            {
+                chain.Push((templates[guid],parent.Instance));
+                guid=parent.Guid;
+                if(!string.Equals(guid,link.Guid,StringComparison.OrdinalIgnoreCase))continue;
+                long id=link.FileId;
+                if(!Contains(templates[guid],id))break;
+                foreach(var step in chain)
+                {
+                    id=ImportedObjectIds.Instance(id,step.Instance);
+                    if(!Contains(step.Doc,id))return 0;
+                }
+                return id;
+            }
+            throw new InvalidDataException($"Unresolved source object {link.Guid}:{link.FileId} for removal from {instance.SourceGuid}");
+        }
         long Target(V ptr)
         {
             var link=new ResourceReference(ptr);
@@ -165,12 +205,13 @@ internal sealed partial class SceneBinding
         var pending=new Stack<SceneNode>();
         foreach(var ptr in instance.RemovedGameObjects)
         {
-            if(AlreadyRemoved(ptr))
+            long id=Removal(ptr,true);
+            if(id==0)
             {
                 Console.Error.WriteLine("Skipped removal of a GameObject already absent from the source prefab.");
                 continue;
             }
-            pending.Push(objects[Target(ptr)]);
+            pending.Push(objects[id]);
         }
         while(pending.TryPop(out var node))
         {
@@ -183,12 +224,12 @@ internal sealed partial class SceneBinding
         }
         foreach(var ptr in instance.RemovedComponents)
         {
-            if(AlreadyRemoved(ptr))
+            long id=Removal(ptr,false);
+            if(id==0 || ids[id]==0)
             {
                 Console.Error.WriteLine("Skipped removal of a component already absent from the source prefab.");
                 continue;
             }
-            long id=Target(ptr);
             var (owner,c)=components[id];
             owner.Remove(c);
             ids[id]=0;

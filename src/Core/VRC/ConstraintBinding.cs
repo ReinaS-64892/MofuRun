@@ -59,7 +59,7 @@ internal sealed partial class SceneBinding
             return cached;
         }
         if(!resourceFiles.TryGetValue(link.Guid,out var file) ||
-            Path.GetExtension(file).ToLowerInvariant() is not (".prefab" or ".fbx"))
+            Path.GetExtension(file).ToLowerInvariant() is not (".prefab" or ".fbx" or ".obj"))
             throw new InvalidDataException("Missing external constraint source.");
         var template=ResolvePrefab(link.Guid);
         var target=template.Nodes.SingleOrDefault(n=>n.UnityIds()?.Transform==link.FileId)

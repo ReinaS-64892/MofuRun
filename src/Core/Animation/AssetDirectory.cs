@@ -68,7 +68,7 @@ internal sealed partial class SceneBinding
                 assetStreams.Add(meta);
             if(!meta.EndsWith(".meta",StringComparison.Ordinal))continue;
             var path=meta[..^5];
-            if(!ImagePath(path) && !Importers.Supports(path) && Path.GetExtension(path).ToLowerInvariant() is not (".prefab" or ".fbx" or ".wav" or ".shader" or ".mat" or ".controller" or ".overridecontroller" or ".anim" or ".mask" or ".rendertexture" or ".asset"))
+            if(!ImagePath(path) && !Importers.Supports(path) && Path.GetExtension(path).ToLowerInvariant() is not (".prefab" or ".fbx" or ".obj" or ".wav" or ".shader" or ".mat" or ".controller" or ".overridecontroller" or ".anim" or ".mask" or ".rendertexture" or ".asset"))
             {
                 if(projectLayout)otherMetadata.Add(meta);
                 continue;
@@ -161,8 +161,8 @@ internal sealed partial class SceneBinding
             bool motions=component is UnityEngine.Animation or nadena.dev.modular_avatar.core.ModularAvatarMergeBlendTree;
             foreach(var pointer in References(component.Source.Properties))
             {
-                if(!motions && files.TryGetValue(pointer["guid"].Scalar,out var file) &&
-                    file.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))continue;
+                if(files.TryGetValue(pointer["guid"].Scalar,out var file) && IsModel(file) &&
+                    (!motions || file.EndsWith(".obj",StringComparison.OrdinalIgnoreCase)))continue;
                 yield return pointer;
             }
         }
