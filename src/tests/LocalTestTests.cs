@@ -559,7 +559,13 @@ internal static class LocalTestTests
             .Replace("_MainTex","_BaseMap")
             .Replace("_Color","_BaseColor").Replace("  m_Name: Cloth","  m_Name: Cutout\n  m_CustomRenderQueue: 2450"));
         scene.AddExternalMaterial("alt",surface,2100000);
-        scene.AddStandardMaterial("simple",Vector3.UnitX,.5f);
+        // The FBX still links Ink.tga, but the image is neither embedded nor in Assets.
+        string swatch=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../Fixtures/Swatch.fbx"));
+        string model=Path.Combine(assets.FullName,"MissingImage.fbx");
+        File.WriteAllLines(model,File.ReadLines(swatch).Where(line=>!line.TrimStart().StartsWith("Content:")));
+        File.Copy(swatch+".meta",model+".meta");
+        const string modelGuid="deb0147504bf4598aca1da921646225e";
+        scene.AddExternalMaterial("simple",modelGuid,2100004);
         foreach(string id in new[]{"alt","simple"})
         {
             var child=root.CreateChild(id);
@@ -569,7 +575,8 @@ internal static class LocalTestTests
         using(var f=File.Create(input))ScenePackage.Write(f,scene);
         check(Build(true)!=0 && first.SequenceEqual(File.ReadAllBytes(output)),
             "Surface approximation is opt-in");
-        check(Build(true,preview:true,compression:"none")==0 && new FileInfo(output).Length>first.Length &&
+        check(Build(true,preview:true,compression:"none",expectedWarning:"Missing external texture "+modelGuid+"-texture-")==0 &&
+            new FileInfo(output).Length>first.Length &&
             File.ReadAllText(output+".licenses.txt").StartsWith("updated notice") &&
             dir.EnumerateFiles("*.vrca").Single().FullName==output && !dir.EnumerateDirectories(".mofurun.*").Any(),
             "Replace the same Local Test slot and clean up staging");

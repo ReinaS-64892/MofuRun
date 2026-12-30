@@ -102,7 +102,7 @@ internal sealed partial class SceneBinding
             var fields=data!=null ? LocalMaterialFields(data,guid,Resolve) :
                 material.External is { Guid:BuiltinExtra, FileId:10308 } ? LilToon.DefaultParticleMaterial() :
                 material.External!=null ? MaterialFields(material.External,clearMissing:localTest,
-                    previewWarning:previewMaterial?WarnMissing:null) : SurfaceFields(material);
+                    previewWarning:previewMaterial?WarnMissing:null) : SurfaceFields(material,allowApproximation);
             if(Field(fields,"m_SavedProperties")==null)
             {
                 if(!previewMaterial)
@@ -181,15 +181,27 @@ internal sealed partial class SceneBinding
     internal static string BindingName(string name) => name is "." or ".." ? "" :
         name.Replace('/','_').Replace('\\','_').Replace(':','_').Replace('\0','_');
 
-    static V SurfaceFields(SceneMaterial material)
+    V SurfaceFields(SceneMaterial material,bool allowApproximation)
     {
         static V Number(float value)=>V.Text(value.ToString("R",Invariant));
         static V Pair(float x,float y)=>V.Mapping(("x",Number(x)),("y",Number(y)));
-        static V Slot(SceneTextureBinding texture)
+        V Slot(SceneTextureBinding texture)
         {
+            // A model can retain an external image path without any decoded pixels.
+            // Unity imports that slot as unassigned.
+            V pointer;
+            if(Scene.Textures.ContainsKey(texture.Id))
+                pointer=V.Mapping(("fileID",V.Text("1")),("texture",V.Text(texture.Id)));
+            else
+            {
+                string message=$"Missing {(texture.Embedded?"embedded":"external")} texture {texture.Id} on {material.Id} ({texture.Property}).";
+                if(texture.Embedded || !allowApproximation)throw new InvalidDataException(message);
+                WarnMissing(message+" Using the shader default.");
+                pointer=V.Reference(0);
+            }
             var uv=texture.MaterialUVTransform;
             return V.Mapping((TextureKey(texture.Property),V.Mapping(
-                ("m_Texture",V.Mapping(("fileID",V.Text("1")),("texture",V.Text(texture.Id)))),
+                ("m_Texture",pointer),
                 ("m_Scale",Pair(uv.M11,uv.M22)),("m_Offset",Pair(uv.M31,uv.M32)))));
         }
         var color=material.BaseColor;

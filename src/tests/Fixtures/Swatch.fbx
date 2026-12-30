@@ -16,6 +16,25 @@ GlobalSettings:  {
         P: "TimeMode", "enum", "", "",6
     }
 }
+Definitions:  {
+    Version: 100
+    Count: 5
+    ObjectType: "Model" {
+        Count: 1
+    }
+    ObjectType: "Geometry" {
+        Count: 1
+    }
+    ObjectType: "Material" {
+        Count: 1
+    }
+    ObjectType: "Texture" {
+        Count: 1
+    }
+    ObjectType: "Video" {
+        Count: 1
+    }
+}
 Objects:  {
     Model: 11, "Model::Swatch", "Mesh" {
         Version: 232
