@@ -101,3 +101,7 @@
 	path = upstream/Texture-Replacer
 	url = https://github.com/puk06/Texture-Replacer.git
 	shallow = true
+[submodule "upstream/TTT-ReinaSAdditionalBlending"]
+	path = upstream/TTT-ReinaSAdditionalBlending
+	url = https://github.com/ReinaS-64892/TTT-ReinaSAdditionalBlending.git
+	shallow = true

@@ -16,6 +16,9 @@
     <UpstreamGeneratedBinding Include="TTCEWgpuRustCore.g.cs" />
     <None Include="$(Core)/ShaderAssets/**/*.ttcomp;$(Core)/ShaderAssets/**/*.ttblend;$(Core)/ShaderAssets/**/*.hlsl"
           Link="TexTransCore/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PackageDir)/TTT-ReinaSAdditionalBlending/Runtime/*.ttblend;$(PackageDir)/TTT-ReinaSAdditionalBlending/Runtime/*.hlsl"
+          Link="TexTransCore/ReinaSAdditionalBlending/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PackageDir)/TTT-ReinaSAdditionalBlending/LICENSE" Link="licenses/TTT-ReinaSAdditionalBlending.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../upstream/TexTransCore/LICENSE.md" Link="licenses/TexTransCore.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../upstream/TTCE-Wgpu/LICENSE" Link="licenses/TTCE-Wgpu.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(Native)/libttce_wgpu_rust_core.so" Condition="Exists('$(Native)/libttce_wgpu_rust_core.so')"

@@ -31,14 +31,14 @@ internal static class TexTransTests
     static ComponentValue References(params ComponentValue[] entries)=>
         Mapping(("version",Text("2")),("RefIds",Sequence(entries)));
 
-    internal static SceneDocument Avatar(int width, int height)
+    internal static SceneDocument Avatar(int width, int height, byte alpha=255)
     {
         var scene = new SceneDocument();
         byte[] pixels = new byte[width * height * 4];
         for (int i=0; i<pixels.Length; i+=4)
         {
             pixels[i]=128;
-            pixels[i+3]=255;
+            pixels[i+3]=alpha;
         }
         scene.AddTexture(Target, "Base", width, height, pixels);
         scene.AddMaterial(Cloth, Vector3.One, [new(Target, "DiffuseColor", "", "", Matrix3x2.Identity, embedded:true)]);
@@ -96,6 +96,21 @@ internal static class TexTransTests
             check(image.Width==w && image.Height==h && image.Rgba32.SequenceEqual(pixels),"TTT TextureBlender "+w+"x"+h);
             check(!result.Nodes.SelectMany(n=>n.Components).Any(MofuRun.ScriptCatalog.IsBuildScript),"TTT purge");
             check(Surface(run(result,true,[])).Rgba32.SequenceEqual(pixels),"TTT rebuild");
+        }
+        foreach(var (mode,alpha,expected) in new (string,byte,byte[])[]
+        {
+            ("LinearLightShine",255,[0,255,0,255]), ("ColorOverride",255,[0,255,0,128]),
+            ("AlphaSubtract",64,[128,0,0,64]), ("MaskAlphaOverride",64,[128,0,0,191])
+        })
+        {
+            var scene=Avatar(8,8,128);
+            byte[] pixels=new byte[8*8*4];
+            for(int i=0;i<pixels.Length;i+=4){pixels[i+1]=255;pixels[i+3]=alpha;}
+            scene.AddTexture(Source,"Overlay",8,8,pixels);
+            scene.Roots.Single().CreateChild("Blend").AddMonoBehaviour(Blender,("TargetTexture",Selector()),
+                ("BlendTexture",Reference(2800000,Source,3)),("BlendTypeKey",Text("RenaSAdditionalBlending/"+mode)));
+            var image=Surface(run(scene,true,[]));
+            check(image.Rgba32[..4].SequenceEqual(expected),"TTT additional blend "+mode);
         }
         var gradient=Mapping(("m_NumColorKeys",Text("2")),("m_NumAlphaKeys",Text("2")),
             ("key0",Mapping(("g",Text("1")),("a",Text("1")))),

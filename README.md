@@ -135,6 +135,8 @@ var report = MofuRun.AvatarBuilder.Build("avatar.ulac", "built.ulac",
 
 ### TexTransTool、TexTransCore と TTCE-Wgpu
 
+[TTT-ReinaSAdditionalBlending](https://github.com/ReinaS-64892/TTT-ReinaSAdditionalBlending) の4種類のブレンドモード（`LinearLightShine`、`ColorOverride`、`AlphaSubtract`、`MaskAlphaOverride`）も同梱します。キーのプレフィックスは上流の定義どおり `RenaSAdditionalBlending/` です。
+
 TTT はプレリリースを使います。[TTT 1.1.0-beta.9](https://github.com/ReinaS-64892/TexTransTool/tree/v1.1.0-beta.9) と [TTC 0.3.0-beta.2](https://github.com/ReinaS-64892/TexTransCore/tree/v0.3.0-beta.2) を組にして固定しています。TTT のデカール処理などが使う `TriangleVertexIndices` は TTC 0.2.0 にはありません。
 
 [TTCE-Wgpu 0.2.0 の VPM 依存宣言](https://github.com/ReinaS-64892/TTCE-Wgpu/blob/cbe610c3c991fdb18c64fd3b8ec19d5c9ddb44d2/TTCE-Wgpu/UnityPackageMetaData/package.json) は TTC `^0.2.0` で、上記の beta は宣言範囲外です。MofuRun は TTC と TTCE-Wgpu の C# ソースを直接コンパイルし、上流の Rust コアと合わせて動作を検証します。上流のソースや依存宣言は変更しません。
