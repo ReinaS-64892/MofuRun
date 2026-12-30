@@ -365,7 +365,7 @@ namespace UnityEngine
             if(mesh.Weights.Length>0)
             {
                 var inverse=transform.worldToLocalMatrix;
-                var matrices=bones.Select((b,i)=>b ? inverse*b.localToWorldMatrix*mesh.bindposes[i] : Matrix4x4.identity).ToArray();
+                var matrices=bones.Select((b,i)=>b ? inverse*b.localToWorldMatrix*mesh.bindposes[i] : default).ToArray();
                 for(int i=0,j=0;i<positions.Length;i++)
                 {
                     if(mesh.Counts[i]==0) continue;

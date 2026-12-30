@@ -109,7 +109,7 @@ internal sealed partial class SceneBinding
             {
                 var smr=go.AddComponent<SkinnedMeshRenderer>();
                 renderer=smr;
-                smr.bones=skin.Bones.Select(b=>Objects[b.NodeId].transform).ToArray();
+                smr.bones=skin.Bones.Select(b=>b.NodeId.Length==0?null:Objects[b.NodeId].transform).ToArray();
                 smr.rootBone=skin.RootBoneId==null ? null : Objects[skin.RootBoneId].transform;
                 smr.updateWhenOffscreen=skin.Renderer?.UpdateWhenOffscreen ?? false;
                 smr.quality=(SkinQuality)(skin.Renderer?.Quality ?? SceneSkinQuality.Auto);
@@ -290,7 +290,7 @@ internal sealed partial class SceneBinding
     {
         var old=node.Deformation;
         if(old==null || (renderer.rootBone?renderer.rootBone.gameObject.Node.Id:null)!=old.RootBoneId ||
-           !renderer.bones.Select(b=>b.gameObject.Node.Id).SequenceEqual(old.Bones.Select(b=>b.NodeId))) return true;
+           renderer.bones.Any(b=>!b) || !renderer.bones.Select(b=>b.gameObject.Node.Id).SequenceEqual(old.Bones.Select(b=>b.NodeId))) return true;
         var bounds=old.Renderer?.LocalBounds;
         var original=bounds is {} b?new Bounds(b.Center,b.Extents*2):mesh.bounds;
         if(renderer.localBounds!=original || renderer.updateWhenOffscreen!=(old.Renderer?.UpdateWhenOffscreen??false) ||
@@ -308,20 +308,28 @@ internal sealed partial class SceneBinding
         var bones=new List<SceneBone>();
         var weights=new List<SceneInfluence>();
         if(mesh.bindposes.Length!=renderer.bones.Length) throw new InvalidDataException("Mismatched bind pose count");
+        // Preserve palette indices and weights. Unity writes a null Transform
+        // for a deleted bone, so its share of the vertex contributes zero.
         for(int i=0;i<renderer.bones.Length;i++)
         {
-            if(!renderer.bones[i]) throw new InvalidDataException($"Missing bone on {node.Name}");
-            bones.Add(new(renderer.bones[i].gameObject.Node.Id,mesh.bindposes[i].Value));
+            var bone=renderer.bones[i];
+            bones.Add(new(bone?bone.gameObject.Node.Id:"",mesh.bindposes[i].Value));
         }
         if(mesh.parts.Any(p=>p.indices.Length!=0))
         {
+            HashSet<int> missing=null;
             int index=0;
             for(int i=0;i<mesh.Counts.Length;i++)
                 for(int j=0;j<mesh.Counts[i];j++)
                 {
                     var w=mesh.Weights[index++];
+                    if((uint)w.boneIndex>=bones.Count)
+                        throw new InvalidDataException($"Invalid bone index {w.boneIndex} on {node.Name}");
+                    if(w.weight>0 && bones[w.boneIndex].NodeId.Length==0)(missing??=new()).Add(w.boneIndex);
                     weights.Add(new(i,w.boneIndex,w.weight));
                 }
+            if(missing!=null)
+                Debug.LogWarning($"Missing weighted bones on {node.Name} at indices [{string.Join(", ",missing)}]. Affected vertices may be pulled toward the origin.");
         }
         var render=old?.Renderer;
         if (render!=null || weights.Count==0 || renderer.localBounds!=mesh.bounds || renderer.updateWhenOffscreen || !renderer.skinnedMotionVectors || renderer.quality!=SkinQuality.Auto)

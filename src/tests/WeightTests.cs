@@ -30,6 +30,44 @@ internal static class WeightTests
 
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check,string directory)
     {
+        foreach(bool weighted in new[]{false,true})
+        {
+            var scene=new SceneDocument();
+            var avatar=scene.CreateGameObject("Root");
+            var removed=avatar.CreateChild("Removed");
+            var keep=avatar.CreateChild("Keep");
+            var body=avatar.CreateChild("Body");
+            scene.AddMaterial("white",System.Numerics.Vector3.One);
+            scene.AddMesh("triangle",[new(0,0,1),new(0,1,0),new(1,0,0)],[0,1,2]);
+            body.MeshId="triangle";
+            body.MaterialId="white";
+            var pose=System.Numerics.Matrix4x4.CreateTranslation(1,2,3);
+            body.SetDeformation([new(removed.Id,System.Numerics.Matrix4x4.Identity),new(keep.Id,pose)],
+                weighted ? [new(0,0,1),new(1,0,.25f),new(1,1,.75f),new(2,1,1)] :
+                    [new(0,1,1),new(1,1,1),new(2,1,1)],[],avatar.Id);
+            var binding=new MofuRun.SceneBinding(scene);
+            UnityEngine.Object.DestroyImmediate(binding.Root.transform.Find("Removed").gameObject);
+            using var warnings=new StringWriter();
+            var stderr=Console.Error;
+            try
+            {
+                Console.SetError(warnings);
+                binding.CommitMeshes();
+            }
+            finally { Console.SetError(stderr); }
+            check(warnings.ToString().Contains("Missing weighted bones on Body at indices [0]")==weighted,
+                "Warn only when the missing slot affects a vertex");
+            var skin=body.Deformation;
+            check(skin.Bones.Count==2 && skin.Bones[0].NodeId=="" && skin.Bones[1].NodeId==keep.Id &&
+                skin.Bones[1].BindPose==pose && skin.RootBoneId==avatar.Id,"Preserve the null bone slot and surviving bind pose");
+            PlaybackTests.Bundle(binding.Scene);
+            var restored=new MofuRun.SceneBinding(binding.Scene).Root.GetComponentInChildren<UnityEngine.SkinnedMeshRenderer>();
+            var baked=new UnityEngine.Mesh();
+            restored.BakeMesh(baked);
+            check(restored.bones[0] is null && baked.vertices[0]==(weighted?UnityEngine.Vector3.zero:new UnityEngine.Vector3(1,2,4)) &&
+                baked.vertices[1]==new UnityEngine.Vector3(1,3,3)*(weighted ? .75f : 1) &&
+                baked.vertices[2]==new UnityEngine.Vector3(2,2,3),"Missing bones contribute zero without renormalizing live weights");
+        }
         var path=Path.Combine(directory,"body.asset");
         File.WriteAllText(path+".meta","guid: "+Guid+"\n");
         const uint one=0x3f800000;

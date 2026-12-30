@@ -89,7 +89,7 @@ internal sealed partial class SceneBinding
             };
             if(source.Deformation is {StaticMeshBounds:null} skin)
             {
-                V Bone(string id)=>V.Reference(id==null?0:objects[id].Node.UnityIds().Value.Transform);
+                V Bone(string id)=>V.Reference(string.IsNullOrEmpty(id)?0:objects[id].Node.UnityIds().Value.Transform);
                 fields.Add(("m_Mesh",mesh));
                 fields.Add(("m_Bones",V.Sequence(skin.Bones.Select(b=>Bone(b.NodeId)).ToArray())));
                 fields.Add(("m_RootBone",Bone(skin.RootBoneId)));
