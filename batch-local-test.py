@@ -3,20 +3,72 @@
 """Run isolated MofuRun Local Tests and emit a shareable coverage report."""
 import argparse
 from collections import Counter
+import itertools
 import json
 import math
 import os
 from pathlib import Path
 import re
 import resource
+import shutil
 import signal
 import statistics
 import subprocess
+import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parent
 CLI = ROOT / "src/cli/bin/Release/net11.0/MofuRun"
 STAGES = ("import", "ndmf", "materials", "write")
+
+
+def avatars_directory():
+    """Use the same Local Test location as the Unity editor integration."""
+    custom = os.getenv("MOFURUN_AVATARS")
+    if custom:
+        if not Path(custom).is_absolute():
+            raise ValueError("MOFURUN_AVATARS must be absolute.")
+        return Path(custom)
+    suffix = Path("AppData/LocalLow/VRChat/VRChat/Avatars")
+    if os.getenv("WINEPREFIX"):
+        import pwd
+        wine = Path(os.environ["WINEPREFIX"]) / "drive_c/users" / pwd.getpwuid(os.getuid()).pw_name / suffix
+        if wine.is_dir() or wine.is_symlink():
+            return wine
+    steam = Path.home() / ".local/share/Steam"
+    for root in (steam, Path.home() / ".steam/steam", Path.home() / ".var/app/com.valvesoftware.Steam/data/Steam"):
+        prefix = root / "steamapps/compatdata/438100/pfx"
+        if prefix.is_dir():
+            return prefix / "drive_c/users/steamuser" / suffix
+    return steam / "steamapps/compatdata/438100/pfx/drive_c/users/steamuser" / suffix
+
+
+def install_avatar(destination, case, name, bundle, notices):
+    # Stage on the target filesystem. Publish the complete bundle last and
+    # never overwrite another process's files, even on concurrent runs.
+    label = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', "_", name).strip(" .")[:40]
+    stem = f"MFR-{case} {label or 'Avatar'}"
+    with tempfile.TemporaryDirectory(prefix=".mofurun-", dir=destination) as tmp:
+        staged, credits = Path(tmp) / "bundle", Path(tmp) / "credits"
+        shutil.copyfile(bundle, staged)
+        shutil.copyfile(notices, credits)
+        for number in itertools.count(1):
+            suffix = "" if number == 1 else f" ({number})"
+            output = destination / (stem + suffix + ".vrca")
+            text = output.with_suffix(".vrca.licenses.txt")
+            try:
+                os.link(credits, text)
+            except FileExistsError:
+                continue
+            try:
+                os.link(staged, output)
+            except BaseException as error:
+                if text.samefile(credits):
+                    text.unlink()
+                if isinstance(error, FileExistsError):
+                    continue
+                raise
+            return output
 
 
 def check_lavapipe():
@@ -74,7 +126,7 @@ def reason(code, diagnostic):
         ("requires a Humanoid", "missing_humanoid"),
         ("requires a compiled Humanoid", "missing_rig"),
         ("requires at least one material", "missing_material"),
-        ("Expected a project lilToon", "unsupported_shader"),
+        ("Unsupported avatar shader", "unsupported_shader"),
         ("Animator requires an embedded controller", "unembedded_controller"),
         ("Missing playback dependency", "missing_playback_dependency"),
         ("Missing menu icon", "missing_menu_icon"),
@@ -159,6 +211,7 @@ def build(args, folder, project, path, avatar, case, base, flags, suffix=""):
         command[:0] = ["env", "MFR_PREFER_GPU=0", ROOT / "with-lavapipe.sh"]
     else:
         command[:0] = ["env", "WGPU_BACKEND=vulkan", "MFR_PREFER_GPU=1"]
+    command.insert(1, "ULAC_LOCAL_LZMA=fast")
     code, ms = run(command, log, args.timeout)
     times, last = stages(timing)
     ok = code == 0 and all(p.is_file() and p.stat().st_size for p in (bundle, notices))
@@ -173,7 +226,21 @@ def build(args, folder, project, path, avatar, case, base, flags, suffix=""):
         row.update(stage=last, reason=category)
 
     detail = dict(row, path=path, avatar=avatar, exit_code=code, log=str(log), command=list(map(str, command)))
-    if not args.keep_bundles:
+    if ok and args.avatars is not None:
+        start = time.monotonic()
+        try:
+            installed = install_avatar(args.avatars, case, avatar["Name"], bundle, notices)
+            detail["installed_path"] = str(installed)
+            row["installed"] = True
+        except OSError as error:
+            # The build itself succeeded. Retain the pair for recovery and
+            # continue measuring the remaining candidates.
+            row["installed"] = False
+            detail.update(install_error=str(error), retained_path=str(bundle))
+            print(case, "Local Test install failed, retained private bundle", flush=True)
+        row["install_ms"] = elapsed(start)
+        detail.update(row)
+    if not args.keep_bundles and row.get("installed") is not False:
         bundle.unlink(missing_ok=True)
         notices.unlink(missing_ok=True)
     return row, detail
@@ -184,7 +251,8 @@ def batch(args, projects, private, public):
     failures = Counter()
     builds = []
     scan_errors = assets = empty = scan_ms = candidates = 0
-    flags = [flag for flag, enabled in (("--preview-shaders", args.preview_shaders),
+    flags = [flag for flag, enabled in (("--preview-shaders", args.preview_shaders or args.surface_shaders),
+                                        ("--surface-shaders", args.surface_shaders),
                                         ("--trace-and-optimize", args.trace_and_optimize)) if enabled]
     with (private / "results.jsonl").open("x") as details, (public / "results.jsonl").open("x") as results:
         for number, project in enumerate(projects, 1):
@@ -235,7 +303,7 @@ def batch(args, projects, private, public):
                             emit(details, dict(row, path=asset["Path"], avatar=avatar))
                             continue
                         row, detail = build(args, folder, project, asset["Path"], avatar, case, base, flags)
-                        if (not args.strict_shaders and not args.preview_shaders and
+                        if (not args.strict_shaders and "--preview-shaders" not in flags and
                                 row.get("reason") == "unsupported_shader" and row.get("stage") == "materials"):
                             # Keep both logs and timings. The fallback is a second
                             # isolated build of the same candidate, not another avatar.
@@ -248,6 +316,8 @@ def batch(args, projects, private, public):
                             detail["strict_attempt"] = strict_detail
                         if row["status"] == "failed":
                             failures[row["stage"] + "/" + row["reason"]] += 1
+                        if row.get("installed") is False:
+                            failures["install/io"] += 1
                         builds.append(row)
                         emit(results, share_log(public, row, Path(detail["log"])))
                         emit(details, detail)
@@ -258,6 +328,9 @@ def batch(args, projects, private, public):
     summary = dict(projects=len(projects), assets=assets, without_avatar=empty, scan_errors=scan_errors,
                    candidates=candidates, scan_only=args.scan_only, builds=len(builds),
                    succeeded=len(durations), failed=len(builds) - len(durations),
+                   compression="lzma-fast", installed=sum(b.get("installed") is True for b in builds),
+                   install_failed=sum(b.get("installed") is False for b in builds),
+                   install_ms=sum(b.get("install_ms", 0) for b in builds),
                    shader_retries=len(retries), recovered_with_preview=sum(b["status"] == "ok" for b in retries),
                    strict_shaders=args.strict_shaders, elapsed_ms=elapsed(start), scan_ms=scan_ms,
                    build_ms=sum(b["ms"] for b in builds) + sum(b["strict_attempt"]["ms"] for b in retries),
@@ -282,8 +355,13 @@ def main():
                         help="prefer the system GPU (default) or require Mesa Lavapipe for TexTransTool")
     parser.add_argument("--scan-only", action="store_true", help="inventory without building")
     parser.add_argument("--keep-bundles", action="store_true")
+    install = parser.add_mutually_exclusive_group()
+    install.add_argument("--avatars", type=Path, help="VRChat Local Test Avatars directory (default: auto-detect)")
+    install.add_argument("--no-install", action="store_true", help="benchmark without installing local avatars")
     shaders = parser.add_mutually_exclusive_group()
     shaders.add_argument("--preview-shaders", action="store_true", help="use preview shaders from the first attempt")
+    shaders.add_argument("--surface-shaders", action="store_true",
+                         help="compile supported shader sources from trusted projects, allowing preview fallback")
     shaders.add_argument("--strict-shaders", action="store_true", help="disable retry with preview shaders")
     parser.add_argument("--trace-and-optimize", action="store_true")
     args = parser.parse_args()
@@ -307,6 +385,20 @@ def main():
             check_lavapipe()
         except ValueError as error:
             parser.error(str(error))
+    if args.scan_only or args.no_install:
+        args.avatars = None
+    else:
+        try:
+            args.avatars = (args.avatars or avatars_directory()).expanduser().absolute()
+            target = args.avatars.resolve(strict=True)
+            if not target.is_dir():
+                raise NotADirectoryError(target)
+        except (ValueError, OSError, RuntimeError) as error:
+            parser.error(f"Local Test Avatars directory unavailable ({args.avatars}): {error}. "
+                         "Specify an existing --avatars directory or use --no-install.")
+        if any(target == p or p in target.parents for p in projects) or target == output or output in target.parents:
+            parser.error("Choose an Avatars directory outside the projects and report.")
+        print("Local Test Avatars:", args.avatars, flush=True)
     output.mkdir(parents=True)
     private, public = output / "private", output / "public"
     private.mkdir()

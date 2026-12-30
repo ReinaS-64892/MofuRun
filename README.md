@@ -21,7 +21,7 @@ Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl を用意します
 
 Unity 連携には [vkd3d のビルド環境](#vrchat-の-local-test-で確認する) も必要です。[TexTransTool](#textranstooltextranscore-と-ttce-wgpu) を使う場合は、どちらのコマンドにも第1引数として `--with-ttce` を指定できます。Rust と Cargo が追加で必要です。
 
-両方のスクリプトが `./fetch.sh` で Unilacrum と `upstream/` の各サブモジュールを固定コミットに揃え、`./build-ufbx.sh` で FBX インポーターをビルドします。Unilacrum のみ再帰的に取得します。別の Unilacrum を使う場合は環境変数 `Uni` に絶対パスを指定します。`dotnet msbuild src/cli/MofuRun.csproj -getProperty:Uni` で参照先を確認できます。
+両方のスクリプトが `./fetch.sh` で Unilacrum と `upstream/` の各サブモジュールを固定コミットに揃え、`./build-ufbx.sh` で FBX・OBJ インポーターをビルドします。Unilacrum のみ再帰的に取得します。別の Unilacrum を使う場合は環境変数 `Uni` に絶対パスを指定します。`dotnet msbuild src/cli/MofuRun.csproj -getProperty:Uni` で参照先を確認できます。
 
 CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 
@@ -183,7 +183,7 @@ var expanded = resolver.Flatten("Assets/Avatar.prefab");
 | 対象 | 再利用する内容 | キーに含む入力 |
 | --- | --- | --- |
 | 画像 | チャンネル変換、リサイズ、ミップマップ生成後の RGBA | 原本と対象プラットフォームを反映したインポート設定 |
-| FBX | ufbx が生成したシーン | 原本、ファイル名、.meta、同梱のネイティブブリッジ、メッシュ専用か全体か |
+| FBX・OBJ | ufbx が生成したシーン | 原本、ファイル名、.meta、同梱のネイティブブリッジ、メッシュ専用か全体か |
 | TTT の PSD / PSB | キャンバスの ScenePackage、サブアセットの ID、レイヤーとマスクの参照情報 | 原本、ファイル名、.meta、GUID、TTT とパーサー |
 
 画像の画素、TextureImporter の設定、FBX、PSD はそれぞれ独立したキャッシュバージョンを持ちます。
@@ -280,7 +280,7 @@ Linux の Unity Editor から生成物を VRChat SDK の公開 API で送信す�
 
 ### VRChat の Local Test で確認する
 
-Windows 向けアバターの D3D11 シェーダーは Linux 上で直接コンパイルします。Wine、MinGW クロスコンパイラ、Windows 版 D3DCompiler DLL は不要です。プロジェクトの `Packages/jp.lilxyzw.liltoon` に lilToon 本体とライセンス文書を置いてください。
+Windows 向けアバターの D3D11 シェーダーは Linux 上で直接コンパイルします。Wine、MinGW クロスコンパイラ、Windows 版 D3DCompiler DLL は不要です。lilToon を使う場合はプロジェクトの `Packages/jp.lilxyzw.liltoon` に lilToon 本体とライセンス文書を置いてください。
 
 [build-vkd3d.sh](build-vkd3d.sh) は `Unilacrum/native/vkd3d` の固定コミットを使い、`SV_InstanceID` 修正済みの Linux 実行ファイルを `obj/vkd3d/<コミット>/mofurun-shader` に生成します。`./build-unity-integration.sh` はこれをパッケージに同梱します。リポジトリ内の CLI はシェーダーが必要になったときに自動ビルドします。通常の `.ulac` 変換には不要です。
 
@@ -298,7 +298,7 @@ CLI のビルトインシェーダーは `unityeditor-integration/BuiltinShaders
 
 既定では新規作成のみです。`--replace` は既存の通常ファイル 2 点を指定したときだけ使えます。ファイルをシンボリックリンクで公開している場合は、リンク先の実体を指定してください。ビルドとバンドル作成が成功した後に同じファイル名で差し替えるため、ビルド失敗時も前の版を使えます。
 
-このモードには Humanoid のリグ、Avatar Descriptor、プロジェクトから解決できる lilToon マテリアルが必要です。NDMF 処理後のテクスチャを使って D3D11 シェーダーをコンパイルします。`--local-test` は PC 向けの VRChat 用コンポーネント変換を有効にし、PipelineManager を取り除きます。未対応の MonoBehaviour は最適化まで保持し、最後の変換で件数を警告して除外します。通常の出力では保持し、`--project-components` のみを指定した場合は変換に失敗します。
+このモードには Humanoid のリグ、Avatar Descriptor、対応するマテリアルが必要です。NDMF 処理後のテクスチャを使って D3D11 シェーダーをコンパイルします。`--local-test` は PC 向けの VRChat 用コンポーネント変換を有効にし、PipelineManager を取り除きます。未対応の MonoBehaviour は最適化まで保持し、最後の変換で件数を警告して除外します。通常の出力では保持し、`--project-components` のみを指定した場合は変換に失敗します。
 
 MofuRun は未コンパイルのシェーダーを既定で最大 8 並列で処理します。
 `ULAC_SHADER_WORKERS`（1〜64）で並列度を指定できます。
@@ -318,8 +318,9 @@ Local Test のシェーダーは既定で圧縮探索を省き、LZ4 のリテ�
 Local Test での描画には次の制約があります。近似や代替を使った場合は標準エラーに件数を出します。
 
 - lilToon Multi はマテリアルに保存されたローカルキーワードをパスごとに選んでコンパイルします。第1発光の `_EMISSION` は宣言されたパスで実行時に切り替えられるように両方のプログラムを生成します。Fur は表面と影に加えて、毛束用のジオメトリシェーダーも必要です。同梱の vkd3d では、ステレオ描画用の `SV_InstanceID` をジオメトリシェーダー経由で渡せます。
-- `--preview-shaders` では組み込みの `Particles/Standard Unlit` に BRP のシェーダーヘッダーを使い、保存済みキーワードに応じて透過、発光、色合成、カメラフェード、フリップブックを処理します。ソフトパーティクルの深度フェードと歪みは未対応です。歪みを使う場合やパーティクル専用の独自シェーダーをコンパイルしない場合は、主テクスチャや色を使う簡易的な Unlit 表示になります。無効かつグリッド方式に設定されたテクスチャシートでは、使用されない Sprite 参照を省きます。
-- メッシュに lilToon 以外のシェーダーが混在する場合は、`write-local-test.sh` の出力名の後に `--preview-shaders` を指定すると簡易表示にできます。CLI では `--local-test` と併用します。主テクスチャ、色、UV、透過・カットアウト設定などを使い、照明や独自の効果を省きます。この指定だけではプロジェクト独自のシェーダーをコンパイルしません。
+- Local Test では、SDK の Mobile/Standard Lite を組み込みの Standard 相当の照明で、Mobile の加算パーティクルを頂点色と主テクスチャの加算合成で表示します。元のシェーダーとは見え方が異なる場合があります。通常の Standard マテリアルにも対応します。これらには lilToon のインストールや `--preview-shaders` は不要です。
+- 組み込みの `Particles/Standard Unlit` に BRP のシェーダーヘッダーを使い、保存済みキーワードに応じて透過、発光、色合成、カメラフェード、フリップブックを処理します。ソフトパーティクルの深度フェードと歪みは未対応です。歪みを使う場合やパーティクル専用の独自シェーダーをコンパイルしない場合は、主テクスチャや色を使う簡易的な Unlit 表示になります。無効かつグリッド方式に設定されたテクスチャシートでは、使用されない Sprite 参照を省きます。
+- メッシュに未対応のシェーダーが混在する場合は、`write-local-test.sh` の出力名の後に `--preview-shaders` を指定すると簡易表示にできます。CLI では `--local-test` と併用します。主テクスチャ、色、UV、透過・カットアウト設定などを使い、照明や独自の効果を省きます。この指定だけではプロジェクト独自のシェーダーをコンパイルしません。
 - 信頼できる入力に限り、`--preview-shaders --surface-shaders` でプロジェクトの Surface Shader や頂点・フラグメントプログラムをコンパイルできます。Local Test と `--avatar-check` 用です。生成した GPU プログラムはアバターを表示する際に実行されます。出力に必要な利用許諾とクレジットは入力ごとに確認してください。
 - Surface Shader は組み込みレンダーパイプラインの ForwardBase に対応します。`SurfaceOutput` と `LightingUnlit` を使う単一の Surface プログラム、または法線を書き換えない `SurfaceOutputStandard` のプログラムで、UV、ワールド座標、頂点色、2D テクスチャ、頂点変更、発光と透過を扱います。画面座標、ワールド法線（Standard）、単一の GrabPass にも対応します。Standard は距離減衰、頂点ライト、環境光、影、ForwardAdd に対応し、`addshadow` の指定で頂点変更を反映する ShadowCaster も生成します。独自のクリップ処理を伴う影は未対応です。
 - 明示的な `Pass` では先頭の SubShader が組み込みレンダーパイプライン向けの場合、`CGPROGRAM` / `HLSLPROGRAM` の頂点・フラグメント処理を使います。Always、ForwardBase、ForwardAdd、ShadowCaster、GrabPass の記述順を保持し、共有コード、ステンシル、ColorMask、ブレンド、深度設定を読み取ります。ForwardAdd は平行光源、点光源、スポットライト、平行・点光源の Cookie に対応します。追加光源の影はパスの宣言に従います。
@@ -339,9 +340,17 @@ Linux で Release CLI と上記の Local Test の依存関係、Python 3.9 以�
 ```sh
 # UnityProject/proj1、UnityProject/proj2、… の全候補を順番に検証
 ./batch-local-test.py ~/UnityProject ../LocalTest/run-01
+# 既存の配置先を明示する場合
+./batch-local-test.py ~/UnityProject ../LocalTest/run-02 --avatars ../LocalTest/Avatars
+# 配置せずベンチマークだけを行う場合
+./batch-local-test.py ~/UnityProject ../LocalTest/run-03 --no-install
 # 探索だけを行う場合
 ./batch-local-test.py ~/UnityProject ../LocalTest/scan-01 --scan-only
 ```
+
+一括実行は `ULAC_LOCAL_LZMA=fast` で圧縮し、成功した全候補をライセンスファイル付きで VRChat の Local Test に配置します。単体ビルドの圧縮設定は変わりません。`--avatars`、環境変数 `MOFURUN_AVATARS`（絶対パス）、WINEPREFIX、Steam の Proton 環境（通常版と Flatpak）の順で配置先を選びます。既存の Avatars ディレクトリが必要です。リンク切れや存在しない配置先は開始前にエラーになります。`--no-install` と `--scan-only` では配置先を確認しません。
+
+ファイル名には `MFR-`、ケース番号、アバター名を使い、同名ファイルがある場合は連番を付けます。既存のアバターは上書きしません。再実行で古い版が残ります。配置だけが失敗した場合は `private/` に成果物を残し、次の候補に進みます。`summary.json` の `installed`、`install_failed`、`install_ms` は配置件数、配置失敗数、配置時間です。ビルド時間には配置時間を含めません。実際の配置先や失敗理由は `private/results.jsonl` に記録します。
 
 既定の `--vulkan gpu` はシステムの Vulkan 設定を引き継ぎ、TexTransTool（TTT）で専用 GPU を優先します。対象が見つからない場合、TTCE-Wgpu は利用可能なアダプターを選び直します。特定のドライバーを使う場合は `VK_DRIVER_FILES` と `VK_ICD_FILENAMES` に同じ ICD JSON の絶対パスを指定できます。CPU での比較には `--vulkan lavapipe` を指定してください。こちらは Lavapipe の設定ファイルが見つからなければ探索前に終了します。`--scan-only` はこの確認を省略します。
 
@@ -349,11 +358,11 @@ Linux で Release CLI と上記の Local Test の依存関係、Python 3.9 以�
 
 入力直下の `Assets` を持つ各プロジェクト、または指定した単一プロジェクトの `Assets` と `Packages` 以下で、シンボリックリンクをたどらずに `.prefab` と `.unity` を探索します。Prefab Variant とネストを展開し、同一 GameObject 上の VRCAvatarDescriptor と PipelineManager で判定します。非アクティブ、同名、同じ Blueprint ID、同一 Prefab の複数のインスタンスも個別に数えます。シーンでは照明や NavMesh などのシーン設定を除き、該当オブジェクトと子孫を切り出すため、外部オブジェクトへの参照は解決できないことがあります。ファイル全体の展開に失敗した場合は探索エラーとなり、その中の候補数は未確定です。
 
-親の Prefab ですでに消えた GameObject やコンポーネントに対する削除指定は、参照先の GUID が一致すれば警告を出してスキップします。追加コンポーネントの `m_AddedComponents` に対応する項目がない場合は、同じインスタンスの `m_GameObject` と `m_CorrespondingSourceObject` から所有先を確認して末尾に追加します。所有先を特定できない場合はエラーにします。
+祖先の Prefab を指す削除指定は、Variant のルートをたどり、元の種類とファイル ID を確認して各階層の ID に変換します。親の Prefab ですでに消えた GameObject やコンポーネントに対する削除指定は、参照先の GUID が一致すれば警告を出してスキップします。追加コンポーネントの `m_AddedComponents` に対応する項目がない場合は、同じインスタンスの `m_GameObject` と `m_CorrespondingSourceObject` から所有先を確認して末尾に追加します。所有先を特定できない場合はエラーにします。
 
-各ビルドは別プロセスで実行します。成功条件は Local Test が正常終了し、空でない `.vrca` とライセンスファイルを生成することです。VRChat での表示や動作は未検証です。既定では検査後にこの2ファイルを削除します。`--keep-bundles` で非公開側に残せます。`--trace-and-optimize` も指定できます。タイムアウトはプロジェクトの探索ごと、ビルドの試行ごとに `--timeout 1800` 秒です。途中で失敗しても次へ進み、探索エラー、ビルド失敗、候補ゼロのいずれかがあれば終了コード 1 を返します。
+各ビルドは別プロセスで実行します。成功条件は Local Test が正常終了し、空でない `.vrca` とライセンスファイルを生成することです。VRChat での表示や動作は未検証です。`--keep-bundles` で非公開側にも成果物を残せます。`--trace-and-optimize` も指定できます。タイムアウトはプロジェクトの探索ごと、ビルドの試行ごとに `--timeout 1800` 秒です。途中で失敗しても次へ進み、探索エラー、ビルド失敗、配置失敗、候補ゼロのいずれかがあれば終了コード 1 を返します。
 
-一括検証では、通常設定で lilToon 以外のシェーダーを検出して停止した場合だけ、`--preview-shaders` で一度再試行します。簡易表示では独自の効果や照明を再現できない場合があります。最初から簡易表示を許可するには `--preview-shaders`、自動再試行を無効にするには `--strict-shaders` を付けます。プロジェクト独自のシェーダーを自動コンパイルすることはありません。
+一括検証では、通常設定で未対応のシェーダーを検出して停止した場合だけ、`--preview-shaders` で一度再試行します。簡易表示では独自の効果や照明を再現できない場合があります。最初から簡易表示を許可するには `--preview-shaders`、自動再試行を無効にするには `--strict-shaders` を付けます。信頼できるプロジェクトだけを対象とする場合は、一括実行に `--surface-shaders` を単独で指定すると対応する独自シェーダーのコンパイルと簡易表示を有効にします。この指定がない限り、独自シェーダーを自動コンパイルすることはありません。
 
 - `shader_retries` は再試行数、`recovered_with_preview` は再試行で成功した件数です。各候補の結果と `ms` は最終試行を示し、再試行した場合は `strict_attempt` に初回のエラー、時間、ログの場所を残します。`build_ms` は全試行の合計です。
 - Local Test で Animator Controller の GUID がプロジェクトのメタデータに存在しない場合、最適化後の出力で参照を空にし、警告と `missing_controllers` に件数を残します。対応していない形式でも GUID の所在が分かる場合は失敗として扱います。
@@ -436,6 +445,8 @@ Texture2D の `.asset` は画像の向き、ミップマップ、サンプラー
 [マテリアルバリアント](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Material-parent.html) は `.mat` の親子関係をたどり、保存されたシェーダープロパティーの上書きを反映します。親が見つからない場合や `m_ModifiedSerializedProperties` が 0 以外の場合は外部参照として残します。循環参照はエラーにします。
 
 Renderer が FBX のメッシュだけを参照するときは、Unilacrum の `ImportMeshSource` でサブメッシュと変形を取り込み、マテリアルは Renderer のスロットから解決します。FBX そのものの PrefabInstance やマテリアル参照は別に読み込みます。最適化がリグ用の補助ノードを取り除いた場合、元の FBX 階層で編集後の Humanoid の記述を照合し、アバターに補助ノードを追加せずに `Animator.avatar` を保存します。
+
+OBJ は ufbx で読み込みます。`g` ごとにルートの下に子を作り、グループ指定がない場合は `default` を使います。`usemtl` と `.meta` のマテリアル差し替えに対応します。外部 MTL とそこからの画像参照は読み込みません。
 
 FBX のマテリアルは `.meta` にある名前とファイル ID、外部マテリアルへの差し替えを参照します。画像は FBX 内の埋め込みデータ、または FBX からの相対パスと `--assets` 内の登録パスが一致したものを読み取ります。埋め込み画像のデコードには `./build-ufbx.sh` でビルドする追加の読み出しライブラリを使います。未解決の画像がある材質は AAO に対して不明なシェーダーとして扱い、元の画像名を残します。
 

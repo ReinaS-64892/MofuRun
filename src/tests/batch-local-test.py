@@ -26,15 +26,17 @@ class BatchTests(unittest.TestCase):
                             dict(Name="secret", Id=str(i)) for i in range(3)])):
                         api["emit"](inventory, dict(Path="/secret/secret.unity", Error=error, Avatars=avatars))
                 return 0, 10
+            self.assertIn("ULAC_LOCAL_LZMA=fast", command)
             timing = command[command.index("--timings") + 1]
             timing.write_text("import 1\nndmf 6\nend 12\n")
-            if command[-3] == "0":
+            avatar = command[command.index("--local-test-root") + 1]
+            if avatar == "0":
                 return 1, 15
-            if command[-3] == "1":
+            if avatar == "1":
                 return None, 1000
             if "--preview-shaders" not in command:
                 timing.write_text("import 1\nndmf 6\nmaterials 8\nend 12\n")
-                log.write_text("Expected a project lilToon shader. /secret/material.mat")
+                log.write_text("Unsupported avatar shader on material test. /secret/material.mat")
                 return 1, 14
             self.assertIn("MFR_PREFER_GPU=1", command)
             self.assertIn("WGPU_BACKEND=vulkan", command)
@@ -50,14 +52,21 @@ class BatchTests(unittest.TestCase):
             private, public = root / "private", root / "public"
             private.mkdir()
             public.mkdir()
-            args = type("Args", (), dict(timeout=1, strict_shaders=False, preview_shaders=False, trace_and_optimize=False,
-                                         scan_only=False, keep_bundles=False, vulkan="gpu"))
+            (root / "Avatars").mkdir()
+            args = type("Args", (), dict(timeout=1, strict_shaders=False, preview_shaders=False, surface_shaders=False, trace_and_optimize=False,
+                                         scan_only=False, keep_bundles=False, vulkan="gpu", avatars=root / "Avatars"))
             with patch.dict(api["batch"].__globals__, run=worker), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(api["batch"](args, [root / "secret"], private, public), 1)
             summary = json.loads((public / "summary.json").read_text())
             self.assertEqual(summary["failures"], {"scan/other": 1, "ndmf/timeout": 1,
                                                    "ndmf/missing_playback_dependency": 1})
             self.assertEqual(summary["vulkan"], "gpu")
+            self.assertEqual((summary["installed"], summary["install_failed"]), (1, 0))
+            installed = next(args.avatars.glob("*.vrca"))
+            self.assertEqual(installed.read_text(), "secret")
+            self.assertTrue(Path(str(installed) + ".licenses.txt").is_file())
+            self.assertEqual(json.loads((private / "results.jsonl").read_text().splitlines()[-1])["installed_path"],
+                             str(installed))
             last = json.loads((public / "results.jsonl").read_text().splitlines()[-1])
             self.assertEqual(last["adapter"], dict(device="DiscreteGpu", backend="Vulkan"))
             self.assertEqual(summary["success_ms"]["median"], 20)
@@ -66,7 +75,7 @@ class BatchTests(unittest.TestCase):
             self.assertEqual(summary["recovered_with_preview"], 1)
             self.assertTrue(last["preview_shaders"])
             self.assertEqual(last["strict_attempt"]["ms"], 14)
-            self.assertIn("lilToon", (public / last["strict_attempt"]["diagnostic_log"]).read_text())
+            self.assertIn("Unsupported avatar shader", (public / last["strict_attempt"]["diagnostic_log"]).read_text())
             self.assertFalse(list(private.rglob("*.vrca*")))
             self.assertIn("secret", (private / "results.jsonl").read_text())
             rows = [json.loads(line) for line in (public / "results.jsonl").read_text().splitlines()]
@@ -93,6 +102,60 @@ class BatchTests(unittest.TestCase):
             strict = json.loads((root / "strict-public/summary.json").read_text())
             self.assertEqual(strict["shader_retries"], 0)
             self.assertEqual(strict["failures"]["materials/unsupported_shader"], 1)
+
+            args.strict_shaders = False
+            args.surface_shaders = True
+            (root / "surface-private").mkdir()
+            (root / "surface-public").mkdir()
+            with patch.dict(api["batch"].__globals__, run=worker), contextlib.redirect_stdout(io.StringIO()):
+                api["batch"](args, [root / "secret"], root / "surface-private", root / "surface-public")
+            surface = json.loads((root / "surface-public/summary.json").read_text())
+            self.assertEqual(surface["flags"], ["--preview-shaders", "--surface-shaders"])
+            self.assertEqual(surface["shader_retries"], 0)
+
+            self.assertEqual(len(list(args.avatars.glob("*.vrca"))), 2)
+            args.avatars = installed  # a file cannot serve as the destination
+            (root / "bad-private").mkdir()
+            (root / "bad-public").mkdir()
+            with patch.dict(api["batch"].__globals__, run=worker), contextlib.redirect_stdout(io.StringIO()):
+                api["batch"](args, [root / "secret"], root / "bad-private", root / "bad-public")
+            bad = json.loads((root / "bad-public/summary.json").read_text())
+            self.assertEqual((bad["succeeded"], bad["installed"], bad["install_failed"]), (1, 0, 1))
+            self.assertEqual(len(list((root / "bad-private").rglob("*.vrca*"))), 2)
+
+    def test_dangling_avatar_link(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "project/Assets").mkdir(parents=True)
+            link = root / "Avatars"
+            link.symlink_to(root / "missing", target_is_directory=True)
+            with patch.dict(os.environ, MOFURUN_AVATARS=str(link)), patch.dict(api["main"].__globals__, CLI=Path(sys.executable)), \
+                    patch.object(sys, "argv", ["batch", str(root / "project"), str(root / "report")]), \
+                    contextlib.redirect_stderr(io.StringIO()) as errors, self.assertRaises(SystemExit) as error:
+                api["main"]()
+            self.assertEqual(error.exception.code, 2)
+            self.assertIn("Avatars directory unavailable", errors.getvalue())
+            self.assertFalse((root / "report").exists())
+            with self.assertRaises(FileNotFoundError):
+                api["install_avatar"](link, "case", "test", root / "source", root / "licenses")
+            self.assertFalse((root / "missing").exists())
+
+    def test_install_collision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bundle, notices = root / "source", root / "credits"
+            bundle.write_text("new")
+            notices.write_text("notice")
+            previous = root / "MFR-case Face.vrca"
+            previous.write_text("old")
+            installed = api["install_avatar"](root, "case", "Face", bundle, notices)
+            self.assertEqual(installed.name, "MFR-case Face (2).vrca")
+            self.assertEqual(previous.read_text(), "old")
+            self.assertFalse(Path(str(previous) + ".licenses.txt").exists())
+            safe = api["install_avatar"](root, "case", "../bad:/名前" * 80, bundle, notices)
+            self.assertEqual(safe.parent, root)
+            self.assertNotIn(":", safe.name)
+            self.assertFalse(list(root.glob(".mofurun-*")))
 
     def test_projection_diagnostics(self):
         self.assertEqual(api["reason"](1, "InvalidDataException: Unsupported playback script on AvatarBehaviour.1"),
