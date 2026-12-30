@@ -49,7 +49,7 @@ internal static class BatchLocalTestTests
             check(BatchLocalTest.Run(["sleep","5"],Combine(root,"timeout.log"),1).Code==null,"Kill timed out process");
 
             int scans=0;
-            bool sdk=false,failInstall=false,reorder=false,onlyPassed=false;
+            bool rejectShader=false,sdk=false,failInstall=false,reorder=false,onlyPassed=false;
             var attempts=new System.Collections.Generic.List<string>();
             using var started=new System.Threading.ManualResetEventSlim();
             (int?,long) Worker(string[] cmd,string log,int timeout)
@@ -95,6 +95,12 @@ internal static class BatchLocalTestTests
                     return (1,15);
                 }
                 if(avatar=="1")return (null,1000);
+                if(rejectShader && cmd.Contains("--surface-shaders"))
+                {
+                    File.WriteAllText(timing,"import 1\nndmf 6\nmaterials 8\nend 12\n");
+                    File.WriteAllText(log,"Native vkd3d failed on shader job 35.");
+                    return (1,14);
+                }
                 if(!cmd.Contains("--preview-shaders"))
                 {
                     File.WriteAllText(timing,"import 1\nndmf 6\nmaterials 8\nend 12\n");
@@ -102,6 +108,10 @@ internal static class BatchLocalTestTests
                     return (1,14);
                 }
                 File.WriteAllText(log,"[TTCE-Wgpu] Adapter : \nAdapterInfo { name: secret, device_type: DiscreteGpu, backend: Vulkan }");
+                if(cmd.Contains("--surface-shaders"))
+                    File.AppendAllText(log,"\nLocal Test compiled authored shader effects for 2 material(s).\n");
+                else File.AppendAllText(log,"\nLocal Test shader preview surface GUID 11111111111111111111111111111111 material a\n"+
+                    "Local Test shader preview particle GUID 11111111111111111111111111111111 material b\n");
                 var bundle=cmd[Array.IndexOf(cmd,"--project")-1];
                 File.WriteAllText(bundle,"secret");
                 File.WriteAllText(bundle+".licenses.txt","notice");
@@ -126,6 +136,8 @@ internal static class BatchLocalTestTests
             string pub=Combine(output,"public");
             var rows=File.ReadAllLines(Combine(pub,"results.jsonl"));
             var last=rows.Select(line=>JsonSerializer.Deserialize<JsonElement>(line)).Single(row=>row.TryGetProperty("strict_attempt",out _));
+            check(last.GetProperty("preview_materials").GetInt32()==2 &&
+                last.GetProperty("preview_shader_guids").GetArrayLength()==1,"Report every preview and unique shader IDs");
             check(rows.Length==5 && last.GetProperty("adapter").GetProperty("device").GetString()=="DiscreteGpu" &&
                 last.GetProperty("strict_attempt").GetProperty("ms").GetInt32()==14,"Both shader attempts");
             check(File.ReadAllText(Combine(pub,"logs/P0001.log")).Contains("in Source.cs:line 42") &&
@@ -168,6 +180,18 @@ internal static class BatchLocalTestTests
             check(surface.GetProperty("flags").GetArrayLength()==2 && surface.GetProperty("shader_retries").GetInt32()==0 &&
                 Directory.GetFiles(avatars,"*.vrca").Length==2 && Directory.GetFiles(avatars,"*.licenses.txt").Length==2,
                 "Surface shaders and install collisions");
+            rejectShader=true;
+            var fallback=Batch("shader-error","--surface-shaders","--include-sdk-avatars","--full-scan");
+            var retry=File.ReadLines(Combine(output,"public/results.jsonl")).Select(l=>JsonSerializer.Deserialize<JsonElement>(l))
+                .Single(r=>r.TryGetProperty("surface_attempt",out _));
+            check(fallback.GetProperty("shader_retries").GetInt32()==1 && fallback.GetProperty("with_preview_materials").GetInt32()==1 &&
+                fallback.GetProperty("with_authored_materials").GetInt32()==0 &&
+                retry.GetProperty("surface_attempt").GetProperty("reason").GetString()=="shader_compiler" &&
+                retry.GetProperty("status").GetString()=="ok" && !retry.GetProperty("surface_shaders").GetBoolean(),
+                "Keep the native error and retry without project shaders only once");
+            check(Batch("shader-error","--surface-shaders","--include-sdk-avatars","--full-scan").GetProperty("skipped").GetInt32()==1,
+                "A successful fallback records the surface attempt for resume");
+            rejectShader=false;
             var source=Combine(root,"sample");
             File.WriteAllText(source,"new");
             File.WriteAllText(source+".licenses.txt","notice");
@@ -215,6 +239,13 @@ internal static class BatchLocalTestTests
             check(scans==5,"Expanded discovery scope scans again");
             Successful(0,"--scan-only","--full-scan","--include-sdk-avatars");
             check(scans==6,"Explicit scan-only still enumerates completed projects");
+            Successful(0,"--avatars",avatars,"--full-scan","--include-sdk-avatars");
+            Successful(1,"--avatars",avatars,"--full-scan","--include-sdk-avatars","--surface-shaders");
+            var upgraded=File.ReadLines(Combine(output,"public/results.jsonl")).Select(l=>JsonSerializer.Deserialize<JsonElement>(l))
+                .Last(r=>r.GetProperty("kind").GetString()=="build");
+            check(upgraded.GetProperty("surface_shaders").GetBoolean() && upgraded.GetProperty("preview_materials").GetInt32()==0 &&
+                upgraded.GetProperty("authored_materials").GetInt32()==2,"Upgrade previously completed preview project");
+            Successful(0,"--avatars",avatars,"--full-scan","--include-sdk-avatars","--surface-shaders");
         }
         finally { Console.SetOut(stdout); Console.SetError(stderr); temp.Delete(true); }
     }

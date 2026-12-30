@@ -465,6 +465,7 @@ internal static class LocalTestTests
         check(new FileInfo(anonymous).Length>0 && File.ReadAllText(anonymous+".licenses.txt").StartsWith("test notice"),
             "anonymous marker-free avatar writer and notices");
         string output=Path.Combine(dir.FullName,"Local Test.vrca");
+        const string glow="3d8491fed0774fb493085c236347ca10";
         int Build(bool replace=false,string source=null,string destination=null,bool preview=false,string compression=null,string shader=null,bool effects=false,bool standardParticles=false,string expectedWarning=null)
         {
             var script=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../write-local-test.sh"));
@@ -489,7 +490,8 @@ internal static class LocalTestTests
                         "compiled Particles/Standard Unlit for 1 material" : "particle preview for 1 material") &&
                     (!preview || log.Contains("compiled Standard for 1 material") &&
                         (effects ? !log.Contains("unlit surface preview") : log.Contains("surface preview for 1 material"))) &&
-                    log.Contains("compiled authored shader effects for 1 material")==effects,
+                    log.Contains("compiled authored shader effects for 1 material")==effects &&
+                    (!preview || log.Contains("Local Test shader preview surface GUID "+glow+" material alt")!=effects),
                     "Local Test reports unresolved preview slots, fur and particle approximations");
             return p.ExitCode;
         }
@@ -526,7 +528,6 @@ internal static class LocalTestTests
         const string surface="adc965028df84ec998f6a5ee079e7398";
         string extra=Path.Combine(assets.FullName,"surface.mat");
         File.WriteAllText(extra+".meta","guid: "+surface+"\n");
-        const string glow="3d8491fed0774fb493085c236347ca10";
         var effectFile=Path.Combine(assets.FullName,"Pulse.shader");
         File.WriteAllText(effectFile+".meta","guid: "+glow+"\n");
         File.WriteAllText(effectFile,"""
@@ -581,6 +582,9 @@ internal static class LocalTestTests
             dir.EnumerateFiles("*.vrca").Single().FullName==output && !dir.EnumerateDirectories(".mofurun.*").Any(),
             "Replace the same Local Test slot and clean up staging");
         check(Build(true,preview:true,effects:true)==0,"Compile a project surface shader only on request");
+        var headers=Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(effectFile),"CG"));
+        File.WriteAllText(Path.Combine(headers.FullName,"Overlay.cginc"),
+            "float4 ApplyTint(float4 c) { return USE_TINT ? c * _BaseColor : c; }");
         File.WriteAllText(effectFile,"""
             Shader "Test/Overlay" {
             Properties {
@@ -604,7 +608,9 @@ internal static class LocalTestTests
                 }
                 sampler2D _BaseMap;
                 float4 _BaseColor;
-                float4 Shade(InputData i) : SV_Target { return tex2D(_BaseMap,i.uv)*_BaseColor; }
+                #pragma dynamic_branch_local_fragment _ USE_TINT
+                #include "./CG/Overlay.cginc"
+                float4 Shade(InputData i) : SV_Target { return ApplyTint(tex2D(_BaseMap,i.uv)); }
                 ENDCG
                 Pass { Name "Mask" ColorMask 0
                     CGPROGRAM

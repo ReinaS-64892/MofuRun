@@ -27,7 +27,7 @@ internal sealed partial class BatchLocalTest
           --vulkan gpu|lavapipe      prefer system GPU (default) or require Mesa Lavapipe
           --strict-shaders           disable preview fallback
           --preview-shaders          use preview shaders immediately
-          --surface-shaders          also compile trusted project shaders
+          --surface-shaders          compile trusted project shaders and retry earlier previews
           --trace-and-optimize       enable Avatar Optimizer Trace and Optimize
         """;
 
@@ -41,7 +41,7 @@ internal sealed partial class BatchLocalTest
     readonly Dictionary<string,int> failures=new();
     readonly List<long> durations=new();
     long scanMs,buildMs,installMs;
-    int assets,empty,errors,candidates,installed,installFailed,retries,recovered;
+    int assets,empty,errors,candidates,installed,installFailed,retries,recovered,withPreview,withAuthored;
 
     BatchLocalTest(Worker worker)
     {

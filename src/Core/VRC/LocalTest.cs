@@ -86,6 +86,11 @@ internal sealed partial class SceneBinding
             string guid=data!=null && root.Snapshots.TryGetValue(data.Fields.TextOf("shader"),out var shader)
                 ? shader.Fields.TextOf("guid") : "";
             bool particle=particles.Contains(material.Id);
+            void ReportPreview(string kind)
+            {
+                var key=Guid.TryParseExact(guid,"N",out var shaderId)?shaderId.ToString("N"):"unknown";
+                Console.Error.WriteLine($"{mode} shader preview {kind} GUID {key} material {material.Id}");
+            }
             string Resolve(F link)
             {
                 string asset=link.Children.TextOf("guid");
@@ -151,11 +156,13 @@ internal sealed partial class SceneBinding
                 throw new NotSupportedException("Avatar export requires a supported shader. Unlit previews are disabled.");
             else if(particle)
             {
+                ReportPreview("particle");
                 lilToon.PreviewParticleMaterial(material.Id,fields);
                 previews++;
             }
             else
             {
+                ReportPreview("surface");
                 lilToon.PreviewSurfaceMaterial(material.Id,fields);
                 surfaces++;
             }

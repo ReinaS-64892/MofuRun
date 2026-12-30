@@ -176,6 +176,16 @@ internal sealed partial class BatchLocalTest
                 passed.Remove(key);
                 continue;
             }
+            // Upgrade old preview results once, including projects that were
+            // otherwise complete. Strict successes need no project source.
+            if(flags.Contains("--surface-shaders") &&
+                row.TryGetProperty("preview_shaders",out var preview) && preview.GetBoolean() &&
+                !row.TryGetProperty("surface_attempt",out _) &&
+                !(row.TryGetProperty("surface_shaders",out var surface) && surface.GetBoolean()))
+            {
+                passed.Remove(key);
+                continue;
+            }
             if(avatars!=null && (!row.TryGetProperty("installed_path",out var path) ||
                 GetDirectoryName(path.GetString())!=avatars))continue;
             string id=row.GetProperty("case").GetString();
@@ -213,16 +223,23 @@ internal sealed partial class BatchLocalTest
         if(icd!=null)cmd.AddRange(["VK_DRIVER_FILES="+icd,"VK_ICD_FILENAMES="+icd]);
         cmd.AddRange(cli);
         cmd.AddRange([path,bundle,"--project",project,"--local-test","--local-test-root",avatar.Id,"--timings",timings]);
-        cmd.AddRange(flags);
-        if(retry)cmd.Add("--preview-shaders");
+        bool surface=!retry && flags.Contains("--surface-shaders");
+        cmd.AddRange(flags.Where(flag=>!retry || flag!="--surface-shaders"));
+        if(retry && !flags.Contains("--preview-shaders"))cmd.Add("--preview-shaders");
         var (code,ms)=run(cmd.ToArray(),log,timeout);
         buildMs+=ms;
         var (times,last)=Stages(timings);
         bool ok=code==0 && new FileInfo(bundle) is {Exists:true,Length:>0} && new FileInfo(credits) is {Exists:true,Length:>0};
         string message=File.ReadAllText(log);
+        var previews=Regex.Matches(message,@"(?m)^Local Test shader preview (?:particle|surface) GUID ([a-f0-9]{32}|unknown) ");
+        var authored=Regex.Match(message,@"(?m)^Local Test compiled authored shader effects for (\d+) material");
         var row=new Row(asset) {
             ["kind"]="build",["case"]=id,["ms"]=ms,["stages_ms"]=times,["status"]=ok?"ok":"failed",
             ["adapter"]=Adapter(message),["preview_shaders"]=retry || flags.Contains("--preview-shaders"),
+            ["surface_shaders"]=surface,
+            ["preview_materials"]=previews.Count,
+            ["preview_shader_guids"]=previews.Select(m=>m.Groups[1].Value).Distinct().ToArray(),
+            ["authored_materials"]=int.TryParse(authored.Groups[1].Value,out var count)?count:0,
             ["missing_controllers"]=Regex.Count(message,"Avatar preview resolved missing Animator controller ")
         };
         var detail=new Row { ["path"]=path,["avatar"]=avatar,["exit_code"]=code,["log"]=log,["command"]=cmd };
@@ -232,12 +249,16 @@ internal sealed partial class BatchLocalTest
             string reason=code==0?"missing_output":Reason(code,message);
             row["stage"]=last;
             row["reason"]=reason;
-            fallback=!strict && !(bool)row["preview_shaders"] && reason=="unsupported_shader" && last=="materials";
+            fallback=!retry && !strict && last=="materials" && (surface
+                ? reason=="shader_compiler"
+                : !(bool)row["preview_shaders"] && reason=="unsupported_shader");
             if(!fallback)Failure(last+"/"+reason);
         }
         else
         {
             durations.Add(ms);
+            if(previews.Count>0)withPreview++;
+            if((int)row["authored_materials"]>0)withAuthored++;
             if(retry)recovered++;
             if(avatars!=null)
             {
@@ -264,14 +285,15 @@ internal sealed partial class BatchLocalTest
             }
         }
         foreach(var pair in row)detail.Add(pair.Key,pair.Value);
-        Share(row,id+(fallback?"-strict":""),message);
+        Share(row,id+(fallback?(surface?"-surface":"-strict"):""),message);
         if(!retain || fallback) { File.Delete(bundle); File.Delete(credits); }
         if(!fallback)return (row,detail);
         retries++;
         Console.WriteLine($"{id} retrying with --preview-shaders");
         var result=Build(project,folder,asset,id,path,avatar,true);
-        result.Report["strict_attempt"]=row;
-        result.Detail["strict_attempt"]=detail;
+        string attempt=surface?"surface_attempt":"strict_attempt";
+        result.Report[attempt]=row;
+        result.Detail[attempt]=detail;
         return result;
     }
 
@@ -443,6 +465,7 @@ internal sealed partial class BatchLocalTest
             ["candidates"]=candidates,["scan_only"]=scanOnly,["builds"]=builds,["include_sdk_avatars"]=includeSdk,["scan_workers"]=scanWorkers,["full_scan"]=fullScan,
             ["succeeded"]=durations.Count,["failed"]=builds-durations.Count,["compression"]="lzma-fast",
             ["installed"]=installed,["install_failed"]=installFailed,["install_ms"]=installMs,["shader_retries"]=retries,
+            ["with_preview_materials"]=withPreview,["with_authored_materials"]=withAuthored,
             ["recovered_with_preview"]=recovered,["strict_shaders"]=strict,["elapsed_ms"]=timer.ElapsedMilliseconds,
             ["scan_ms"]=scanMs,["build_ms"]=buildMs,["failures"]=failures,["flags"]=flags,["timeout_seconds"]=timeout,
             ["vulkan"]=vulkan,["import_cache"]=Env("MFR_IMPORT_CACHE")!="0",["shader_cache"]=Env("ULAC_SHADER_CACHE")!="0"
