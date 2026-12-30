@@ -98,10 +98,17 @@ internal sealed partial class SceneBinding
                 else missing++;
                 return "";
             }
+            bool previewMaterial=localTest && previewShaders;
             var fields=data!=null ? LocalMaterialFields(data,guid,Resolve) :
-                material.External!=null ? MaterialFields(material.External,clearMissing:localTest) : SurfaceFields(material);
+                material.External!=null ? MaterialFields(material.External,clearMissing:localTest,
+                    previewWarning:previewMaterial?WarnMissing:null) : SurfaceFields(material);
             if(Field(fields,"m_SavedProperties")==null)
-                throw new NotSupportedException("Missing project material properties.");
+            {
+                if(!previewMaterial)
+                    throw new NotSupportedException($"Unsupported avatar shader on material {material.Id}. Missing project material properties.");
+                WarnMissing($"Missing project material properties for {material.Id}. Using an untextured white preview.");
+                fields=V.Mapping(("m_Name",V.Text(material.Id)),("m_SavedProperties",V.Mapping()));
+            }
             // Materials with camera targets can retain their external .mat
             // instead of an AvatarMaterial snapshot after the build.
             if(data==null && Field(fields,"m_Shader") is {} original &&

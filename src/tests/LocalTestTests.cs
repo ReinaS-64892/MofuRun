@@ -457,7 +457,7 @@ internal static class LocalTestTests
         check(new FileInfo(anonymous).Length>0 && File.ReadAllText(anonymous+".licenses.txt").StartsWith("test notice"),
             "anonymous marker-free avatar writer and notices");
         string output=Path.Combine(dir.FullName,"Local Test.vrca");
-        int Build(bool replace=false,string source=null,string destination=null,bool preview=false,string compression=null,string shader=null,bool effects=false,bool standardParticles=false)
+        int Build(bool replace=false,string source=null,string destination=null,bool preview=false,string compression=null,string shader=null,bool effects=false,bool standardParticles=false,string expectedWarning=null)
         {
             var script=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../write-local-test.sh"));
             var info=new ProcessStartInfo(script){UseShellExecute=false,RedirectStandardError=true};
@@ -475,7 +475,8 @@ internal static class LocalTestTests
             Console.Error.Write(log);
             p.WaitForExit();
             if(p.ExitCode==0)
-                check(log.Contains("0 missing Texture2D, 1 unsupported cubemap") && log.Contains("resolved 1 Texture2D slot(s) to null") &&
+                check((expectedWarning==null || log.Contains(expectedWarning)) &&
+                    log.Contains("0 missing Texture2D, 1 unsupported cubemap") && log.Contains("resolved 1 Texture2D slot(s) to null") &&
                     log.Contains("geometry passes for 1 Fur material") && log.Contains(standardParticles ?
                         "compiled Particles/Standard Unlit for 1 material" : "particle preview for 1 material") &&
                     (!preview || log.Contains("compiled Standard for 1 material") &&
@@ -604,6 +605,16 @@ internal static class LocalTestTests
             .Replace("  m_SavedProperties:", "  m_ValidKeywords: [_ALPHABLEND_ON, _FADING_ON, _EMISSION]\n  m_SavedProperties:"));
         check(Build(true,preview:true,effects:true,standardParticles:true)==0,
             "Use the built-in particle program with emission and camera fading");
+        var particleSource=File.ReadAllText(particlePath);
+        File.WriteAllText(particlePath,particleSource.Replace("  m_SavedProperties:",
+            "  m_Parent: {fileID: 2100000, guid: 22222222222222222222222222222222, type: 2}\n  m_SavedProperties:"));
+        check(Build(true,preview:true,effects:true,expectedWarning:"untextured white preview")==0,
+            "Local Test reports a missing parent material and still exports the particle slot");
+        File.WriteAllText(particlePath,particleSource.Replace("  m_SavedProperties:",
+            "  m_Parent: {fileID: -21}\n  m_ModifiedSerializedProperties: 1\n  m_SavedProperties:")+
+            "\n"+particleSource[particleSource.IndexOf("--- !u!",StringComparison.Ordinal)..].Replace("&2100000","&-21"));
+        check(Build(true,preview:true,effects:true,standardParticles:true,expectedWarning:"Inheriting parent render settings")==0,
+            "Local Test keeps the inherited particle shader when a serialized override is unsupported");
     }
 
     static void VerifyFur(string package,Action<bool,string> check)

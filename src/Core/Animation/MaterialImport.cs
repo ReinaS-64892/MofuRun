@@ -48,18 +48,28 @@ internal sealed partial class SceneBinding
         return document==null?null:V.FromDocument(document)["Material"];
     }
 
-    V MaterialFields(ResourceReference link,bool clearMissing=false)
+    V MaterialFields(ResourceReference link,bool clearMissing=false,Action<string> previewWarning=null)
     {
         var visited=new HashSet<(string,long)>();
         var layers=new Stack<V>();
         while(true)
         {
-            if(!HasMaterialFile(link))return null;
+            if(!HasMaterialFile(link))
+            {
+                string reason=resourceFiles.TryGetValue(link.Guid,out var file)
+                    ? "unsupported source "+Path.GetExtension(file) : "source outside the asset index";
+                previewWarning?.Invoke($"{(layers.Count==0?"Material":"Parent material")} {link.Guid}:{link.FileId}, {reason}.");
+                return null;
+            }
             string path=resourceFiles[link.Guid];
             if(visited.Count>=128 || !visited.Add((path,link.FileId)))
                 throw new InvalidDataException($"Circular or excessively deep material variant {path}:{link.FileId}");
             var fields=MaterialDocument(path,link.FileId);
-            if(fields==null && layers.Count!=0)return null;
+            if(fields==null && layers.Count!=0)
+            {
+                previewWarning?.Invoke($"Parent material {link.Guid}:{link.FileId} missing from its asset.");
+                return null;
+            }
             if(fields==null)throw new InvalidDataException($"No material {link.FileId} in {path}");
             fields=QualifyTextures(fields,link.Guid,clearMissing);
             layers.Push(fields);
@@ -68,7 +78,11 @@ internal sealed partial class SceneBinding
             if(parent.IsNull)break;
             // Non-shader overrides (render queue, instancing, GI, etc.) have
             // their own serialized mask. Leave these variants external.
-            if(Number(fields,"m_ModifiedSerializedProperties")!=0)return null;
+            if(Number(fields,"m_ModifiedSerializedProperties")!=0)
+            {
+                if(previewWarning==null)return null;
+                previewWarning($"Material variant {link.Guid}:{link.FileId} uses unsupported serialized overrides. Inheriting parent render settings.");
+            }
             link=parent.IsLocal?new ResourceReference(V.Reference(parent.FileId,link.Guid,2)):parent;
         }
         var basis=layers.Pop();
