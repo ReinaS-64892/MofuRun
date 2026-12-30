@@ -33,6 +33,23 @@ internal static class PrefabTests
                 !target.TrySetArrayItem("slots",3,_=>Text("unused")) &&
                 target.Properties["slots"].Items.Select(v=>v.Scalar).SequenceEqual(new[]{"a","x","c"}) &&
                 target.Properties["tail"].Scalar=="kept","Variable-size overrides preserve neighboring wire entries");
+            {
+                var particle=new SceneDocument().CreateGameObject("Particle");
+                var renderer=particle.AddComponent(199,"ParticleSystemRenderer");
+                renderer.SetField("m_VertexStreams",Text("00010304"));
+                renderer.SetField("m_TrailVertexStreams",Text("00010304"));
+                string source=Save("streams",particle.Scene);
+                ComponentValue StreamEdit(string path,string value)=>Mapping(
+                    ("target",Reference(renderer.FileId,source)),("propertyPath",Text(path)),
+                    ("value",Text(value)),("objectReference",Reference(0)));
+                var instanceDoc=new SceneDocument();
+                instanceDoc.AddPrefabInstance(9911,source,StreamEdit("m_VertexStreams.Array.size","5"),
+                    StreamEdit("m_VertexStreams.Array.data[4]","10"),StreamEdit("m_TrailVertexStreams.Array.size","2"));
+                var streams=run(instanceDoc,true,["--assets",folder.FullName]).Roots.Single().Components
+                    .Single(c=>c.ClassId==199).Properties;
+                check(streams["m_VertexStreams"].Scalar=="000103040A" && streams["m_TrailVertexStreams"].Scalar=="0001",
+                    "Particle stream overrides resize and edit packed bytes");
+            }
             VerifyObj(check);
             VerifyModelMaterials(run,check);
             VerifyModelAnimation(folder.FullName,run,check);

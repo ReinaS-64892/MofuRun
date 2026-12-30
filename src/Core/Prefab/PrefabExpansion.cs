@@ -351,9 +351,17 @@ internal sealed partial class SceneBinding
         if(instance.SiblingIndex is {} sibling)order[rootTransform]=checked((int)sibling);
         foreach(var entry in instance.AddedGameObjects)
         {
-            var target=Target(entry["targetCorrespondingSourceObject"]);
-            if(ids[target]==0)throw new InvalidDataException("Cannot add a child to a removed prefab object");
+            var pointer=entry["targetCorrespondingSourceObject"];
             long child=LocalId(entry["addedObject"]);
+            var target=tolerateMissing && Missing(new ResourceReference(pointer)) ? 0 : Target(pointer);
+            if(tolerateMissing && (target==0 || ids[target]==0))
+            {
+                // The child's own parent link is resolved after all stripped
+                // aliases are known. A missing link leaves the child at root.
+                WarnMissing($"Missing target for added child {child}. Ignoring the stale insertion.");
+                continue;
+            }
+            if(ids[target]==0)throw new InvalidDataException("Cannot add a child to a removed prefab object");
             addedChildren.Add((child,ids[target],(int)Number(entry,"insertIndex",-1)));
         }
         foreach(var node in copy.Nodes)

@@ -175,6 +175,15 @@ internal static class InventoryTests
             Pipeline(stripped);
             stripped.Scene.AddNestedPrefab(993,guid,998877,994,stripped.UnityIds().Value.Transform,0);
             Save("stripped.prefab",stripped.Scene);
+            var orphan=new SceneDocument();
+            var orphanHost=orphan.CreateGameObject("Host");
+            var orphanParent=orphan.AddNestedPrefab(881,guid,998877,882,orphanHost.UnityIds().Value.Transform,0);
+            orphan.AddNestedPrefab(883,guid,root.UnityIds().Value.Transform,884,882,0);
+            var insertion=orphanParent.Modification;
+            insertion.SetEntry("m_AddedGameObjects",insertion["m_AddedGameObjects"],Sequence(Mapping(
+                ("targetCorrespondingSourceObject",Reference(998877,guid)),
+                ("insertIndex",Text("-1")),("addedObject",Reference(884)))));
+            Save("orphan.prefab",new SceneDocument(orphan.Manifest,orphan.Data));
             var fast=LocalTestInventory.Scan(project.FullName,false,4).ToDictionary(i=>Path.GetFileName(i.Path));
             var full=LocalTestInventory.Scan(project.FullName,false,4,true).ToDictionary(i=>Path.GetFileName(i.Path));
             check(fast["missing-model.prefab"].Error==null && full["missing-model.prefab"].Error?.Contains("Missing prefab dependency")==true,
@@ -186,6 +195,8 @@ internal static class InventoryTests
                 "Override from a different GUID cannot overwrite a coincident file ID");
             check(fast["stripped.prefab"] is {Error:null,Avatars.Length:2} && full["stripped.prefab"].Error!=null,
                 "A stale stripped pointer does not discard the live nested avatar");
+            check(fast["orphan.prefab"] is {Error:null,Avatars.Length:2} && full["orphan.prefab"].Error!=null,
+                "Missing insertion parent keeps the added prefab available for discovery");
             string psd=Path.Combine(assets.FullName,"layer.psd");
             File.WriteAllBytes(psd,PsdFixture.Layers(false));
             var layered=new SceneDocument();

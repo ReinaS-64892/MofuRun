@@ -72,6 +72,15 @@ internal sealed partial class SceneBinding
             }
             if(parts[i]=="Array" && i+1<parts.Length)
             {
+                // Particle stream lists are byte arrays serialized as packed hex.
+                bool streams=i==1 && component.ClassId==199 &&
+                    parts[0] is "m_VertexStreams" or "m_TrailVertexStreams";
+                if(streams && current?.Kind==Kind.Scalar)
+                {
+                    if(current.Scalar.Length>2000000)throw new InvalidDataException("Invalid vertex stream array");
+                    current=V.Sequence(Convert.FromHexString(current.Scalar)
+                        .Select(b=>V.Text(b.ToString(Invariant))).ToArray());
+                }
                 // Unity can store the descriptor's int[] as little-endian
                 // hex while addressing each override by its array index.
                 if(current?.Kind==Kind.Scalar && i==2 && parts[0]=="customEyeLookSettings" && parts[1]=="eyelidsBlendshapes")
@@ -90,6 +99,7 @@ internal sealed partial class SceneBinding
                     if(size<values.Count)values.RemoveRange(size,values.Count-size);
                     while(values.Count<size)values.Add(parts[0] switch
                     {
+                        _ when streams=>V.Text("0"),
                         "m_BlendShapeWeights"=>V.Text("0"),
                         "m_Bones" or "m_Materials" or "ignoreTransforms" or "colliders"=>V.Reference(0),
                         _=>values.LastOrDefault()??V.Text("")
@@ -103,6 +113,7 @@ internal sealed partial class SceneBinding
                     values[slot]=Replacement(values[slot],i+2);
                 }
                 else throw new InvalidDataException("Unknown array property");
+                if(streams)return V.Text(Convert.ToHexString(values.Select(v=>byte.Parse(v.Scalar,Invariant)).ToArray()));
                 return V.Sequence(values.ToArray());
             }
             // Array.size creates empty entries before their individual
