@@ -74,7 +74,8 @@ internal static class AudioTests
             group.CreateChild("Voice").AddComponent(82,"AudioSource",("m_audioClip",Wave));
             group.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
             root.AddSnapshot(new("AvatarBehaviour.Audio","VRCAnimatorPlayAudio",[
-                S("SourcePath","Voice"),S("ParameterName","Index"),
+                S("SourcePath","Voice"),S("ParameterName","Index"),S("playbackIndex","2"),S("m_Enabled","1"),
+                SnapshotField.Group("Volume","Record",[S("x","0.2"),S("y","0.7")]),
                 B("PlayOnEnter",true),B("Loop",true),N("DelayInSeconds",.25f),
                 Vec("Clips","Record",[Row("Record",S("fileID","8300000"),S("guid",Guid))])]));
             root.AddSnapshot(new("AvatarController.1","AnimatorController",[
@@ -82,7 +83,10 @@ internal static class AudioTests
                     Vec("machines","Machine",[Row("Machine",I("parent",-1),I("default",0),S("path","Voice"))]),
                     Vec("states","State",[Row("State",S("name","Cue"),I("machine",0),
                         Vec("behaviours","PPtr<StateMachineBehaviour>",[Link("data","StateMachineBehaviour","AvatarBehaviour.Audio")]))]))])]));
-            var result=run(root.Scene,true,["--assets",dir.FullName]);
+            var pending=run(root.Scene,true,[]);
+            var cue=pending.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="VRCAnimatorPlayAudio");
+            check(cue["Clips"].Children.Single()["guid"].GetValue<string>()==Guid,"PlayAudio retains unresolved clip GUID");
+            var result=run(pending,true,["--assets",dir.FullName]);
             result=run(result,true,["--trace-and-optimize"]);
             var built=result.Roots.Single();
             var behaviour=built.Snapshots.Values.Single(s=>s.TypeName=="VRCAnimatorPlayAudio").Fields;
@@ -90,6 +94,9 @@ internal static class AudioTests
             var player=built.Find(behaviour.TextOf("SourcePath")).Components.Single(c=>c.ClassId==82);
             check(behaviour.Rows("Clips").Single().GetValue<string>()==key && behaviour.TextOf("ParameterName")=="Index" &&
                 player.Properties["m_audioClip"]["$snapshot"].Scalar==key,"PlayAudio and AudioSource share the remapped WAV");
+            check(behaviour.IntOf("playbackIndex")==2 && behaviour.FlagOf("m_Enabled") &&
+                behaviour.Find("Volume").Children.FloatOf("x")==.2f && behaviour.Find("Volume").Children.FloatOf("y")==.7f,
+                "PlayAudio preserves serialized state and volume range");
             var scene=new MofuRun.SceneBinding(result);
             scene.Enter();
             try
@@ -113,6 +120,7 @@ internal static class AudioTests
                     "player component keeps both the audio resource and the NDMF enabled state");
             }
             finally {scene.Exit();}
+            PlaybackTests.Bundle(result);
             Write(path,1,16,[0,0]);
             run(source,false,["--assets",dir.FullName]);
             var unresolved=run(source,true,[]);

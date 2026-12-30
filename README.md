@@ -445,7 +445,7 @@ Humanoid の FBX では、Unilacrum がボーン対応と基準姿勢から体�
 
 重み付きの `.anim` カーブは、Unilacrum の再生用にフレーム境界でサンプリングし、MA などの再ビルド用に元のキーフレームと重みを `mofuRunWeightedKeys` に残します。
 
-AudioSource と [VRC Animator Play Audio](https://creators.vrchat.com/avatars/state-behaviors/) から参照する WAV は、`--assets` で解決した場合に PCM16 の `AvatarAudio.*` として収録します。対応形式はモノラルまたはステレオの 4–192 kHz、整数 PCM（8、16、24、32 ビット）と 32 ビット浮動小数点です。AudioSource と VRCSpatialAudioSource はプレイヤー向けの投影にも対応します。明示的な `Animator.Update` ではクリップの選択順、ステート入退場時の再生と停止、遅延、音量、ピッチ、ループを無音で評価します。現在の Unilacrum のバンドルライターは `VRCAnimatorPlayAudio` の書き出しに未対応です。
+AudioSource と [VRC Animator Play Audio](https://creators.vrchat.com/avatars/state-behaviors/) から参照する WAV は、`--assets` で解決した場合に PCM16 の `AvatarAudio.*` として収録します。対応形式はモノラルまたはステレオの 4–192 kHz、整数 PCM（8、16、24、32 ビット）と 32 ビット浮動小数点です。AudioSource と VRCSpatialAudioSource はプレイヤー向けの投影にも対応します。明示的な `Animator.Update` ではクリップの選択順、ステート入退場時の再生と停止、遅延、音量、ピッチ、ループを無音で評価します。バンドルには `VRCAnimatorPlayAudio` の再生設定とパスの変更を反映し、AudioSource と同じ WAV を参照する場合は AudioClip を共有します。
 
 子オブジェクトの Animator や旧形式の Animation に割り当てられたコントローラーとクリップも、解決できれば出力に収録します。旧形式の `.anim` は Animation ごとの相対パスを追跡し、対象が移動した場合は必要に応じて共有クリップを分けます。プレイヤー向けの `--project-components` はルートの Animator と、専用リグを持たない子の Animator に対応します。子が独自のリグを持つ場合や旧形式の Animation を残す場合は、既定の出力を使います。
 
@@ -591,7 +591,7 @@ dotnet run -c Release --project src/verification -- --noheader
 - `src/tests` は [アセンブリ間の参照](src/tests/AssemblyTests.cs)、CLI、シーンの再読込、ビルド結果、参照の整合性、複数のシーンの Unilacrum バンドル書き出しを検査します。意図的なエラーのテストも含み、成功時の最終行は `PASS` です。
 - `dotnet run -c Release --project src/tests -- --packages` で[追加パッケージの往復テスト](src/tests/PackageTests.cs)だけを実行できます。
 - `--corpus` は上流のテスト・サンプル 122 プレハブを通常設定と Trace and Optimize 追加の両方で処理します。成功した出力は外部アセットディレクトリを指定せずに再ビルドします。エラーを期待するケースは [FixtureMatrix.cs](src/tests/FixtureMatrix.cs) に理由を列挙しています。
-- `--bundle-corpus` は同じ 122 件に `--project-components` を適用し、再ビルド後に Unilacrum のバンドルライターを実行します。通常設定で 113 件、Trace and Optimize 追加時で 114 件が再ビルドに成功し、そのうち 106 件と 107 件がバンドル作成まで通ります。残る各 7 件はルート名、外部マテリアル、画像の欠落、Play Audio のいずれかで書き出しが失敗することを確認します。
+- `--bundle-corpus` は同じ 122 件に `--project-components` を適用し、再ビルド後に Unilacrum のバンドルライターを実行します。通常設定で 113 件、Trace and Optimize 追加時で 114 件が再ビルドに成功し、そのうち 108 件と 109 件がバンドル作成まで通ります。残る各 5 件はルート名、外部マテリアル、画像の欠落 のいずれかで書き出しが失敗することを確認します。
 - MA の重み付きカーブの組み合わせを追加で検査するには `dotnet run -c Release --project src/verification -p:CurveStress=true -- --test=nadena.dev.modular_avatar.test.Tests.BlendShapeSyncRemapCurveTest` を使います。
 - `dotnet run -c Release --project src/tests -- --vkd3d` でネイティブコンパイルとキャッシュの再利用、インクルード変更時の再ビルド、破損時の復旧を確認します。
 - Local Test の依存関係を用意した環境では `./with-lavapipe.sh dotnet run -c Release --project src/tests -- --local-test /path/to/jp.lilxyzw.liltoon` で合成 Humanoid に TTT と AAO を適用し、Multi・Fur・パーティクルを含むシェーダーコンパイル、簡易表示の明示指定、バンドルの新規作成、更新と失敗時の保護を検査できます。lilToon 2.4.1 で確認しています。

@@ -37,7 +37,6 @@ internal static class FixtureMatrix
         {
             "DeletionTest_WithAnimation" or "Android Variant"=>"Expected a simple prefab name.",
             "BuiltinResourceTest" or "Fingerpen"=>"External materials require a resolver.",
-            "PlayAudio" or "PlayAudioRemapping"=>"Unsupported playback script on AvatarBehaviour.",
             "ShapellAvatar"=>"Supply pixels for 'a834fed7e9986dc4499cbde908741a82-texture-0'",
             _=>null
         };
@@ -107,7 +106,7 @@ internal static class FixtureMatrix
             Console.WriteLine($"Trace={trace}  rebuilt={built}  invalid={invalid}  missing assets={missing}");
             if(bundle)Console.WriteLine($"Projection errors={projectionErrors}  bundled={bundled}  writer errors={built-bundled}");
             if(invalid!=Invalid.Count || missing!=Missing.Count || built+projectionErrors!=116 ||
-                bundle && bundled!=(trace?107:106))
+                bundle && bundled!=(trace?109:108))
                 throw new InvalidOperationException("The upstream fixture set has changed");
         }
     }

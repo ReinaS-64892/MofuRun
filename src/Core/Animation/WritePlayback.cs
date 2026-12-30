@@ -32,6 +32,7 @@ internal sealed partial class SceneBinding
         if(value is Texture2D {destroyed:true,Id:{} icon} && icon.StartsWith(ExternalIcon,StringComparison.Ordinal))
             return icon;
         if(!value)return "";
+        if(value is AudioClip {Origin:{} clip})return clip.Key;
         if(value is Texture texture)return ExportTexture(texture);
         if(value is Material material)return ExportMaterial(material);
         if(value is Transform {Origin:{} external})return external.Key;
@@ -70,6 +71,7 @@ internal sealed partial class SceneBinding
         if(value is bool flag)return V.Text(flag?"1":"0");
         if(value is Enum)return V.Text(Convert.ToInt32(value,Invariant).ToString(Invariant));
         if(value.GetType().IsPrimitive)return V.Text(Convert.ToString(value,Invariant));
+        if(value is Vector2 v)return V.Mapping(("x",ScriptValue(v.x)),("y",ScriptValue(v.y)));
         if(value is Vector3 p)return Position(p);
         if(value is Quaternion q)return V.Mapping(("x",ScriptValue(q.x)),("y",ScriptValue(q.y)),("z",ScriptValue(q.z)),("w",ScriptValue(q.w)));
         if(value is AnimationCurve curve)return RawValue(CurveField("curve",curve));
@@ -95,17 +97,29 @@ internal sealed partial class SceneBinding
 
     ObjectSnapshot WriteScript(Object value,string key)
     {
-        if(value is VRCAnimatorPlayAudio audio)
+        var members=ScriptMembers(value).Append(("m_Name",V.Text(value.name??"")));
+        if(value is not VRCAnimatorPlayAudio || value.Origin is not {} source)
+            return ScriptData(key,value.GetType().Name,members);
+
+        // Keep serialized state outside the emulated public fields. Unresolved
+        // pointers must survive .ulac round trips so a later --assets can bind them.
+        foreach(var name in new[]{"m_Enabled","playbackIndex"})
+            if(source.Fields.Find(name) is {} field)
+                members=members.Append((name,field.Value is bool flag?ScriptValue(flag):SnapshotValue(field)));
+        var data=ScriptData(key,value.GetType().Name,members);
+        var fields=data.Fields.ToDictionary(f=>f.Name);
+        foreach(var field in source.Fields)
         {
-            // The current Unilacrum player schema has no PlayAudio writer.
-            // Keep the captured fields in the scene, including the new path.
-            var source=value.Origin;
-            var fields=source?.Fields.ToDictionary(f=>f.Name)??new();
-            fields["SourcePath"]=S("SourcePath",audio.SourcePath);
-            return new(key,nameof(VRCAnimatorPlayAudio),fields.Values,source?.TypeNamespace??typeof(VRCAnimatorPlayAudio).Namespace,
-                source?.AssemblyName??"VRCSDK3A",source?.MonoScriptAssemblyName??"");
+            bool retain=field.Name switch
+            {
+                "Clips"=>field.Children.Any(c=>!c.IsReference),
+                "Source"=>field.IsReference || field.Children.TextOf("fileID","0")!="0",
+                _=>false
+            };
+            if(retain)fields[field.Name]=field;
+            else fields.TryAdd(field.Name,field);
         }
-        return ScriptData(key,value.GetType().Name,ScriptMembers(value).Append(("m_Name",V.Text(value.name??""))));
+        return new(key,data.TypeName,fields.Values,data.TypeNamespace,data.AssemblyName);
     }
 
     void Store(ObjectSnapshot snapshot)

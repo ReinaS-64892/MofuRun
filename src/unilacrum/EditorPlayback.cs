@@ -75,7 +75,7 @@ internal sealed partial class AvatarPlayback
                 {
                     keys.Add(entry.Id,(key,"StateMachineBehaviour"));
                     root.AddSnapshot(new(key,"VRCAnimatorPlayAudio",fields.Entries
-                        .Where(p=>!p.Key.Scalar.StartsWith("m_",StringComparison.Ordinal))
+                        .Where(p=>p.Key.Scalar is "m_Enabled" or "m_Name" || !p.Key.Scalar.StartsWith("m_",StringComparison.Ordinal))
                         .Select(p=>Captured(p.Key.Scalar,p.Value)),"VRC.SDK3.Avatars.Components","VRCSDK3A"));
                 }
                 break;
