@@ -103,7 +103,60 @@ internal sealed partial class BatchLocalTest
 
     string Private(string file)=>Combine(output,"private",file);
     string Public(string file)=>Combine(output,"public",file);
-    static StreamWriter Writer(string file)=>new(File.Open(file,FileMode.CreateNew,FileAccess.Write)){AutoFlush=true};
+    // A killed worker can leave an unterminated record. Keep a complete
+    // JSON value and discard only an incomplete tail before appending.
+    static void FinishLine(FileStream file)
+    {
+        if(file.Length==0)return;
+        long start=file.Length;
+        while(start>0)
+        {
+            file.Position=start-1;
+            if(file.ReadByte()=='\n')break;
+            start--;
+        }
+        if(start==file.Length)return;
+        file.Position=start;
+        try
+        {
+            using var last=JsonDocument.Parse(file);
+            file.WriteByte((byte)'\n');
+        }
+        catch(JsonException) { file.SetLength(start); }
+    }
+
+    Dictionary<(string Path,string Id),string> Previous(FileStream file)
+    {
+        var passed=new Dictionary<(string,string),string>();
+        file.Position=0;
+        using var reader=new StreamReader(file,leaveOpen:true);
+        while(reader.ReadLine() is {} line)
+        {
+            using var doc=JsonDocument.Parse(line);
+            var row=doc.RootElement;
+            if(row.GetProperty("kind").GetString()!="build")continue;
+            var key=(row.GetProperty("path").GetString(),row.GetProperty("avatar").GetProperty("Id").GetString());
+            if(row.GetProperty("status").GetString()!="ok" ||
+                row.TryGetProperty("installed",out var installed) && !installed.GetBoolean())
+            {
+                passed.Remove(key);
+                continue;
+            }
+            if(avatars!=null && (!row.TryGetProperty("installed_path",out var path) ||
+                GetDirectoryName(path.GetString())!=avatars))continue;
+            string id=row.GetProperty("case").GetString();
+            if(!Regex.IsMatch(id,@"\A(?:R[0-9]+-)?P[0-9]+-F[0-9]+-A[0-9]+\z"))
+                throw new InvalidDataException("Invalid batch case ID in private results.");
+            if(keep)
+            {
+                string bundle=Combine(Private(id[..id.IndexOf("-F",StringComparison.Ordinal)]),id+".vrca");
+                if(!File.Exists(bundle) || !File.Exists(bundle+".licenses.txt"))continue;
+            }
+            passed[key]=id;
+        }
+        return passed;
+    }
+
     void Share(Row row,string id,string message)
     {
         string name="logs/"+id+".log";
@@ -230,10 +283,29 @@ internal sealed partial class BatchLocalTest
         var timer=Stopwatch.StartNew();
         const UnixFileMode mode=UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute;
         Directory.CreateDirectory(output,mode);
+        bool resume=Directory.EnumerateFileSystemEntries(output).Any();
+        string history=Private("results.jsonl"),shared=Public("results.jsonl"),summaryFile=Public("summary.json");
+        if(resume && (Link(Combine(output,"private")) || Link(Combine(output,"public")) || Link(Public("logs")) ||
+            Link(history) || Link(shared) || Link(summaryFile) ||
+            !File.Exists(history) || !File.Exists(shared) || !Directory.Exists(Public("logs"))))
+            throw new ArgumentException("Expected an empty directory or an existing batch report with public and private results.");
         Directory.CreateDirectory(Private(""),mode);
         Directory.CreateDirectory(Public("logs"),mode);
-        using var results=Writer(Public("results.jsonl"));
-        using var details=Writer(Private("results.jsonl"));
+        // Hold the private ledger exclusively for the entire run, including discovery.
+        var open=resume?FileMode.Open:FileMode.CreateNew;
+        using var ledger=File.Open(history,open,FileAccess.ReadWrite,FileShare.None);
+        using var published=File.Open(shared,open,FileAccess.ReadWrite,FileShare.Read);
+        FinishLine(ledger);
+        FinishLine(published);
+        var passed=Previous(ledger);
+        int runNumber=resume?2:1,skipped=0;
+        string prefix=resume?$"R{runNumber:D4}-":"";
+        while(Path.Exists(Private(prefix+"P0001")) || Link(Private(prefix+"P0001")) ||
+            File.Exists(Public($"summary-before-R{runNumber:D4}.json")))
+            prefix=$"R{++runNumber:D4}-";
+        if(File.Exists(summaryFile))File.Move(summaryFile,Public($"summary-before-R{runNumber:D4}.json"));
+        using var results=new StreamWriter(published){AutoFlush=true};
+        using var details=new StreamWriter(ledger){AutoFlush=true};
         void Emit(Row report,Row detail)
         {
             results.WriteLine(JsonSerializer.Serialize(report));
@@ -241,7 +313,8 @@ internal sealed partial class BatchLocalTest
         }
         for(int i=0;i<projects.Length;i++)
         {
-            string pid=$"P{i+1:D4}",project=projects[i],folder=Private(pid);
+            string pid=prefix+$"P{i+1:D4}",project=projects[i],folder=Private(pid);
+            if(Path.Exists(folder) || Link(folder))throw new IOException("Report folder already exists: "+folder);
             Directory.CreateDirectory(folder,mode);
             string inventory=Combine(folder,"inventory.jsonl"),log=Combine(folder,"scan.log");
             Console.WriteLine($"{pid} scanning ({i+1}/{projects.Length})");
@@ -300,6 +373,14 @@ internal sealed partial class BatchLocalTest
                         Emit(candidate,new Row(candidate){["path"]=item.Path,["avatar"]=avatar});
                         continue;
                     }
+                    if(passed.TryGetValue((item.Path,avatar.Id),out string previous))
+                    {
+                        skipped++;
+                        var skip=new Row(asset){["kind"]="skip",["case"]=id,["status"]="skipped",["previous_case"]=previous};
+                        Emit(skip,new Row(skip){["path"]=item.Path,["avatar"]=avatar});
+                        Console.WriteLine($"{id} skipped (passed {previous})");
+                        continue;
+                    }
                     Console.WriteLine($"{id} building");
                     var (row,detail)=Build(project,folder,asset,id,item.Path,avatar,false);
                     Emit(row,detail);
@@ -307,8 +388,9 @@ internal sealed partial class BatchLocalTest
                 }
             }
         }
-        int builds=scanOnly?0:candidates;
+        int builds=scanOnly?0:candidates-skipped;
         var summary=new Row {
+            ["run"]=runNumber,["skipped"]=skipped,
             ["projects"]=projects.Length,["assets"]=assets,["without_avatar"]=empty,["scan_errors"]=errors,
             ["candidates"]=candidates,["scan_only"]=scanOnly,["builds"]=builds,["include_sdk_avatars"]=includeSdk,["scan_workers"]=scanWorkers,["full_scan"]=fullScan,
             ["succeeded"]=durations.Count,["failed"]=builds-durations.Count,["compression"]="lzma-fast",
@@ -325,7 +407,7 @@ internal sealed partial class BatchLocalTest
                 p95=durations[(int)Math.Ceiling(.95*count)-1],max=durations[^1] };
         }
         var report=JsonSerializer.Serialize(summary,new JsonSerializerOptions { WriteIndented=true });
-        using var file=Writer(Public("summary.json"));
+        using var file=new StreamWriter(File.Open(summaryFile,FileMode.CreateNew,FileAccess.Write));
         file.WriteLine(report);
         Console.WriteLine(report);
         return failures.Count>0 || candidates==0 ? 1 : 0;

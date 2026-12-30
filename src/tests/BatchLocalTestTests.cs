@@ -45,7 +45,8 @@ internal static class BatchLocalTestTests
                 BatchLocalTest.Reason(1,"Animator requires an embedded controller")=="unembedded_controller","Batch diagnostics");
             check(BatchLocalTest.Run(["sleep","5"],Combine(root,"timeout.log"),1).Code==null,"Kill timed out process");
 
-            bool sdk=false,failInstall=false;
+            bool sdk=false,failInstall=false,reorder=false,onlyPassed=false;
+            var attempts=new System.Collections.Generic.List<string>();
             using var started=new System.Threading.ManualResetEventSlim();
             (int?,long) Worker(string[] cmd,string log,int timeout)
             {
@@ -59,9 +60,16 @@ internal static class BatchLocalTestTests
                     using var writer=File.CreateText(cmd[scan+2]);
                     void Inventory(string path,string error,params LocalTestAvatar[] items)=>
                         writer.WriteLine(JsonSerializer.Serialize(new LocalTestInventory(path,items,error)));
+                    if(onlyPassed)
+                    {
+                        Inventory("/secret/secret.unity",null,new LocalTestAvatar("2","secret"));
+                        return (0,10);
+                    }
+                    if(reorder)Inventory("extra.prefab",null);
                     Inventory("bad.prefab","Broken /secret/asset: usr_secret");
                     Inventory("empty.prefab",null);
-                    Inventory("/secret/secret.unity",null,new("0","secret"),new("1","secret"),new("2","secret"));
+                    if(reorder)Inventory("/secret/secret.unity",null,new("2","secret"),new("1","secret"),new("0","secret"),new("3","secret"));
+                    else Inventory("/secret/secret.unity",null,new("0","secret"),new("1","secret"),new("2","secret"));
                     // Keep the scan open halfway through the last record.
                     writer.Write("{\"Path\":");
                     writer.Flush();
@@ -75,7 +83,8 @@ internal static class BatchLocalTestTests
                 var timing=cmd[Array.IndexOf(cmd,"--timings")+1];
                 File.WriteAllText(timing,"import 1\nndmf 6\nend 12\n");
                 var avatar=cmd[Array.IndexOf(cmd,"--local-test-root")+1];
-                if(avatar=="0")
+                attempts.Add(avatar);
+                if(avatar is "0" or "3")
                 {
                     File.AppendAllText(log,"Missing playback dependency");
                     return (1,15);
@@ -122,6 +131,30 @@ internal static class BatchLocalTestTests
                 var text=File.ReadAllText(path);
                 check(!text.Contains("secret") && !text.Contains(root),"No private details in public report");
             }
+            attempts.Clear();
+            reorder=true;
+            var resumed=Batch("normal");
+            check(resumed.GetProperty("run").GetInt32()==2 && resumed.GetProperty("skipped").GetInt32()==1 &&
+                resumed.GetProperty("builds").GetInt32()==3 && resumed.GetProperty("failed").GetInt32()==3 &&
+                resumed.GetProperty("build_ms").GetInt32()==1030 && attempts.SequenceEqual(["1","0","3"]),
+                "Resume after reorder skips only the success, retries both failures and builds new roots");
+            var more=File.ReadAllLines(Combine(pub,"results.jsonl"));
+            var skip=more.Skip(rows.Length).Select(l=>JsonSerializer.Deserialize<JsonElement>(l)).Single(r=>r.GetProperty("kind").GetString()=="skip");
+            check(more.Take(rows.Length).SequenceEqual(rows) && skip.GetProperty("previous_case").GetString()==last.GetProperty("case").GetString() &&
+                File.Exists(Combine(pub,"logs/R0002-P0001.log")) && File.Exists(Combine(pub,"summary-before-R0002.json")) &&
+                Directory.GetFiles(avatars,"*.vrca").Length==1,"Preserve logs and avoid duplicate installation");
+            // A stopped batch may have no summary and a torn final JSON line.
+            File.Delete(Combine(pub,"summary.json"));
+            foreach(string sub in new[]{"private","public"})File.AppendAllText(Combine(output,sub,"results.jsonl"),"{");
+            onlyPassed=true;
+            attempts.Clear();
+            check(BatchLocalTest.MainCommand([project,output,"--avatars",avatars,"--scan-workers","3"],Worker)==0 &&
+                attempts.Count==0,"All previously successful returns success even without a summary");
+            foreach(string sub in new[]{"private","public"})
+                check(File.ReadLines(Combine(output,sub,"results.jsonl")).Select(l=>JsonSerializer.Deserialize<JsonElement>(l))
+                    .Last().GetProperty("project").GetString()=="R0003-P0001","Resume interrupted results");
+            check(CommandLine.Main(["--batch-local-test",project,avatars,"--scan-only"])==2,"Reject unrelated nonempty output");
+            reorder=onlyPassed=false;
             sdk=true;
             var strict=Batch("strict","--strict-shaders","--include-sdk-avatars","--full-scan");
             check(strict.GetProperty("full_scan").GetBoolean() && strict.GetProperty("failures").GetProperty("materials/unsupported_shader").GetInt32()==1 &&
@@ -139,6 +172,31 @@ internal static class BatchLocalTestTests
             var bad=Batch("bad","--include-sdk-avatars","--full-scan");
             check(bad.GetProperty("install_failed").GetInt32()==1 &&
                 Directory.GetFiles(output,"*.vrca*",SearchOption.AllDirectories).Length==2,"Retain failed install");
+            failInstall=false;
+            Directory.Move(avatars+"-old",avatars);
+            attempts.Clear();
+            check(Batch("bad","--include-sdk-avatars","--full-scan").GetProperty("installed").GetInt32()==1 &&
+                attempts.Contains("2"),"Retry an installation failure");
+
+            sdk=false;
+            onlyPassed=true;
+            output=temp.CreateSubdirectory("empty").FullName;
+            void Successful(int expectedAttempts,params string[] options)
+            {
+                attempts.Clear();
+                check(BatchLocalTest.MainCommand([project,output,"--scan-workers","3",..options],Worker)==0 &&
+                    attempts.Count==expectedAttempts,"Resume delivery options "+string.Join(" ",options));
+            }
+            Successful(0,"--scan-only");
+            Successful(2,"--no-install");
+            Successful(0,"--no-install");
+            Successful(2,"--avatars",avatars);
+            Successful(0,"--avatars",avatars+"/");
+            Successful(2,"--avatars",avatars,"--keep-bundles");
+            Successful(0,"--avatars",avatars,"--keep-bundles");
+            using(var active=File.Open(Combine(output,"private/results.jsonl"),FileMode.Open,FileAccess.ReadWrite,FileShare.None))
+                check(BatchLocalTest.MainCommand([project,output,"--no-install","--scan-workers","3"],Worker)==1 &&
+                    !Directory.Exists(Combine(output,"private/R0008-P0001")),"Do not overlap two runs in one report");
         }
         finally { Console.SetOut(stdout); Console.SetError(stderr); temp.Delete(true); }
     }

@@ -15,7 +15,7 @@ internal sealed partial class BatchLocalTest
     internal const string Usage="""
         MofuRun --batch-local-test DIRECTORY OUTPUT [OPTIONS]
           DIRECTORY                  Unity project or parent of Unity projects
-          OUTPUT                     new report directory outside the projects
+          OUTPUT                     new or existing report outside the projects (skip prior successes)
           --full-scan                also validate model imports on non-avatar prefabs
           --scan-workers N           parallel files (1-64, default: logical CPU count, up to 64)
           --scan-only                discover avatars without building
@@ -118,8 +118,8 @@ internal sealed partial class BatchLocalTest
         if(surface)flags.Add("--surface-shaders");
         if(trace)flags.Add("--trace-and-optimize");
         string input=Physical(paths[0]);
-        if(!Directory.Exists(input) || Path.Exists(paths[1]) || Link(paths[1]))
-            throw new ArgumentException("Expected an existing input and a new output directory.");
+        if(!Directory.Exists(input) || File.Exists(paths[1]) || Link(paths[1]))
+            throw new ArgumentException("Expected an existing input and a non-link report directory.");
         output=Physical(paths[1]);
         static bool Project(string path)=>Directory.Exists(Combine(path,"Assets"));
         string[] projects=Project(input)?[input]:Directory.EnumerateDirectories(input)
@@ -134,7 +134,7 @@ internal sealed partial class BatchLocalTest
         {
             avatars??=Destination();
             if(!Directory.Exists(avatars))throw new ArgumentException("Local Test Avatars directory unavailable: "+avatars);
-            avatars=GetFullPath(avatars);
+            avatars=TrimEndingDirectorySeparator(GetFullPath(avatars));
             string destination=Physical(avatars);
             if(projects.Any(p=>Inside(destination,p)) || Inside(destination,output))
                 throw new ArgumentException("Choose an Avatars directory outside the projects and report.");

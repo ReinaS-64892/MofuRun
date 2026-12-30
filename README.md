@@ -336,7 +336,7 @@ MA がメッシュの一部を隠すために生成した 3 軸すべてが NaN 
 
 ### Local Test の一括検証と計測
 
-Linux で Release CLI と上記の Local Test の依存関係を用意します。一括検証は CLI の `--batch-local-test` から実行できます。出力にはプロジェクト外の**新しい**ディレクトリを指定します。
+Linux で Release CLI と上記の Local Test の依存関係を用意します。一括検証は CLI の `--batch-local-test` から実行できます。出力にはプロジェクト外のディレクトリを指定します。**同じ出力先で再開し、新しい出力先で全件を実行します。**
 
 ```sh
 mfr=./src/cli/bin/Release/net11.0/MofuRun
@@ -351,6 +351,10 @@ mfr=./src/cli/bin/Release/net11.0/MofuRun
 # 小物も展開して従来と同じ範囲を検証し、同時処理を 4 ファイルに制限
 "$mfr" --batch-local-test ~/UnityProject ../LocalTest/scan-02 --scan-only --full-scan --scan-workers 4
 ```
+
+再開時もプロジェクトを探索し、`private/results.jsonl` の入力ファイルの絶対パスとアバターのルート ID で前回の結果を照合します。成功済みはスキップし、失敗・時間切れ・未実行・新規追加の候補をビルドします。途中停止で `summary.json` がない場合も再開できます。配置が必要な場合は同じ配置先への成功記録が必要です。`--keep-bundles` ではバンドルとライセンスが残っている場合だけスキップします。入力内容やビルドオプションの変更は検出しません。変更後の再検証や全件の速度比較には別の空の出力先を指定してください。
+
+`public/` と `private/` の `results.jsonl` は追記形式です。2 回目以降はケース番号とログ名に `R0002-` などの接頭辞を付けます。スキップした行の `previous_case` は成功時のケース番号です。`public/summary.json` は今回の集計で、`skipped` をビルド件数・成功件数・ビルド時間から除外します。前回の集計は再開時に `public/summary-before-R0002.json` などへ移します。
 
 一括実行は `ULAC_LOCAL_LZMA=fast` で圧縮し、成功した全候補をライセンスファイル付きで VRChat の Local Test に配置します。単体ビルドの圧縮設定は変わりません。`--avatars`、環境変数 `MOFURUN_AVATARS`（絶対パス）、WINEPREFIX、Steam の Proton 環境（通常版と Flatpak）の順で配置先を選びます。既存の Avatars ディレクトリが必要です。リンク切れや存在しない配置先は開始前にエラーになります。`--no-install` と `--scan-only` では配置先を確認しません。
 
@@ -382,7 +386,7 @@ mfr=./src/cli/bin/Release/net11.0/MofuRun
 - Local Test で Animator Controller の GUID がプロジェクトのメタデータに存在しない場合、最適化後の出力で参照を空にし、警告と `missing_controllers` に件数を残します。対応していない形式でも GUID の所在が分かる場合は失敗として扱います。
 - **共有用の `public/`** に集計の `summary.json`、工程別の時間と結果を記録した `results.jsonl`、詳細な `logs/` を出力します。`results.jsonl` の `diagnostic_log` から、プロジェクトごとの探索ログ、展開に失敗したファイルの例外、成功・失敗を含む各ビルドのログを開けます。NDMF の警告、処理ログ、例外、スタックトレースのソースファイル名と行番号を残します。
 - **共有前に内容を確認してください。** 絶対パスと VRChat の識別 ID（`usr_`、`avtr_`、`wrld_` など）はパターンでマスクし、アダプターの詳細行を除きます。アバター名、オブジェクト名、相対パス、アセット GUID などはログに残ります。ツールが出す自由形式のメッセージは完全には匿名化できません。集計だけを渡す場合は `summary.json` と `results.jsonl` を選んでください。
-- **`private/` は共有しないでください。** `results.jsonl` で同じ `case` の入力パス、名前、再現コマンドを確認できます。プロジェクト別の `inventory.jsonl` は対象外を含む全ファイルと探索例外、`scan.log` は探索ログ、各 `.log` は警告と例外の詳細です。再実行時は出力と `--timings` に新しいパスを指定してください。
+- **`private/` は共有しないでください。** `results.jsonl` で同じ `case` の入力パス、名前、再現コマンドを確認できます。プロジェクト別の `inventory.jsonl` は対象外を含む全ファイルと探索例外、`scan.log` は探索ログ、各 `.log` は警告と例外の詳細です。記録した単体ビルドのコマンドを再現する場合は出力と `--timings` に新しいパスを指定してください。
 
 時間の単位はミリ秒です。`ms` はプロセス起動を含み、`stages_ms` は読み込みとバインド、NDMF、マテリアルとシェーダー、書き出しの順です。強制終了時は完了した工程のみ計測できます。探索や先行ビルドでキャッシュが温まります。比較時は同じビルド、フラグ、キャッシュ条件を使ってください。`MFR_IMPORT_CACHE=0 ULAC_SHADER_CACHE=0` で両キャッシュを無効にできます。レポートの分離と失敗後の継続は `dotnet run -c Release --project src/tests -- --batch-local-test` で検査できます。
 
