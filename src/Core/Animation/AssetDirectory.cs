@@ -215,6 +215,7 @@ internal sealed partial class SceneBinding
                 MissingMotionAsset=tolerateMissing?MissingProjectAsset:null,
                 MissingPoseAsset=tolerateMissing?ptr=>MissingOptionalAsset(new ResourceReference(ptr),"additive reference pose"):null,
                 WarnInvalidTangent=tolerateMissing?WarnMissing:null,
+                WarnMissingBehaviour=tolerateMissing?WarnMissing:null,
                 MissingScriptAsset=tolerateMissing?(type,ptr)=>
                 {
                     var link=new ResourceReference(ptr);

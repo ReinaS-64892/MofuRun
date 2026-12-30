@@ -214,34 +214,37 @@ static class PlaybackTests
                   m_Script: {fileID: 11500000, guid: d1d979d3cedd4ddd969f414e2ea04fb8, type: 3}
                 """);
             var files=new System.Collections.Generic.Dictionary<string,string>{{guid,file}};
-            int warnings=0;
+            var warnings=new System.Collections.Generic.List<string>();
             ObjectSnapshot[] Import(bool preview)
             {
                 var loader=new Unilacrum.Prefabs.AvatarPlayback(temp.FullName,files,id=>files[id],_=>"",_=>"")
                 {
-                    MissingScriptAsset=preview?(type,pointer)=>
-                    {
-                        warnings++;
-                        return type=="StateMachineBehaviour script" && pointer["guid"].Scalar==script;
-                    }:null
+                    WarnMissingBehaviour=preview?warnings.Add:null
                 };
                 return loader.ImportBuildAssets([Reference(9100000,guid,2)]).ToArray();
             }
-            void Reject(bool preview,string reason)
+            void VerifyScript(string reason)
             {
-                try { Import(preview);check(false,"Unknown behaviours must fail"); }
+                try { Import(false);check(false,"Strict import rejects unknown behaviours"); }
                 catch(InvalidDataException e) when(e.Message.Contains(reason) && e.Message.Contains("fileID 11500000")) {}
+                warnings.Clear();
+                var assets=Import(true);
+                var layers=assets.Single(s=>s.TypeName=="AnimatorController")["layers"].Children;
+                var remaining=layers[0]["states"].Children.Single()["behaviours"].Children.Single();
+                check(warnings.Count==2 && warnings.All(w=>w.Contains(reason) && w.Contains(script+":11500000")) &&
+                    layers[1]["states"].Children.Single()["behaviours"].Children.Count==0 &&
+                    remaining.GetValue<string>()==assets.Single(s=>s.TypeName=="ModularAvatarMMDLayerControl").Key,
+                    "Local Test omits only unknown behaviours on regular and synchronized layers");
             }
-            Reject(false,"outside the asset index");
-            var assets=Import(true);
-            var layers=assets.Single(s=>s.TypeName=="AnimatorController")["layers"].Children;
-            var remaining=layers[0]["states"].Children.Single()["behaviours"].Children.Single();
-            check(warnings==2 && layers[1]["states"].Children.Single()["behaviours"].Children.Count==0 &&
-                remaining.GetValue<string>()==assets.Single(s=>s.TypeName=="ModularAvatarMMDLayerControl").Key,
-                "Only the confirmed missing behaviour is omitted");
+            VerifyScript("outside the asset index");
             files.Add(script,Path.Combine(temp.FullName,"Unknown.cs"));
-            Reject(true,"unrecognized script");
-            check(warnings==2,"Indexed scripts cannot be discarded as missing");
+            VerifyScript("unrecognized script");
+
+            // A known SDK asset used in the wrong slot must still fail.
+            files[script]=Path.Combine(temp.FullName,"VRCSDK3A.dll");
+            File.WriteAllText(file,File.ReadAllText(file).Replace("11500000, guid: "+script,"-340790334, guid: "+script));
+            try { Import(true);check(false,"Known script type mismatch must fail"); }
+            catch(InvalidDataException e) when(e.Message.Contains("fileID -340790334")) {}
         }
         finally { temp.Delete(true); }
     }
