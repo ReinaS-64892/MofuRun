@@ -41,14 +41,34 @@ internal sealed partial class SceneBinding
         return options;
     }
 
+    internal static YamlStream ImporterMetadata(Stream input)
+    {
+        using var reader=new StreamReader(input);
+        var yaml=new YamlStream();
+        try { yaml.Load(reader); }
+        catch(YamlDotNet.Core.SemanticErrorException) when(input.CanSeek)
+        {
+            // Some exporters indent the TextureImporter header as far as
+            // its own fields, making it look like a continuation of guid.
+            input.Position=0;
+            reader.DiscardBufferedData();
+            string text=reader.ReadToEnd();
+            string corrected=System.Text.RegularExpressions.Regex.Replace(text,
+                @"(?m)^(guid: [a-fA-F0-9]{32}\r?\n)  TextureImporter:(?=\r?\n  [a-zA-Z])","$1TextureImporter:");
+            if(corrected==text)throw;
+            yaml=new YamlStream();
+            yaml.Load(new StringReader(corrected));
+            Console.Error.WriteLine("Warning: Corrected indented TextureImporter header in memory.");
+        }
+        return yaml;
+    }
+
     static Dictionary<string,int> ParseOptions(Stream input,out float mipBias,out string group)
     {
         var options=new Dictionary<string,int>(StringComparer.Ordinal);
         mipBias=0;
         group="";
-        var yaml=new YamlStream();
-        using var reader=new StreamReader(input);
-        yaml.Load(reader);
+        var yaml=ImporterMetadata(input);
         static YamlMappingNode Map(YamlMappingNode node,string key)=>
             node.Children.TryGetValue(key,out var value) ? value as YamlMappingNode : null;
         static string Scalar(YamlMappingNode node,string key)=>

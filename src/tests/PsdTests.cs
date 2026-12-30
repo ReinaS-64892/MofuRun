@@ -16,7 +16,7 @@ internal static class PsdTests
         {
             var assets=dir.CreateSubdirectory($"Art-{packed}-{mask}-{psb}");
             string file=Path.Combine(assets.FullName,psb?"Paint.psb":"Paint.psd");
-            File.WriteAllText(file+".meta","guid: "+Source+"\n");
+            File.WriteAllText(file+".meta",CanvasMeta);
             var bytes=Layers(packed,mask,psb);
             File.WriteAllBytes(file,bytes);
             var canvas=importers.Import(file,Source).Roots.Single();

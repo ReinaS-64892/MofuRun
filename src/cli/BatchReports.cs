@@ -20,6 +20,10 @@ internal sealed partial class BatchLocalTest
         ("TexTransTool requires TTCE-Wgpu","ttce_unavailable"),
         ("Install Mesa Lavapipe (vulkan-swrast","lavapipe_unavailable"),
         ("Duplicate asset GUID","duplicate_guid"),
+        ("Prefab importer exited with code","importer_failed"),
+        ("Invalid Animator key","invalid_animator_key"),
+        ("No supported BRP passes","unsupported_shader_pass"),
+        ("Key: Animator.settings","duplicate_animator"),
         ("Missing prefab dependency","missing_prefab"),
         ("Circular or excessively deep","prefab_cycle_or_depth"),
         ("requires a Humanoid","missing_humanoid"),
@@ -51,6 +55,8 @@ internal sealed partial class BatchLocalTest
     {
         if(code==null)return "timeout";
         if(code is >=129 and <=192)return "signal";
+        // Recovered missing references are warnings, not the build failure.
+        message=Regex.Replace(message,@"(?m)^Warning:[^\n]*","");
         foreach(var (text,category) in categories)
             if(message.Contains(text,StringComparison.Ordinal))return category;
         return "other";

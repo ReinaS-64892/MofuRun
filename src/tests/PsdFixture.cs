@@ -6,6 +6,7 @@ using System.Linq;
 internal static class PsdFixture
 {
     internal const string Source="a08433958d434d3a8c0e5b7ab7ead686";
+    internal const string CanvasMeta="guid: "+Source+"\nScriptedImporter:\n  script: {fileID: 11500000, guid: c8ff8c08909365c428b76b2e5a47e7b6, type: 3}\n";
     internal const long Canvas=8802416989729333600;
     internal const long Transform=-381648685241522585;
 

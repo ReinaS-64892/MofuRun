@@ -132,7 +132,15 @@ internal sealed partial class SceneBinding
             }
             if(!file.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))continue;
             var model=LoadModel(guid.Scalar).Scene.Roots.Single();
-            node.HumanoidAvatar=model.HumanoidAvatar;
+            var rig=model.HumanoidAvatar;
+            if(tolerateMissing && rig!=null)
+            {
+                var matched=rig.WithoutMissingBranches(model.Scene);
+                if(matched.Skeleton.Count!=rig.Skeleton.Count)
+                    WarnMissing($"Skipped {rig.Skeleton.Count-matched.Skeleton.Count} stale non-human skeleton entries absent from the FBX hierarchy.");
+                rig=matched;
+            }
+            node.HumanoidAvatar=rig;
             node.GenericAvatar=model.GenericAvatar;
             if(node.Parent==null && node.HumanoidAvatar!=null)RigSource=model.Scene;
         }

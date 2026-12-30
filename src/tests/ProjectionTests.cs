@@ -224,6 +224,15 @@ internal static class ProjectionTests
                 PlaybackTests.Bundle(result);
             }
         }
+        {
+            var root=new SceneDocument().CreateGameObject("Duplicate");
+            root.AddComponent(95,"Animator",("m_ApplyRootMotion",Text("1")));
+            root.AddComponent(95,"Animator",("m_Controller",Reference(0)));
+            var binding=new MofuRun.SceneBinding(root.Scene,tolerateMissing:true);
+            binding.ProjectComponents(true);
+            check(!root.Components.Any() && root.Snapshots["Animator.settings"].Fields.FlagOf("m_ApplyRootMotion"),
+                "Local Test projects the first root Animator once");
+        }
         foreach(bool trace in new[]{true,false})
         {
             var scene=new SceneDocument();

@@ -47,6 +47,7 @@ internal static class PrefabTests
                 ("setting",Mapping(("rid",Text("9")))),
                 ("references",Mapping(("version",Text("2")),("RefIds",Sequence(Mapping(
                     ("rid",Text("9")),("data",Mapping(("weight",Text("1"))))))))),
+                ("customEyeLookSettings",Mapping(("eyelidsBlendshapes",Text("01000000ffffffff00010000")))),
                 ("values",Sequence(Text("first"),Text("second"))),("items",Sequence()));
             string guid=Save("part",template);
             var owner=parent.UnityIds().Value;
@@ -62,6 +63,7 @@ internal static class PrefabTests
                 Change(parent.Components.Last().FileId,"managedReferences[9007199254740993].mask","",avatar.GameObjectReference),
                 Change(parent.Components.Last().FileId,"managedReferences[9007199254740993]","Fake.Package Editor.Settings.Mask"),
                 Change(parent.Components.Last().FileId,"managedReferences[9].weight","2"),
+                Change(parent.Components.Last().FileId,"customEyeLookSettings.eyelidsBlendshapes.Array.data[0]","5"),
                 Change(parent.Components.Last().FileId,"values.Array.data[1]","edited"),
                 Change(parent.Components.Last().FileId,"items.Array.size","1"),
                 Change(parent.Components.Last().FileId,"items.Array.data[0].nested.value","5"));
@@ -85,6 +87,8 @@ internal static class PrefabTests
                 Math.Abs(changed.LocalRotation.LengthSquared()-1)<1e-6f && unmodified.LocalRotation==Quaternion.Identity,
                 "partial prefab rotation is normalized once per instance");
             var script=changed.Components.Single().Properties;
+            check(script["customEyeLookSettings"]["eyelidsBlendshapes"].Items.Select(v=>v.Scalar).SequenceEqual(["5","-1","256"]),
+                "Eyelid overrides preserve adjacent signed little-endian indices");
             var registry=script["references"]["RefIds"];
             check(script["setting"]["rid"].Scalar=="9007199254740993" &&
                 registry[0]["data"]["weight"].Scalar=="2" && registry[1]["rid"].Scalar=="9007199254740993" &&

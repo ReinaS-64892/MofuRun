@@ -204,7 +204,7 @@ internal sealed partial class SceneBinding
             if(omitted!=0)Console.Error.WriteLine($"Avatar preview omitted {omitted} unrecognized MonoBehaviour(s).");
         }
         var keys=new Dictionary<long,string>();
-        SceneComponent pipeline=null;
+        SceneComponent pipeline=null,rootAnimator=null;
         foreach(var (node,source) in raw)
         {
             var component=Local[source.FileId];
@@ -215,6 +215,12 @@ internal sealed partial class SceneBinding
             };
             if(node!=Root.Node && !key.StartsWith("AvatarComponent.",StringComparison.Ordinal))
                 throw new NotSupportedException($"{key} requires the avatar root ({node.Name})");
+            if(key=="Animator.settings")
+            {
+                if(rootAnimator!=null && !tolerateMissing)
+                    throw new InvalidDataException("Duplicate Animator.settings on avatar root");
+                rootAnimator??=source;
+            }
             if(node.Snapshots.ContainsKey(key))throw new InvalidDataException($"Duplicate {key} on {node.Name}");
             keys.Add(source.FileId,key);
         }
@@ -309,6 +315,23 @@ internal sealed partial class SceneBinding
                 }
                 if(component is Animator)
                 {
+                    if(node==Root.Node && source.FileId!=rootAnimator.FileId)
+                    {
+                        // All local IDs already point to the first Animator's
+                        // settings. Never silently replace a distinct rig or controller.
+                        foreach(string name in new[]{"m_Avatar","m_Controller"})
+                        {
+                            if(Field(fields,name) is not {} value ||
+                                Field(value,"fileID")!=null && new ResourceReference(value).IsNull)continue;
+                            var first=Field(rootAnimator.Properties,name);
+                            if(first==null || !value.Entries.Select(p=>(p.Key.Scalar,p.Value.Scalar))
+                                .SequenceEqual(first.Entries.Select(p=>(p.Key.Scalar,p.Value.Scalar))))
+                                throw new InvalidDataException("Conflicting duplicate Animator.settings: "+name);
+                        }
+                        WarnMissing("Duplicate root Animator. Keeping the first Animator settings for Local Test.");
+                        node.Remove(source);
+                        continue;
+                    }
                     if(Field(fields,"m_Avatar") is {} rig && !new ResourceReference(rig).IsNull &&
                         node.HumanoidAvatar==null && node.GenericAvatar==null)
                         throw new InvalidDataException("Animator requires an embedded avatar rig");

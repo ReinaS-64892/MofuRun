@@ -184,6 +184,9 @@ internal static class TextureSamplingTests
 
     internal static void VerifyImport(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check,string directory)
     {
+        using(var metadata=new MemoryStream("fileFormatVersion: 2\nguid: 1234567890abcdef1234567890abcdef\n  TextureImporter:\n  maxTextureSize: 512\n"u8.ToArray()))
+            check(MofuRun.SceneBinding.ImporterMetadata(metadata).Documents.Single().RootNode["TextureImporter"]["maxTextureSize"].ToString()=="512",
+                "Repair only a misplaced TextureImporter header");
         Hdr(directory,check);
         Exr(directory,check);
         const string texture="78147814781478147814781478147814";

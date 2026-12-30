@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using YamlDotNet.RepresentationModel;
 using net.rs64.TexTransCore;
 using net.rs64.TexTransTool.MultiLayerImage;
 using net.rs64.TexTransTool.PSDImporter;
@@ -31,10 +32,33 @@ public sealed partial class TexTransToolPsdImporter : IPrefabImporter
     public TexTransToolPsdImporter() { }
     internal TexTransToolPsdImporter(SceneBinding owner)=>this.owner=owner;
 
+    internal static bool IsCanvas(string path)
+    {
+        string meta=path+".meta";
+        if((File.GetAttributes(meta)&FileAttributes.ReparsePoint)!=0)
+            throw new IOException("Linked PSD importer metadata");
+        using var input=File.OpenRead(meta);
+        var yaml=SceneBinding.ImporterMetadata(input);
+        if(yaml.Documents.Single().RootNode is not YamlMappingNode root)return false;
+        // A PSD can retain its TextureImporter settings under an explicit
+        // override. Never infer the script from the generic native type ID.
+        if(root.Children.TryGetValue("importerOverride",out var selector))
+            return selector is YamlScalarNode {Value:
+                "net.rs64.ttt-psd-importer.editor:net.rs64.TexTransTool.PSDImporter:TexTransToolPSDImporter" or
+                "net.rs64.tex-trans-tool:net.rs64.TexTransTool.MultiLayerImage.Importer:TexTransToolPSDImporter"};
+        return root.Children.TryGetValue("ScriptedImporter",out var section) && section is YamlMappingNode importer &&
+            importer.Children.TryGetValue("script",out var script) && script is YamlMappingNode reference &&
+            reference.Children.TryGetValue("fileID",out var id) && id is YamlScalarNode {Value:"11500000"} &&
+            reference.Children.TryGetValue("guid",out var guid) && guid is YamlScalarNode value &&
+            string.Equals(value.Value,"c8ff8c08909365c428b76b2e5a47e7b6",StringComparison.OrdinalIgnoreCase);
+    }
+
     public void Import(PrefabImportContext context,Stream destination)
     {
         if(!Extensions.Contains(Path.GetExtension(context.SourcePath),StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException("Expected a PSD or PSB canvas.",nameof(context));
+        if(!IsCanvas(context.SourcePath))
+            throw new NotSupportedException("PSD metadata does not select the TexTransTool canvas importer.");
         string assetGuid=context.AssetGuid;
         var cache=CanvasCache(context);
         if(cache!=null && RestoreCanvas(cache,context,destination))return;

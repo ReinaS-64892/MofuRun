@@ -34,7 +34,7 @@ try
     var assets=project.CreateSubdirectory("Assets");
     var psd=Path.Combine(assets.FullName,"Paint.psd");
     File.WriteAllBytes(psd,Layers(packed:true));
-    File.WriteAllText(psd+".meta","guid: "+Source+"\n");
+    File.WriteAllText(psd+".meta",CanvasMeta);
     const string texture="090c75028bba453d9d2a4c0ee93b3f7a";
     var expected=new PrefabImportContext(psd,Source);
     var sourceRoot=expected.AddRoot("RootCanvas","Paint.psd-Canvas");

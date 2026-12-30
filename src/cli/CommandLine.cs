@@ -49,6 +49,7 @@ internal static class CommandLine
 
     public static int Main(string[] args)
     {
+        if(args is ["--inventory-import",var sourcePath,var sourceGuid])return InventoryImporter.Write(sourcePath,sourceGuid);
         if(args is ["--batch-local-test",.. var batch])return BatchLocalTest.MainCommand(batch);
         if(args is ["--help"] or ["-h"])
         {
@@ -81,7 +82,7 @@ internal static class CommandLine
             {
                 using var output=new System.IO.StreamWriter(System.IO.File.Open(inventory,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write,System.IO.FileShare.Read));
                 output.AutoFlush=true;
-                foreach(var item in LocalTestInventory.Scan(directory,sdk,workers,fullScan))
+                foreach(var item in LocalTestInventory.Scan(directory,sdk,workers,fullScan,new InventoryImporter()))
                     output.WriteLine(System.Text.Json.JsonSerializer.Serialize(item));
                 return 0;
             }

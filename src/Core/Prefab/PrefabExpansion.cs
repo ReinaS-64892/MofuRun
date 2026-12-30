@@ -308,7 +308,10 @@ internal sealed partial class SceneBinding
             edit.mod["propertyPath"].Scalar.StartsWith("managedReferences[",StringComparison.Ordinal) &&
             !edit.mod["propertyPath"].Scalar.Contains('.')))
         {
-            if((identified || tolerateMissing) && Missing(link))
+            // A stale override can still name the previous source prefab.
+            // A matching fileID alone must never edit an unrelated instance.
+            if((identified || tolerateMissing) && Missing(link) ||
+                tolerateMissing && !link.IsNull && !link.IsLocal && !SameSource(link))
             {
                 if(stale==0)firstMissing=link;
                 stale++;
@@ -342,7 +345,7 @@ internal sealed partial class SceneBinding
             if(!float.IsFinite(length))throw new InvalidDataException("Non-finite prefab rotation");
             tr.LocalRotation=length==0 ? Quaternion.Identity : Quaternion.Normalize(q);
         }
-        if(stale!=0)Console.Error.WriteLine($"Warning: Skipped {stale} prefab property overrides whose source objects no longer exist. First target {firstMissing.Guid}:{firstMissing.FileId}, instance {instance.FileId}.");
+        if(stale!=0)Console.Error.WriteLine($"Warning: Skipped {stale} prefab property overrides whose source objects no longer exist or belong to another prefab. First target {firstMissing.Guid}:{firstMissing.FileId}, instance {instance.FileId}.");
         long rootTransform=ids[rootIds.Transform];
         root.Data.PrefabParentFileId=instance.ParentFileId;
         if(instance.SiblingIndex is {} sibling)order[rootTransform]=checked((int)sibling);

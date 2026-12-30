@@ -72,6 +72,16 @@ internal sealed partial class SceneBinding
             }
             if(parts[i]=="Array" && i+1<parts.Length)
             {
+                // Unity can store the descriptor's int[] as little-endian
+                // hex while addressing each override by its array index.
+                if(current?.Kind==Kind.Scalar && i==2 && parts[0]=="customEyeLookSettings" && parts[1]=="eyelidsBlendshapes")
+                {
+                    string hex=current.Scalar;
+                    if(hex.Length%8!=0 || hex.Length>8000000)throw new InvalidDataException("Invalid eyelid array");
+                    var bytes=Convert.FromHexString(hex);
+                    current=V.Sequence(Enumerable.Range(0,bytes.Length/4).Select(n=>V.Text(
+                        System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(n*4)).ToString(Invariant))).ToArray());
+                }
                 var values=Items(current).ToList();
                 string entry=parts[i+1];
                 void Resize(int size)

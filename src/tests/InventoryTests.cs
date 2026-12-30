@@ -9,6 +9,18 @@ using static Unilacrum.ComponentValue;
 
 internal static class InventoryTests
 {
+    sealed class CrashingImporter : Unilacrum.Importers.IPrefabImporter
+    {
+        public System.Collections.Generic.IReadOnlyCollection<string> Extensions=>new[]{".psd"};
+        public void Import(Unilacrum.Importers.PrefabImportContext context,Stream destination)
+        {
+            var child=new System.Diagnostics.ProcessStartInfo("/bin/sh");
+            child.ArgumentList.Add("-c");
+            child.ArgumentList.Add("ulimit -c 0; kill -ABRT $$");
+            InventoryImporter.Run(child,destination);
+        }
+    }
+
     internal static void Verify(Action<bool,string> check)
     {
         var project=Directory.CreateTempSubdirectory();
@@ -144,6 +156,11 @@ internal static class InventoryTests
             edits.SetEntry("m_RemovedComponents",edits["m_RemovedComponents"],Sequence(
                 Reference(1234567,"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")));
             Save("stale.prefab",stale);
+            var foreign=new SceneDocument();
+            foreign.AddPrefabInstance(334,guid,Mapping(
+                ("target",Reference(root.UnityIds().Value.GameObject,"dddddddddddddddddddddddddddddddd")),
+                ("propertyPath",Text("m_Name")),("value",Text("Wrong")),("objectReference",Reference(0))));
+            Save("foreign.prefab",foreign);
             var stripped=new SceneDocument().CreateGameObject("Kept");
             Descriptor(stripped);
             Pipeline(stripped);
@@ -156,8 +173,35 @@ internal static class InventoryTests
             foreach(string file in new[]{"mixed.prefab","stale.prefab"})
                 check(fast[file] is {Error:null,Avatars.Length:1} && full[file].Error!=null,
                     "Preserve surviving avatar during discovery: "+file);
+            check(fast["foreign.prefab"].Avatars.Single().Name==root.Name && full["foreign.prefab"].Error!=null,
+                "Override from a different GUID cannot overwrite a coincident file ID");
             check(fast["stripped.prefab"] is {Error:null,Avatars.Length:2} && full["stripped.prefab"].Error!=null,
                 "A stale stripped pointer does not discard the live nested avatar");
+            string psd=Path.Combine(assets.FullName,"layer.psd");
+            File.WriteAllBytes(psd,PsdFixture.Layers(false));
+            var layered=new SceneDocument();
+            layered.AddPrefabInstance(458,PsdFixture.Source);
+            Save("layer.prefab",layered);
+            var isolated=new InventoryImporter();
+            LocalTestInventory Layer(string metadata)
+            {
+                File.WriteAllText(psd+".meta",metadata);
+                return LocalTestInventory.Scan(project.FullName,false,2,false,isolated)
+                    .Single(item=>Path.GetFileName(item.Path)=="layer.prefab");
+            }
+            check(Layer(PsdFixture.CanvasMeta).Error==null,"ScriptedImporter selects TTT in the inventory worker");
+            string ordinary="guid: "+PsdFixture.Source+"\nTextureImporter: {}\n";
+            check(Layer(ordinary).Error?.Contains("does not select") == true &&
+                Layer(PsdFixture.CanvasMeta.Replace("c8ff8c08909365c428b76b2e5a47e7b6","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")).Error?.Contains("does not select")==true,
+                "A prior canvas cache hit cannot override TextureImporter or a different script");
+            check(Layer(ordinary+"importerOverride: net.rs64.ttt-psd-importer.editor:net.rs64.TexTransTool.PSDImporter:TexTransToolPSDImporter\n").Error==null,
+                "An explicit TTT override takes precedence over retained texture settings");
+            if(OperatingSystem.IsLinux())
+            {
+                var rows=LocalTestInventory.Scan(project.FullName,false,2,false,new CrashingImporter()).ToDictionary(i=>Path.GetFileName(i.Path));
+                check(rows["layer.prefab"].Error?.Contains("Prefab importer exited with code 134")==true &&
+                    rows["variant.prefab"].Avatars.Length==1,"An aborted importer does not terminate later inventory rows");
+            }
             const string menuGuid="11111111111111111111111111111111";
             string menuPath=Path.Combine(assets.FullName,"Menu.asset");
             File.WriteAllText(menuPath+".meta","guid: "+menuGuid+"\n");
@@ -172,6 +216,7 @@ internal static class InventoryTests
                     type: 2
                     subMenu: {fileID: 11400000, guid: 22222222222222222222222222222222, type: 2}
                   - name: Kept
+                    icon: {fileID: 882}
 
                 """);
             var menuRoot=new SceneDocument().CreateGameObject("Menu");
@@ -179,8 +224,8 @@ internal static class InventoryTests
                 ("customExpressions",Text("1")),("expressionsMenu",Reference(11400000,menuGuid,2)));
             var menus=new SceneBinding(menuRoot.Scene,project.FullName,project:true,tolerateMissing:true);
             var controls=menus.Scene.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="VRCExpressionsMenu")["controls"].Children;
-            check(controls.Count==2 && controls[0]["subMenu"].GetValue<string>()=="" && controls[1]["name"].GetValue<string>()=="Kept",
-                "Local Test clears only the missing submenu");
+            check(controls.Count==2 && controls[0]["subMenu"].GetValue<string>()=="" && controls[1]["name"].GetValue<string>()=="Kept" && controls[1]["icon"].GetValue<string>()=="",
+                "Local Test clears a missing submenu and local icon but keeps the controls");
             var preview=new SceneBinding(mixed.Scene,project.FullName,project:true,tolerateMissing:true,localTestRoot:mixed.Id);
             check(preview.Scene.Roots.Single().Id==mixed.Id,"Missing nested prefab does not hide the selected avatar");
             foreach(string file in new[]{"prop.prefab","prop-variant.prefab"})

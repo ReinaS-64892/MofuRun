@@ -39,6 +39,9 @@ internal static class BatchLocalTestTests
             check(BatchLocalTest.Redact("NDMF / Optimize Root/Body")=="NDMF / Optimize Root/Body" &&
                 BatchLocalTest.Redact("https://host/AVTR_1234-abcd?user=usr_secret")=="https://host/<vrc-id>?user=<vrc-id>",
                 "Keep relative paths and mask identifiers");
+            check(BatchLocalTest.Reason(1,"Warning: Missing prefab dependency x.\nInvalidDataException: Invalid Animator key.")=="invalid_animator_key" &&
+                BatchLocalTest.Reason(1,"Warning: Missing prefab dependency x.\nInvalidDataException: malformed")=="invalid_data",
+                "Recovered dependencies do not obscure the final exception");
             check(BatchLocalTest.Reason(1,"No Vulkan device. Install Mesa Lavapipe")=="vulkan_unavailable" &&
                 BatchLocalTest.Reason(1,"TexTransTool requires TTCE-Wgpu")=="ttce_unavailable" &&
                 BatchLocalTest.Reason(1,"InvalidDataException: Unsupported playback script")=="unsupported_playback_script" &&

@@ -197,7 +197,15 @@ internal sealed partial class SceneBinding
                 YamlCache=ImportCache.Yaml,Workers=ImportWorkers.Count,
                 ExtraBehaviours=extraBehaviours,FallbackMask=GestureMask,FallbackClip=ProxySnapshot,
                 ModelSource=guid=>(LoadModel(guid).Scene,ModelIdentities(files[guid])),
-                MissingSubmenu=ptr=>MissingOptionalAsset(new ResourceReference(ptr),"expressions submenu"),
+                MissingMotionAsset=tolerateMissing?MissingProjectAsset:null,
+                WarnInvalidTangent=tolerateMissing?WarnMissing:null,
+                MissingScriptAsset=tolerateMissing?(type,ptr)=>
+                {
+                    var link=new ResourceReference(ptr);
+                    if(!link.IsLocal)return MissingOptionalAsset(link,type);
+                    WarnMissing($"Missing {type} subasset {link.FileId}. Using a null reference for Local Test.");
+                    return true;
+                }:null,
                 ResolveScript=BuiltinComponents.SdkScript,MissingMotion=projectLayout?MissingMotion:null
             };
         foreach(var asset in loader.ImportBuildAssets(roots))

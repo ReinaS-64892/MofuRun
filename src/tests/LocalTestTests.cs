@@ -235,7 +235,7 @@ internal static class LocalTestTests
         }
         Copy("LICENSE");
         if(File.Exists(Path.Combine(package,"Third Party Notices.md")))Copy("Third Party Notices.md");
-        foreach(var name in new[]{"lts","ltsmulti_o","lts_fur_two"})
+        foreach(var name in new[]{"lts","ltsmulti_o","lts_fur_two","lts_gem","ltsmulti_gem","lts_ref"})
         {
             Copy($"Shader/{name}.shader");
             Copy($"Shader/{name}.shader.meta");
@@ -364,6 +364,16 @@ internal static class LocalTestTests
         string withHdr=Path.Combine(offline.FullName,"radiance.vrca");
         MofuRun.AvatarBuilder.Build(strictInput,withHdr,trusted);
         check(new FileInfo(withHdr).Length>0,"Compile a Radiance panorama as a linear cubemap");
+
+        string skyMaterial=File.ReadAllText(mat);
+        foreach(string variant in new[]{"lts_gem","ltsmulti_gem","lts_ref"})
+        {
+            string variantGuid=File.ReadLines(Path.Combine(shader,variant+".shader.meta")).Single(s=>s.StartsWith("guid: "))[6..].Trim();
+            File.WriteAllText(mat,skyMaterial.Replace(guid,variantGuid));
+            string result=Path.Combine(offline.FullName,variant+".vrca");
+            MofuRun.AvatarBuilder.Build(strictInput,result,trusted);
+            check(new FileInfo(result).Length>0,"Compile "+variant+" with HDR reflection and GrabPass");
+        }
 
         const string unavailable="10126b7ea6e54fee9c764e7227fdacb8";
         File.WriteAllText(mat,original.Replace(Texture,unavailable));

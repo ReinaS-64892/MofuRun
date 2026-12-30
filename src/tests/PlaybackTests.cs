@@ -103,6 +103,22 @@ static class PlaybackTests
             string poseFile=Path.Combine(temp.FullName,"Pose.anim");
             string plain=File.ReadAllText(file).Split("  m_PPtrCurves:")[0]
                 .Replace("classID: 114","classID: 137").Replace("attribute: amount","attribute: blendShape.Smile");
+            {
+                var files=new System.Collections.Generic.Dictionary<string,string>{{guid,file}};
+                File.WriteAllText(file,plain.Replace("value: 10","value: 10, inSlope: .nan, outSlope: .inf, inWeight: .inf"));
+                var messages=new System.Collections.Generic.List<string>();
+                var loader=new Unilacrum.Prefabs.AvatarPlayback(temp.FullName,files,_=>file,_=>"",_=>""){WarnInvalidTangent=messages.Add};
+                var clip=loader.ImportBuildAssets([Reference(7400000,guid,2)]).Single();
+                var sample=clip["curves"].Children.Single()["keys"].GetValue<ReadOnlyMemory<byte>>().Span;
+                check(messages.Count==1 && BitConverter.ToSingle(sample[8..])==0 && float.IsInfinity(BitConverter.ToSingle(sample[12..])),
+                    "Preview repairs invalid tangents and preserves stepped slopes");
+                try
+                {
+                    new Unilacrum.Prefabs.AvatarPlayback(temp.FullName,files,_=>file,_=>"",_=>"").ImportBuildAssets([Reference(7400000,guid,2)]).ToArray();
+                    throw new Exception("Strict import reused preview tangent values");
+                }
+                catch(InvalidDataException e) when(e.Message.Contains("Invalid Animator key")) {}
+            }
             File.WriteAllText(file,plain.Replace("m_StopTime: 1","m_StopTime: 1\n    m_HasAdditiveReferencePose: 1"+
                 "\n    m_AdditiveReferencePoseTime: 0\n    m_AdditiveReferencePoseClip: {fileID: 7400000, guid: "+pose+", type: 2}"));
             void Pose(int sample,bool poseFirst)

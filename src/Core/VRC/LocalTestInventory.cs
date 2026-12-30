@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Unilacrum;
+using Unilacrum.Importers;
 
 namespace MofuRun;
 
@@ -20,7 +21,10 @@ public sealed record LocalTestInventory(string Path,LocalTestAvatar[] Avatars,st
     public static int DefaultWorkers=>int.TryParse(Environment.GetEnvironmentVariable("MFR_IMPORT_WORKERS"),out int n)
         ? Math.Clamp(n,1,64) : Math.Min(Environment.ProcessorCount,64);
     public static IEnumerable<LocalTestInventory> Scan(string project,bool includeSdkAvatars,int workers,bool fullScan=false) =>
-        SceneBinding.ScanProject(project,includeSdkAvatars,workers,fullScan);
+        Scan(project,includeSdkAvatars,workers,fullScan,new TexTransToolPsdImporter());
+
+    public static IEnumerable<LocalTestInventory> Scan(string project,bool includeSdkAvatars,int workers,bool fullScan,IPrefabImporter importer) =>
+        SceneBinding.ScanProject(project,includeSdkAvatars,workers,fullScan,importer);
 }
 
 internal sealed partial class SceneBinding
@@ -62,11 +66,11 @@ internal sealed partial class SceneBinding
     readonly int inventoryWorkers;
 
     // Index once per project. Discovery stops before rig, material and NDMF binding.
-    private SceneBinding(DirectoryInfo project,int workers,bool fullScan,SceneBinding index=null)
+    private SceneBinding(DirectoryInfo project,int workers,bool fullScan,IPrefabImporter importer,SceneBinding index=null)
     {
         Build.EnsureInitialized();
         // Discovery needs only the hierarchy, never build-time PSD subasset registrations.
-        importers=new(new TexTransToolPsdImporter());
+        importers=new(importer);
         inventoryDepths=new(StringComparer.OrdinalIgnoreCase);
         inventoryHints=new(StringComparer.OrdinalIgnoreCase);
         inventoryWorkers=workers;
@@ -85,15 +89,15 @@ internal sealed partial class SceneBinding
         }
     }
 
-    internal static IEnumerable<LocalTestInventory> ScanProject(string directory,bool includeSdkAvatars,int workers,bool fullScan)
+    internal static IEnumerable<LocalTestInventory> ScanProject(string directory,bool includeSdkAvatars,int workers,bool fullScan,IPrefabImporter importer)
     {
         var project=new DirectoryInfo(directory);
         if(workers is <1 or >64)throw new ArgumentOutOfRangeException(nameof(workers));
-        var scanner=new SceneBinding(project,workers,fullScan);
+        var scanner=new SceneBinding(project,workers,fullScan,importer);
         var pool=new ConcurrentBag<SceneBinding> { scanner };
         LocalTestInventory InspectFile(string file)
         {
-            if(!pool.TryTake(out var worker))worker=new SceneBinding(project,workers,fullScan,scanner);
+            if(!pool.TryTake(out var worker))worker=new SceneBinding(project,workers,fullScan,importer,scanner);
             try { return worker.Inspect(file,fullScan); }
             finally { pool.Add(worker); }
         }
