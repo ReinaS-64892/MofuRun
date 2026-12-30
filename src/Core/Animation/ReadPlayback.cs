@@ -96,7 +96,17 @@ namespace MofuRun
                     assetAliases.Add(file==null ? guid : guid+":"+Convert.ToString(file.Value,Invariant),asset);
                 }
                 var dot=source.Key.IndexOf('.');
-                if(dot>=0 && source.Key.Length-dot>=33) assetAliases.TryAdd(source.Key[(dot+1)..],asset);
+                if(dot>=0 && source.Key.Length-dot>=33)
+                {
+                    string alias=source.Key[(dot+1)..];
+                    assetAliases.TryAdd(alias,asset);
+                    // Make the imported mask available to NDMF by its Unity
+                    // path as well as to raw descriptors by GUID and file ID.
+                    if(asset is AvatarMask && alias.Length>32 && alias[32]==':' &&
+                        resourceFiles.TryGetValue(alias[..32],out var maskPath) &&
+                        maskPath.EndsWith(".mask",StringComparison.OrdinalIgnoreCase))
+                        RegisterAssetPath(alias[..32],LogicalAssetPath(maskPath),asset);
+                }
             }
             foreach(var asset in playbackAssets.Values)
             {

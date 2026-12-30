@@ -18,8 +18,62 @@ internal static class DefaultLayerTests
         return root.Scene;
     }
 
+    static void PackageMask(Action<bool,string> check,string directory)
+    {
+        // SDK avatar discovery is optional, but a referenced package mask
+        // must still win over the gesture fallback. Use synthetic mask data.
+        const string guid="b2b8bad9583e56a46a3e21795e96ad92";
+        const string missing="d790405a5050445b88547970217109a4";
+        var project=Directory.CreateDirectory(Path.Combine(directory,"MaskProject"));
+        project.CreateSubdirectory("Assets");
+        var masks=project.CreateSubdirectory("Packages/com.vrchat.avatars/Samples/Test/Masks");
+        string path=Path.Combine(masks.FullName,"Synthetic.mask");
+        File.WriteAllText(path+".meta","guid: "+guid+"\n");
+        File.WriteAllText(path,$"""
+            --- !u!319 &31900000
+            AvatarMask:
+              m_Name: Synthetic
+              m_Mask: 01000000{new string('0',96)}
+              m_Elements:
+              - m_Path: Arm
+                m_Weight: 1
+            """);
+        SceneDocument Input(string mask)
+        {
+            var root=new SceneDocument().CreateGameObject("Avatar");
+            root.CreateChild("Arm");
+            root.AddMonoBehaviour(BuiltinComponents.Avatars,542108242,("customizeAnimationLayers",Text("1")),
+                ("baseAnimationLayers",Sequence(Mapping(("type",Text("0")),("isDefault",Text("1")),
+                    ("mask",Reference(31900000,mask,2))))));
+            return root.Scene;
+        }
+        var build=new Build(Input(guid),project.FullName,project:true,tolerateMissing:true);
+        var loaded=build.Binding.Root.GetComponent<VRCAvatarDescriptor>().baseAnimationLayers.First().mask;
+        check(loaded && loaded.name=="Synthetic" && loaded.body.Count(v=>v)==1 && loaded.body[0] &&
+            loaded.transformCount==1 && loaded.GetTransformPath(0)=="Arm" && loaded.GetTransformActive(0),
+            "Descriptor loads the package mask's body and transform settings");
+        const string logical="Packages/com.vrchat.avatars/Samples/Test/Masks/Synthetic.mask";
+        check(build.Binding.AssetPath(guid)==logical && build.Binding.MainAsset(logical)==loaded,
+            "Package path and descriptor resolve the same mask");
+        build.Run(null,localTest:true);
+        var snapshots=build.Output.Roots.Single().Snapshots;
+        var key=snapshots["AvatarDescriptor"].Fields.Rows("baseAnimationLayers").First().Children.TextOf("mask");
+        check(snapshots[key].Fields.TextOf("name")=="Synthetic","Local Test retains package mask reference");
+        try
+        {
+            _=new Build(Input(missing),project.FullName,project:true);
+            throw new Exception("Strict import accepted a missing AvatarMask");
+        }
+        catch(InvalidDataException e) when(e.Message.Contains(missing+":31900000")) {}
+        var absent=new Build(Input(missing),project.FullName,project:true,tolerateMissing:true);
+        absent.Run(null,localTest:true);
+        check(absent.Output.Roots.Single().Snapshots["AvatarDescriptor"].Fields.Rows("baseAnimationLayers")
+            .First().Children.TextOf("mask")=="","Missing mask is null in Local Test");
+    }
+
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check,string directory)
     {
+        PackageMask(check,directory);
         // Exercise the SDK lookup by GUID and by package path with a small OSS
         // controller including a nested motion. No SDK files are required.
         var source=Path.Combine(UpstreamTests.Source,"modular-avatar/UnitTests~/GenericTests/SerializationTests");
