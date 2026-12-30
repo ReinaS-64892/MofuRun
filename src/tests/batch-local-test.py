@@ -70,12 +70,9 @@ class BatchTests(unittest.TestCase):
                     self.assertIn("[NDMF] Warning (Root/Body)", log)
                     self.assertIn("0123456789abcdef0123456789abcdef in Source.cs:line 42", log)
             self.assertIn("avtr_secret", (private / "P0001/scan.log").read_text())
-            copy = root / "export"
-            api["export_logs"](root, copy)
             for item in public.rglob("*"):
                 if item.is_dir():
                     continue
-                self.assertEqual(item.read_bytes(), (copy / item.relative_to(public)).read_bytes())
                 self.assertNotIn("secret", item.read_text())
                 self.assertNotIn(tmp, item.read_text())
 

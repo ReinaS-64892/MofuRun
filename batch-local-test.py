@@ -130,7 +130,7 @@ def redact(line):
 
 
 def share_log(public, row, source, error=None):
-    # Only generated IDs can name a file. Never follow a path from a report.
+    # Only generated IDs can name a file.
     key = row.get("case") or row.get("asset") or row["project"]
     if not re.fullmatch(r"P[0-9]+(?:-F[0-9]+(?:-A[0-9]+)?)?", key):
         raise ValueError("Invalid report ID")
@@ -143,28 +143,6 @@ def share_log(public, row, source, error=None):
             with source.open(encoding="utf-8", errors="replace") as lines:
                 output.writelines(map(redact, lines))
     return dict(row, diagnostic_log=name)
-
-
-def export_logs(run_dir, output):
-    # Add logs to a copy of a completed public report, including older runs.
-    # Only asset exceptions need data from the private results index.
-    public, private = run_dir / "public", run_dir / "private"
-    summary = (public / "summary.json").read_bytes()
-    with (private / "results.jsonl").open() as details:
-        errors = {r["asset"]: r["error"] for r in map(json.loads, details) if r["kind"] == "asset"}
-    output.mkdir(parents=True)
-    with (public / "results.jsonl").open() as rows, (output / "results.jsonl").open("x") as results:
-        for row in map(json.loads, rows):
-            pid = row["project"]
-            if not re.fullmatch(r"P[0-9]+", pid):
-                raise ValueError("Invalid project ID")
-            if row["kind"] == "asset":
-                row = share_log(output, row, None, errors[row["asset"]])
-            elif row["kind"] in ("scan", "build"):
-                filename = "scan.log" if row["kind"] == "scan" else row["case"] + ".log"
-                row = share_log(output, row, private / pid / filename)
-            emit(results, row)
-    (output / "summary.json").write_bytes(summary)
 
 
 def build(args, folder, project, path, avatar, case, base, flags):
@@ -280,8 +258,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="Unity project or directory containing Unity projects")
     parser.add_argument("output", type=Path, help="new report directory outside the projects")
-    parser.add_argument("--export-logs", action="store_true",
-                        help="export a completed run to a new shareable directory without rebuilding")
     parser.add_argument("--timeout", type=int, default=1800, help="seconds per scan or build")
     parser.add_argument("--vulkan", choices=("gpu", "lavapipe"), default="gpu",
                         help="prefer the system GPU (default) or require Mesa Lavapipe for TexTransTool")
@@ -295,14 +271,6 @@ def main():
     os.environ["MOFURUN_DEBUG"] = "1"
     directory = args.directory.resolve()
     output = args.output.resolve()
-    if args.export_logs:
-        if args.output.is_symlink() or output.exists():
-            parser.error("Choose a new directory for the shareable report.")
-        try:
-            export_logs(directory, output)
-        except (OSError, KeyError, ValueError) as error:
-            parser.error(f"Cannot export logs from this run: {error}")
-        return 0
     if not directory.is_dir() or args.timeout <= 0 or not CLI.is_file():
         parser.error("Check the input directory, positive timeout and Release CLI build.")
     projects = [directory] if (directory / "Assets").is_dir() else sorted(
