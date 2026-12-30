@@ -12,6 +12,7 @@ internal static class TexTransTests
     const string Decal = "a1fe9512200d12a42ac84c26758a7a36";
     const string Canvas = "5b0549e95c4c1e14ea359df5590398ea";
     const string Solid = "05986e499f490804085c6aeb35c24ebc";
+    const string Raster = "b6d8f8a13627ebc4b99f56a31d3c4482";
     const string ClipPostScreen = "bde76606660c13e549f0bb6a9edc4b24";
     const string ExternalTool = "e40101056a9ea1883acb9f57cf09eb2b";
     const string PhotoshopGradationMap = "2a88ff5eda7f47dcebeb5f5445a3a812";
@@ -184,6 +185,23 @@ internal static class TexTransTests
         var split=Surface(run(masked,true,[]));
         check(split.Rgba32.Slice(8*4,4).SequenceEqual(new byte[]{0,0,255,255}) &&
             split.Rgba32.Slice(56*4,4).SequenceEqual(new byte[]{0,255,0,255}),"TTT serialized alpha mask");
+
+        foreach(bool disabled in new[]{false,true})
+        {
+            const string paintId="ac1d00ffac1d00ffac1d00ffac1d00ff";
+            var inline=Avatar(64,64);
+            inline.AddTexture(Source,"Mask",64,64,mask);
+            var greenPixels=new byte[64*64*4];
+            for(int i=0;i<greenPixels.Length;i+=4)greenPixels[i+1]=greenPixels[i+3]=255;
+            inline.AddTexture(paintId,"Paint",64,64,greenPixels);
+            var rasterStack=inline.Roots.Single().CreateChild("Canvas");
+            rasterStack.AddMonoBehaviour(Canvas,("TargetTexture",Selector()));
+            rasterStack.CreateChild("Top").AddMonoBehaviour(Raster,("RasterTexture",Reference(2800000,paintId,3)),
+                ("LayerMask",Mapping(("LayerMaskDisabled",Text(disabled?"1":"0")),("MaskTexture",Reference(2800000,Source,3)))));
+            rasterStack.CreateChild("Bottom").AddMonoBehaviour(Solid,("Color",Mapping(("b",Text("1")))),("LayerMask",Rid("-2")));
+            var result=Surface(run(inline,true,[]));
+            check(result.Rgba32.SequenceEqual(disabled?greenPixels:split.Rgba32),"TTT inline raster mask, disabled="+disabled);
+        }
 
         var invalid=Avatar(64,64);
         invalid.Roots.Single().CreateChild("Layer").AddMonoBehaviour(Solid,("LayerMask",Rid("1")),

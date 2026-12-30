@@ -69,7 +69,7 @@ internal sealed partial class SceneBinding
             contract.IsAssignableFrom(t)) ?? throw new InvalidDataException($"Unsupported setting for {contract.Name}");
     }
 
-    object ReadManaged(Type type,ComponentValue value)
+    object ReadManaged(Type type,ComponentValue value,object existing=null)
     {
         if(type.IsGenericType && type.GetGenericTypeDefinition()==typeof(List<>))
         {
@@ -78,7 +78,16 @@ internal sealed partial class SceneBinding
             foreach(var item in Items(value))list.Add(ReadManaged(element,item));
             return list;
         }
-        if(Field(value,"rid") is not {} id)return Read(type,value);
+        if(Field(value,"rid") is not {} id)
+        {
+            // Inline values have no managed type tag. For a polymorphic field
+            // only the component's own initializer can supply the concrete type.
+            if(!type.IsAbstract && !type.IsInterface)return Read(type,value);
+            if(existing==null)
+                throw new InvalidDataException($"No concrete default for inline {type.Name}");
+            Populate(existing,value);
+            return existing;
+        }
         if(id.Scalar is "-2" or "-1")return null;
         // The blend shape processor recursively visits an expression tree.
         // Shared operands are valid, references back into an ancestor are not.
@@ -140,7 +149,8 @@ internal sealed partial class SceneBinding
                         continue;
                     }
                     var item=field.Name=="icon" && instance is Control or Control.Label ? MenuIcon(value) :
-                        managed ? ReadManaged(field.FieldType,value) : Read(field.FieldType,value,field.GetValue(instance));
+                        managed ? ReadManaged(field.FieldType,value,field.GetValue(instance)) :
+                        Read(field.FieldType,value,field.GetValue(instance));
                     field.SetValue(instance,item);
                 }
                 catch (Exception e) { throw new InvalidDataException($"{field.Name}: {e.Message}", e); }
