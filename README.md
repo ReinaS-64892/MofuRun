@@ -335,17 +335,18 @@ MA がメッシュの一部を隠すために生成した 3 軸すべてが NaN 
 
 ### Local Test の一括検証と計測
 
-Linux で Release CLI と上記の Local Test の依存関係、Python 3.9 以降を用意します。出力にはプロジェクト外の**新しい**ディレクトリを指定します。
+Linux で Release CLI と上記の Local Test の依存関係を用意します。一括検証は CLI の `--batch-local-test` から実行できます。出力にはプロジェクト外の**新しい**ディレクトリを指定します。
 
 ```sh
+mfr=./src/cli/bin/Release/net11.0/MofuRun
 # UnityProject/proj1、UnityProject/proj2、… の全候補を順番に検証
-./batch-local-test.py ~/UnityProject ../LocalTest/run-01
+"$mfr" --batch-local-test ~/UnityProject ../LocalTest/run-01
 # 既存の配置先を明示する場合
-./batch-local-test.py ~/UnityProject ../LocalTest/run-02 --avatars ../LocalTest/Avatars
+"$mfr" --batch-local-test ~/UnityProject ../LocalTest/run-02 --avatars ../LocalTest/Avatars
 # 配置せずベンチマークだけを行う場合
-./batch-local-test.py ~/UnityProject ../LocalTest/run-03 --no-install
+"$mfr" --batch-local-test ~/UnityProject ../LocalTest/run-03 --no-install
 # 探索だけを行う場合
-./batch-local-test.py ~/UnityProject ../LocalTest/scan-01 --scan-only
+"$mfr" --batch-local-test ~/UnityProject ../LocalTest/scan-01 --scan-only
 ```
 
 一括実行は `ULAC_LOCAL_LZMA=fast` で圧縮し、成功した全候補をライセンスファイル付きで VRChat の Local Test に配置します。単体ビルドの圧縮設定は変わりません。`--avatars`、環境変数 `MOFURUN_AVATARS`（絶対パス）、WINEPREFIX、Steam の Proton 環境（通常版と Flatpak）の順で配置先を選びます。既存の Avatars ディレクトリが必要です。リンク切れや存在しない配置先は開始前にエラーになります。`--no-install` と `--scan-only` では配置先を確認しません。
@@ -360,6 +361,8 @@ Linux で Release CLI と上記の Local Test の依存関係、Python 3.9 以�
 
 入力直下の `Assets` を持つ各プロジェクト、または指定した単一プロジェクトの `Assets` と `Packages` 以下で、シンボリックリンクをたどらずに `.prefab` と `.unity` を探索します。Prefab Variant とネストを展開し、同一 GameObject 上の VRCAvatarDescriptor と PipelineManager で判定します。非アクティブ、同名、同じ Blueprint ID、同一 Prefab の複数のインスタンスも個別に数えます。シーンでは照明や NavMesh などのシーン設定を除き、該当オブジェクトと子孫を切り出すため、外部オブジェクトへの参照は解決できないことがあります。ファイル全体の展開に失敗した場合は探索エラーとなり、その中の候補数は未確定です。
 
+探索時はプロジェクト内の YAML を最大 4 ファイル先読みし、パス順に結果を記録します。`MFR_IMPORT_WORKERS=1` で先読みを無効にできます。共通の親 Prefab やモデルの階層は、展開済みのものを複製して各 Variant の変更を適用します。FBX のジオメトリはファイルごとに解放し、再利用する階層が 512 件またはシリアライズ時の合計 16 MiB を超えるとファイル間でキャッシュを空にします。探索中はプロジェクトのファイルを変更しないでください。
+
 祖先の Prefab を指す削除指定は、Variant のルートをたどり、元の種類とファイル ID を確認して各階層の ID に変換します。親の Prefab ですでに消えた GameObject やコンポーネントに対する削除指定は、参照先の GUID が一致すれば警告を出してスキップします。追加コンポーネントの `m_AddedComponents` に対応する項目がない場合は、同じインスタンスの `m_GameObject` と `m_CorrespondingSourceObject` から所有先を確認して末尾に追加します。所有先を特定できない場合はエラーにします。
 
 各ビルドは別プロセスで実行します。成功条件は Local Test が正常終了し、空でない `.vrca` とライセンスファイルを生成することです。VRChat での表示や動作は未検証です。`--keep-bundles` で非公開側にも成果物を残せます。`--trace-and-optimize` も指定できます。タイムアウトはプロジェクトの探索ごと、ビルドの試行ごとに `--timeout 1800` 秒です。途中で失敗しても次へ進み、探索エラー、ビルド失敗、配置失敗、候補ゼロのいずれかがあれば終了コード 1 を返します。
@@ -372,7 +375,7 @@ Linux で Release CLI と上記の Local Test の依存関係、Python 3.9 以�
 - **共有前に内容を確認してください。** 絶対パスと VRChat の識別 ID（`usr_`、`avtr_`、`wrld_` など）はパターンでマスクし、アダプターの詳細行を除きます。アバター名、オブジェクト名、相対パス、アセット GUID などはログに残ります。ツールが出す自由形式のメッセージは完全には匿名化できません。集計だけを渡す場合は `summary.json` と `results.jsonl` を選んでください。
 - **`private/` は共有しないでください。** `results.jsonl` で同じ `case` の入力パス、名前、再現コマンドを確認できます。プロジェクト別の `inventory.jsonl` は対象外を含む全ファイルと探索例外、`scan.log` は探索ログ、各 `.log` は警告と例外の詳細です。再実行時は出力と `--timings` に新しいパスを指定してください。
 
-時間の単位はミリ秒です。`ms` はプロセス起動を含み、`stages_ms` は読み込みとバインド、NDMF、マテリアルとシェーダー、書き出しの順です。強制終了時は完了した工程のみ計測できます。探索や先行ビルドでキャッシュが温まります。比較時は同じビルド、フラグ、キャッシュ条件を使ってください。`MFR_IMPORT_CACHE=0 ULAC_SHADER_CACHE=0` で両キャッシュを無効にできます。レポートの分離と失敗後の継続は `python3 src/tests/batch-local-test.py` で検査できます。
+時間の単位はミリ秒です。`ms` はプロセス起動を含み、`stages_ms` は読み込みとバインド、NDMF、マテリアルとシェーダー、書き出しの順です。強制終了時は完了した工程のみ計測できます。探索や先行ビルドでキャッシュが温まります。比較時は同じビルド、フラグ、キャッシュ条件を使ってください。`MFR_IMPORT_CACHE=0 ULAC_SHADER_CACHE=0` で両キャッシュを無効にできます。レポートの分離と失敗後の継続は `dotnet run -c Release --project src/tests -- --batch-local-test` で検査できます。
 
 ### Trace and Optimize
 

@@ -23,7 +23,26 @@ internal sealed partial class SceneBinding
 
     SceneDocument ResolvePrefab(string guid)
     {
-        if(templates.TryGetValue(guid,out var cached))return cached;
+        if(templates.TryGetValue(guid,out var cached))
+        {
+            // Reuse across inventory entries must not hide an over-deep chain.
+            if(inventoryDepths!=null && resolving.Count+inventoryDepths[guid]>128)
+                throw new InvalidDataException("Circular or excessively deep prefab dependency "+guid);
+            return cached;
+        }
+        SceneDocument Remember(SceneDocument template,SceneDocument source=null)
+        {
+            if(inventoryDepths!=null)
+            {
+                int depth=1;
+                if(source!=null)
+                    foreach(var instance in source.PrefabInstances)
+                        depth=Math.Max(depth,1+inventoryDepths[instance.SourceGuid]);
+                templateBytes+=template.Data.CalculateSize();
+                inventoryDepths[guid]=depth;
+            }
+            return templates[guid]=template;
+        }
         if(resolving.Count>=128 || !resolving.Add(guid))
             throw new InvalidDataException("Circular or excessively deep prefab dependency "+guid);
         try
@@ -31,9 +50,9 @@ internal sealed partial class SceneBinding
             if(!resourceFiles.TryGetValue(guid,out var file))
                 throw new InvalidDataException("Missing prefab dependency "+guid);
             if(IsModel(file))
-                return templates[guid]=LoadModel(guid).Template;
+                return Remember(LoadModel(guid).Template);
             if(Importers.Supports(file))
-                return templates[guid]=Importers.Import(file,guid);
+                return Remember(Importers.Import(file,guid));
             if(!file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("No registered prefab importer for "+Path.GetExtension(file));
             var doc=pendingPrefabs.Remove(file,out var prepared)?prepared():ReadYamlPrefab(file);
@@ -44,7 +63,7 @@ internal sealed partial class SceneBinding
                 if(expanded.Roots.Single().UnityIds().Value.GameObject==ImportedObjectIds.Instance(root,parent.FileId))
                     variantBases[guid]=(parent.SourceGuid,parent.FileId);
             }
-            return templates[guid]=expanded;
+            return Remember(expanded,doc);
         }
         finally {resolving.Remove(guid);}
     }

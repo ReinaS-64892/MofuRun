@@ -1,0 +1,289 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using static System.IO.Path;
+using Row=System.Collections.Generic.Dictionary<string,object>;
+
+namespace MofuRun;
+
+internal sealed partial class BatchLocalTest
+{
+    static readonly (string Text,string Category)[] categories=[
+        ("No Vulkan device.","vulkan_unavailable"),
+        ("TexTransTool requires TTCE-Wgpu","ttce_unavailable"),
+        ("Install Mesa Lavapipe (vulkan-swrast","lavapipe_unavailable"),
+        ("Duplicate asset GUID","duplicate_guid"),
+        ("Missing prefab dependency","missing_prefab"),
+        ("Circular or excessively deep","prefab_cycle_or_depth"),
+        ("requires a Humanoid","missing_humanoid"),
+        ("requires a compiled Humanoid","missing_rig"),
+        ("requires at least one material","missing_material"),
+        ("Unsupported avatar shader","unsupported_shader"),
+        ("Animator requires an embedded controller","unembedded_controller"),
+        ("Missing playback dependency","missing_playback_dependency"),
+        ("Missing menu icon","missing_menu_icon"),
+        ("Unresolved source object","unresolved_prefab_object"),
+        ("Missing component addition","missing_component_addition"),
+        ("Expected a sequence","expected_sequence"),
+        ("Missing prefab parent","missing_prefab_parent"),
+        ("Native vkd3d build failed","compiler_setup"),
+        ("Native vkd3d failed","shader_compiler"),
+        ("Unsupported playback script","unsupported_playback_script"),
+        ("Unsupported script","unsupported_script"),
+        ("FileNotFoundException","missing_file"),
+        ("DllNotFoundException","missing_library"),
+        ("NotSupportedException","unsupported"),
+        ("InvalidDataException","invalid_data"),
+        ("NullReferenceException","null_reference"),
+        ("ArgumentException","argument"),
+        ("InvalidOperationException","invalid_operation"),
+        ("IOException","io"),
+    ];
+
+    internal static string Reason(int? code,string message)
+    {
+        if(code==null)return "timeout";
+        if(code is >=129 and <=192)return "signal";
+        foreach(var (text,category) in categories)
+            if(message.Contains(text,StringComparison.Ordinal))return category;
+        return "other";
+    }
+
+    const string Absolute=@"(?:file:/+|(?<!\w)[a-zA-Z]:[\\/]|\\\\|(?<![\w./])/(?![\s/]))";
+    static readonly Regex source=new(@"\bin "+Absolute+@"[^\r\n]*?[\\/]([^\\/\r\n:]+\.cs):line (\d+)");
+    static readonly Regex pathPattern=new(Absolute+@"[^\r\n""<>|]*?(?=:line \d+|:\s|['""](?:[\s,;.)]|$)|[""<>|\r\n]|$)");
+    static readonly Regex identifier=new(@"(?i)(?:usr|avtr|wrld|grp|file|inst|prnt|prop|authcookie|twofactorcookie)_[a-z0-9_-]+",
+        RegexOptions.CultureInvariant);
+    internal static string Redact(string line)
+    {
+        if(line.TrimStart().StartsWith("AdapterInfo {",StringComparison.Ordinal))return "[adapter details omitted]";
+        line=source.Replace(line,"in $1:line $2");
+        return identifier.Replace(pathPattern.Replace(line,"<path>"),"<vrc-id>");
+    }
+
+    static object Adapter(string text)
+    {
+        using var lines=new StringReader(text);
+        while(lines.ReadLine() is {} line)
+            if(line.Trim()=="[TTCE-Wgpu] Adapter :")
+            {
+                var info=lines.ReadLine()??"";
+                string Match(string pattern)=>Regex.Match(info,pattern) is {Success:true} m?m.Groups[1].Value:"unknown";
+                return new {device=Match("device_type: (DiscreteGpu|IntegratedGpu|VirtualGpu|Cpu|Other),"),
+                    backend=Match("backend: (Vulkan|Gl|Metal|Dx12) ")};
+            }
+        return null;
+    }
+
+    static (Dictionary<string,long> Times,string Last) Stages(string file)
+    {
+        var times=new Dictionary<string,long>();
+        string last="startup",previous=null;
+        long start=0;
+        if(File.Exists(file))
+            foreach(var line in File.ReadLines(file))
+            {
+                if(line.Split(' ',StringSplitOptions.RemoveEmptyEntries) is not [var stage,var value] ||
+                    stage is not ("import" or "ndmf" or "materials" or "write" or "end") ||
+                    !long.TryParse(value,out long time) || time<0)continue;
+                if(previous!=null)times[previous]=time-start;
+                previous=stage;
+                if(stage!="end")last=stage;
+                start=time;
+            }
+        return (times,last);
+    }
+
+    string Private(string file)=>Combine(output,"private",file);
+    string Public(string file)=>Combine(output,"public",file);
+    static StreamWriter Writer(string file)=>new(File.Open(file,FileMode.CreateNew,FileAccess.Write)){AutoFlush=true};
+    void Share(Row row,string id,string message)
+    {
+        string name="logs/"+id+".log";
+        using var input=new StringReader(message);
+        using var log=new StreamWriter(File.Open(Public(name),FileMode.CreateNew,FileAccess.Write));
+        while(input.ReadLine() is {} line)log.WriteLine(Redact(line));
+        row["diagnostic_log"]=name;
+    }
+
+    void Failure(string key)=>failures[key]=failures.GetValueOrDefault(key)+1;
+
+    (Row Report,Row Detail) Build(string project,string folder,Row asset,string id,string path,LocalTestAvatar avatar,bool retry)
+    {
+        var file=Combine(folder,id);
+        var bundle=file+".vrca";
+        var credits=bundle+".licenses.txt";
+        string suffix=retry?"-preview":"";
+        string timings=file+suffix+".timings",log=file+suffix+".log";
+        var cmd=new List<string>{"env","ULAC_LOCAL_LZMA=fast","WGPU_BACKEND=vulkan","MFR_PREFER_GPU="+(icd==null?"1":"0")};
+        if(icd!=null)cmd.AddRange(["VK_DRIVER_FILES="+icd,"VK_ICD_FILENAMES="+icd]);
+        cmd.AddRange(cli);
+        cmd.AddRange([path,bundle,"--project",project,"--local-test","--local-test-root",avatar.Id,"--timings",timings]);
+        cmd.AddRange(flags);
+        if(retry)cmd.Add("--preview-shaders");
+        var (code,ms)=run(cmd.ToArray(),log,timeout);
+        buildMs+=ms;
+        var (times,last)=Stages(timings);
+        bool ok=code==0 && new FileInfo(bundle) is {Exists:true,Length:>0} && new FileInfo(credits) is {Exists:true,Length:>0};
+        string message=File.ReadAllText(log);
+        var row=new Row(asset) {
+            ["kind"]="build",["case"]=id,["ms"]=ms,["stages_ms"]=times,["status"]=ok?"ok":"failed",
+            ["adapter"]=Adapter(message),["preview_shaders"]=retry || flags.Contains("--preview-shaders"),
+            ["missing_controllers"]=Regex.Count(message,"Avatar preview resolved missing Animator controller ")
+        };
+        var detail=new Row { ["path"]=path,["avatar"]=avatar,["exit_code"]=code,["log"]=log,["command"]=cmd };
+        bool fallback=false,retain=keep;
+        if(!ok)
+        {
+            string reason=code==0?"missing_output":Reason(code,message);
+            row["stage"]=last;
+            row["reason"]=reason;
+            fallback=!strict && !(bool)row["preview_shaders"] && reason=="unsupported_shader" && last=="materials";
+            if(!fallback)Failure(last+"/"+reason);
+        }
+        else
+        {
+            durations.Add(ms);
+            if(retry)recovered++;
+            if(avatars!=null)
+            {
+                var timer=Stopwatch.StartNew();
+                try
+                {
+                    detail["installed_path"]=Install(avatars,id,avatar.Name,bundle);
+                    row["installed"]=true;
+                    installed++;
+                }
+                catch(Exception e) when(e is IOException or UnauthorizedAccessException)
+                {
+                    retain=true;
+                    detail["install_error"]=e.Message;
+                    detail["retained_path"]=bundle;
+                    row["installed"]=false;
+                    installFailed++;
+                    Failure("install/io");
+                    Console.WriteLine($"{id} Local Test install failed, retained private bundle");
+                }
+                long elapsed=timer.ElapsedMilliseconds;
+                row["install_ms"]=elapsed;
+                installMs+=elapsed;
+            }
+        }
+        foreach(var pair in row)detail.Add(pair.Key,pair.Value);
+        Share(row,id+(fallback?"-strict":""),message);
+        if(!retain || fallback) { File.Delete(bundle); File.Delete(credits); }
+        if(!fallback)return (row,detail);
+        retries++;
+        Console.WriteLine($"{id} retrying with --preview-shaders");
+        var result=Build(project,folder,asset,id,path,avatar,true);
+        result.Report["strict_attempt"]=row;
+        result.Detail["strict_attempt"]=detail;
+        return result;
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("linux")]
+    int Execute(string[] projects)
+    {
+        var timer=Stopwatch.StartNew();
+        const UnixFileMode mode=UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute;
+        Directory.CreateDirectory(output,mode);
+        Directory.CreateDirectory(Private(""),mode);
+        Directory.CreateDirectory(Public("logs"),mode);
+        using var results=Writer(Public("results.jsonl"));
+        using var details=Writer(Private("results.jsonl"));
+        void Emit(Row report,Row detail)
+        {
+            results.WriteLine(JsonSerializer.Serialize(report));
+            details.WriteLine(JsonSerializer.Serialize(detail));
+        }
+        for(int i=0;i<projects.Length;i++)
+        {
+            string pid=$"P{i+1:D4}",project=projects[i],folder=Private(pid);
+            Directory.CreateDirectory(folder,mode);
+            string inventory=Combine(folder,"inventory.jsonl"),log=Combine(folder,"scan.log");
+            Console.WriteLine($"{pid} scanning ({i+1}/{projects.Length})");
+            var scan=new List<string>(cli) { "--scan-local-test",project,inventory };
+            if(includeSdk)scan.Add("--include-sdk-avatars");
+            var (code,ms)=run(scan.ToArray(),log,timeout);
+            scanMs+=ms;
+            var scanRow=new Row { ["project"]=pid,["kind"]="scan",["ms"]=ms,["status"]=code==0?"ok":"failed" };
+            var message=File.ReadAllText(log);
+            if(code!=0)
+            {
+                var reason=Reason(code,message);
+                scanRow["reason"]=reason;
+                errors++;
+                Failure("scan/"+reason);
+            }
+            var scanDetail=new Row(scanRow){["directory"]=project,["exit_code"]=code};
+            Share(scanRow,pid,message);
+            Emit(scanRow,scanDetail);
+            if(!File.Exists(inventory))continue;
+            int index=0;
+            foreach(var line in File.ReadLines(inventory))
+            {
+                LocalTestInventory item;
+                try { item=JsonSerializer.Deserialize<LocalTestInventory>(line); }
+                catch(JsonException) when(code!=0) { break; } // interrupted final record
+                assets++;
+                string aid=$"{pid}-F{++index:D5}";
+                var asset=new Row { ["project"]=pid,["asset"]=aid,
+                    ["source"]=item.Path.EndsWith(".unity",StringComparison.OrdinalIgnoreCase)?"scene":"prefab" };
+                if(item.Error!=null)
+                {
+                    errors++;
+                    string reason=Reason(1,item.Error);
+                    Failure("scan/"+reason);
+                    var error=new Row(asset){["kind"]="asset",["status"]="failed",["reason"]=reason};
+                    var detail=new Row(error){["path"]=item.Path,["error"]=item.Error};
+                    Share(error,aid,item.Error);
+                    Emit(error,detail);
+                    continue;
+                }
+                if(item.Avatars.Length==0)empty++;
+                for(int a=0;a<item.Avatars.Length;a++)
+                {
+                    candidates++;
+                    string id=$"{aid}-A{a+1:D3}";
+                    var avatar=item.Avatars[a];
+                    if(scanOnly)
+                    {
+                        var candidate=new Row(asset){["kind"]="candidate",["case"]=id};
+                        Emit(candidate,new Row(candidate){["path"]=item.Path,["avatar"]=avatar});
+                        continue;
+                    }
+                    var (row,detail)=Build(project,folder,asset,id,item.Path,avatar,false);
+                    Emit(row,detail);
+                    Console.WriteLine($"{id} {row["status"]} {row["ms"]} ms {row.GetValueOrDefault("reason")}");
+                }
+            }
+        }
+        int builds=scanOnly?0:candidates;
+        var summary=new Row {
+            ["projects"]=projects.Length,["assets"]=assets,["without_avatar"]=empty,["scan_errors"]=errors,
+            ["candidates"]=candidates,["scan_only"]=scanOnly,["builds"]=builds,["include_sdk_avatars"]=includeSdk,
+            ["succeeded"]=durations.Count,["failed"]=builds-durations.Count,["compression"]="lzma-fast",
+            ["installed"]=installed,["install_failed"]=installFailed,["install_ms"]=installMs,["shader_retries"]=retries,
+            ["recovered_with_preview"]=recovered,["strict_shaders"]=strict,["elapsed_ms"]=timer.ElapsedMilliseconds,
+            ["scan_ms"]=scanMs,["build_ms"]=buildMs,["failures"]=failures,["flags"]=flags,["timeout_seconds"]=timeout,
+            ["vulkan"]=vulkan,["import_cache"]=Env("MFR_IMPORT_CACHE")!="0",["shader_cache"]=Env("ULAC_SHADER_CACHE")!="0"
+        };
+        int count=durations.Count;
+        if(count>0)
+        {
+            durations.Sort();
+            summary["success_ms"]=new { median=(durations[(count-1)/2]+durations[count/2])/2.0,
+                p95=durations[(int)Math.Ceiling(.95*count)-1],max=durations[^1] };
+        }
+        var report=JsonSerializer.Serialize(summary,new JsonSerializerOptions { WriteIndented=true });
+        using var file=Writer(Public("summary.json"));
+        file.WriteLine(report);
+        Console.WriteLine(report);
+        return failures.Count>0 || candidates==0 ? 1 : 0;
+    }
+}

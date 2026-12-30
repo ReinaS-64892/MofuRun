@@ -17,6 +17,13 @@ bool cliSmoke = true;
 var dir = Directory.CreateTempSubdirectory();
 try
 {
+    if (args is ["--batch-local-test"])
+    {
+        InventoryTests.Verify(Check);
+        BatchLocalTestTests.Verify(Check);
+        Console.WriteLine("PASS batch Local Test");
+        return;
+    }
     if (args is ["--vkd3d"])
     {
         NativeShaderTests.Verify(dir,Check);
@@ -350,6 +357,7 @@ try
     }
     finally {Console.SetOut(stdout); Console.SetError(stderr);}
     InventoryTests.Verify(Check);
+    BatchLocalTestTests.Verify(Check);
     PrefabTests.Verify(RunOptions,Check);
     PackageTests.Verify(RunOptions,Check);
     JobTests.Verify(Check);

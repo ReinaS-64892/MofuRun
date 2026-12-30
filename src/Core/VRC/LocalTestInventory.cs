@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Unilacrum;
 
 namespace MofuRun;
@@ -25,6 +26,7 @@ internal sealed partial class SceneBinding
         Build.EnsureInitialized();
         // Discovery needs only the hierarchy, never build-time PSD subasset registrations.
         importers=new(new TexTransToolPsdImporter());
+        inventoryDepths=new(StringComparer.OrdinalIgnoreCase);
         IndexAssetDirectory(project.FullName,true);
     }
 
@@ -47,28 +49,57 @@ internal sealed partial class SceneBinding
                 string top=Path.GetRelativePath(root,path).Split(Path.DirectorySeparatorChar,2)[0];
                 return folder=="Packages" ? top is "com.vrchat.avatars" or "com.vrchat.base" : top=="VRCSDK";
             }
-            foreach(string file in Directory.EnumerateFiles(root,"*",options)
-                .Where(f=>Path.GetExtension(f).ToLowerInvariant() is ".prefab" or ".unity").Order(StringComparer.Ordinal))
-                if(includeSdkAvatars || !SdkAsset(file))yield return scanner.Inspect(file);
+            var files=Directory.EnumerateFiles(root,"*",options)
+                .Where(f=>Path.GetExtension(f).ToLowerInvariant() is ".prefab" or ".unity")
+                .Where(f=>includeSdkAvatars || !SdkAsset(f)).Order(StringComparer.Ordinal);
+            // Parse a bounded window ahead. Only the consumer expands dependencies,
+            // so the template cache and output order are independent of scheduling.
+            int workers=Math.Min(4,ImportWorkers.Count);
+            var pending=new Queue<(string File,Task<SceneDocument> Read)>();
+            foreach(string file in files)
+            {
+                if(workers==1)
+                {
+                    yield return scanner.Inspect(file,null);
+                    continue;
+                }
+                pending.Enqueue((file,Task.Run(()=>ReadYamlPrefab(file))));
+                if(pending.Count>=workers)
+                {
+                    var next=pending.Dequeue();
+                    yield return scanner.Inspect(next.File,next.Read);
+                }
+            }
+            while(pending.TryDequeue(out var next))yield return scanner.Inspect(next.File,next.Read);
         }
     }
 
-    LocalTestInventory Inspect(string file)
+    readonly Dictionary<string,int> inventoryDepths;
+    long templateBytes;
+    LocalTestInventory Inspect(string file,Task<SceneDocument> read)
     {
         try
         {
-            var scene=ExpandPrefabs(ReadYamlPrefab(file));
+            var scene=ExpandPrefabs(read==null?ReadYamlPrefab(file):read.GetAwaiter().GetResult());
             return new(file,Avatars(scene).Select(n=>new LocalTestAvatar(n.Id,n.Name)).ToArray(),null);
         }
         catch(Exception ex) { return new(file,[],ex.ToString()); }
         finally
         {
-            // Imported models can be large. Only keep the project index across assets.
-            templates.Clear();
-            variantBases.Clear();
+            // InstantiatePrefab clones each completed template before applying edits.
+            // Retain those even if an outer variant fails, but release full FBX data.
             pendingPrefabs.Clear();
             models.Clear();
             modelIds.Clear();
+            // Evict the whole dependency graph between entries. Ancestor removals
+            // rely on all intermediate templates being available together.
+            if(templateBytes>16*1024*1024 || templates.Count>512)
+            {
+                templates.Clear();
+                variantBases.Clear();
+                inventoryDepths.Clear();
+                templateBytes=0;
+            }
         }
     }
 

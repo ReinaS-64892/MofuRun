@@ -13,6 +13,7 @@ internal static class CommandLine
         MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [OPTIONS]
         MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --local-test [OPTIONS]
         MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --avatar-check [OPTIONS]
+        MofuRun --batch-local-test DIRECTORY OUTPUT [OPTIONS]  (see --batch-local-test --help)
         MofuRun --scan-local-test PROJECT INVENTORY.jsonl [--include-sdk-avatars]
         MofuRun --list-components
         MofuRun --print-trace-settings
@@ -48,6 +49,7 @@ internal static class CommandLine
 
     public static int Main(string[] args)
     {
+        if(args is ["--batch-local-test",.. var batch])return BatchLocalTest.MainCommand(batch);
         if(args is ["--help"] or ["-h"])
         {
             Console.WriteLine(Usage);

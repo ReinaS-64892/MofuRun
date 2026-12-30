@@ -65,6 +65,21 @@ internal static class InventoryTests
                 "Exclude SDK entries but resolve user variants of SDK prefabs");
             check(LocalTestInventory.Scan(project.FullName,includeSdkAvatars:true)
                 .Single(i=>Path.GetFileName(i.Path)=="base.prefab").Avatars.Length==1,"Opt into SDK avatars");
+            // Each file warms its parent for the next one. Reuse cannot bypass
+            // the expansion depth check or mutate a sibling's inherited components.
+            var chain=guid;
+            for(int depth=1;depth<=129;depth++)
+            {
+                var layer=new SceneDocument();
+                layer.AddPrefabInstance(100000+depth,chain);
+                chain=Save($"layer{depth:D3}.prefab",layer);
+            }
+            var ordered=LocalTestInventory.Scan(project.FullName).ToArray();
+            check(ordered.Select(i=>i.Path).SequenceEqual(ordered.Select(i=>i.Path).Order(StringComparer.Ordinal)) &&
+                ordered.Single(i=>i.Path.EndsWith("layer128.prefab")).Avatars.Length==1 &&
+                ordered.Single(i=>i.Path.EndsWith("layer129.prefab")).Error?.Contains("excessively deep")==true &&
+                ordered.Single(i=>i.Path.EndsWith("variant.prefab")).Avatars.Length==1,
+                "Ordered inventory, depth limit and recovery after cached expansion failures");
             var avatars=items["avatars.unity"].Avatars;
             check(avatars.Length==2 && avatars.Select(a=>a.Id).Distinct().Count()==2,
                 "Include inactive and same-name avatars, require both components on one node");
