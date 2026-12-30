@@ -495,6 +495,13 @@ internal static class LocalTestTests
         }
         check(Build(compression:"fast")==0 && new FileInfo(output).Length>0 && File.ReadAllText(output+".licenses.txt").StartsWith("test notice"),
             "Local Test writer and notices");
+        var particleRenderer=effect.Components.Single(c=>c.ClassId==199);
+        particleRenderer.SetField("m_Materials",Sequence(Reference(10308,"0000000000000000f000000000000000",0)));
+        string builtinInput=Path.Combine(dir.FullName,"builtin-particles.ulac");
+        using(var f=File.Create(builtinInput))ScenePackage.Write(f,scene);
+        check(Build(source:builtinInput,destination:Path.Combine(offline.FullName,"builtin-particles.vrca"),standardParticles:true)==0,
+            "Default particles compile without preview shaders or a project material");
+        particleRenderer.SetField("m_Materials",Sequence(Reference(2100000,particleMat,2)));
         check(Build()!=0,"Local Test must not overwrite a previous avatar");
         byte[] first=File.ReadAllBytes(output);
         string notices=File.ReadAllText(output+".licenses.txt");

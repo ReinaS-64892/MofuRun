@@ -100,6 +100,7 @@ internal sealed partial class SceneBinding
             }
             bool previewMaterial=localTest && previewShaders;
             var fields=data!=null ? LocalMaterialFields(data,guid,Resolve) :
+                material.External is { Guid:BuiltinExtra, FileId:10308 } ? LilToon.DefaultParticleMaterial() :
                 material.External!=null ? MaterialFields(material.External,clearMissing:localTest,
                     previewWarning:previewMaterial?WarnMissing:null) : SurfaceFields(material);
             if(Field(fields,"m_SavedProperties")==null)
