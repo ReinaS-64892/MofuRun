@@ -61,7 +61,8 @@ internal sealed partial class SceneBinding
         // Only import actual sibling prefab dependencies. Each worker owns its
         // own parser or ufbx handle. Expand nested prefabs and bind IDs only
         // in the original traversal, preserving cycle checks and errors.
-        if(ImportWorkers.Count==1)return;
+        // Inventory already parallelizes whole files. Avoid nesting import pools.
+        if(inventoryWorkers!=0 || ImportWorkers.Count==1)return;
         var paths=source.PrefabInstances.Select(p=>p.SourceGuid).Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(g=>!models.ContainsKey(g) && resourceFiles.TryGetValue(g,out var file) &&
                 !pendingPrefabs.ContainsKey(file) && !templates.ContainsKey(g) &&

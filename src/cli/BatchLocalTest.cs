@@ -16,6 +16,8 @@ internal sealed partial class BatchLocalTest
         MofuRun --batch-local-test DIRECTORY OUTPUT [OPTIONS]
           DIRECTORY                  Unity project or parent of Unity projects
           OUTPUT                     new report directory outside the projects
+          --full-scan                also validate model imports on non-avatar prefabs
+          --scan-workers N           parallel files (1-64, default: logical CPU count, up to 64)
           --scan-only                discover avatars without building
           --include-sdk-avatars      include bundled SDK samples
           --avatars DIRECTORY        existing Local Test destination (default: auto-detect)
@@ -34,8 +36,8 @@ internal sealed partial class BatchLocalTest
     readonly string[] cli;
     readonly List<string> flags=new();
     string output,avatars,vulkan="gpu",icd;
-    bool scanOnly,includeSdk,noInstall,keep,strict;
-    int timeout=1800;
+    bool scanOnly,fullScan,includeSdk,noInstall,keep,strict;
+    int timeout=1800,scanWorkers=LocalTestInventory.DefaultWorkers;
     readonly Dictionary<string,int> failures=new();
     readonly List<long> durations=new();
     long scanMs,buildMs,installMs;
@@ -86,6 +88,11 @@ internal sealed partial class BatchLocalTest
             string Value()=>++i<args.Length && !args[i].StartsWith("--",StringComparison.Ordinal) ? args[i] : throw new ArgumentException("Missing option value.");
             switch(args[i])
             {
+                case "--scan-workers":
+                    if(!int.TryParse(Value(),out scanWorkers) || scanWorkers is <1 or >64)
+                        throw new ArgumentException("Expected --scan-workers between 1 and 64.");
+                    break;
+                case "--full-scan": fullScan=true; break;
                 case "--scan-only": scanOnly=true; break;
                 case "--include-sdk-avatars": includeSdk=true; break;
                 case "--no-install": noInstall=true; break;

@@ -30,6 +30,9 @@ internal static class BatchLocalTestTests
                 "Reject report inside a project");
             check(CommandLine.Main(["--batch-local-test",project,output,"--scan-only","--strict-shaders","--preview-shaders"])==2,
                 "Reject conflicting shader flags");
+            check(CommandLine.Main(["--batch-local-test",project,output,"--scan-workers","0"])==2 &&
+                CommandLine.Main(["--scan-local-test",project,output,"--scan-workers","65"])==2 &&
+                !File.Exists(output) && !Directory.Exists(output),"Validate scan concurrency before creating output");
             foreach(string path in new[]{"/home/secret/file","/tmp/with spaces/secret",@"C:\secret\file",
                 @"\\server\share\secret","file:///secret/file"})
                 check(BatchLocalTest.Redact($"Missing '{path}' (error)")=="Missing '<path>' (error)","Redact "+path);
@@ -49,6 +52,8 @@ internal static class BatchLocalTestTests
                 int scan=Array.IndexOf(cmd,"--scan-local-test");
                 if(scan>=0)
                 {
+                    check(cmd[Array.IndexOf(cmd,"--scan-workers")+1]=="3","Forward scan concurrency");
+                    check(cmd.Contains("--full-scan")==sdk,"Forward full scan switch");
                     check(cmd.Contains("--include-sdk-avatars")==sdk,"Forward SDK opt-in");
                     using var writer=File.CreateText(cmd[scan+2]);
                     void Inventory(string path,string error,params LocalTestAvatar[] items)=>
@@ -85,10 +90,11 @@ internal static class BatchLocalTestTests
             JsonElement Batch(string name,params string[] flags)
             {
                 output=Combine(root,name);
-                check(BatchLocalTest.MainCommand([project,output,"--avatars",avatars,..flags],Worker)==1,"Report partial failures");
+                check(BatchLocalTest.MainCommand([project,output,"--avatars",avatars,"--scan-workers","3",..flags],Worker)==1,"Report partial failures");
                 return JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(Combine(output,"public/summary.json")));
             }
             var summary=Batch("normal");
+            check(summary.GetProperty("scan_workers").GetInt32()==3,"Record scan concurrency");
             var failures=summary.GetProperty("failures");
             check(summary.GetProperty("build_ms").GetInt32()==1049 && summary.GetProperty("installed").GetInt32()==1 &&
                 summary.GetProperty("success_ms").GetProperty("median").GetDouble()==20 &&
@@ -109,10 +115,10 @@ internal static class BatchLocalTestTests
                 check(!text.Contains("secret") && !text.Contains(root),"No private details in public report");
             }
             sdk=true;
-            var strict=Batch("strict","--strict-shaders","--include-sdk-avatars");
-            check(strict.GetProperty("failures").GetProperty("materials/unsupported_shader").GetInt32()==1 &&
+            var strict=Batch("strict","--strict-shaders","--include-sdk-avatars","--full-scan");
+            check(strict.GetProperty("full_scan").GetBoolean() && strict.GetProperty("failures").GetProperty("materials/unsupported_shader").GetInt32()==1 &&
                 strict.GetProperty("shader_retries").GetInt32()==0,"Strict shaders");
-            var surface=Batch("surface","--surface-shaders","--include-sdk-avatars");
+            var surface=Batch("surface","--surface-shaders","--include-sdk-avatars","--full-scan");
             check(surface.GetProperty("flags").GetArrayLength()==2 && surface.GetProperty("shader_retries").GetInt32()==0 &&
                 Directory.GetFiles(avatars,"*.vrca").Length==2 && Directory.GetFiles(avatars,"*.licenses.txt").Length==2,
                 "Surface shaders and install collisions");
@@ -122,7 +128,7 @@ internal static class BatchLocalTestTests
             string safe=BatchLocalTest.Install(avatars,"case","../bad:/名前",source);
             check(GetDirectoryName(safe)==avatars && !GetFileName(safe).Contains(':'),"Safe avatar filename");
             failInstall=true;
-            var bad=Batch("bad","--include-sdk-avatars");
+            var bad=Batch("bad","--include-sdk-avatars","--full-scan");
             check(bad.GetProperty("install_failed").GetInt32()==1 &&
                 Directory.GetFiles(output,"*.vrca*",SearchOption.AllDirectories).Length==2,"Retain failed install");
         }

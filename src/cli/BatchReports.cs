@@ -208,6 +208,8 @@ internal sealed partial class BatchLocalTest
             string inventory=Combine(folder,"inventory.jsonl"),log=Combine(folder,"scan.log");
             Console.WriteLine($"{pid} scanning ({i+1}/{projects.Length})");
             var scan=new List<string>(cli) { "--scan-local-test",project,inventory };
+            scan.AddRange(["--scan-workers",scanWorkers.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+            if(fullScan)scan.Add("--full-scan");
             if(includeSdk)scan.Add("--include-sdk-avatars");
             var (code,ms)=run(scan.ToArray(),log,timeout);
             scanMs+=ms;
@@ -266,7 +268,7 @@ internal sealed partial class BatchLocalTest
         int builds=scanOnly?0:candidates;
         var summary=new Row {
             ["projects"]=projects.Length,["assets"]=assets,["without_avatar"]=empty,["scan_errors"]=errors,
-            ["candidates"]=candidates,["scan_only"]=scanOnly,["builds"]=builds,["include_sdk_avatars"]=includeSdk,
+            ["candidates"]=candidates,["scan_only"]=scanOnly,["builds"]=builds,["include_sdk_avatars"]=includeSdk,["scan_workers"]=scanWorkers,["full_scan"]=fullScan,
             ["succeeded"]=durations.Count,["failed"]=builds-durations.Count,["compression"]="lzma-fast",
             ["installed"]=installed,["install_failed"]=installFailed,["install_ms"]=installMs,["shader_retries"]=retries,
             ["recovered_with_preview"]=recovered,["strict_shaders"]=strict,["elapsed_ms"]=timer.ElapsedMilliseconds,

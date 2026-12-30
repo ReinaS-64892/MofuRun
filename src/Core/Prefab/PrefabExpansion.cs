@@ -50,9 +50,15 @@ internal sealed partial class SceneBinding
             if(!resourceFiles.TryGetValue(guid,out var file))
                 throw new InvalidDataException("Missing prefab dependency "+guid);
             if(IsModel(file))
-                return Remember(LoadModel(guid).Template);
+                return Remember(inventoryModels?.Get(this,guid)??LoadModel(guid).Template);
             if(Importers.Supports(file))
+            {
+                // The PSD importer uses shared editor state. Keep its callbacks
+                // serialized even when unrelated inventory files run concurrently.
+                if(inventoryModels!=null)
+                    lock(inventoryModels)return Remember(Importers.Import(file,guid));
                 return Remember(Importers.Import(file,guid));
+            }
             if(!file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("No registered prefab importer for "+Path.GetExtension(file));
             var doc=pendingPrefabs.Remove(file,out var prepared)?prepared():ReadYamlPrefab(file);

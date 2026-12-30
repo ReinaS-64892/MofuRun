@@ -14,7 +14,7 @@ internal static class CommandLine
         MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --local-test [OPTIONS]
         MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --avatar-check [OPTIONS]
         MofuRun --batch-local-test DIRECTORY OUTPUT [OPTIONS]  (see --batch-local-test --help)
-        MofuRun --scan-local-test PROJECT INVENTORY.jsonl [--include-sdk-avatars]
+        MofuRun --scan-local-test PROJECT INVENTORY.jsonl [--include-sdk-avatars] [--scan-workers N] [--full-scan]
         MofuRun --list-components
         MofuRun --print-trace-settings
 
@@ -65,13 +65,23 @@ internal static class CommandLine
             foreach(var (guid,name) in AvatarBuilder.BuildScripts)Console.WriteLine($"{guid}\t{name}");
             return 0;
         }
-        if(args is ["--scan-local-test",var directory,var inventory,.. var extra] && extra is [] or ["--include-sdk-avatars"])
+        if(args is ["--scan-local-test",var directory,var inventory,.. var extra])
         {
+            bool sdk=false,fullScan=false;
+            int workers=LocalTestInventory.DefaultWorkers;
+            for(int i=0;i<extra.Length;i++)
+            {
+                if(extra[i]=="--include-sdk-avatars" && !sdk)sdk=true;
+                else if(extra[i]=="--full-scan" && !fullScan)fullScan=true;
+                else if(extra[i]=="--scan-workers" && i+1<extra.Length &&
+                    int.TryParse(extra[++i],out int count) && count is >=1 and <=64)workers=count;
+                else return InvalidArguments();
+            }
             try
             {
                 using var output=new System.IO.StreamWriter(System.IO.File.Open(inventory,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write));
                 output.AutoFlush=true;
-                foreach(var item in LocalTestInventory.Scan(directory,includeSdkAvatars:extra.Length!=0))
+                foreach(var item in LocalTestInventory.Scan(directory,sdk,workers,fullScan))
                     output.WriteLine(System.Text.Json.JsonSerializer.Serialize(item));
                 return 0;
             }

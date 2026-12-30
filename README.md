@@ -204,7 +204,7 @@ var expanded = resolver.Flatten("Assets/Avatar.prefab");
   加算参照ポーズの参照先に変更があれば解析済み YAML から再変換します。重み付き曲線とイベントなどのエディター用フィールドも保持します。
 - `MFR_IMPORT_CACHE=0` で上記の YAML を含めてインポートキャッシュの読み書きを無効化できます。自動削除は行いません。
   ビルド停止中にキャッシュを削除すれば次回生成されます。破損や書き込み不可の場合は原本を使います。
-- `MFR_IMPORT_WORKERS` は 1〜64、既定は利用可能な CPU 数と 8 の小さい方です。
+- `MFR_IMPORT_WORKERS` は 1〜64、ビルド時の既定は利用可能な CPU 数と 8 の小さい方です。
   1 で逐次実行できます。リサイズと各ミップの行を分割し、同じマテリアルの独立した画像や
   同じプレハブから直接参照する FBX・Prefab はメモリ使用量を考慮して最大 4 件ずつ処理します。
   アニメーション関連の YAML は参照をたどりながら独立したファイルを最大 8 件ずつ先読みします。
@@ -347,6 +347,8 @@ mfr=./src/cli/bin/Release/net11.0/MofuRun
 "$mfr" --batch-local-test ~/UnityProject ../LocalTest/run-03 --no-install
 # 探索だけを行う場合
 "$mfr" --batch-local-test ~/UnityProject ../LocalTest/scan-01 --scan-only
+# 小物も展開して従来と同じ範囲を検証し、同時処理を 4 ファイルに制限
+"$mfr" --batch-local-test ~/UnityProject ../LocalTest/scan-02 --scan-only --full-scan --scan-workers 4
 ```
 
 一括実行は `ULAC_LOCAL_LZMA=fast` で圧縮し、成功した全候補をライセンスファイル付きで VRChat の Local Test に配置します。単体ビルドの圧縮設定は変わりません。`--avatars`、環境変数 `MOFURUN_AVATARS`（絶対パス）、WINEPREFIX、Steam の Proton 環境（通常版と Flatpak）の順で配置先を選びます。既存の Avatars ディレクトリが必要です。リンク切れや存在しない配置先は開始前にエラーになります。`--no-install` と `--scan-only` では配置先を確認しません。
@@ -361,7 +363,11 @@ mfr=./src/cli/bin/Release/net11.0/MofuRun
 
 入力直下の `Assets` を持つ各プロジェクト、または指定した単一プロジェクトの `Assets` と `Packages` 以下で、シンボリックリンクをたどらずに `.prefab` と `.unity` を探索します。Prefab Variant とネストを展開し、同一 GameObject 上の VRCAvatarDescriptor と PipelineManager で判定します。非アクティブ、同名、同じ Blueprint ID、同一 Prefab の複数のインスタンスも個別に数えます。シーンでは照明や NavMesh などのシーン設定を除き、該当オブジェクトと子孫を切り出すため、外部オブジェクトへの参照は解決できないことがあります。ファイル全体の展開に失敗した場合は探索エラーとなり、その中の候補数は未確定です。
 
-探索時はプロジェクト内の YAML を最大 4 ファイル先読みし、パス順に結果を記録します。`MFR_IMPORT_WORKERS=1` で先読みを無効にできます。共通の親 Prefab やモデルの階層は、展開済みのものを複製して各 Variant の変更を適用します。FBX のジオメトリはファイルごとに解放し、再利用する階層が 512 件またはシリアライズ時の合計 16 MiB を超えるとファイル間でキャッシュを空にします。探索中はプロジェクトのファイルを変更しないでください。
+通常の探索では、YAML のコンポーネントと追加・上書き、参照先の Prefab を調べ、アバター候補がないと判定できる小物の FBX・OBJ 展開を省きます。これらも `inventory.jsonl` に候補ゼロの行を残すため、ファイル順とケース番号は変わりません。省いたモデルのメッシュや Override の不具合まで検証する場合は `--full-scan` を指定します。参照先の欠落や循環はどちらのモードでもエラーです。SDK サンプルの指定は独立しています。
+
+探索の並列数は `--scan-workers N`（1〜64）、環境変数 `MFR_IMPORT_WORKERS`、利用可能な論理 CPU 数（上限 64）の順で決めます。YAML 読み込みからモデルのインポートと Prefab 展開までファイルごとに並列処理し、結果をパス順に書き込みます。大きなモデルが多くメモリが足りない場合は並列数を下げてください。1 で逐次実行できます。ビルドは従来どおり候補ごとに順番に実行します。`summary.json` に `scan_workers` と `full_scan` を記録します。
+
+プロジェクト内の GUID 索引とインポート済みのモデル階層を共有し、各ワーカーは展開した親 Prefab を複製して Variant の変更を適用します。FBX のジオメトリはファイルごとに解放します。探索中はプロジェクトのファイルを変更しないでください。
 
 祖先の Prefab を指す削除指定は、Variant のルートをたどり、元の種類とファイル ID を確認して各階層の ID に変換します。親の Prefab ですでに消えた GameObject やコンポーネントに対する削除指定は、参照先の GUID が一致すれば警告を出してスキップします。追加コンポーネントの `m_AddedComponents` に対応する項目がない場合は、同じインスタンスの `m_GameObject` と `m_CorrespondingSourceObject` から所有先を確認して末尾に追加します。所有先を特定できない場合はエラーにします。
 

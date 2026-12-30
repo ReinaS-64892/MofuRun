@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using Unilacrum;
 
 namespace MofuRun;
@@ -15,25 +15,84 @@ public sealed record LocalTestInventory(string Path,LocalTestAvatar[] Avatars,st
 {
     public static IEnumerable<LocalTestInventory> Scan(string project) => Scan(project,false);
     public static IEnumerable<LocalTestInventory> Scan(string project,bool includeSdkAvatars) =>
-        SceneBinding.ScanProject(project,includeSdkAvatars);
+        Scan(project,includeSdkAvatars,DefaultWorkers);
+    public static int DefaultWorkers=>int.TryParse(Environment.GetEnvironmentVariable("MFR_IMPORT_WORKERS"),out int n)
+        ? Math.Clamp(n,1,64) : Math.Min(Environment.ProcessorCount,64);
+    public static IEnumerable<LocalTestInventory> Scan(string project,bool includeSdkAvatars,int workers,bool fullScan=false) =>
+        SceneBinding.ScanProject(project,includeSdkAvatars,workers,fullScan);
 }
 
 internal sealed partial class SceneBinding
 {
+    // Model leaves cannot recurse into other prefabs. Share only their finished
+    // templates so concurrent variants don't import the same geometry in parallel.
+    sealed class InventoryModels
+    {
+        sealed class Entry { internal SceneDocument Template; }
+        readonly Dictionary<string,Entry> entries=new(StringComparer.OrdinalIgnoreCase);
+        long bytes;
+
+        internal SceneDocument Get(SceneBinding worker,string guid)
+        {
+            Entry entry;
+            lock(entries)
+            {
+                if(!entries.TryGetValue(guid,out entry))
+                {
+                    if(bytes>16*1024*1024 || entries.Count>=512)
+                    {
+                        entries.Clear();
+                        bytes=0;
+                    }
+                    entries.Add(guid,entry=new Entry());
+                }
+            }
+            lock(entry)
+            {
+                if(entry.Template!=null)return entry.Template;
+                var template=worker.LoadModel(guid).Template;
+                long size=template.Data.CalculateSize();
+                lock(entries)bytes+=size;
+                return entry.Template=template;
+            }
+        }
+    }
+    readonly InventoryModels inventoryModels;
+    readonly int inventoryWorkers;
+
     // Index once per project. Discovery stops before rig, material and NDMF binding.
-    private SceneBinding(DirectoryInfo project)
+    private SceneBinding(DirectoryInfo project,int workers,SceneBinding index=null)
     {
         Build.EnsureInitialized();
         // Discovery needs only the hierarchy, never build-time PSD subasset registrations.
         importers=new(new TexTransToolPsdImporter());
         inventoryDepths=new(StringComparer.OrdinalIgnoreCase);
-        IndexAssetDirectory(project.FullName,true);
+        inventoryHints=new(StringComparer.OrdinalIgnoreCase);
+        inventoryWorkers=workers;
+        if(index==null)
+        {
+            inventoryModels=new();
+            IndexAssetDirectory(project.FullName,true);
+        }
+        else
+        {
+            resourceFiles=index.resourceFiles;
+            inventoryModels=index.inventoryModels;
+        }
     }
 
-    internal static IEnumerable<LocalTestInventory> ScanProject(string directory,bool includeSdkAvatars)
+    internal static IEnumerable<LocalTestInventory> ScanProject(string directory,bool includeSdkAvatars,int workers,bool fullScan)
     {
         var project=new DirectoryInfo(directory);
-        var scanner=new SceneBinding(project);
+        if(workers is <1 or >64)throw new ArgumentOutOfRangeException(nameof(workers));
+        var scanner=new SceneBinding(project,workers);
+        var pool=new ConcurrentBag<SceneBinding> { scanner };
+        LocalTestInventory InspectFile(string file)
+        {
+            if(!pool.TryTake(out var worker))worker=new SceneBinding(project,workers,scanner);
+            try { return worker.Inspect(file,fullScan); }
+            finally { pool.Add(worker); }
+        }
         var options=new EnumerationOptions
         {
             RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint,IgnoreInaccessible=false
@@ -52,48 +111,102 @@ internal sealed partial class SceneBinding
             var files=Directory.EnumerateFiles(root,"*",options)
                 .Where(f=>Path.GetExtension(f).ToLowerInvariant() is ".prefab" or ".unity")
                 .Where(f=>includeSdkAvatars || !SdkAsset(f)).Order(StringComparer.Ordinal);
-            // Parse a bounded window ahead. Only the consumer expands dependencies,
-            // so the template cache and output order are independent of scheduling.
-            int workers=Math.Min(4,ImportWorkers.Count);
-            var pending=new Queue<(string File,Task<SceneDocument> Read)>();
-            foreach(string file in files)
+            // Only the index and immutable model templates are shared. Expansion,
+            // cycle detection and variant edits stay local to each worker.
+            if(workers==1)
             {
-                if(workers==1)
-                {
-                    yield return scanner.Inspect(file,null);
-                    continue;
-                }
-                pending.Enqueue((file,Task.Run(()=>ReadYamlPrefab(file))));
-                if(pending.Count>=workers)
-                {
-                    var next=pending.Dequeue();
-                    yield return scanner.Inspect(next.File,next.Read);
-                }
+                foreach(string file in files)yield return scanner.Inspect(file,fullScan);
+                continue;
             }
-            while(pending.TryDequeue(out var next))yield return scanner.Inspect(next.File,next.Read);
+            var ordered=files.AsParallel().AsOrdered().WithDegreeOfParallelism(workers)
+                .WithMergeOptions(ParallelMergeOptions.NotBuffered).Select(InspectFile);
+            foreach(var item in ordered)yield return item;
         }
     }
 
     readonly Dictionary<string,int> inventoryDepths;
     long templateBytes;
-    LocalTestInventory Inspect(string file,Task<SceneDocument> read)
+
+    // Only YAML can supply the SDK components: imported FBX/OBJ nodes have
+    // native renderers, transforms and animators. A variant can add a script
+    // on a stripped owner or change an existing script, so inspect both sets
+    // of documents and follow every source before ruling a file out.
+    readonly Dictionary<string,(int Depth,bool Model)> inventoryHints;
+    (int Depth,bool Model) InspectSources(SceneDocument doc,int level)
+    {
+        // A negative depth means the normal expansion must make the decision.
+        if(doc.BehaviourSchemas.Any())return (-1,false);
+        foreach(var c in doc.Nodes.SelectMany(n=>n.Components)
+            .Concat(doc.PrefabInstances.SelectMany(i=>i.ComponentDocuments)))
+        {
+            if(c.ClassId!=114)continue;
+            var type=ScriptCatalog.ResolveSdk(c,null);
+            if(type==typeof(VRC.SDK3.Avatars.Components.VRCAvatarDescriptor) ||
+                type==typeof(VRC.Core.PipelineManager))return (-1,false);
+        }
+        int depth=0;
+        bool model=false;
+        foreach(var instance in doc.PrefabInstances)
+        {
+            if(level>=128)return (-1,false);
+            foreach(var edit in instance.Overrides)
+            {
+                string path=edit["propertyPath"].Scalar;
+                if(path.StartsWith("m_Script",StringComparison.Ordinal) ||
+                    path.StartsWith("m_EditorClassIdentifier",StringComparison.Ordinal))return (-1,false);
+            }
+            string guid=instance.SourceGuid;
+            if(!resourceFiles.TryGetValue(guid,out var file))return (-1,false);
+            if(IsModel(file))
+            {
+                model=true;
+                depth=Math.Max(depth,1);
+                continue;
+            }
+            if(!file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase))return (-1,false);
+            if(!inventoryHints.TryGetValue(guid,out var child))
+            {
+                // Back edges and unreadable sources must still be diagnosed.
+                inventoryHints.Add(guid,(-1,false));
+                var nested=ReadYamlPrefab(file);
+                pendingPrefabs[file]=()=>nested;
+                child=InspectSources(nested,level+1);
+                inventoryHints[guid]=child;
+            }
+            if(child.Depth<0 || level+1+child.Depth>128)return (-1,false);
+            depth=Math.Max(depth,child.Depth+1);
+            model|=child.Model;
+        }
+        return (depth,model);
+    }
+
+    LocalTestInventory Inspect(string file,bool fullScan)
     {
         try
         {
-            var scene=ExpandPrefabs(read==null?ReadYamlPrefab(file):read.GetAwaiter().GetResult());
+            var source=ReadYamlPrefab(file);
+            if(!fullScan && source.PrefabInstances.Count!=0 && InspectSources(source,0) is { Depth:>=0, Model:true })
+                return new(file,[],null);
+            var scene=ExpandPrefabs(source);
             return new(file,Avatars(scene).Select(n=>new LocalTestAvatar(n.Id,n.Name)).ToArray(),null);
         }
-        catch(Exception ex) { return new(file,[],ex.ToString()); }
+        catch(Exception ex)
+        {
+            // Do not reuse incomplete checks from a failed dependency walk.
+            inventoryHints.Clear();
+            return new(file,[],ex.ToString());
+        }
         finally
         {
             // InstantiatePrefab clones each completed template before applying edits.
             // Retain those even if an outer variant fails, but release full FBX data.
+            if(inventoryHints.Count>2048)inventoryHints.Clear();
             pendingPrefabs.Clear();
             models.Clear();
             modelIds.Clear();
             // Evict the whole dependency graph between entries. Ancestor removals
             // rely on all intermediate templates being available together.
-            if(templateBytes>16*1024*1024 || templates.Count>512)
+            if(templateBytes>16*1024*1024/inventoryWorkers || templates.Count>512)
             {
                 templates.Clear();
                 variantBases.Clear();

@@ -573,7 +573,7 @@ internal static class PrefabTests
             foreach(var path in Directory.EnumerateFiles(folder))
                 if(Path.GetExtension(path) is ".obj" or ".prefab" or ".meta")
                     File.Copy(path,Path.Combine(assets.FullName,Path.GetFileName(path)));
-            var items=MofuRun.LocalTestInventory.Scan(project.FullName).ToArray();
+            var items=MofuRun.LocalTestInventory.Scan(project.FullName,false,4,fullScan:true).ToArray();
             check(items.Length>=10 && items.All(i=>i.Error==null),"Expand TexTransTool AtlasTexture prefab variants with OBJ overrides");
         }
         finally {project.Delete(true);}

@@ -74,12 +74,63 @@ internal static class InventoryTests
                 layer.AddPrefabInstance(100000+depth,chain);
                 chain=Save($"layer{depth:D3}.prefab",layer);
             }
-            var ordered=LocalTestInventory.Scan(project.FullName).ToArray();
+            var ordered=LocalTestInventory.Scan(project.FullName,false,1).ToArray();
+            var parallel=LocalTestInventory.Scan(project.FullName,false,4).ToArray();
+            check(ordered.Length==parallel.Length && ordered.Zip(parallel).All(pair=>
+                pair.First.Path==pair.Second.Path && pair.First.Avatars.SequenceEqual(pair.Second.Avatars) &&
+                (pair.First.Error==null)==(pair.Second.Error==null)),
+                "Parallel discovery preserves paths, avatar IDs, ordering and failed entries");
             check(ordered.Select(i=>i.Path).SequenceEqual(ordered.Select(i=>i.Path).Order(StringComparer.Ordinal)) &&
                 ordered.Single(i=>i.Path.EndsWith("layer128.prefab")).Avatars.Length==1 &&
                 ordered.Single(i=>i.Path.EndsWith("layer129.prefab")).Error?.Contains("excessively deep")==true &&
                 ordered.Single(i=>i.Path.EndsWith("variant.prefab")).Avatars.Length==1,
                 "Ordered inventory, depth limit and recovery after cached expansion failures");
+            // A non-avatar model override with a nonexistent target needs no
+            // geometry during discovery, but full validation must still fail.
+            const string model="21b5f945baf778e5338d4cfc6cbbdc12";
+            var fbx=Path.Combine(assets.FullName,"Turn.fbx");
+            string fixture=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../Fixtures/Turn.fbx"));
+            foreach(string suffix in new[]{"",".meta"})File.Copy(fixture+suffix,fbx+suffix);
+            var prop=new SceneDocument();
+            prop.AddPrefabInstance(123,model,Mapping(("target",Reference(5123456,model)),
+                ("propertyPath",Text("m_Name")),("value",Text("Stale")),("objectReference",Reference(0))));
+            var propGuid=Save("prop.prefab",prop);
+            var inherited=new SceneDocument();
+            inherited.AddPrefabInstance(456,propGuid);
+            Save("prop-variant.prefab",inherited);
+
+            // Inherited SDK scripts and overrides introducing both SDK scripts
+            // must force expansion even when the same hierarchy contains a model.
+            long tr=Unilacrum.Prefabs.FbxObjectIds.Read(fbx).Component("",4,"Transform");
+            var host=new SceneDocument().CreateGameObject("Host");
+            host.Scene.AddNestedPrefab(1101,model,tr,2201,host.UnityIds().Value.Transform,0);
+            var first=host.AddMonoBehaviour("11111111111111111111111111111111",11500000);
+            var second=host.AddMonoBehaviour("22222222222222222222222222222222",11500000);
+            string hostGuid=Save("host.prefab",host.Scene);
+            ComponentValue Identifier(SceneComponent c,string name)=>Mapping(
+                ("target",Reference(c.FileId,hostGuid)),("propertyPath",Text("m_EditorClassIdentifier")),
+                ("value",Text(name)),("objectReference",Reference(0)));
+            var changed=new SceneDocument();
+            changed.AddPrefabInstance(3456,hostGuid,Identifier(first,"VRCAvatarDescriptor"),Identifier(second,"PipelineManager"));
+            var reserved=new SceneDocument();
+            reserved.AddPrefabInstance(3457,hostGuid,Mapping(("target",Reference(first.FileId,hostGuid)),
+                ("propertyPath",Text("m_Script")),("value",Text("")),
+                ("objectReference",Reference(542108242,"67cc4cb7839cd3741b63733d5adf0442"))));
+            Save("reserved.prefab",reserved);
+            string changedGuid=Save("changed.prefab",changed);
+            var derived=new SceneDocument();
+            derived.AddPrefabInstance(5678,changedGuid);
+            Save("derived.prefab",derived);
+            var fast=LocalTestInventory.Scan(project.FullName,false,4).ToDictionary(i=>Path.GetFileName(i.Path));
+            var full=LocalTestInventory.Scan(project.FullName,false,4,true).ToDictionary(i=>Path.GetFileName(i.Path));
+            foreach(string file in new[]{"prop.prefab","prop-variant.prefab"})
+                check(fast[file] is { Error:null,Avatars.Length:0 } &&
+                    full[file].Error?.Contains("Unresolved source object")==true,"Full scan validates "+file);
+            check(fast["reserved.prefab"].Error?.Contains("Reserved field")==true &&
+                full["reserved.prefab"].Error?.Contains("Reserved field")==true,"Do not skip unsupported script overrides");
+            foreach(string file in new[]{"changed.prefab","derived.prefab"})
+                check(fast[file].Avatars.Length==1 && fast[file].Avatars.SequenceEqual(full[file].Avatars),
+                    $"SDK override {file} fast={fast[file].Avatars.Length} full={full[file].Avatars.Length} {fast[file].Error} {full[file].Error}");
             var avatars=items["avatars.unity"].Avatars;
             check(avatars.Length==2 && avatars.Select(a=>a.Id).Distinct().Count()==2,
                 "Include inactive and same-name avatars, require both components on one node");
