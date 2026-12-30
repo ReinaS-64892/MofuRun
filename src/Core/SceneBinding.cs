@@ -199,6 +199,7 @@ internal sealed partial class SceneBinding : EditorContext
             BindLinkedGeometry();
             templates.Clear();
             variantBases.Clear();
+            primaryRoots.Clear();
             models.Clear();
             modelIds.Clear();
             modelResources.Clear();

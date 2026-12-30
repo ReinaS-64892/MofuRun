@@ -283,6 +283,7 @@ internal sealed partial class SceneBinding
             {
                 templates.Clear();
                 variantBases.Clear();
+                primaryRoots.Clear();
                 inventoryDepths.Clear();
                 templateBytes=0;
             }

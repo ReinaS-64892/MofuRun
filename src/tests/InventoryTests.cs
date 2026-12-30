@@ -183,7 +183,20 @@ internal static class InventoryTests
             insertion.SetEntry("m_AddedGameObjects",insertion["m_AddedGameObjects"],Sequence(Mapping(
                 ("targetCorrespondingSourceObject",Reference(998877,guid)),
                 ("insertIndex",Text("-1")),("addedObject",Reference(884)))));
-            Save("orphan.prefab",new SceneDocument(orphan.Manifest,orphan.Data));
+            string orphanGuid=Save("orphan.prefab",new SceneDocument(orphan.Manifest,orphan.Data));
+            var derivedOrphan=new SceneDocument();
+            derivedOrphan.AddPrefabInstance(885,orphanGuid);
+            string derivedGuid=Save("orphan-variant.prefab",derivedOrphan);
+            var outer=new SceneDocument();
+            outer.AddPrefabInstance(886,derivedGuid);
+            Save("orphan-outer.prefab",outer);
+            var managed=new SceneDocument();
+            managed.AddPrefabInstance(887,guid,
+                Mapping(("target",Reference(pipeline.FileId,guid)),("propertyPath",Text("managedReferences[12].weight")),
+                    ("value",Text("1")),("objectReference",Reference(0))),
+                Mapping(("target",Reference(root.UnityIds().Value.GameObject,guid)),("propertyPath",Text("m_Name")),
+                    ("value",Text("Live")),("objectReference",Reference(0))));
+            Save("managed.prefab",managed);
             var fast=LocalTestInventory.Scan(project.FullName,false,4).ToDictionary(i=>Path.GetFileName(i.Path));
             var full=LocalTestInventory.Scan(project.FullName,false,4,true).ToDictionary(i=>Path.GetFileName(i.Path));
             check(fast["missing-model.prefab"].Error==null && full["missing-model.prefab"].Error?.Contains("Missing prefab dependency")==true,
@@ -197,6 +210,11 @@ internal static class InventoryTests
                 "A stale stripped pointer does not discard the live nested avatar");
             check(fast["orphan.prefab"] is {Error:null,Avatars.Length:2} && full["orphan.prefab"].Error!=null,
                 "Missing insertion parent keeps the added prefab available for discovery");
+            check(fast["orphan-outer.prefab"] is {Error:null,Avatars.Length:2} && full["orphan-outer.prefab"].Error!=null,
+                "A detached child remains discoverable across successive variants");
+            check(fast["managed.prefab"].Avatars.Single().Name=="Live" &&
+                full["managed.prefab"].Error?.Contains("Missing managed reference 12")==true,
+                "Preview skips only the stale managed property and strict expansion rejects it");
             string psd=Path.Combine(assets.FullName,"layer.psd");
             File.WriteAllBytes(psd,PsdFixture.Layers(false));
             var layered=new SceneDocument();

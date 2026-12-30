@@ -50,7 +50,7 @@ internal sealed partial class SceneBinding
         else throw new NotSupportedException("Unsupported transform property");
     }
 
-    static void OverrideComponent(SceneComponent component,string path,V mod)
+    void OverrideComponent(SceneComponent component,string path,V mod)
     {
         string[] parts=path.Split('.');
         if(parts.Length>128)throw new InvalidDataException("Excessively deep override path");
@@ -169,7 +169,12 @@ internal sealed partial class SceneBinding
         }
         else
         {
-            if(record==null)throw new InvalidDataException($"Missing managed reference {id}");
+            if(record==null)
+            {
+                if(!tolerateMissing)throw new InvalidDataException($"Missing managed reference {id}");
+                WarnMissing($"Skipped override {path} on component {component.FileId}. Missing managed reference {id}.");
+                return;
+            }
             var data=Replacement(record["data"],1);
             records[records.IndexOf(record)]=V.Mapping(record.Entries.Select(pair=>
                 (pair.Key.Scalar,pair.Key.Scalar=="data"?data:pair.Value)).ToArray());

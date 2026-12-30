@@ -21,6 +21,12 @@ internal sealed partial class SceneBinding
     readonly Dictionary<string,(string Guid,long Instance)> variantBases=new(StringComparer.OrdinalIgnoreCase);
     readonly HashSet<string> resolving=new(StringComparer.OrdinalIgnoreCase);
 
+    // A missing parent can leave additional roots in the preview. Only the
+    // original prefab root participates in variant ancestry and reparenting.
+    readonly Dictionary<string,string> primaryRoots=new(StringComparer.OrdinalIgnoreCase);
+    SceneNode PrefabRoot(SceneDocument template,string guid)=>primaryRoots.TryGetValue(guid,out var id)
+        ? template.Roots.Single(n=>n.Id==id) : template.Roots.Single();
+
     SceneDocument ResolvePrefab(string guid)
     {
         if(templates.TryGetValue(guid,out var cached))
@@ -63,13 +69,23 @@ internal sealed partial class SceneBinding
                 throw new InvalidDataException("No registered prefab importer for "+Path.GetExtension(file));
             var doc=pendingPrefabs.Remove(file,out var prepared)?prepared():ReadYamlPrefab(file);
             var expanded=ExpandPrefabs(doc);
-            foreach(var parent in doc.PrefabInstances.Where(i=>i.ParentFileId==0))
+            var parents=doc.PrefabInstances.Where(i=>i.ParentFileId==0 &&
+                templates.TryGetValue(i.SourceGuid,out var source) && source.Roots.Any()).ToArray();
+            long InheritedRoot(ScenePrefabInstance parent)
             {
-                if(!templates.TryGetValue(parent.SourceGuid,out var source) || !source.Roots.Any())continue;
-                long root=source.Roots.Single().UnityIds().Value.GameObject;
-                if(expanded.Roots.Single().UnityIds().Value.GameObject==ImportedObjectIds.Instance(root,parent.FileId))
-                    variantBases[guid]=(parent.SourceGuid,parent.FileId);
+                var root=PrefabRoot(templates[parent.SourceGuid],parent.SourceGuid);
+                return ImportedObjectIds.Instance(root.UnityIds().Value.GameObject,parent.FileId);
             }
+            if(tolerateMissing && expanded.Roots.Skip(1).Any())
+            {
+                var authored=doc.Roots.Select(n=>n.UnityIds().Value.GameObject).Concat(parents.Select(InheritedRoot)).ToHashSet();
+                var candidates=expanded.Roots.Where(n=>authored.Contains(n.UnityIds().Value.GameObject)).ToArray();
+                if(candidates.Length!=1)throw new InvalidDataException("Ambiguous prefab root after expansion.");
+                primaryRoots[guid]=candidates[0].Id;
+            }
+            foreach(var parent in parents)
+                if(PrefabRoot(expanded,guid).UnityIds().Value.GameObject==InheritedRoot(parent))
+                    variantBases[guid]=(parent.SourceGuid,parent.FileId);
             return Remember(expanded,doc);
         }
         finally {resolving.Remove(guid);}
@@ -171,7 +187,7 @@ internal sealed partial class SceneBinding
         Dictionary<long,long> aliases,Dictionary<long,int> order,List<(long child,long parent,int index)> addedChildren)
     {
         var copy=new SceneDocument(template.Manifest,template.Data.Clone());
-        var root=copy.Roots.Single();
+        var root=PrefabRoot(copy,instance.SourceGuid);
         var objects=new Dictionary<long,SceneNode>();
         var transforms=new Dictionary<long,SceneNode>();
         var components=new Dictionary<long,(SceneNode owner,SceneComponent component)>();
@@ -181,7 +197,9 @@ internal sealed partial class SceneBinding
         foreach(var node in copy.Nodes)
         {
             var identity=node.UnityIds()??throw new InvalidDataException("A prefab source lacks file IDs");
-            objects.Add(identity.GameObject,node);
+            if(!objects.TryAdd(identity.GameObject,node))
+                throw new InvalidDataException($"Duplicate prefab GameObject fileID {identity.GameObject} on transforms "+
+                    $"{objects[identity.GameObject].UnityIds().Value.Transform} and {identity.Transform}.");
             transforms.Add(identity.Transform,node);
             nodeIds.Add(node.Id,NodeId(Map(identity.GameObject),Map(identity.Transform)));
             foreach(var item in node.Components)
