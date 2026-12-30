@@ -42,6 +42,20 @@ internal static class NativeShaderTests
         check(!first.SequenceEqual(Run("changed",1)),"shared include invalidation");
         File.WriteAllBytes(entry,[1,2,3]);
         check(first.SequenceEqual(Run("corrupt",0)) && new FileInfo(entry).Length>3,"corrupt cache rebuild");
+        // Older Light Volumes headers start with a UTF-8 signature.
+        var bom=root.CreateSubdirectory("bom");
+        var volumes=bom.CreateSubdirectory("VRC Light Volumes");
+        string include=Path.Combine(volumes.FullName,"LightVolumes.cginc");
+        File.WriteAllText(include,"#define RED 0\n",new System.Text.UTF8Encoding(true));
+        File.WriteAllText(Path.Combine(bom.FullName,"0.hlsl"),"""
+            #include "VRC Light Volumes/LightVolumes.cginc"
+            float4 vert(float4 pos : POSITION) : SV_Position { return pos; }
+            float4 frag() : SV_Target { return float4(RED,0,0,1); }
+            """);
+        NativeShaderCompiler.Compile(bom.FullName,1);
+        check(first.SequenceEqual(File.ReadAllBytes(Path.Combine(bom.FullName,"0.frag.dxbc"))) &&
+            File.ReadAllBytes(include).AsSpan().StartsWith(System.Text.Encoding.UTF8.Preamble),
+            "UTF-8 signature in an include leaves shader output and source bytes intact");
         var plain=root.CreateSubdirectory("plain");
         File.WriteAllText(Path.Combine(plain.FullName,"0.hlsl"),"""
             float4 vert(float4 pos : POSITION) : SV_Position { return pos; }

@@ -25,6 +25,12 @@ static HRESULT read_file(const char *path, const void **data, UINT *len)
         return E_FAIL;
     }
     fclose(f);
+    // vkd3d treats a UTF-8 signature in an included HLSL file as a token.
+    // Keep the allocation base for close_file and preserve line numbers.
+    if (size >= 3 && !memcmp(s, "\xef\xbb\xbf", 3)) {
+        size -= 3;
+        memmove(s, s + 3, (size_t)size);
+    }
     s[size] = 0;
     *data = s;
     *len = (UINT)size;
