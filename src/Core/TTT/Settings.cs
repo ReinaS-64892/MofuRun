@@ -16,6 +16,10 @@ internal sealed partial class SceneBinding
     [
         typeof(Layer.LayerMask),typeof(Layer.IslandSelectAsLayerMask),typeof(Layer.TTTImportedLayerMask),
         typeof(Priority.SetFromMaterial),typeof(Priority.SetFromIslandSelector),
+        // V6 data can remain alongside current settings. TTT marks this type
+        // obsolete with error=true, so use its fixed name in the pinned assembly.
+        typeof(Priority.SetFromMaterial).Assembly.GetType(
+            "net.rs64.TexTransTool.TextureAtlas.IslandFineTuner.SizePriority",throwOnError:true),
         typeof(Tuning.Resize),typeof(Tuning.ReferenceCopy),typeof(Tuning.MipMap),
         typeof(Tuning.ColorSpace),typeof(Tuning.Compress),typeof(Tuning.DiscardAlphaChannel),
         typeof(Tuning.MergeTexture),typeof(Tuning.Remove),

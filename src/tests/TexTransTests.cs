@@ -237,8 +237,10 @@ internal static class TexTransTests
             ("AtlasTargetMaterials",Sequence(materialRef,Reference(2100000,lining,2))),
             ("IslandSizePriorityTuner",Sequence(Rid("1"))),
             ("AtlasSetting",Mapping(("AtlasTextureSize",Text("128")),("AtlasIslandRelocator",Rid("-2")),
+                ("IslandFineTuners",Sequence(Rid("4"))),
                 ("TextureFineTuning",Sequence(Rid("2"),Rid("3"))))),
             ("references",References(
+                Setting("4","TextureAtlas.IslandFineTuner","SizePriority",("PriorityValue",Text("0.5")),("IslandSelector",Reference(0))),
                 Setting("1","TextureAtlas.IslandSizePriorityTuner","SetFromMaterial",("Materials",Sequence(materialRef))),
                 Setting("2","TextureAtlas.FineTuning","Resize",("Size",Text("32")),("Select",Text("0"))),
                 Setting("3","TextureAtlas.FineTuning","MipMap",("UseMipMap",Text("0"))))));
