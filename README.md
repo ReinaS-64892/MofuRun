@@ -360,9 +360,11 @@ mfr=./src/cli/bin/Release/net11.0/MofuRun
 "$mfr" --batch-local-test ~/UnityProject ../LocalTest/scan-02 --scan-only --full-scan --scan-workers 4
 ```
 
-再開時もプロジェクトを探索し、`private/results.jsonl` の入力ファイルの絶対パスとアバターのルート ID で前回の結果を照合します。成功済みはスキップし、失敗・時間切れ・未実行・新規追加の候補をビルドします。途中停止で `summary.json` がない場合も再開できます。配置が必要な場合は同じ配置先への成功記録が必要です。`--keep-bundles` ではバンドルとライセンスが残っている場合だけスキップします。入力内容やビルドオプションの変更は検出しません。変更後の再検証や全件の速度比較には別の空の出力先を指定してください。
+同じ出力先で再開すると、探索が完了し、アセット・ビルド・配置に失敗がなかったプロジェクトは探索ごとスキップします。プロジェクトの絶対パスで照合するため、追加した別のプロジェクトは探索します。`--scan-only` は常に探索します。`--full-scan` または `--include-sdk-avatars` の設定を変えた場合も再探索します。これらの設定を記録していない旧ログは通常の探索として扱います。
 
-`public/` と `private/` の `results.jsonl` は追記形式です。2 回目以降はケース番号とログ名に `R0002-` などの接頭辞を付けます。スキップした行の `previous_case` は成功時のケース番号です。`public/summary.json` は今回の集計で、`skipped` をビルド件数・成功件数・ビルド時間から除外します。前回の集計は再開時に `public/summary-before-R0002.json` などへ移します。
+未完了のプロジェクトは再探索し、`private/results.jsonl` の入力ファイルの絶対パスとアバターのルート ID で前回の結果を照合します。成功済みはスキップし、失敗・時間切れ・未実行・新規追加の候補をビルドします。途中停止で `summary.json` がない場合も再開できます。配置が必要な場合は同じ配置先への成功記録が必要です。`--keep-bundles` ではバンドルとライセンスが残っている場合だけスキップします。完了済みプロジェクト内の新規アバター、入力内容やビルドオプションの変更は検出しません。変更後の再検証や全件の速度比較には別の空の出力先を指定してください。
+
+`public/` と `private/` の `results.jsonl` は追記形式です。2 回目以降はケース番号とログ名に `R0002-` などの接頭辞を付けます。プロジェクト単位のスキップは `kind: project_skip` と `previous_project`、個別スキップは `previous_case` で記録します。`skipped_projects` は省略したプロジェクト数、`skipped` はその中の候補も含むスキップ件数です。`public/summary.json` は今回の集計で、`skipped` をビルド件数・成功件数・ビルド時間から除外します。前回の集計は再開時に `public/summary-before-R0002.json` などへ移します。
 
 一括実行は `ULAC_LOCAL_LZMA=fast` で圧縮し、成功した全候補をライセンスファイル付きで VRChat の Local Test に配置します。単体ビルドの圧縮設定は変わりません。`--avatars`、環境変数 `MOFURUN_AVATARS`（絶対パス）、WINEPREFIX、Steam の Proton 環境（通常版と Flatpak）の順で配置先を選びます。既存の Avatars ディレクトリが必要です。リンク切れや存在しない配置先は開始前にエラーになります。`--no-install` と `--scan-only` では配置先を確認しません。
 

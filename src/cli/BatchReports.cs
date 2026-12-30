@@ -131,20 +131,48 @@ internal sealed partial class BatchLocalTest
         catch(JsonException) { file.SetLength(start); }
     }
 
-    Dictionary<(string Path,string Id),string> Previous(FileStream file)
+    sealed record CompletedProject(string Id,List<(string Path,string Id)> Cases);
+    Dictionary<(string Path,string Id),string> Previous(FileStream file,Dictionary<string,CompletedProject> completed)
     {
         var passed=new Dictionary<(string,string),string>();
+        // A scan row is emitted only after all its inventory and build rows.
+        // Even without a summary, only this final row can close a project.
+        var pending=new Dictionary<string,List<(string,string)>>();
+        var failed=new HashSet<string>();
         file.Position=0;
         using var reader=new StreamReader(file,leaveOpen:true);
         while(reader.ReadLine() is {} line)
         {
             using var doc=JsonDocument.Parse(line);
             var row=doc.RootElement;
-            if(row.GetProperty("kind").GetString()!="build")continue;
+            string kind=row.GetProperty("kind").GetString();
+            if(kind=="project_skip")continue;
+            string pid=row.GetProperty("project").GetString();
+            if(kind=="scan")
+            {
+                pending.Remove(pid,out var cases);
+                bool clean=!failed.Remove(pid) && row.GetProperty("status").GetString()=="ok";
+                bool Option(string name)=>row.TryGetProperty(name,out var value) && value.GetBoolean();
+                string directory=row.GetProperty("directory").GetString();
+                completed.Remove(directory);
+                if(clean && !Option("scan_only") && Option("full_scan")==fullScan &&
+                    Option("include_sdk_avatars")==includeSdk && Regex.IsMatch(pid,@"\A(?:R[0-9]+-)?P[0-9]+\z"))
+                    completed[directory]=new(pid,cases??[]);
+                continue;
+            }
+            if(kind is not ("build" or "skip"))
+            {
+                failed.Add(pid);
+                continue;
+            }
             var key=(row.GetProperty("path").GetString(),row.GetProperty("avatar").GetProperty("Id").GetString());
+            if(!pending.TryGetValue(pid,out var list))pending.Add(pid,list=[]);
+            list.Add(key);
+            if(kind=="skip")continue;
             if(row.GetProperty("status").GetString()!="ok" ||
                 row.TryGetProperty("installed",out var installed) && !installed.GetBoolean())
             {
+                failed.Add(pid);
                 passed.Remove(key);
                 continue;
             }
@@ -303,7 +331,9 @@ internal sealed partial class BatchLocalTest
         using var published=File.Open(shared,open,FileAccess.ReadWrite,FileShare.Read);
         FinishLine(ledger);
         FinishLine(published);
-        var passed=Previous(ledger);
+        var completed=new Dictionary<string,CompletedProject>(StringComparer.Ordinal);
+        var passed=Previous(ledger,completed);
+        int skippedProjects=0;
         int runNumber=resume?2:1,skipped=0;
         string prefix=resume?$"R{runNumber:D4}-":"";
         while(Path.Exists(Private(prefix+"P0001")) || Link(Private(prefix+"P0001")) ||
@@ -322,6 +352,17 @@ internal sealed partial class BatchLocalTest
             string pid=prefix+$"P{i+1:D4}",project=projects[i],folder=Private(pid);
             if(Path.Exists(folder) || Link(folder))throw new IOException("Report folder already exists: "+folder);
             Directory.CreateDirectory(folder,mode);
+            if(!scanOnly && completed.TryGetValue(project,out var prior) && prior.Cases.All(passed.ContainsKey))
+            {
+                skippedProjects++;
+                skipped+=prior.Cases.Count;
+                candidates+=prior.Cases.Count;
+                var skip=new Row { ["project"]=pid,["kind"]="project_skip",["status"]="skipped",
+                    ["previous_project"]=prior.Id,["candidates"]=prior.Cases.Count };
+                Emit(skip,new Row(skip){["directory"]=project});
+                Console.WriteLine($"{pid} skipped ({i+1}/{projects.Length}, passed {prior.Id})");
+                continue;
+            }
             string inventory=Combine(folder,"inventory.jsonl"),log=Combine(folder,"scan.log");
             Console.WriteLine($"{pid} scanning ({i+1}/{projects.Length})");
             var scan=new List<string>(cli) { "--scan-local-test",project,inventory };
@@ -346,7 +387,8 @@ internal sealed partial class BatchLocalTest
                 errors++;
                 Failure("scan/"+reason);
             }
-            var scanDetail=new Row(scanRow){["directory"]=project,["exit_code"]=code};
+            var scanDetail=new Row(scanRow){["directory"]=project,["exit_code"]=code,
+                ["scan_only"]=scanOnly,["full_scan"]=fullScan,["include_sdk_avatars"]=includeSdk};
             Share(scanRow,pid,message);
             Emit(scanRow,scanDetail);
 
@@ -397,7 +439,7 @@ internal sealed partial class BatchLocalTest
         int builds=scanOnly?0:candidates-skipped;
         var summary=new Row {
             ["run"]=runNumber,["skipped"]=skipped,
-            ["projects"]=projects.Length,["assets"]=assets,["without_avatar"]=empty,["scan_errors"]=errors,
+            ["projects"]=projects.Length,["skipped_projects"]=skippedProjects,["assets"]=assets,["without_avatar"]=empty,["scan_errors"]=errors,
             ["candidates"]=candidates,["scan_only"]=scanOnly,["builds"]=builds,["include_sdk_avatars"]=includeSdk,["scan_workers"]=scanWorkers,["full_scan"]=fullScan,
             ["succeeded"]=durations.Count,["failed"]=builds-durations.Count,["compression"]="lzma-fast",
             ["installed"]=installed,["install_failed"]=installFailed,["install_ms"]=installMs,["shader_retries"]=retries,

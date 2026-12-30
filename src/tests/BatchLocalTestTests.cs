@@ -48,6 +48,7 @@ internal static class BatchLocalTestTests
                 BatchLocalTest.Reason(1,"Animator requires an embedded controller")=="unembedded_controller","Batch diagnostics");
             check(BatchLocalTest.Run(["sleep","5"],Combine(root,"timeout.log"),1).Code==null,"Kill timed out process");
 
+            int scans=0;
             bool sdk=false,failInstall=false,reorder=false,onlyPassed=false;
             var attempts=new System.Collections.Generic.List<string>();
             using var started=new System.Threading.ManualResetEventSlim();
@@ -57,6 +58,7 @@ internal static class BatchLocalTestTests
                 int scan=Array.IndexOf(cmd,"--scan-local-test");
                 if(scan>=0)
                 {
+                    scans++;
                     check(cmd[Array.IndexOf(cmd,"--scan-workers")+1]=="3","Forward scan concurrency");
                     check(cmd.Contains("--full-scan")==sdk,"Forward full scan switch");
                     check(cmd.Contains("--include-sdk-avatars")==sdk,"Forward SDK opt-in");
@@ -190,6 +192,7 @@ internal static class BatchLocalTestTests
                 check(BatchLocalTest.MainCommand([project,output,"--scan-workers","3",..options],Worker)==0 &&
                     attempts.Count==expectedAttempts,"Resume delivery options "+string.Join(" ",options));
             }
+            scans=0;
             Successful(0,"--scan-only");
             Successful(2,"--no-install");
             Successful(0,"--no-install");
@@ -197,9 +200,21 @@ internal static class BatchLocalTestTests
             Successful(0,"--avatars",avatars+"/");
             Successful(2,"--avatars",avatars,"--keep-bundles");
             Successful(0,"--avatars",avatars,"--keep-bundles");
+            check(scans==4,"Scan-only does not certify a project. Delivery changes require a compatible success.");
+            var allSkipped=JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(Combine(output,"public/summary.json")));
+            check(allSkipped.GetProperty("skipped_projects").GetInt32()==1 && allSkipped.GetProperty("skipped").GetInt32()==1 &&
+                allSkipped.GetProperty("builds").GetInt32()==0 && allSkipped.GetProperty("scan_ms").GetInt32()==0,
+                "Skip a previously completed project before starting a scanner");
             using(var active=File.Open(Combine(output,"private/results.jsonl"),FileMode.Open,FileAccess.ReadWrite,FileShare.None))
                 check(BatchLocalTest.MainCommand([project,output,"--no-install","--scan-workers","3"],Worker)==1 &&
                     !Directory.Exists(Combine(output,"private/R0008-P0001")),"Do not overlap two runs in one report");
+            Successful(0,"--avatars",avatars,"--keep-bundles");
+            check(scans==4,"A project skip preserves the last complete scan");
+            sdk=true;
+            Successful(0,"--avatars",avatars,"--full-scan","--include-sdk-avatars");
+            check(scans==5,"Expanded discovery scope scans again");
+            Successful(0,"--scan-only","--full-scan","--include-sdk-avatars");
+            check(scans==6,"Explicit scan-only still enumerates completed projects");
         }
         finally { Console.SetOut(stdout); Console.SetError(stderr); temp.Delete(true); }
     }
