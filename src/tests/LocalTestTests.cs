@@ -582,6 +582,7 @@ internal static class LocalTestTests
         check(Build(true,preview:true,effects:true)==0,"Compile explicit vertex and fragment passes with shared source");
         File.WriteAllText(particlePath,File.ReadAllText(particlePath)
             .Replace("fileID: 200,", "fileID: 211,")
+            .Replace("2800000, guid: "+particleImage+", type: 3","10300, guid: 0000000000000000f000000000000000, type: 0")
             .Replace("  m_SavedProperties:", "  m_ValidKeywords: [_ALPHABLEND_ON, _FADING_ON, _EMISSION]\n  m_SavedProperties:"));
         check(Build(true,preview:true,effects:true,standardParticles:true)==0,
             "Use the built-in particle program with emission and camera fading");
