@@ -138,6 +138,29 @@ static class PlaybackTests
             Pose(7,true);
             Pose(7,false);
             Pose(9,false);
+            File.Delete(poseFile);
+            {
+                var files=new System.Collections.Generic.Dictionary<string,string>{{guid,file}};
+                int warnings=0;
+                var loader=new Unilacrum.Prefabs.AvatarPlayback(temp.FullName,files,id=>files[id],_=>"",_=>"")
+                {
+                    MissingPoseAsset=ptr=>{warnings++;return ptr["guid"].Scalar==pose;}
+                };
+                var clip=loader.ImportBuildAssets([Reference(7400000,guid,2)]).Single();
+                var curve=clip["curves"].Children.Single();
+                check(warnings==1 && !clip.Fields.Any(f=>f.Name=="additiveReferencePoseClip") &&
+                    !curve.Children.Any(f=>f.Name=="reference") &&
+                    BitConverter.ToSingle(curve["keys"].GetValue<ReadOnlyMemory<byte>>().Span[4..])==10,
+                    "A deleted additive pose leaves the original keys and no stale sampled values");
+                try
+                {
+                    new Unilacrum.Prefabs.AvatarPlayback(temp.FullName,files,id=>files[id],_=>"",_=>"")
+                        .ImportBuildAssets([Reference(7400000,guid,2)]).ToArray();
+                    throw new Exception("Strict import reused a clip with a missing pose");
+                }
+                catch(System.Collections.Generic.KeyNotFoundException) {}
+            }
+            Pose(11,false);
             foreach(var (type,property,custom) in new[]{
                 (23,"material._Color.g",22),(108,"m_Intensity",25),(198,"EmissionModule.enabled",27)})
             {

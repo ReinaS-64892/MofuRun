@@ -13,6 +13,8 @@ internal sealed partial class AvatarPlayback
         clip.Fields.Single(f=>f.Name=="additiveReferencePoseClip").Reference=keys[pose].Key;
     }
 
+    internal Func<V,bool>? MissingPoseAsset { get; init; }
+
     // Some editor curves reference components which aren't in Unilacrum's
     // default player subset. Use the regular sampler and retain their typed
     // bindings so MA can convert or retarget them during the build.
@@ -51,7 +53,10 @@ internal sealed partial class AvatarPlayback
         }
         bool legacy=Bool(original,"m_Legacy");
         var settings=original["m_AnimationClipSettings"];
-        var pose=Pointer(Field(settings,"m_AdditiveReferencePoseClip"),entry.Id.Guid);
+        var posePointer=Field(settings,"m_AdditiveReferencePoseClip");
+        var pose=Pointer(posePointer,entry.Id.Guid);
+        bool missing=posePointer!=null && pose.Local!=0 && pose.Guid!=entry.Id.Guid && !files.ContainsKey(pose.Guid) &&
+            MissingPoseAsset?.Invoke(posePointer)==true;
         var events=List(original,"m_Events").ToArray();
         var numeric=original.Entries.ToDictionary(p=>p.Key.Scalar,p=>p.Value);
         numeric["m_FloatCurves"]=V.Sequence(standard.ToArray());
@@ -67,6 +72,10 @@ internal sealed partial class AvatarPlayback
         // Keep the editor fields separately for NDMF's clip cloning pass.
         var fields=V.Mapping(original.Entries.Select(p=>(p.Key.Scalar,p.Key.Scalar switch
         {
+            // Keep authored curves, but do not sample or serialize a missing pose.
+            "m_AnimationClipSettings" when missing=>V.Mapping(settings.Entries
+                .Where(f=>f.Key.Scalar is not ("m_HasAdditiveReferencePose" or "m_AdditiveReferencePoseClip"))
+                .Select(f=>(f.Key.Scalar,f.Value)).ToArray()),
             "m_FloatCurves"=>V.Sequence(standard.ToArray()),"m_Events"=>V.Sequence(),
             // Reuse Unilacrum's numeric track projection for a legacy
             // Animation component. The resulting clip stays legacy-only.
@@ -82,7 +91,7 @@ internal sealed partial class AvatarPlayback
         });
         var output=clip.Fields.Select(f=>f.Name=="curves"?Items(f.Name,"Curve",curves):f).ToList();
         if(legacy)output.Add(Flag("legacy",true));
-        if(pose.Local!=0)
+        if(!missing && pose.Local!=0)
         {
             if(!keys.ContainsKey(pose) && !PrepareExternalClip(pose))Prepare(Read(pose,"AnimationClip"),level+1);
             output.Add(Ref("additiveReferencePoseClip","AnimationClip",keys[pose].Key));
@@ -103,6 +112,6 @@ internal sealed partial class AvatarPlayback
         }
         var snapshot=new ObjectSnapshot(key,clip.TypeName,output);
         root.AddSnapshot(snapshot);
-        SaveClip(entry,snapshot);
+        if(!missing)SaveClip(entry,snapshot);
     }
 }

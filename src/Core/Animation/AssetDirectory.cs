@@ -213,6 +213,7 @@ internal sealed partial class SceneBinding
                 ExtraBehaviours=extraBehaviours,FallbackMask=GestureMask,FallbackClip=ProxySnapshot,
                 ModelSource=guid=>(LoadModel(guid).Scene,ModelIdentities(files[guid])),
                 MissingMotionAsset=tolerateMissing?MissingProjectAsset:null,
+                MissingPoseAsset=tolerateMissing?ptr=>MissingOptionalAsset(new ResourceReference(ptr),"additive reference pose"):null,
                 WarnInvalidTangent=tolerateMissing?WarnMissing:null,
                 MissingScriptAsset=tolerateMissing?(type,ptr)=>
                 {

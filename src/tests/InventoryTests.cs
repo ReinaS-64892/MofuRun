@@ -241,7 +241,11 @@ internal static class InventoryTests
             var menuRoot=new SceneDocument().CreateGameObject("Menu");
             menuRoot.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,
                 ("customExpressions",Text("1")),("expressionsMenu",Reference(11400000,menuGuid,2)));
+            menuRoot.AddMonoBehaviour("3b29d45007c5493d926d2cd45a489529",("Control",Mapping(
+                ("name",Text("Keep item")),("type",Text("2")),("subMenu",Reference(11400000,"22222222222222222222222222222222",2)))));
             var menus=new SceneBinding(menuRoot.Scene,project.FullName,project:true,tolerateMissing:true);
+            var item=menus.Root.GetComponent<nadena.dev.modular_avatar.core.ModularAvatarMenuItem>().Control;
+            check(item.name=="Keep item" && !item.subMenu,"Local Test keeps MA items with a missing external submenu");
             var controls=menus.Scene.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="VRCExpressionsMenu")["controls"].Children;
             check(controls.Count==2 && controls[0]["subMenu"].GetValue<string>()=="" && controls[1]["name"].GetValue<string>()=="Kept" && controls[1]["icon"].GetValue<string>()=="",
                 "Local Test clears a missing submenu and local icon but keeps the controls");

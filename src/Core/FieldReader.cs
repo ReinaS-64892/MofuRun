@@ -205,6 +205,8 @@ internal sealed partial class SceneBinding
                     !templates.ContainsKey(assetId) && resourceFiles.TryGetValue(assetId,out var path) &&
                     Importers.Supports(path))ResolvePrefab(assetId);
                 if((assetAliases.TryGetValue(assetId+":"+value["fileID"].Scalar,out var candidate) || assetAliases.TryGetValue(assetId,out candidate)) && type.IsInstanceOfType(candidate))return candidate;
+                if(type==typeof(VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu) &&
+                    MissingOptionalAsset(new ResourceReference(value),"expressions menu"))return null;
                 // Untyped object replacement pairs still carry the asset kind
                 // in their main asset file ID. Restrict this to known readers.
                 if(type==typeof(Object))
