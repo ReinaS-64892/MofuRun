@@ -113,6 +113,22 @@ internal static class LocalTestTests
     static void VerifyGridSprites(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
         var source=Path.Combine(UpstreamTests.Source,"ndmf/UnitTests~/MipStreamingChecks/BuiltinResourceTest.prefab");
+        {
+            var scene=UpstreamTests.Read(source);
+            var target=scene.Roots.Single().CreateChild("Target");
+            var collider=target.AddBoxCollider(Vector3.One);
+            var emitter=scene.Nodes.SelectMany(n=>n.Components).Single(c=>c.ClassId==198);
+            emitter.SetField("TriggerModule",Mapping(emitter.Properties["TriggerModule"].Entries.Select(p=>
+                (p.Key.Scalar,p.Key.Scalar=="primitives"
+                    ?Sequence(target.TransformReference,collider.Reference,Reference(0)):p.Value)).ToArray()));
+            var result=run(scene,true,["--project-components"]);
+            var owner=result.Roots.Single().Find("Target");
+            var slots=result.Nodes.SelectMany(n=>n.Snapshots.Values).Single(s=>s.TypeName=="ParticleSystem")
+                ["TriggerModule"]["primitives"].Children;
+            check(slots.Select(f=>f.GetValue<string>()).SequenceEqual([owner.Id,
+                owner.Snapshots.Values.Single(s=>s.TypeName=="BoxCollider").Key,""]),
+                "Particle trigger projection keeps Transform, collider and empty slots distinct");
+        }
         foreach(var (enabled,mode) in new[]{("0","0"),("0","1"),("1","0")})
         {
             var scene=UpstreamTests.Read(source);

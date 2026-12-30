@@ -114,6 +114,12 @@ internal sealed partial class SceneBinding
             if(source=="PPtr<Mesh>" && Field(value,"fileID")!=null &&
                 ProjectDefaultMesh(new ResourceReference(value)) is {} mesh)
                 return F.Reference(name,source,mesh);
+            // A generic trigger pointer has no concrete type at write time. Only
+            // Transform may use a node ID here. Colliders use component keys.
+            if(source=="PPtr<Component>" && Field(value,"fileID")!=null &&
+                new ResourceReference(value) is {IsLocal:true,IsNull:false} trigger &&
+                Local.GetValueOrDefault(trigger.FileId) is GameObject or Renderer or MeshFilter)
+                throw new InvalidDataException("Expected a particle trigger collider or Transform.");
             if(source.StartsWith("PPtr<",StringComparison.Ordinal))
                 return F.Reference(name,source,value==null?"":resolve(value));
             if(source=="LayerMask")
