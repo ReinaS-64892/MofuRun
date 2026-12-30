@@ -490,7 +490,7 @@ Humanoid の FBX では、Unilacrum がボーン対応と基準姿勢から体�
 
 重み付きの `.anim` カーブは、Unilacrum の再生用にフレーム境界でサンプリングし、MA などの再ビルド用に元のキーフレームと重みを `mofuRunWeightedKeys` に残します。
 
-AudioSource と [VRC Animator Play Audio](https://creators.vrchat.com/avatars/state-behaviors/) から参照する WAV と MP3 は、`--assets` で解決した場合に PCM16 の `AvatarAudio.*` として収録します。対応形式はモノラルまたはステレオの 4–192 kHz です。MP3 は NLayer でデコードします。WAV は整数 PCM（8、16、24、32 ビット）と 32 ビット浮動小数点です。AudioSource と VRCSpatialAudioSource はプレイヤー向けの投影にも対応します。明示的な `Animator.Update` ではクリップの選択順、ステート入退場時の再生と停止、遅延、音量、ピッチ、ループを無音で評価します。バンドルには `VRCAnimatorPlayAudio` の再生設定とパスの変更を反映し、AudioSource と同じ音声ファイルを参照する場合は AudioClip を共有します。
+AudioSource と [VRC Animator Play Audio](https://creators.vrchat.com/avatars/state-behaviors/) から参照する WAV、MP3、Ogg Vorbis は、`--assets` で解決した場合に PCM16 の `AvatarAudio.*` として収録します。対応形式はモノラルまたはステレオの 4–192 kHz です。MP3 は NLayer、Ogg Vorbis は NVorbis でデコードします。WAV は整数 PCM（8、16、24、32 ビット）と 32 ビット浮動小数点です。AudioSource と VRCSpatialAudioSource はプレイヤー向けの投影にも対応します。明示的な `Animator.Update` ではクリップの選択順、ステート入退場時の再生と停止、遅延、音量、ピッチ、ループを無音で評価します。バンドルには `VRCAnimatorPlayAudio` の再生設定とパスの変更を反映し、AudioSource と同じ音声ファイルを参照する場合は AudioClip を共有します。
 
 子オブジェクトの Animator や旧形式の Animation に割り当てられたコントローラーとクリップも、解決できれば出力に収録します。旧形式の `.anim` は Animation ごとの相対パスを追跡し、対象が移動した場合は必要に応じて共有クリップを分けます。プレイヤー向けの `--project-components` はルートの Animator と、専用リグを持たない子の Animator に対応します。子が独自のリグを持つ場合や旧形式の Animation を残す場合は、既定の出力を使います。
 

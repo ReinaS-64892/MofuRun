@@ -9,3 +9,4 @@
 - [YamlDotNet 18.1.2](https://github.com/aaubry/YamlDotNet/tree/96e95091cd4f554fe0e6b5adfdd78032aed87272) supplies the notices in YamlDotNet.txt and libyaml.txt.
 - [VYaml and VYaml.Annotations 1.6.2](https://github.com/hadashiA/VYaml/tree/283f8959e948591f15286f7b178221de8252b69c) use the MIT license in VYaml.txt.
 - [NLayer 3.1.1](https://github.com/naudio/NLayer/tree/491a8517a7406caf39fc28c4410eff21b9e6ab78) uses the MIT license in NLayer.txt.
+- [NVorbis 0.10.5](https://github.com/NVorbis/NVorbis) uses the MIT license in NVorbis.txt.

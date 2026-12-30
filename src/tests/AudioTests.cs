@@ -150,7 +150,20 @@ internal static class AudioTests
             }
             File.WriteAllBytes(mp3,[1,2,3]);
             run(source,false,["--assets",dir.FullName]);
-            File.Move(mp3+".meta",path+".meta");
+            string ogg=Path.ChangeExtension(path,"ogg");
+            File.Move(mp3+".meta",ogg+".meta");
+            // 100 ms of synthetic mono silence, encoded with libvorbis.
+            File.Copy(Path.Combine(AppContext.BaseDirectory,"../../../Fixtures/Silence.ogg"),ogg);
+            var vorbis=run(pending,true,["--assets",dir.FullName,"--project-components"]);
+            var vorbisClip=vorbis.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="AudioClip");
+            var vorbisPlayer=vorbis.Nodes.SelectMany(n=>n.Snapshots.Values).Single(s=>s.TypeName=="AudioSource");
+            check(vorbisClip.Fields.IntOf("frequency")==8000 && vorbisClip.Fields.IntOf("channels")==1 &&
+                vorbisClip["pcm16"].GetValue<ReadOnlyMemory<byte>>().Length==1600 && vorbisPlayer.Fields.TextOf("m_Resource")==vorbisClip.Key,
+                "Ogg Vorbis retains the sample count and player reference");
+            PlaybackTests.Bundle(vorbis);
+            File.WriteAllBytes(ogg,[1,2,3]);
+            run(source,false,["--assets",dir.FullName]);
+            File.Move(ogg+".meta",path+".meta");
             Write(path,1,16,[0,0]);
             run(source,false,["--assets",dir.FullName]);
             var unresolved=run(source,true,[]);

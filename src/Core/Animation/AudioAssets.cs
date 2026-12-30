@@ -30,6 +30,7 @@ internal sealed partial class SceneBinding
             {
                 ".wav"=>Wave.Read(path,key),
                 ".mp3"=>ReadMp3(path,key),
+                ".ogg"=>ReadVorbis(path,key),
                 _=>null
             };
             if(clip==null)return null;
@@ -61,24 +62,35 @@ internal sealed partial class SceneBinding
     {
         using var stream=File.OpenRead(path);
         using var decoder=new NLayer.MpegFile(stream);
-        int channels=decoder.Channels,rate=decoder.SampleRate;
+        return DecodeAudio(path,key,"MP3",decoder.Channels,decoder.SampleRate,decoder.ReadSamples);
+    }
+
+    static ObjectSnapshot ReadVorbis(string path,string key)
+    {
+        using var stream=File.OpenRead(path);
+        using var decoder=new NVorbis.VorbisReader(stream,false);
+        return DecodeAudio(path,key,"Ogg Vorbis",decoder.Channels,decoder.SampleRate,decoder.ReadSamples);
+    }
+
+    static ObjectSnapshot DecodeAudio(string path,string key,string format,int channels,int rate,Func<float[],int,int,int> read)
+    {
         if(channels is not (1 or 2) || rate is <4000 or >192000)
-            throw new InvalidDataException("Unsupported MP3 channel count or sample rate.");
+            throw new InvalidDataException($"Unsupported {format} channel count or sample rate.");
         using var pcm=new MemoryStream();
         using var writer=new BinaryWriter(pcm);
         var buffer=new float[8192];
         int count;
-        while((count=decoder.ReadSamples(buffer,0,buffer.Length))>0)
+        while((count=read(buffer,0,buffer.Length))>0)
         {
             if(pcm.Length+count*2>ScenePackage.AvatarSceneLimit)
-                throw new InvalidDataException("Decoded MP3 exceeds the avatar scene limit.");
+                throw new InvalidDataException($"Decoded {format} exceeds the avatar scene limit.");
             foreach(float sample in buffer.AsSpan(0,count))
             {
-                if(!float.IsFinite(sample))throw new InvalidDataException("Invalid MP3 sample.");
+                if(!float.IsFinite(sample))throw new InvalidDataException($"Invalid {format} sample.");
                 writer.Write((short)Math.Clamp(MathF.Round(sample*32768),short.MinValue,short.MaxValue));
             }
         }
-        if(pcm.Length==0 || pcm.Length%(channels*2)!=0)throw new InvalidDataException("Incomplete MP3 audio.");
+        if(pcm.Length==0 || pcm.Length%(channels*2)!=0)throw new InvalidDataException($"Incomplete {format} audio.");
         return new(key,"AudioClip",[S("name",Path.GetFileNameWithoutExtension(path)),I("channels",channels),
             I("frequency",rate),F.Scalar("pcm16","bytes",pcm.ToArray())]);
     }
