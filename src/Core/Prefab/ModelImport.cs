@@ -54,7 +54,8 @@ internal sealed partial class SceneBinding
     SceneDocument ReadYamlPrefab(string path)
     {
         using var input=File.OpenRead(path);
-        return ImportCache.Yaml.ReadScene(input,tolerateMissing?WarnMissing:null);
+        return ImportCache.Yaml.ReadScene(input,tolerateMissing?WarnMissing:null,
+            hierarchyOnly:inventoryWorkers!=0 && tolerateMissing);
     }
 
     readonly Dictionary<string,Func<SceneDocument>> pendingPrefabs=new(StringComparer.Ordinal);

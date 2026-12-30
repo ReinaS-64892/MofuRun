@@ -197,8 +197,20 @@ internal static class InventoryTests
                 Mapping(("target",Reference(root.UnityIds().Value.GameObject,guid)),("propertyPath",Text("m_Name")),
                     ("value",Text("Live")),("objectReference",Reference(0))));
             Save("managed.prefab",managed);
+            var ui=new SceneDocument();
+            var avatar=ui.CreateGameObject("With UI");
+            Descriptor(avatar);
+            Pipeline(avatar);
+            var panel=avatar.CreateChild("Panel");
+            Save("ui.prefab",ui);
+            string uiPath=Path.Combine(assets.FullName,"ui.prefab");
+            long panelId=panel.UnityIds().Value.Transform;
+            File.WriteAllText(uiPath,File.ReadAllText(uiPath).Replace($"--- !u!4 &{panelId}\nTransform:",
+                $"--- !u!224 &{panelId}\nRectTransform:\n  m_AnchoredPosition: {{x: 3, y: 7}}"));
             var fast=LocalTestInventory.Scan(project.FullName,false,4).ToDictionary(i=>Path.GetFileName(i.Path));
             var full=LocalTestInventory.Scan(project.FullName,false,4,true).ToDictionary(i=>Path.GetFileName(i.Path));
+            check(fast["ui.prefab"].Avatars.Single().Name=="With UI" && full["ui.prefab"].Error?.Contains("RectTransform")==true,
+                "Discovery retains avatars with UI children without hiding unsupported layouts from full validation");
             check(fast["missing-model.prefab"].Error==null && full["missing-model.prefab"].Error?.Contains("Missing prefab dependency")==true,
                 "Full scan still diagnoses missing dependencies");
             foreach(string file in new[]{"mixed.prefab","stale.prefab"})
