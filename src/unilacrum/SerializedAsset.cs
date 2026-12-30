@@ -35,11 +35,18 @@ internal sealed class SerializedAsset
     }
     internal static SerializedAsset Read(Stream stream,long fileId,int classId)
     {
-        string expected=classId switch
-        {
-            21=>"Material",28=>"Texture2D",43=>"Mesh",90=>"Avatar",
-            _=>throw new NotSupportedException("Serialized asset class "+classId)
-        };
+        if(classId is not (21 or 28 or 43 or 90))throw new NotSupportedException("Serialized asset class "+classId);
+        var records=ReadSelected(stream,fileId,classId);
+        return records.TryGetValue(fileId,out var record)?record.Asset:throw Error($"missing class {classId} subasset {fileId}");
+    }
+
+    internal static Dictionary<long,(string Type,SerializedAsset Asset)> ReadMotions(Stream stream)=>
+        ReadSelected(stream,null,null);
+
+    // A motion asset can contain a graph of BlendTrees and AnimationClips
+    // alongside unrelated editor objects. Read its metadata and layouts once.
+    static Dictionary<long,(string Type,SerializedAsset Asset)> ReadSelected(Stream stream,long? fileId,int? classId)
+    {
         Span<byte> header=stackalloc byte[48];
         stream.Position=0;
         stream.ReadExactly(header);
@@ -61,41 +68,53 @@ internal sealed class SerializedAsset
         if(!reader.ReadBoolean())throw new NotSupportedException("Serialized asset has no embedded type tree");
         int types=reader.ReadInt32();
         Check(types>=0&&types<=(limit-stream.Position)/35,"invalid type count");
-        var layouts=new Dictionary<int,(long Location,int Count,int Strings)>();
+        var layouts=new Dictionary<int,(int Class,long Location,int Count,int Strings)>();
         for(int i=0;i<types;i++)
         {
             int id=reader.ReadInt32();
             Skip(3+16+(id==114?16:0)); // Stripped flag, script index, script ID and type identifier
             int nodes=reader.ReadInt32(),strings=reader.ReadInt32();
             Check(nodes>=0&&strings>=0,"negative type tree size");
-            if(id==classId)layouts.Add(i,(stream.Position,nodes,strings));
+            if(classId==null?id is 74 or 206:id==classId)layouts.Add(i,(id,stream.Position,nodes,strings));
             Skip(nodes*32L+strings);
             Skip(reader.ReadInt32()*4L);
         }
         int records=reader.ReadInt32();
         Check(records>=0 && records<=(limit-stream.Position)/24,"invalid record count");
-        long location=-1;
-        int size=0,type=-1;
+        var selected=new Dictionary<long,(long Location,int Size,int Index)>();
         for(int i=0;i<records;i++)
         {
             Skip((-stream.Position)&3);
             long id=reader.ReadInt64(),offset=reader.ReadInt64();
             int bytes=reader.ReadInt32(),index=reader.ReadInt32();
-            if(id!=fileId)continue;
-            Check(location<0,"duplicate file ID");
+            if(fileId!=null && id!=fileId || fileId==null && !layouts.ContainsKey(index))continue;
             Check(offset>=0 && bytes>0 && offset<=length-start-bytes,"invalid object range");
-            location=start+offset;
-            type=index;
-            size=bytes;
+            Check(selected.TryAdd(id,(start+offset,bytes,index)),"duplicate file ID");
         }
         Check(stream.Position<=limit,"truncated metadata");
-        if(location<0||!layouts.TryGetValue(type,out var layout))throw Error($"missing class {classId} subasset {fileId}");
-        var references=classId==21?ReadReferences(reader,limit):[];
-        stream.Position=layout.Location;
-        var root=ReadTree(reader,layout.Count,layout.Strings);
-        Check(root.Type==expected,"wrong object type");
-        stream.Position=location;
-        return new SerializedAsset(root,reader.ReadBytes(size),references);
+        var result=new Dictionary<long,(string,SerializedAsset)>();
+        if(selected.Count==0)return result;
+        var references=classId is null or 21?ReadReferences(reader,limit):[];
+        var trees=new Dictionary<int,Field>();
+        foreach(var (id,record) in selected)
+        {
+            if(!layouts.TryGetValue(record.Index,out var layout))throw Error($"missing class {classId} subasset {id}");
+            if(!trees.TryGetValue(record.Index,out var root))
+            {
+                stream.Position=layout.Location;
+                root=ReadTree(reader,layout.Count,layout.Strings);
+                string expected=layout.Class switch
+                {
+                    21=>"Material",28=>"Texture2D",43=>"Mesh",90=>"Avatar",74=>"AnimationClip",206=>"BlendTree",
+                    _=>throw Error("unexpected class")
+                };
+                Check(root.Type==expected,"wrong object type");
+                trees.Add(record.Index,root);
+            }
+            stream.Position=record.Location;
+            result.Add(id,(root.Type,new SerializedAsset(root,reader.ReadBytes(record.Size),references)));
+        }
+        return result;
     }
 
     readonly record struct External(string Guid,int Type);
@@ -179,7 +198,7 @@ internal sealed class SerializedAsset
     SerializedAsset(Field root,byte[] bytes,External[] references)
     {
         this.references=references;
-        resolveLinks=root.Type=="Material";
+        resolveLinks=root.Type is "Material" or "BlendTree" or "AnimationClip";
         this.bytes=bytes;
         Value(root);
         Check(position==bytes.Length,"object length does not match its type tree");
@@ -319,7 +338,7 @@ internal sealed class SerializedAsset
             ("SInt8",1)=>(sbyte)data[0],
             ("short" or "SInt16",2)=>ReadInt16LittleEndian(data),
             ("unsigned short" or "UInt16",2)=>ReadUInt16LittleEndian(data),
-            ("int" or "SInt32",4)=>ReadInt32LittleEndian(data),
+            ("int" or "SInt32" or "Type*",4)=>ReadInt32LittleEndian(data),
             ("unsigned int" or "UInt32",4)=>ReadUInt32LittleEndian(data),
             ("SInt64" or "long long",8)=>ReadInt64LittleEndian(data),
             ("unsigned long long" or "UInt64" or "FileSize",8)=>ReadUInt64LittleEndian(data),

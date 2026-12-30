@@ -16,6 +16,31 @@ internal sealed partial class AvatarPlayback
         root.AddSnapshot(mask);
     }
 
+    readonly HashSet<string> binaryMotions=new();
+    Entry? ReadEditorMotion(Id id,int level=0,bool rootReference=false)
+    {
+        if(files.TryGetValue(id.Guid,out var path) && path.EndsWith(".asset",StringComparison.OrdinalIgnoreCase))
+        {
+            if(!documents.ContainsKey(id.Guid))
+            {
+                using var file=File.OpenRead(path);
+                Span<byte> header=stackalloc byte[12];
+                if(file.ReadAtLeast(header,header.Length,false)==header.Length &&
+                    System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header[8..])==22)
+                {
+                    var entries=AssetBundle.SerializedAsset.ReadMotions(file);
+                    documents.Add(id.Guid,entries.ToDictionary(p=>p.Key,p=>
+                        new Entry(new Id(id.Guid,p.Key),p.Value.Type,p.Value.Asset.Fields)));
+                    binaryMotions.Add(id.Guid);
+                }
+            }
+            // Component roots include meshes, textures and other non-motion
+            // references. Explicit links from a motion must still resolve.
+            if(rootReference && binaryMotions.Contains(id.Guid) && !documents[id.Guid].ContainsKey(id.Local))return null;
+        }
+        return ReadMotion(id,level);
+    }
+
     internal IEnumerable<ObjectSnapshot> ImportBuildAssets(IEnumerable<V> references)
     {
         var staging=new SceneDocument();
@@ -39,16 +64,6 @@ internal sealed partial class AvatarPlayback
             }
             if(Path.GetExtension(path).ToLowerInvariant() is not (".controller" or ".overridecontroller" or ".anim" or ".asset" or ".mask"))
                 continue;
-            // A .asset reference can denote geometry or an Avatar. The
-            // playback reader accepts YAML only, so let the model loader
-            // handle standalone serialized files with embedded type trees.
-            if(Path.GetExtension(path).Equals(".asset",StringComparison.OrdinalIgnoreCase))
-            {
-                using var file=File.OpenRead(path);
-                var header=new byte[12];
-                if(file.ReadAtLeast(header,header.Length,false)==header.Length &&
-                    System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header.AsSpan(8))==22)continue;
-            }
             try
             {
                 if(Path.GetExtension(path).ToLowerInvariant() is ".controller" or ".overridecontroller")
@@ -56,7 +71,7 @@ internal sealed partial class AvatarPlayback
                     ImportController(id);
                     continue;
                 }
-                var entry=ReadMotion(id);
+                var entry=ReadEditorMotion(id,rootReference:true);
                 if(entry==null)continue;
                 if(entry.Type is "AnimationClip" or "BlendTree")Prepare(entry);
                 string? type=entry.Type=="MonoBehaviour"?Script(Field(entry.Fields,"m_Script")):entry.Type;

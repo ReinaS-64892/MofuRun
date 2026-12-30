@@ -380,7 +380,7 @@ mfr=./src/cli/bin/Release/net11.0/MofuRun
 
 通常の探索では、FBX・OBJ を直接参照する標準的な小物 Prefab を YAML の全文解析前に判別します。判別できない場合は YAML のコンポーネントと追加・上書き、参照先の Prefab を調べ、アバター候補がないと判定できる小物の FBX・OBJ 展開を省きます。これらも `inventory.jsonl` に候補ゼロの行を残すため、通常探索と全件探索でファイル順とケース番号は同じです。省いたモデルのメッシュや Override の不具合まで検証する場合は `--full-scan` を指定します。SDK サンプルの指定は独立しています。
 
-通常の探索と Local Test では、参照元の Prefab がないインスタンス、対象が消えた Override や削除指定、所有先のないコンポーネントなどを警告付きで省きます。親が消えた追加オブジェクトはルートに残します。音声、サブメニュー、メニュー画像などの任意参照も、プロジェクト内に該当するアセットがなければ警告して空にします。Local Test では、元の FBX から消えた骨格の枝に人体の割り当てがなく、残りの骨を照合できる場合に限り、その枝を省きます。加算アニメーションの参照ポーズがプロジェクトから消えている場合は、警告を出して参照ポーズを外し、元のカーブを残します。アニメーションの NaN の傾きは 0、非有限のウェイトは 1/3 に置き換えます。ステップ補間を表す無限大の傾きは保持します。結果に欠落や差異があり得るため、成功時にもログを確認してください。
+通常の探索と Local Test では、参照元の Prefab がないインスタンス、対象が消えた Override や削除指定、所有先のないコンポーネントなどを警告付きで省きます。親が消えた追加オブジェクトはルートに残します。音声、サブメニュー、メニュー画像などの任意参照も、プロジェクト内に該当するアセットがなければ警告して空にします。Local Test では、元の FBX から消えた骨格の枝に人体の割り当てがなく、残りの骨を照合できる場合に限り、その枝を省きます。ルートに Animator が複数ありコントローラーが異なる場合、Local Test では警告して先頭の Animator を使います。異なるリグの競合はエラーになります。加算アニメーションの参照ポーズがプロジェクトから消えている場合は、警告を出して参照ポーズを外し、元のカーブを残します。アニメーションの NaN の傾きは 0、非有限のウェイトは 1/3 に置き換えます。ステップ補間を表す無限大の傾きは保持します。結果に欠落や差異があり得るため、成功時にもログを確認してください。
 
 `--full-scan` の探索と通常のアバター書き出しでは、これらの緩和を適用しません。従来どおり、参照元を特定できる削除済みプロパティの Override などは省きます。循環参照、壊れたファイルへのリンクや出力先の不備は引き続きエラーです。
 
@@ -462,7 +462,7 @@ AAO は未解決のコントローラーや参照型の不一致があると、�
 
 メッシュの `.asset` では、通常の頂点ウェイト、ボーン番号だけを記録した重み 1 の頂点、`m_VariableBoneCountWeights.m_Data` を読み取ります。可変長の表がある場合は、1 頂点あたり最大 255 本のウェイトを MA と AAO に渡します。`m_StreamData` で参照する頂点バッファーは `--assets` 内の `.resS` または `.resource` ファイルから読み込みます。相対パスをメッシュのディレクトリ、次にアセットルートから解決します。`archive:/` で始まる場合は接頭辞を除いた相対パスに展開済みのファイルが必要です。
 
-Mesh、Avatar、Texture2D、Material は YAML に加え、型情報を含むリトルエンディアンの [SerializedFile v22](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/SerializedFile.cs) を読み取ります。複数のオブジェクトがある場合は参照のファイル ID とクラス ID を照合します。[テスト](src/tests/SerializedAssetTests.cs) では Unilacrum が書き出したデータを使っています。マテリアルと画像を同じファイルに保存した場合のローカル参照にも対応します。外部参照では [UnityGuid の表記](https://github.com/AssetRipper/AssetRipper.Primitives/blob/master/AssetRipper.Primitives/UnityGuid.cs) に変換した GUID を照合します。型情報の省略されたファイルや AssetBundle 自体の入力には対応していません。
+Mesh、Avatar、Texture2D、Material は YAML に加え、型情報を含むリトルエンディアンの [SerializedFile v22](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/SerializedFile.cs) を読み取ります。同じ形式の `.asset` に格納された編集用の BlendTree と AnimationClip も読み取れます。複数のオブジェクトがある場合は参照のファイル ID とクラス ID を照合します。[テスト](src/tests/SerializedAssetTests.cs) では Unilacrum が書き出したデータを使っています。マテリアルと画像を同じファイルに保存した場合のローカル参照にも対応します。外部参照では [UnityGuid の表記](https://github.com/AssetRipper/AssetRipper.Primitives/blob/master/AssetRipper.Primitives/UnityGuid.cs) に変換した GUID を照合します。型情報の省略されたファイルや AssetBundle 自体の入力には対応していません。
 
 圧縮メッシュは `m_CompressedMesh` から位置、法線、接線、頂点色、UV、ウェイト、インデックスを展開します。[AssetStudio のメッシュ処理](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/Mesh.cs) と [ビット列の形式](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/AnimationClip.cs) を参照し、合成データで検証しています。
 

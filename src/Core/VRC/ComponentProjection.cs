@@ -317,8 +317,9 @@ internal sealed partial class SceneBinding
                 {
                     if(node==Root.Node && source.FileId!=rootAnimator.FileId)
                     {
-                        // All local IDs already point to the first Animator's
-                        // settings. Never silently replace a distinct rig or controller.
+                        // WritePlayback uses GetComponent<Animator>() for the root
+                        // controller. Keep that same choice in Local Test.
+                        bool ignoredController=false;
                         foreach(string name in new[]{"m_Avatar","m_Controller"})
                         {
                             if(Field(fields,name) is not {} value ||
@@ -326,9 +327,15 @@ internal sealed partial class SceneBinding
                             var first=Field(rootAnimator.Properties,name);
                             if(first==null || !value.Entries.Select(p=>(p.Key.Scalar,p.Value.Scalar))
                                 .SequenceEqual(first.Entries.Select(p=>(p.Key.Scalar,p.Value.Scalar))))
-                                throw new InvalidDataException("Conflicting duplicate Animator.settings: "+name);
+                            {
+                                if(!allowPreview || name!="m_Controller")
+                                    throw new InvalidDataException("Conflicting duplicate Animator.settings: "+name);
+                                ignoredController=true;
+                            }
                         }
-                        WarnMissing("Duplicate root Animator. Keeping the first Animator settings for Local Test.");
+                        WarnMissing(ignoredController
+                            ?"Duplicate root Animator with a different controller. Ignoring the extra controller and keeping the first Animator for Local Test."
+                            :"Duplicate root Animator. Keeping the first Animator settings for Local Test.");
                         node.Remove(source);
                         continue;
                     }

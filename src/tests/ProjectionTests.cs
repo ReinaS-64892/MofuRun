@@ -262,6 +262,13 @@ internal static class ProjectionTests
             binding.ProjectComponents(true);
             check(!root.Components.Any() && root.Snapshots["Animator.settings"].Fields.FlagOf("m_ApplyRootMotion"),
                 "Local Test projects the first root Animator once");
+            var conflict=new SceneDocument().CreateGameObject("Controllers");
+            conflict.AddComponent(95,"Animator",("m_ApplyRootMotion",Text("1")));
+            conflict.AddComponent(95,"Animator",("m_Controller",Reference(9100000,"11111111111111111111111111111111",2)));
+            var preview=new MofuRun.SceneBinding(conflict.Scene,tolerateMissing:true);
+            preview.ProjectComponents(true);
+            check(!conflict.Components.Any() && conflict.Snapshots["Animator.settings"].Fields.FlagOf("m_ApplyRootMotion"),
+                "Local Test keeps the same root Animator as playback when controllers differ");
         }
         foreach(bool trace in new[]{true,false})
         {

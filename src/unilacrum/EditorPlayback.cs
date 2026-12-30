@@ -22,7 +22,7 @@ internal sealed partial class AvatarPlayback
             if(pointer==null)return;
             var id=motion?MotionTarget(entry.Id,pointer):Pointer(pointer,entry.Id.Guid);
             if(id.Local==0 || visited.Contains(id) || keys.ContainsKey(id))return;
-            var next=motion?ReadMotion(id,level+1):Read(id);
+            var next=motion?ReadEditorMotion(id,level+1):Read(id);
             if(next!=null)Prepare(next,level+1);
         }
         switch(entry.Type)
@@ -115,7 +115,7 @@ internal sealed partial class AvatarPlayback
             var source=Pointer(row["m_OriginalClip"],id.Guid);
             var target=Pointer(row["m_OverrideClip"],id.Guid);
             if(target.Local==0 || !keys.TryGetValue(source,out var asset))continue;
-            if(!keys.ContainsKey(target) && !PrepareExternalClip(target) && ReadMotion(target) is {} replacement)
+            if(!keys.ContainsKey(target) && !PrepareExternalClip(target) && ReadEditorMotion(target) is {} replacement)
             {
                 if(replacement.Type!="AnimationClip")throw new InvalidDataException("Expected an AnimationClip");
                 Prepare(replacement);

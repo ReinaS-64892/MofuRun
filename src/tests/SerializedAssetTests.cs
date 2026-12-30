@@ -27,6 +27,11 @@ internal static class SerializedAssetTests
             writer.Write(id);
             writer.Write(false);
             writer.Write((short)-1);
+            if(id is 74 or 206)
+            {
+                MotionLayout(writer,id);
+                continue;
+            }
             var tree=TypeTree.Create(id,commonStrings:common);
             writer.Write(tree.TypeHash);
             tree.Write(writer);
@@ -73,8 +78,66 @@ internal static class SerializedAssetTests
         return bytes;
     }
 
+    // Minimal editor layouts. The player writer uses different, baked clip fields.
+    static void MotionLayout(BinaryWriter writer,int id)
+    {
+        (int Depth,string Type,string Name,int Size)[] rows=id==206?
+        [
+            (0,"BlendTree","Base",-1),(1,"vector","m_Childs",-1),(2,"Array","Array",-1),
+            (3,"int","size",4),(3,"ChildMotion","data",20),(4,"PPtr<Motion>","m_Motion",12),
+            (5,"int","m_FileID",4),(5,"SInt64","m_PathID",8),(4,"Vector2f","m_Position",8),
+            (5,"float","x",4),(5,"float","y",4)
+        ]:
+        [
+            (0,"AnimationClip","Base",-1),(1,"string","m_Name",-1),(1,"float","m_SampleRate",4),
+            (1,"int","m_WrapMode",4),(1,"AnimationClipSettings","m_AnimationClipSettings",4),
+            (2,"float","m_StopTime",4),(1,"AABB","m_Bounds",8),(2,"Vector3f","m_Center",4),
+            (3,"float","x",4),(2,"Vector3f","m_Extent",4),(3,"float","x",4)
+        ];
+        writer.Write(new byte[16]);
+        writer.Write(rows.Length);
+        writer.Write(rows.Sum(r=>r.Type.Length+r.Name.Length+2));
+        int offset=0,index=0;
+        foreach(var row in rows)
+        {
+            writer.Write((ushort)1);writer.Write((byte)row.Depth);writer.Write((byte)0);
+            writer.Write(offset);offset+=row.Type.Length+1;
+            writer.Write(offset);offset+=row.Name.Length+1;
+            writer.Write(row.Size);writer.Write(index++);writer.Write(0);writer.Write(0L);
+        }
+        foreach(var row in rows)writer.Write(System.Text.Encoding.UTF8.GetBytes(row.Type+"\0"+row.Name+"\0"));
+        writer.Write(0);
+    }
+
+    static void Motions(Action<bool,string> check,string directory)
+    {
+        const string guid="abcdabcdabcdabcdabcdabcdabcdabcd";
+        string path=Path.Combine(directory,"Motions.asset");
+        var files=new System.Collections.Generic.Dictionary<string,string>{{guid,path}};
+        ObjectSnapshot[] Load(long child)
+        {
+            File.WriteAllBytes(path,Asset(false,(206,11,w=>
+            {
+                w.Write(1);w.Write(0);w.Write(child);w.Write(.5f);w.Write(0f);
+            }),(74,-12,w=>
+            {
+                w.Write(4);w.Write("Test"u8);w.Write(30f);w.Write(0);w.Write(1f);w.Write(0f);w.Write(0f);
+            })));
+            var loader=new Unilacrum.Prefabs.AvatarPlayback(directory,files,id=>files[id],_=>"",_=>"");
+            return loader.ImportBuildAssets([Reference(11,guid,2)]).ToArray();
+        }
+        var assets=Load(-12);
+        var clip=assets.Single(a=>a.TypeName=="AnimationClip");
+        var tree=assets.Single(a=>a.TypeName=="BlendTree");
+        check(clip["name"].GetValue<string>()=="Test" && tree["motions"].Children.Last()["clip"].GetValue<string>()==clip.Key,
+            "Binary editor BlendTree resolves an embedded AnimationClip by signed file ID");
+        try {Load(-13);throw new Exception("Missing motion subasset accepted");}
+        catch(InvalidDataException e) when(e.Message.Contains("Missing or incompatible")) {}
+    }
+
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check,string directory)
     {
+        Motions(check,directory);
         PixelFormats(check);
         Textures(run,check,directory);
         string path=Path.Combine(directory,"geometry.asset");
