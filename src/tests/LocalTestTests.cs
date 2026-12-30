@@ -78,6 +78,14 @@ internal static class LocalTestTests
                 check(false,"Never discard an unverified Animator controller");
             }
             Reject(false);
+            var unresolved=new SceneDocument().CreateGameObject("Avatar");
+            unresolved.AddComponent(95,"Animator",("m_Avatar",Reference(9000000,guid,3)));
+            try
+            {
+                new MofuRun.SceneBinding(unresolved.Scene,project.FullName,project:true).ProjectComponents(true);
+                check(false,"An unresolved root Avatar must not be silently removed");
+            }
+            catch(InvalidDataException ex) when(ex.Message.Contains("root, missing project asset")) {}
             File.WriteAllText(Path.Combine(assets.FullName,"unsupported.custom.meta"),"guid: "+guid+"\n");
             Reject(true);
         }

@@ -48,9 +48,8 @@ public sealed partial class TexTransToolPsdImporter : IPrefabImporter
         return !root.Children.ContainsKey("importerOverride") && !root.Children.ContainsKey("ScriptedImporter");
     }
 
-    internal static bool IsCanvas(string path)
+    static bool IsCanvas(YamlMappingNode root)
     {
-        var root=Metadata(path);
         // A PSD can retain its TextureImporter settings under an explicit
         // override. Never infer the script from the generic native type ID.
         if(root.Children.TryGetValue("importerOverride",out var selector))
@@ -79,8 +78,14 @@ public sealed partial class TexTransToolPsdImporter : IPrefabImporter
     {
         if(!Extensions.Contains(Path.GetExtension(context.SourcePath),StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException("Expected a PSD or PSB canvas.",nameof(context));
-        if(!IsCanvas(context.SourcePath))
-            throw new NotSupportedException("PSD metadata does not select the TexTransTool canvas importer.");
+        var metadata=Metadata(context.SourcePath);
+        if(!IsCanvas(metadata))
+        {
+            string selector=metadata.Children.TryGetValue("importerOverride",out var value)
+                ? value is YamlMappingNode ? "importerOverride (type hash)" : "importerOverride (name)"
+                : metadata.Children.ContainsKey("ScriptedImporter") ? "ScriptedImporter" : "TextureImporter";
+            throw new NotSupportedException($"PSD metadata does not select the TexTransTool canvas importer ({selector}).");
+        }
         string assetGuid=context.AssetGuid;
         var cache=CanvasCache(context);
         if(cache!=null && RestoreCanvas(cache,context,destination))return;

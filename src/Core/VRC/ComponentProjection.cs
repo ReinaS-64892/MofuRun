@@ -349,9 +349,15 @@ internal sealed partial class SceneBinding
                         node.Remove(source);
                         continue;
                     }
-                    if(Field(fields,"m_Avatar") is {} rig && !new ResourceReference(rig).IsNull &&
+                    if(Field(fields,"m_Avatar") is {} rig && new ResourceReference(rig) is { IsNull:false } avatarLink &&
                         node.HumanoidAvatar==null && node.GenericAvatar==null)
-                        throw new InvalidDataException("Animator requires an embedded avatar rig");
+                    {
+                        string rigSource=avatarLink.IsLocal?"local reference":
+                            resourceFiles.TryGetValue(avatarLink.Guid,out var path)?Path.GetExtension(path):
+                            MissingProjectAsset(avatarLink.Guid)?"missing project asset":"outside the asset index";
+                        throw new InvalidDataException("Animator requires an embedded avatar rig " +
+                            $"({(node==Root.Node?"root":"child")}, {rigSource}, {avatarLink.Guid}:{avatarLink.FileId}).");
+                    }
                     if(Field(fields,"m_Controller") is {} controller && Field(controller,"$snapshot")==null &&
                         new ResourceReference(controller) is { IsNull:false } link)
                     {

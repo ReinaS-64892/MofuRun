@@ -203,7 +203,8 @@ internal sealed partial class SceneBinding
             var identity=node.UnityIds()??throw new InvalidDataException("A prefab source lacks file IDs");
             if(!objects.TryAdd(identity.GameObject,node))
                 throw new InvalidDataException($"Duplicate prefab GameObject fileID {identity.GameObject} on transforms "+
-                    $"{objects[identity.GameObject].UnityIds().Value.Transform} and {identity.Transform}.");
+                    $"{objects[identity.GameObject].UnityIds().Value.Transform} and {identity.Transform} " +
+                    $"in {Path.GetExtension(resourceFiles[instance.SourceGuid])} source.");
             transforms.Add(identity.Transform,node);
             nodeIds.Add(node.Id,NodeId(Map(identity.GameObject),Map(identity.Transform)));
             foreach(var item in node.Components)
