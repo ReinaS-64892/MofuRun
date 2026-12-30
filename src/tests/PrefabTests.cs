@@ -318,7 +318,23 @@ internal static class PrefabTests
     {
         // Unity 6000.0.67f1 imports this synthetic FBX as a valid Humanoid.
         // The imported description and the runtime path have distinct spellings.
-        var model=new Unilacrum.Prefabs.UfbxBackend().Import(Path.Combine(fixtures,"CaseLeaf.fbx"));
+        var fixture=Path.Combine(fixtures,"CaseLeaf.fbx");
+        var model=new Unilacrum.Prefabs.UfbxBackend().Import(fixture);
+        var folder=Directory.CreateTempSubdirectory();
+        try
+        {
+            string file=Path.Combine(folder.FullName,"Legacy.fbx");
+            File.Copy(fixture,file);
+            foreach(string setup in new[]{"","avatarSetup: 0"})
+            {
+                File.WriteAllText(file+".meta",File.ReadAllText(fixture+".meta").Replace("avatarSetup: 1",setup));
+                var imported=new Unilacrum.Prefabs.UfbxBackend().Import(file);
+                check(imported.Roots.Single().HumanoidAvatar!=null &&
+                    Unilacrum.AssetBundle.HumanoidRigBuilder.Build(imported).TypeName=="Avatar",
+                    "Unity creates the Humanoid Avatar for an omitted or zero setup");
+            }
+        }
+        finally {folder.Delete(true);}
         var root=model.Roots.Single();
         root.HumanoidAvatar=root.HumanoidAvatar.WithModelPose(model);
         using var stream=new MemoryStream();
