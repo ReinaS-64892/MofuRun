@@ -24,6 +24,51 @@ internal static class PrefabTests
                 return asset.Guid;
             }
 
+            {
+                // A saved GameObject can occupy the ID projected for a nested
+                // prefab. Unity preserves it and assigns the instance a new ID.
+                const long instance=457801222;
+                var inner=new SceneDocument().CreateGameObject("Inner");
+                var source=inner.UnityIds().Value;
+                const string probeScript="ec63d6267eea44079dcba13e919cc40b";
+                inner.AddMonoBehaviour(probeScript,("self",inner.GameObjectReference));
+                string innerGuid=Save("collision-inner",inner.Scene);
+                long occupied=Unilacrum.Importers.ImportedObjectIds.Instance(source.GameObject,instance);
+                var host=new SceneDocument().CreateGameObject("Host");
+                var local=host.Scene.AddNode($"unity:{occupied}:772123456","Local",host.Id);
+                const long stripped=991234567;
+                host.AddMonoBehaviour(probeScript,("local",local.GameObjectReference),("nested",Reference(stripped)));
+                var nestedLink=host.Scene.AddNestedPrefab(instance,innerGuid,source.Transform,stripped,host.UnityIds().Value.Transform,1,
+                    Mapping(("target",Reference(source.GameObject,innerGuid)),("propertyPath",Text("m_Name")),
+                        ("value",Text("Nested")),("objectReference",Reference(0))));
+                string hostGuid=Save("collision-host",host.Scene);
+                var wrapper=new SceneDocument();
+                wrapper.AddPrefabInstance(89277123,hostGuid,Mapping(("target",Reference(occupied,hostGuid)),
+                    ("propertyPath",Text("m_Name")),("value",Text("Edited")),("objectReference",Reference(0))));
+                var collisionResult=run(wrapper,true,["--assets",folder.FullName]);
+                var outerRoot=collisionResult.Roots.Single();
+                var edited=outerRoot.Find("Edited");
+                var innerRoot=outerRoot.Find("Nested");
+                var links=outerRoot.Components.Single().Properties;
+                check(edited!=null && innerRoot!=null && collisionResult.Nodes.Select(n=>n.UnityIds().Value.GameObject).Distinct().Count()==3 &&
+                    links["local"]["fileID"].Scalar==edited.GameObjectReference["fileID"].Scalar &&
+                    links["nested"]["fileID"].Scalar==innerRoot.TransformReference["fileID"].Scalar &&
+                    innerRoot.Components.Single().Properties["self"]["fileID"].Scalar==innerRoot.GameObjectReference["fileID"].Scalar,
+                    "Colliding projected GameObject preserves authored overrides, stripped Transform and nested self-reference");
+
+                const long savedId=-331234567;
+                var saved=Mapping(("m_CorrespondingSourceObject",Reference(source.GameObject,innerGuid)),
+                    ("m_PrefabInstance",Reference(instance)),("m_PrefabAsset",Reference(0))).AsComponent(1,savedId,"GameObject");
+                saved.Stripped=true;
+                nestedLink.Data.Stripped.Add(saved);
+                string savedGuid=Save("saved-collision",new SceneDocument(host.Scene.Manifest,host.Scene.Data));
+                var savedWrapper=new SceneDocument();
+                savedWrapper.AddPrefabInstance(89277123,savedGuid,Mapping(("target",Reference(savedId,savedGuid)),
+                    ("propertyPath",Text("m_Name")),("value",Text("Renamed")),("objectReference",Reference(0))));
+                var savedRoot=run(savedWrapper,true,["--assets",folder.FullName]).Roots.Single();
+                check(savedRoot.Find("Renamed")!=null && savedRoot.Find("Local")!=null,
+                    "A variant can override the nested GameObject through its saved replacement ID");
+            }
             var edits=new SceneDocument().CreateGameObject("Edits");
             var target=edits.AddComponent(114,12345,"MonoBehaviour",
                 ("slots",Sequence(Text("a"),Text("b"),Text("c"))),("tail",Text("kept")));
@@ -193,6 +238,24 @@ internal static class PrefabTests
                 mods=new ScenePrefabInstance(link.Data).Modification;
                 mods.SetEntry("m_RemovedComponents",mods["m_RemovedComponents"],Sequence(Reference(component,target)));
                 return new SceneDocument(doc.Manifest,doc.Data);
+            }
+            {
+                const long instance=6819344;
+                var variantWithCollision=new SceneDocument();
+                var inheritedRoot=variantWithCollision.AddPrefabInstance(instance,guid);
+                var parentLink=Mapping(("m_CorrespondingSourceObject",Reference(owner.Transform,guid)),
+                    ("m_PrefabInstance",Reference(instance)),("m_PrefabAsset",Reference(0))).AsComponent(4,873644,"Transform");
+                parentLink.Stripped=true;
+                inheritedRoot.Data.Stripped.Add(parentLink);
+                long childId=child.UnityIds().Value.GameObject;
+                long occupied=Unilacrum.Importers.ImportedObjectIds.Instance(childId,instance);
+                var localChild=variantWithCollision.AddNode($"unity:{occupied}:6789000","Added");
+                localChild.AddBoxCollider(Vector3.One);
+                localChild.Data.PrefabParentFileId=parentLink.FileId;
+                string variantGuid=Save("colliding-variant",new SceneDocument(variantWithCollision.Manifest,variantWithCollision.Data));
+                var removal=Removing(variantGuid,27182,childId,collider.FileId,guid);
+                var remaining=run(removal,true,["--assets",folder.FullName]).Roots.Single();
+                check(remaining.Children.Single().Name=="Added","Ancestor removal preserves the local object with a colliding ID");
             }
             string middle=Save("middle",Removing(guid,31415,child.UnityIds().Value.GameObject,collider.FileId,guid));
             long InMiddle(long id)=>Unilacrum.Importers.ImportedObjectIds.Instance(id,31415);

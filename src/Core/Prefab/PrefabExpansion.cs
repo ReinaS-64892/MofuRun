@@ -75,20 +75,21 @@ internal sealed partial class SceneBinding
             var expanded=ExpandPrefabs(doc);
             var parents=doc.PrefabInstances.Where(i=>i.ParentFileId==0 &&
                 templates.TryGetValue(i.SourceGuid,out var source) && source.Roots.Any()).ToArray();
-            long InheritedRoot(ScenePrefabInstance parent)
+            // A projected GameObject may need a replacement ID. Its Transform stays stable.
+            long InheritedTransform(ScenePrefabInstance parent)
             {
                 var root=PrefabRoot(templates[parent.SourceGuid],parent.SourceGuid);
-                return ImportedObjectIds.Instance(root.UnityIds().Value.GameObject,parent.FileId);
+                return ImportedObjectIds.Instance(root.UnityIds().Value.Transform,parent.FileId);
             }
             if(tolerateMissing && expanded.Roots.Skip(1).Any())
             {
-                var authored=doc.Roots.Select(n=>n.UnityIds().Value.GameObject).Concat(parents.Select(InheritedRoot)).ToHashSet();
-                var candidates=expanded.Roots.Where(n=>authored.Contains(n.UnityIds().Value.GameObject)).ToArray();
+                var authored=doc.Roots.Select(n=>n.UnityIds().Value.Transform).Concat(parents.Select(InheritedTransform)).ToHashSet();
+                var candidates=expanded.Roots.Where(n=>authored.Contains(n.UnityIds().Value.Transform)).ToArray();
                 if(candidates.Length!=1)throw new InvalidDataException("Ambiguous prefab root after expansion.");
                 primaryRoots[guid]=candidates[0].Id;
             }
             foreach(var parent in parents)
-                if(PrefabRoot(expanded,guid).UnityIds().Value.GameObject==InheritedRoot(parent))
+                if(PrefabRoot(expanded,guid).UnityIds().Value.Transform==InheritedTransform(parent))
                     variantBases[guid]=(parent.SourceGuid,parent.FileId);
             return Remember(expanded,doc);
         }
@@ -106,6 +107,10 @@ internal sealed partial class SceneBinding
         var aliases=new Dictionary<long,long>();
         var order=new Dictionary<long,int>();
         var addedChildren=new List<(long child,long parent,int index)>();
+        // Saved objects take precedence over IDs generated during expansion.
+        var gameObjects=new HashSet<long>();
+        foreach(var node in source.Nodes)
+            if(node.UnityIds() is {} identity)gameObjects.Add(identity.GameObject);
         foreach(var instance in source.PrefabInstances)
         {
             try
@@ -118,7 +123,7 @@ internal sealed partial class SceneBinding
                     foreach(var component in instance.ComponentDocuments)aliases.Add(component.FileId,0);
                     continue;
                 }
-                InstantiatePrefab(template,instance,data,aliases,order,addedChildren);
+                InstantiatePrefab(template,instance,data,aliases,order,addedChildren,gameObjects);
             }
             catch(Exception error)
             {
@@ -188,7 +193,8 @@ internal sealed partial class SceneBinding
     }
 
     void InstantiatePrefab(SceneDocument template,ScenePrefabInstance instance,Wire.Scene data,
-        Dictionary<long,long> aliases,Dictionary<long,int> order,List<(long child,long parent,int index)> addedChildren)
+        Dictionary<long,long> aliases,Dictionary<long,int> order,List<(long child,long parent,int index)> addedChildren,
+        HashSet<long> gameObjects)
     {
         var copy=new SceneDocument(template.Manifest,template.Data.Clone());
         var root=PrefabRoot(copy,instance.SourceGuid);
@@ -206,7 +212,8 @@ internal sealed partial class SceneBinding
                     $"{objects[identity.GameObject].UnityIds().Value.Transform} and {identity.Transform} " +
                     $"in {Path.GetExtension(resourceFiles[instance.SourceGuid])} source.");
             transforms.Add(identity.Transform,node);
-            nodeIds.Add(node.Id,NodeId(Map(identity.GameObject),Map(identity.Transform)));
+            Map(identity.GameObject);
+            Map(identity.Transform);
             foreach(var item in node.Components)
             {
                 Map(item.FileId);
@@ -238,9 +245,10 @@ internal sealed partial class SceneBinding
             // Some variants retain an ancestor's original GUID and fileID.
             // Prove the original object's type, then translate one layer at a
             // time. Once removed it cannot refer to a later unrelated addition.
-            bool Contains(SceneDocument doc,long id)=>gameObject
-                ? doc.Nodes.Any(n=>n.UnityIds()?.GameObject==id)
-                : doc.Nodes.Any(n=>n.Components.Any(c=>c.FileId==id));
+            // Follow the Transform across variants so a collision cannot
+            // redirect a removal to the authored GameObject occupying that ID.
+            static bool HasComponent(SceneDocument doc,long id)=>
+                doc.Nodes.Any(n=>n.Components.Any(c=>c.FileId==id));
             var chain=new Stack<(SceneDocument Doc,long Instance)>();
             string guid=instance.SourceGuid;
             while(variantBases.TryGetValue(guid,out var parent))
@@ -249,11 +257,25 @@ internal sealed partial class SceneBinding
                 guid=parent.Guid;
                 if(!string.Equals(guid,link.Guid,StringComparison.OrdinalIgnoreCase))continue;
                 long id=link.FileId;
-                if(!Contains(templates[guid],id))break;
+                if(gameObject)
+                {
+                    var original=templates[guid].Nodes.FirstOrDefault(n=>n.UnityIds()?.GameObject==id);
+                    if(original==null)break;
+                    long transform=original.UnityIds().Value.Transform;
+                    foreach(var step in chain)
+                    {
+                        transform=ImportedObjectIds.Instance(transform,step.Instance);
+                        var match=step.Doc.Nodes.FirstOrDefault(n=>n.UnityIds()?.Transform==transform);
+                        if(match==null)return 0;
+                        id=match.UnityIds().Value.GameObject;
+                    }
+                    return id;
+                }
+                if(!HasComponent(templates[guid],id))break;
                 foreach(var step in chain)
                 {
                     id=ImportedObjectIds.Instance(id,step.Instance);
-                    if(!Contains(step.Doc,id))return 0;
+                    if(!HasComponent(step.Doc,id))return 0;
                 }
                 return id;
             }
@@ -300,6 +322,35 @@ internal sealed partial class SceneBinding
             var (owner,c)=components[id];
             owner.Remove(c);
             ids[id]=0;
+        }
+        long Replacement(long sourceId)
+        {
+            // A stripped GameObject may record Unity's replacement ID.
+            foreach(var doc in instance.Data.Stripped)
+            {
+                if(doc.ClassId!=1)continue;
+                var body=V.FromDocument(doc).Entries.Single().Value;
+                var link=new ResourceReference(body["m_CorrespondingSourceObject"]);
+                if(SameSource(link) && link.FileId==sourceId && gameObjects.Add(doc.FileId))return doc.FileId;
+            }
+            // Use a stable negative ID outside the normal projection range.
+            // The next containing variant will mask off the sign bit.
+            string key=FormattableString.Invariant($"Prefab:{instance.FileId}:{sourceId}");
+            for(int attempt=0;;attempt++)
+            {
+                long id=ImportedObjectIds.FileId("GameObject",key,attempt) | long.MinValue;
+                if(!gameObjects.Contains(id & long.MaxValue) && gameObjects.Add(id))return id;
+            }
+        }
+        foreach(var (sourceId,node) in objects)
+        {
+            if(removed.Contains(node.Id))continue;
+            if(!gameObjects.Add(ids[sourceId]))
+            {
+                ids[sourceId]=Replacement(sourceId);
+                WarnMissing("Reassigned a colliding prefab GameObject fileID to preserve both objects.");
+            }
+            nodeIds.Add(node.Id,NodeId(ids[sourceId],ids[node.UnityIds().Value.Transform]));
         }
         foreach(var stripped in instance.Stripped)
         {
