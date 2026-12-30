@@ -192,15 +192,28 @@ internal static class PrefabTests
                 added.Properties["m_GameObject"]["fileID"].Scalar==restored.GameObjectReference["fileID"].Scalar,
                 "Restore unlisted prefab component and remap stripped owner");
 
-            // A stale scalar edit is only safe after identifying the source.
-            // A unique object assignment cannot be discarded even then.
-            foreach(bool identify in new[]{false,true})
+            // Unity 6000.0.67f1 retains both edits with null targets when
+            // the original MeshFilter child is deleted after saving the variant.
+            var deleted=new SceneDocument();
+            var meshEdit=Change(-87654321,"m_Mesh","",Reference(4300000,"c7615525a21744fb936303dd8f4c6e27"));
+            deleted.AddPrefabInstance(1234,guid,meshEdit,Change(-87654322,"m_LocalPosition.x","5"),
+                Change(owner.GameObject,"m_Name","VariantMesh"));
+            var stderr=Console.Error;
+            using var warnings=new StringWriter();
+            try
+            {
+                Console.SetError(warnings);
+                var editedRoot=run(deleted,true,["--assets",folder.FullName]).Roots.Single();
+                check(editedRoot.Name=="VariantMesh" && editedRoot.LocalPosition.X==0 && editedRoot.Find("Child/Leaf")!=null,
+                    "Apply live edits while skipping orphaned mesh and transform overrides");
+            }
+            finally { Console.SetError(stderr); }
+            check(warnings.ToString().Contains("Skipped 2 prefab property overrides") &&
+                warnings.ToString().Contains(guid+":-87654321"),"Diagnose orphaned override targets");
+            foreach(var edit in new[]{meshEdit,Change(-87654321,"m_LocalPosition.x","5")})
             {
                 var invalid=new SceneDocument();
-                var host=invalid.CreateGameObject("Host");
-                var edit=Change(-87654321,"target","",identify?Reference(2100000,"c7615525a21744fb936303dd8f4c6e27"):null);
-                invalid.AddNestedPrefab(1234,guid,owner.Transform,3456,host.UnityIds().Value.Transform,0,
-                    identify?Change(owner.GameObject,"m_Name","Instance"):Change(collider.FileId,"m_Enabled","1"),edit);
+                invalid.AddPrefabInstance(1234,guid,Change(collider.FileId,"m_Enabled","1"),edit);
                 run(invalid,false,["--assets",folder.FullName]);
             }
             var unknownReference=new SceneDocument();

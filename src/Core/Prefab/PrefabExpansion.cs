@@ -270,17 +270,10 @@ internal sealed partial class SceneBinding
         // Remap the template's pointers first. Overrides and additions already
         // use the containing file's object IDs and must not be remapped twice.
         foreach(var (owner,component) in components.Values)RemapPointers(component.Properties,ids);
-        HashSet<(string,long,int?)> liveAssets=null;
-        static (string,long,int?) Asset(ResourceReference link)=>(link.Guid?.ToLowerInvariant(),link.FileId,link.Type);
-        bool StaleProperty(V mod)
-        {
-            var link=new ResourceReference(mod["objectReference"]);
-            if(link.IsNull)return true;
-            if(link.IsLocal)return false;
-            liveAssets??=edits.Where(e=>SameSource(e.target) && ids.GetValueOrDefault(e.target.FileId)!=0)
-                .Select(e=>Asset(new ResourceReference(e.mod["objectReference"]))).ToHashSet();
-            return liveAssets.Contains(Asset(link));
-        }
+        // Unity keeps property edits after deleting their owner, even when
+        // the edit is the only reference to an asset (e.g. MeshFilter.m_Mesh).
+        // The assigned object is not evidence that the target still exists.
+        ResourceReference firstMissing=default;
         int stale=0;
         var rotations=new HashSet<SceneNode>();
         // A managed reference can be declared after its property edits.
@@ -289,8 +282,9 @@ internal sealed partial class SceneBinding
             edit.mod["propertyPath"].Scalar.StartsWith("managedReferences[",StringComparison.Ordinal) &&
             !edit.mod["propertyPath"].Scalar.Contains('.')))
         {
-            if(identified && Missing(link) && StaleProperty(mod))
+            if(identified && Missing(link))
             {
+                if(stale==0)firstMissing=link;
                 stale++;
                 continue;
             }
@@ -322,7 +316,7 @@ internal sealed partial class SceneBinding
             if(!float.IsFinite(length))throw new InvalidDataException("Non-finite prefab rotation");
             tr.LocalRotation=length==0 ? Quaternion.Identity : Quaternion.Normalize(q);
         }
-        if(stale!=0)Console.Error.WriteLine($"Skipped {stale} prefab property overrides whose source objects no longer exist.");
+        if(stale!=0)Console.Error.WriteLine($"Warning: Skipped {stale} prefab property overrides whose source objects no longer exist. First target {firstMissing.Guid}:{firstMissing.FileId}, instance {instance.FileId}.");
         long rootTransform=ids[rootIds.Transform];
         root.Data.PrefabParentFileId=instance.ParentFileId;
         if(instance.SiblingIndex is {} sibling)order[rootTransform]=checked((int)sibling);
