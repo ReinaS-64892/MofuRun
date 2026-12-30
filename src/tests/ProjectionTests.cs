@@ -143,8 +143,43 @@ internal static class ProjectionTests
         finally {assets.Delete(true);}
     }
 
+    static void Cloth(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        var scene=new SceneDocument();
+        var root=scene.CreateGameObject("Root");
+        var sphere=root.AddComponent(135,"SphereCollider");
+        var capsule=root.AddComponent(136,"CapsuleCollider");
+        var flag=root.CreateChild("Flag");
+        flag.MeshId=scene.AddMesh("triangle",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]).Id;
+        flag.MaterialId=scene.AddMaterial("mat",Vector3.One).Id;
+        flag.SetDeformation([new(root.Id,Matrix4x4.Identity)],[new(0,0,1),new(1,0,1),new(2,0,1)],[],root.Id);
+        ComponentValue Zero()=>Mapping(("x",Text("0")),("y",Text("0")),("z",Text("0")));
+        ComponentValue Point()=>Mapping(("maxDistance",Text("1")),("collisionSphereDistance",Text("0")));
+        flag.AddComponent(183,"Cloth",("m_Enabled",Text("1")),("m_StretchingStiffness",Text("1")),
+            ("m_BendingStiffness",Text("0")),("m_UseTethers",Text("1")),("m_UseGravity",Text("1")),
+            ("m_Damping",Text("0")),("m_ExternalAcceleration",Zero()),("m_RandomAcceleration",Zero()),
+            ("m_WorldVelocityScale",Text("0.5")),("m_WorldAccelerationScale",Text("1")),
+            ("m_Friction",Text("0.5")),("m_CollisionMassScale",Text("0")),("m_UseContinuousCollision",Text("1")),
+            ("m_UseVirtualParticles",Text("1")),("m_SolverFrequency",Text("120")),("m_SleepThreshold",Text("0.1")),
+            ("m_Coefficients",Sequence(Point(),Point(),Point())),("m_CapsuleColliders",Sequence(capsule.Reference)),
+            ("m_SphereColliders",Sequence(Mapping(("first",sphere.Reference),("second",Reference(0))))),
+            ("m_SelfCollisionDistance",Text("0")),("m_SelfCollisionStiffness",Text("0.2")),
+            ("m_SelfAndInterCollisionIndices",Text("0000000002000000")),
+            ("m_VirtualParticleWeights",Sequence()),("m_VirtualParticleIndices",Text("")));
+        var output=run(scene,true,["--project-components"]);
+        var components=output.Nodes.SelectMany(n=>n.Snapshots.Values).Where(s=>s.Key.StartsWith("AvatarComponent.")).ToDictionary(s=>s.TypeName);
+        var cloth=components["Cloth"];
+        check(cloth["m_Coefficients"].Children.Count==3 &&
+            cloth["m_SelfAndInterCollisionIndices"].Children.Last().GetValue<ulong>()==2 &&
+            cloth["m_CapsuleColliders"].Children.Single().GetValue<string>()==components["CapsuleCollider"].Key &&
+            cloth["m_SphereColliders"].Children.Single()["first"].GetValue<string>()==components["SphereCollider"].Key,
+            "Cloth preserves collider links, coefficients and packed indices");
+        PlaybackTests.Bundle(output);
+    }
+
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
+        Cloth(run,check);
         DefaultParameters(run,check);
         CameraTarget(run,check);
         MergedViseme(run,check);
@@ -205,6 +240,9 @@ internal static class ProjectionTests
             hair.CreateChild("Tip").LocalPosition=Vector3.UnitY;
             var foot=root.CreateChild("Foot");
             foot.AddBoxCollider(new(1,2,3),isTrigger:true);
+            foot.AddComponent(136,"CapsuleCollider",("m_Height",Text("1.75")),("m_Direction",Text("2")));
+            foot.AddComponent(135,"SphereCollider",("m_IsTrigger",Text("1")),("m_Radius",Text("0.125")),
+                ("m_Center",Mapping(("x",Text("0")),("y",Text("0.25")),("z",Text("0")))));
             var collider=foot.AddMonoBehaviour(Physics,-1631200402,("radius",Text("2")));
             hair.AddMonoBehaviour(Physics,1661641543,("colliders",Sequence(collider.Reference)),("parameter",Text("Hair")));
             foot.AddMonoBehaviour(Contacts,-1450912254,("parameter",Text("Touch")),("rootTransform",hair.TransformReference),
@@ -241,6 +279,12 @@ internal static class ProjectionTests
                     check(nodes["VRCPhysBone"].Fields.Rows("colliders").Single().GetValue<string>()==nodes["VRCPhysBoneCollider"].Key,
                         "Projected PhysBone collider reference");
                     check(nodes["BoxCollider"].Fields.FlagOf("m_IsTrigger"),"Projected BoxCollider");
+                    var capsule=nodes["CapsuleCollider"].Fields;
+                    check(capsule.FloatOf("m_Radius")==.5f && capsule.FloatOf("m_Height")==1.75f &&
+                        capsule.IntOf("m_Direction")==2,"Projected CapsuleCollider");
+                    var sphereFields=nodes["SphereCollider"].Fields;
+                    check(sphereFields.FlagOf("m_IsTrigger") && sphereFields.FloatOf("m_Radius")==.125f &&
+                        sphereFields.Rows("m_Center").FloatOf("y")==.25f,"Projected SphereCollider");
                 }
                 PlaybackTests.Bundle(result);
             }
@@ -313,6 +357,30 @@ internal static class ProjectionTests
                 "Particle shape and renderer share a built-in mesh resource");
             PlaybackTests.Bundle(output);
         }
+        var project=Directory.CreateTempSubdirectory();
+        try
+        {
+            project.CreateSubdirectory("Assets");
+            foreach(var (mode,preview) in new[]{(14,true),(14,false),(6,true)})
+            {
+                var input=UpstreamTests.Read(Path.Combine(UpstreamTests.Source,"ndmf/UnitTests~/MipStreamingChecks/BuiltinResourceTest.prefab"));
+                var source=input.Nodes.SelectMany(n=>n.Components).Single(c=>c.ClassId==198);
+                source.SetField("ShapeModule",Mapping(source.Properties["ShapeModule"].Entries
+                    .Select(p=>(p.Key.Scalar,p.Key.Scalar switch {
+                        "type"=>Text(mode.ToString()), "m_Mesh"=>Reference(4300000,"112233445566778899aabbccddeeff00"), _=>p.Value
+                    })).ToArray()));
+                var binding=new MofuRun.SceneBinding(input,project.FullName,project:true);
+                bool unused=preview && mode==14;
+                try
+                {
+                    binding.ProjectComponents(preview);
+                    var shape=binding.Scene.Nodes.SelectMany(n=>n.Snapshots.Values).Single(s=>s.TypeName=="ParticleSystem")["ShapeModule"];
+                    check(unused && shape["m_Mesh"].GetValue<string>()=="","Only preview may clear an unused missing particle mesh");
+                }
+                catch(InvalidDataException e) when(!unused && e.Message.Contains("Unresolved player asset")) {}
+            }
+        }
+        finally { project.Delete(true); }
         var physics=new SceneDocument();
         var body=physics.CreateGameObject("Body");
         body.AddComponent(54,"Rigidbody");

@@ -99,6 +99,13 @@ internal sealed partial class SceneBinding
                     F.Reference("data",spec.Element.Source,m?ExportMaterial(m):"")),spec.Element.Source);
             if(renderer && value==null && owner==type && ComponentLayout.RendererFields().Any(f=>f.Name==name))
                 return RendererField(spec,renderer,null);
+            if(type=="Cloth" && spec.Element?.Source=="uint" && value?.Kind==Kind.Scalar)
+            {
+                var bytes=Convert.FromHexString(value.Scalar);
+                if(bytes.Length%4!=0)throw new InvalidDataException($"Invalid Cloth.{name} index data");
+                return F.Group(name,source,Enumerable.Range(0,bytes.Length/4).Select(i=>
+                    F.Scalar("data","uint",System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(i*4)))),"uint");
+            }
             if(spec.Element?.Source=="byte" && value?.Kind==Kind.Scalar)
                 return F.Group(name,source,Convert.FromHexString(value.Scalar)
                     .Select(b=>F.Scalar("data","byte",(uint)b)),"byte");
@@ -131,6 +138,8 @@ internal sealed partial class SceneBinding
             string text=value?.Scalar ?? (owner,name) switch
             {
                 ("Quaternionf","w") or ("Rigidbody","m_Mass" or "m_UseGravity" or "m_ImplicitCom" or "m_ImplicitTensor")=>"1",
+                ("SphereCollider" or "CapsuleCollider","m_Radius")=>"0.5",
+                ("CapsuleCollider","m_Height" or "m_Direction")=>"1",
                 ("Rigidbody","m_AngularDrag")=>"0.05",
                 ("AudioSource","m_PlayOnAwake" or "m_Volume" or "m_Pitch" or "DopplerLevel" or "MinDistance")=>"1",
                 ("AudioSource","Priority")=>"128",
@@ -249,6 +258,18 @@ internal sealed partial class SceneBinding
             string key=keys[source.FileId];
             try
             {
+                // Renderer-based shapes read the renderer slot. A stale standalone
+                // mesh pointer can survive changing the shape in the editor.
+                if(allowPreview && source.ClassId==198 && Field(fields,"ShapeModule") is {} shape &&
+                    (ParticleSystemShapeType)(int)Number(shape,"type") is ParticleSystemShapeType.MeshRenderer or ParticleSystemShapeType.SkinnedMeshRenderer &&
+                    Field(shape,"m_Mesh") is {} ptr && Field(ptr,"fileID")!=null &&
+                    new ResourceReference(ptr) is { IsNull:false, IsLocal:false } stale && MissingProjectAsset(stale.Guid))
+                {
+                    source.SetField("ShapeModule",V.Mapping(shape.Entries.Select(pair=>
+                        (pair.Key.Scalar,pair.Key.Scalar=="m_Mesh"?V.Reference(0):pair.Value)).ToArray()));
+                    fields=source.Properties;
+                    Console.Error.WriteLine("Avatar preview cleared an unused missing mesh on a renderer-based particle shape.");
+                }
                 // A disabled grid module never reads the sprite list. In
                 // strict projection still reject missing or unknown assets.
                 if(source.ClassId==198 && Field(fields,"UVModule") is {} uv &&
@@ -324,7 +345,7 @@ internal sealed partial class SceneBinding
                     var layout=source.ClassId==114 ? ComponentLayout.ManagedLayout(component.GetType().Name) :
                         ComponentLayout.Native(source.ClassId) ?? throw new NotSupportedException("Unknown player class "+source.ClassId);
                     data=ProjectLayout(key,layout,fields,Flag(fields,"m_Enabled",true),Resolve,
-                        layout.Managed || source.ClassId is 23 or 54 or 65 or 82 or 137,component as Renderer);
+                        layout.Managed || source.ClassId is 23 or 54 or 65 or 82 or 135 or 136 or 137,component as Renderer);
                 }
                 node.AddSnapshot(data);
                 node.Remove(source);
