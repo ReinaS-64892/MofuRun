@@ -76,7 +76,9 @@ namespace VRC.Dynamics
         {
             get
             {
-                InitTransforms(true);
+                // AAO reparents the original bones under proxies while sampling the
+                // initialized chain. Only an explicit refresh should rebuild it.
+                InitTransforms(false);
                 return bones[^1].boneChainIndex;
             }
         }

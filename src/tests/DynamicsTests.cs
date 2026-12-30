@@ -238,6 +238,24 @@ static class DynamicsTests
                     "Trace PhysBone collider sharing and reference rewrite "+mode);
             }
         }
+        {
+            var scene=new SceneDocument();
+            var avatar=scene.CreateGameObject("Avatar");
+            var hair=avatar.CreateChild("Hair");
+            var refs=Enumerable.Range(0,2).Select(i=>
+            {
+                var strand=hair.CreateChild("Strand"+i);
+                strand.CreateChild("Bend").CreateChild("Tip");
+                return strand.AddMonoBehaviour(Physics,1661641543,("limitType",Text("1")),
+                    ("limitRotation",Mapping(("x",Text("10")),("y",Text("5")),("z",Text("0"))))).Reference;
+            }).ToArray();
+            avatar.CreateChild("Merged").AddMonoBehaviour(Merge,
+                ("limitRotationConfig",Mapping(("override",Text("2")))),
+                ("componentsSet",Mapping(("mainSet",Sequence(refs)))));
+            var result=run(scene,true);
+            check(result.Nodes.Count(n=>n.Name.EndsWith(" (AAO Merge Proxy)"))==6,
+                "AAO uses the initialized PhysBone chain length after reparenting both strands");
+        }
         foreach(var test in new[]{"same","different-pull","different-list","different-parent","single"})
         {
             var scene=new SceneDocument();
