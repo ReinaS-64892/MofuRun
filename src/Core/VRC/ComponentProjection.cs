@@ -286,8 +286,16 @@ internal sealed partial class SceneBinding
                         node.HumanoidAvatar==null && node.GenericAvatar==null)
                         throw new InvalidDataException("Animator requires an embedded avatar rig");
                     if(Field(fields,"m_Controller") is {} controller && Field(controller,"$snapshot")==null &&
-                        !new ResourceReference(controller).IsNull)
-                        throw new InvalidDataException("Animator requires an embedded controller");
+                        new ResourceReference(controller) is { IsNull:false } link)
+                    {
+                        // Keep opaque controllers through optimization. Only a verified
+                        // missing project asset can become null at the preview boundary.
+                        if(!allowPreview || link.IsLocal || !MissingProjectAsset(link.Guid))
+                            throw new InvalidDataException($"Animator requires an embedded controller ({link.Guid}:{link.FileId})");
+                        Console.Error.WriteLine($"Avatar preview resolved missing Animator controller {link.Guid}:{link.FileId} to null.");
+                        source.SetField("m_Controller",V.Reference(0));
+                        fields=source.Properties;
+                    }
                     if(node==Root.Node)data=AnimatorSettings(fields);
                     else
                     {

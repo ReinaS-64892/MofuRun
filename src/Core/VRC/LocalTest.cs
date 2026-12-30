@@ -97,7 +97,7 @@ internal sealed partial class SceneBinding
                     if(ImportCubemap(asset) is {} cube)return cube;
                     cubemaps++;
                 }
-                else if(link.Children.IntOf("fileID")==2800000 && MissingProjectImage(asset))stale++;
+                else if(link.Children.IntOf("fileID")==2800000 && MissingProjectAsset(asset))stale++;
                 else missing++;
                 return "";
             }

@@ -21,7 +21,7 @@ internal sealed partial class SceneBinding
 
     // A stale PPtr and a real asset with an unsupported importer both miss
     // resourceFiles. Only the former reads as null in an imported project.
-    bool MissingProjectImage(string guid)
+    bool MissingProjectAsset(string guid)
     {
         if(!projectLayout || !Guid.TryParseExact(guid,"N",out _) ||
             guid.StartsWith("0000000000000000",StringComparison.Ordinal) || resourceFiles.ContainsKey(guid))return false;

@@ -41,9 +41,45 @@ internal static class LocalTestTests
         try {upload.Prepare(projected);check(false,"an anonymous check cannot be reassigned by export");}
         catch(InvalidDataException) {}
         check(MofuRun.SceneBinding.BindingName("TTT:Image/1\\A")=="TTT_Image_1_A","generated texture label");
+        MissingController(check);
         VerifyUnilacrumDirectory(check);
         VerifyGridSprites(run,check);
         VerifySurface(check);
+    }
+
+    static void MissingController(Action<bool,string> check)
+    {
+        var project=Directory.CreateTempSubdirectory();
+        try
+        {
+            const string guid="112233445566778899aabbccddeeff00";
+            var assets=project.CreateSubdirectory("Assets");
+            MofuRun.Build Build()
+            {
+                var root=HumanoidTests.Model();
+                root.AddComponent(95,"Animator",("m_Controller",Reference(9100000,guid,2)));
+                root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242);
+                return new MofuRun.Build(root.Scene,project.FullName,project:true);
+            }
+            var preview=Build();
+            preview.Run(null,localTest:true);
+            using var buffer=new MemoryStream();
+            ScenePackage.Write(buffer,preview.Output);
+            buffer.Position=0;
+            var node=ScenePackage.Read(buffer).Roots.Single();
+            check(node.Snapshots.ContainsKey("Animator.settings") && !node.Components.Any(),
+                "Local Test can project a missing project controller as null");
+            void Reject(bool localTest)
+            {
+                try { Build().Run(null,projectComponents:true,localTest:localTest); }
+                catch(InvalidDataException ex) when(ex.Message.Contains("Animator requires an embedded controller")) {return;}
+                check(false,"Never discard an unverified Animator controller");
+            }
+            Reject(false);
+            File.WriteAllText(Path.Combine(assets.FullName,"unsupported.custom.meta"),"guid: "+guid+"\n");
+            Reject(true);
+        }
+        finally {project.Delete(true);}
     }
 
     static void VerifyUnilacrumDirectory(Action<bool,string> check)
