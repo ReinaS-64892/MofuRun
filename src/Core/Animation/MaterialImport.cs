@@ -52,10 +52,16 @@ internal sealed partial class SceneBinding
     {
         var visited=new HashSet<(string,long)>();
         var layers=new Stack<V>();
+        bool orphan=false;
         while(true)
         {
             if(!HasMaterialFile(link))
             {
+                if(layers.Count!=0 && tolerateMissing && MissingProjectAsset(link.Guid))
+                {
+                    orphan=true;
+                    break;
+                }
                 string reason=resourceFiles.TryGetValue(link.Guid,out var file)
                     ? "unsupported source "+Path.GetExtension(file) : "source outside the asset index";
                 previewWarning?.Invoke($"{(layers.Count==0?"Material":"Parent material")} {link.Guid}:{link.FileId}, {reason}.");
@@ -67,8 +73,9 @@ internal sealed partial class SceneBinding
             var fields=MaterialDocument(path,link.FileId);
             if(fields==null && layers.Count!=0)
             {
-                previewWarning?.Invoke($"Parent material {link.Guid}:{link.FileId} missing from its asset.");
-                return null;
+                if(!tolerateMissing)return null;
+                orphan=true;
+                break;
             }
             if(fields==null)throw new InvalidDataException($"No material {link.FileId} in {path}");
             fields=QualifyTextures(fields,link.Guid,clearMissing);
@@ -76,16 +83,30 @@ internal sealed partial class SceneBinding
             if(Field(fields,"m_Parent") is not {} pointer)break;
             var parent=new ResourceReference(pointer);
             if(parent.IsNull)break;
-            // Non-shader overrides (render queue, instancing, GI, etc.) have
-            // their own serialized mask. Leave these variants external.
-            if(Number(fields,"m_ModifiedSerializedProperties")!=0)
-            {
-                if(previewWarning==null)return null;
-                previewWarning($"Material variant {link.Guid}:{link.FileId} uses unsupported serialized overrides. Inheriting parent render settings.");
-            }
             link=parent.IsLocal?new ResourceReference(V.Reference(parent.FileId,link.Guid,2)):parent;
         }
         var basis=layers.Pop();
+        if(orphan)
+        {
+            // Unity 6000 reloads the closest surviving variant with its own
+            // shader, saved overrides and shader defaults for inherited values.
+            WarnMissing($"Missing parent material {link.Guid}:{link.FileId}. Using the surviving variant's shader and saved properties.");
+            var shader=Field(basis,"m_Shader") is {} pointer ? new ResourceReference(pointer) : null;
+            if(shader==null || shader.IsNull || MissingProjectAsset(shader.Guid))
+            {
+                if(previewWarning==null)return null;
+                previewWarning("Missing variant shader. Approximating Unity's InternalErrorShader with magenta.");
+                var error=V.Mapping(("r",V.Text("1")),("g",V.Text("0")),("b",V.Text("1")),("a",V.Text("1")));
+                return V.Mapping(("m_Name",Field(basis,"m_Name")??V.Text("Missing Shader")),
+                    ("m_SavedProperties",V.Mapping(("m_Colors",V.Sequence(V.Mapping(("_Color",error)))))));
+            }
+        }
+        // Only layers with a surviving parent need the serialized override mask.
+        if(layers.Any(layer=>Number(layer,"m_ModifiedSerializedProperties")!=0))
+        {
+            if(previewWarning==null)return null;
+            previewWarning("Material variant uses unsupported serialized overrides. Inheriting parent render settings.");
+        }
         if(layers.Count==0)return basis;
         if(Field(basis,"m_Shader")==null || Field(basis,"m_SavedProperties")==null)return null;
         // Overrides are per shader property. A texture environment includes

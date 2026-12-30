@@ -163,9 +163,68 @@ static class ReactiveTests
         finally {dir.Delete(true);}
     }
 
+    static void MissingMaterialParent(Action<bool,string> check)
+    {
+        // Observed after deleting a Standard parent and reopening Unity 6000.0.67f1.
+        // The parent's green color and .23 smoothness are no longer inherited.
+        var project=Directory.CreateTempSubdirectory();
+        try
+        {
+            var assets=project.CreateSubdirectory("Assets");
+            var (rig,body,_)=Model();
+            rig.Scene.AddTexture(MaskId,"TestTex",1,1,[255,255,255,255]);
+            const string variant="11111111111111111111111111111111";
+            var file=Path.Combine(assets.FullName,"Variants.mat");
+            File.WriteAllText(file+".meta","guid: "+variant+"\n");
+            File.WriteAllText(file,$$"""
+                %YAML 1.1
+                %TAG !u! tag:unity3d.com,2011:
+                --- !u!21 &2100000
+                Material:
+                  m_Name: Inherit
+                  m_Shader: {fileID: 46, guid: 0000000000000000f000000000000000, type: 0}
+                  m_Parent: {fileID: 2100000, guid: 22222222222222222222222222222222, type: 2}
+                  m_SavedProperties: {}
+                --- !u!21 &2100001
+                Material:
+                  m_Name: Override
+                  m_Shader: {fileID: 46, guid: 0000000000000000f000000000000000, type: 0}
+                  m_Parent: {fileID: 2100000, guid: 22222222222222222222222222222222, type: 2}
+                  m_ModifiedSerializedProperties: 16
+                  m_SavedProperties:
+                    m_Colors:
+                    - _Color: {r: 1, g: 0, b: 0, a: 1}
+                    m_TexEnvs:
+                    - _MainTex:
+                        m_Texture: {fileID: 2800000, guid: {{MaskId}}, type: 3}
+                        m_Scale: {x: 1, y: 1}
+                        m_Offset: {x: 0, y: 0}
+                --- !u!21 &2100002
+                Material:
+                  m_Name: Grandchild
+                  m_Parent: {fileID: 2100001}
+                  m_SavedProperties:
+                    m_Floats:
+                    - _Glossiness: 0.71
+                """);
+            rig.Scene.AddExternalMaterial("inherit",variant,2100000);
+            rig.Scene.AddExternalMaterial("red",variant,2100001);
+            rig.Scene.AddExternalMaterial("grand",variant,2100002);
+            body.MaterialId="grand";
+            var materials=new MofuRun.SceneBinding(rig.Scene,project.FullName,project:true,tolerateMissing:true).Scene.Materials;
+            check(materials["inherit"].BaseColor==Vector3.One && materials["inherit"].Smoothness==.5f &&
+                materials["red"].BaseColor==Vector3.UnitX && materials["red"].Smoothness==.5f &&
+                materials["red"].Textures.Single().Id==MaskId && materials["grand"].BaseColor==Vector3.UnitX &&
+                materials["grand"].Textures.Single().Id==MaskId && materials["grand"].Smoothness==.71f,
+                "Orphan variants retain their own properties, shader defaults and descendant overrides");
+        }
+        finally {project.Delete(true);}
+    }
+
     internal static void Materials(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
         Liltoon(run,check);
+        MissingMaterialParent(check);
         foreach(bool share in new[]{true,false})
         {
             var (root,body,_)=Model();

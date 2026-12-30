@@ -608,8 +608,11 @@ internal static class LocalTestTests
         var particleSource=File.ReadAllText(particlePath);
         File.WriteAllText(particlePath,particleSource.Replace("  m_SavedProperties:",
             "  m_Parent: {fileID: 2100000, guid: 22222222222222222222222222222222, type: 2}\n  m_SavedProperties:"));
-        check(Build(true,preview:true,effects:true,expectedWarning:"untextured white preview")==0,
-            "Local Test reports a missing parent material and still exports the particle slot");
+        check(Build(true,preview:true,effects:true,standardParticles:true,expectedWarning:"Missing parent material")==0,
+            "A missing parent preserves the variant's particle shader");
+        File.WriteAllText(particlePath,File.ReadAllText(particlePath).Replace("fileID: 211,", "fileID: 0,"));
+        check(Build(true,preview:true,effects:true,expectedWarning:"InternalErrorShader")==0,
+            "A missing parent and missing shader use the error preview");
         File.WriteAllText(particlePath,particleSource.Replace("  m_SavedProperties:",
             "  m_Parent: {fileID: -21}\n  m_ModifiedSerializedProperties: 1\n  m_SavedProperties:")+
             "\n"+particleSource[particleSource.IndexOf("--- !u!",StringComparison.Ordinal)..].Replace("&2100000","&-21"));
