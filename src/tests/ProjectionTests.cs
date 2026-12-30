@@ -143,33 +143,60 @@ internal static class ProjectionTests
         finally {assets.Delete(true);}
     }
 
-    static void Cloth(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    static void Cloth(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check,string directory=null,bool trace=false)
     {
         var scene=new SceneDocument();
         var root=scene.CreateGameObject("Root");
         var sphere=root.AddComponent(135,"SphereCollider");
         var capsule=root.AddComponent(136,"CapsuleCollider");
         var flag=root.CreateChild("Flag");
-        flag.MeshId=scene.AddMesh("triangle",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]).Id;
-        flag.MaterialId=scene.AddMaterial("mat",Vector3.One).Id;
-        flag.SetDeformation([new(root.Id,Matrix4x4.Identity)],[new(0,0,1),new(1,0,1),new(2,0,1)],[],root.Id);
+        var options=new System.Collections.Generic.List<string>{"--project-components"};
+        if(trace)options.Add("--trace-and-optimize");
+        if(directory==null)
+        {
+            flag.MeshId=scene.AddMesh("triangle",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]).Id;
+            flag.MaterialId=scene.AddMaterial("mat",Vector3.One).Id;
+            flag.SetDeformation([new(root.Id,Matrix4x4.Identity)],[new(0,0,1),new(1,0,1),new(2,0,1)],[],root.Id);
+        }
+        else
+        {
+            const string guid="434f544847524944434f544847524944";
+            string file=Path.Combine(directory,"ClothGrid.fbx");
+            File.Copy(Path.Combine(AppContext.BaseDirectory,"../../../Fixtures/ClothGrid.fbx"),file,true);
+            File.WriteAllText(file+".meta","guid: "+guid+"\nModelImporter:\n  meshes:\n    meshOptimizationFlags: -1\n");
+            var model=new Unilacrum.Prefabs.UfbxBackend().ImportMeshSource(file);
+            flag.AddComponent(137,"SkinnedMeshRenderer",
+                ("m_Mesh",Reference(Unilacrum.Prefabs.ModelIds.Mesh(model.Meshes.Values.Single().Name),guid)),
+                ("m_Materials",Sequence(Reference(10303,"0000000000000000f000000000000000",0))));
+            options.AddRange(["--assets",directory]);
+        }
         ComponentValue Zero()=>Mapping(("x",Text("0")),("y",Text("0")),("z",Text("0")));
-        ComponentValue Point()=>Mapping(("maxDistance",Text("1")),("collisionSphereDistance",Text("0")));
+        ComponentValue Point(int i)=>Mapping(("maxDistance",Text(i.ToString())),("collisionSphereDistance",Text("0")));
         flag.AddComponent(183,"Cloth",("m_Enabled",Text("1")),("m_StretchingStiffness",Text("1")),
             ("m_BendingStiffness",Text("0")),("m_UseTethers",Text("1")),("m_UseGravity",Text("1")),
             ("m_Damping",Text("0")),("m_ExternalAcceleration",Zero()),("m_RandomAcceleration",Zero()),
             ("m_WorldVelocityScale",Text("0.5")),("m_WorldAccelerationScale",Text("1")),
             ("m_Friction",Text("0.5")),("m_CollisionMassScale",Text("0")),("m_UseContinuousCollision",Text("1")),
             ("m_UseVirtualParticles",Text("1")),("m_SolverFrequency",Text("120")),("m_SleepThreshold",Text("0.1")),
-            ("m_Coefficients",Sequence(Point(),Point(),Point())),("m_CapsuleColliders",Sequence(capsule.Reference)),
+            ("m_Coefficients",Sequence(Enumerable.Range(0,directory==null?3:16).Select(Point).ToArray())),("m_CapsuleColliders",Sequence(capsule.Reference)),
             ("m_SphereColliders",Sequence(Mapping(("first",sphere.Reference),("second",Reference(0))))),
             ("m_SelfCollisionDistance",Text("0")),("m_SelfCollisionStiffness",Text("0.2")),
             ("m_SelfAndInterCollisionIndices",Text("0000000002000000")),
             ("m_VirtualParticleWeights",Sequence()),("m_VirtualParticleIndices",Text("")));
-        var output=run(scene,true,["--project-components"]);
+        var output=run(scene,true,options.ToArray());
         var components=output.Nodes.SelectMany(n=>n.Snapshots.Values).Where(s=>s.Key.StartsWith("AvatarComponent.")).ToDictionary(s=>s.TypeName);
         var cloth=components["Cloth"];
-        check(cloth["m_Coefficients"].Children.Count==3 &&
+        if(directory!=null)
+        {
+            // Grid coordinates in Unity 6000.0.67f1 particle order.
+            int[] unity=[0,4,1,5,2,8,6,3,7,9,12,13,10,11,14,15];
+            var positions=output.Meshes[output.Roots.Single().Find("Flag").MeshId].Vertices.Distinct().ToArray();
+            var distances=cloth["m_Coefficients"].Children;
+            check(positions.Length==16 && distances.Count==16 && positions.Select((v,i)=>
+                unity[(int)distances[i]["maxDistance"].GetValue<float>()]==(int)MathF.Round(100*(-v.X+4*v.Y))).All(x=>x),
+                "FBX Cloth distances follow positions after mesh optimization");
+        }
+        check(cloth["m_Coefficients"].Children.Count==(directory==null?3:16) &&
             cloth["m_SelfAndInterCollisionIndices"].Children.Last().GetValue<ulong>()==2 &&
             cloth["m_CapsuleColliders"].Children.Single().GetValue<string>()==components["CapsuleCollider"].Key &&
             cloth["m_SphereColliders"].Children.Single()["first"].GetValue<string>()==components["SphereCollider"].Key,
@@ -180,6 +207,9 @@ internal static class ProjectionTests
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
         Cloth(run,check);
+        var grid=Directory.CreateTempSubdirectory();
+        try { foreach(bool trace in new[]{false,true})Cloth(run,check,grid.FullName,trace); }
+        finally { grid.Delete(true); }
         DefaultParameters(run,check);
         CameraTarget(run,check);
         MergedViseme(run,check);

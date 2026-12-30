@@ -48,6 +48,12 @@ internal sealed partial class SceneBinding
                     skin.SetBlendShapeWeight(i++,float.Parse(weight.Scalar,Invariant));
                 if(Field(data,"m_AABB")==null)skin.localBounds=mesh.bounds;
                 ExportSkin(node,skin,mesh);
+                foreach(var cloth in node.Components.Where(c=>c.ClassId==183))
+                {
+                    var link=new ResourceReference(pointer);
+                    if(resourceFiles.TryGetValue(link.Guid,out var path) && path.EndsWith(".fbx",StringComparison.OrdinalIgnoreCase))
+                        Unilacrum.Prefabs.FbxClothVertexOrder.Bind(path,Scene.Meshes[node.MeshId],cloth);
+                }
             }
             WriteMaterialSlots(node,renderer,mesh.subMeshCount);
             WriteRendererSettings(node,renderer);
