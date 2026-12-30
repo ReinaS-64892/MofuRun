@@ -104,6 +104,24 @@ static class PlaybackTests
             string plain=File.ReadAllText(file).Split("  m_PPtrCurves:")[0]
                 .Replace("classID: 114","classID: 137").Replace("attribute: amount","attribute: blendShape.Smile");
             {
+                // The two keys at one second form a jump, not redundant data.
+                var files=new System.Collections.Generic.Dictionary<string,string>{{guid,file}};
+                File.WriteAllText(file,plain.Replace("m_StopTime: 1","m_StopTime: 3")
+                    .Replace("      - {time: 0, value: 10}", """
+                              - {time: 0, value: 1}
+                              - {time: 1, value: 3}
+                              - {time: 1, value: 7}
+                              - {time: 3, value: 9}
+                        """));
+                var loader=new Unilacrum.Prefabs.AvatarPlayback(temp.FullName,files,_=>file,_=>"",_=>"");
+                var clip=loader.ImportBuildAssets([Reference(7400000,guid,2)]).Single();
+                var keys=AnimationSampling.Keys(clip["curves"].Children.Single()["keys"]);
+                check(keys.Select(k=>k.Time).SequenceEqual([0f,1f,1f,3f]) &&
+                    keys.Select(k=>k.Value).SequenceEqual([1f,3f,7f,9f]),"Keep coincident .anim keys in source order");
+                using var writer=new BinaryWriter(Stream.Null);
+                AnimationWriter.Clip(writer,clip,_=>0,new System.Collections.Generic.Dictionary<string,long>());
+            }
+            {
                 var files=new System.Collections.Generic.Dictionary<string,string>{{guid,file}};
                 File.WriteAllText(file,plain.Replace("value: 10","value: 10, inSlope: .nan, outSlope: .inf, inWeight: .inf"));
                 var messages=new System.Collections.Generic.List<string>();
