@@ -1,0 +1,12 @@
+fileFormatVersion: 2
+guid: d73146701b92436da2b1aaef68869262
+ModelImporter:
+  serializedVersion: 22200
+  meshes:
+    importBlendShapes: 1
+  tangentSpace:
+    normalImportMode: 0
+    tangentImportMode: 3
+    blendShapeNormalImportMode: 0
+  animationType: 2
+  importAnimation: 0

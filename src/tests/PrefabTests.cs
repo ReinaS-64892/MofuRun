@@ -377,6 +377,39 @@ internal static class PrefabTests
         finally { folder.Delete(true); }
     }
 
+    static void VerifyDeformedModels(string fixtures,Action<bool,string> check)
+    {
+        var backend=new Unilacrum.Prefabs.UfbxBackend();
+        // Unity 6000.0.67f1 uses +X tangents
+        // on the collapsed face. Keep the original deltas through tangent generation.
+        var folded=backend.Import(Path.Combine(fixtures,"Fold.fbx"));
+        var mesh=folded.Meshes.Values.Single();
+        var frame=folded.Nodes.Single(n=>n.Deformation!=null).Deformation.Frames.Single();
+        check(mesh.Vertices.Count==66 && frame.DeltaVertices.Any(d=>d.Y==-1 && d.X!=0) &&
+            frame.DeltaTangents.All(t=>float.IsFinite(t.LengthSquared())),"Retain finite sparse blend shape data");
+        for(int i=0;i<mesh.Vertices.Count;i++)
+        {
+            var t=mesh.Tangents[i];
+            if(mesh.Vertices[i].X>=-1)
+                check(Vector3.Distance(new Vector3(t.X,t.Y,t.Z)+frame.DeltaTangents[i],Vector3.UnitX)<1e-5f,
+                    "Collapsed face uses the Unity fallback tangent");
+            else if(frame.DeltaVertices[i]==Vector3.UnitZ)
+                check(Vector3.Distance(frame.DeltaTangents[i],new(.1297565f,.1297565f,-.5773503f))<1e-5f,
+                    "The adjacent shape keeps its calculated tangent delta");
+            else check(frame.DeltaTangents[i]==Vector3.Zero,"Unaffected tangent stays unchanged");
+        }
+        check(frame.DeltaVertices.Contains(Vector3.UnitZ),"Preserve the second triangle's deformation");
+
+        // The description still places SignalLamp under the root. The actual
+        // model moved it and its child under Spine while retaining a Hips clip.
+        var moved=backend.Import(Path.Combine(fixtures,"Reparented.fbx"));
+        var rig=Unilacrum.AssetBundle.HumanoidRigBuilder.Build(moved);
+        check(moved.Animations.Single().HumanMotion!=null &&
+            rig["m_TOS"].Children.Any(pair=>pair["second"].GetValue<string>()=="Hips/Spine/SignalLamp/Tip") &&
+            moved.Roots.Single().HumanoidAvatar.Skeleton.Single(b=>b.Name=="SignalLamp").ParentName=="Reparented",
+            "Keep the authored human description and use the moved accessory path for the runtime rig");
+    }
+
     static void VerifyAccessoryCase(string fixtures, Action<bool,string> check)
     {
         // Unity 6000.0.67f1 imports this synthetic FBX as a valid Humanoid.
@@ -492,6 +525,7 @@ internal static class PrefabTests
         var template=Path.Combine(UpstreamTests.Source,
             "modular-avatar/UnitTests~/GenericTests/MergeArmatureTests/TransformLookthrough/ac.controller");
         VerifyPelvisAxes(fixtures,check);
+        VerifyDeformedModels(fixtures,check);
         VerifyAccessoryCase(fixtures,check);
         VerifyHumanMotion(fixtures,template,run,check);
         const string guid="ef33d8b94f49e3bb0c31f55881e03125";

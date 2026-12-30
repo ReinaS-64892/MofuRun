@@ -1,0 +1,102 @@
+; FBX 7.4.0 project file
+FBXHeaderExtension:  {
+    FBXHeaderVersion: 1003
+    FBXVersion: 7400
+}
+GlobalSettings:  {
+    Version: 1000
+    Properties70:  {
+        P: "UpAxis", "int", "Integer", "",1
+        P: "UpAxisSign", "int", "Integer", "",1
+        P: "FrontAxis", "int", "Integer", "",2
+        P: "FrontAxisSign", "int", "Integer", "",-1
+        P: "CoordAxis", "int", "Integer", "",0
+        P: "CoordAxisSign", "int", "Integer", "",1
+        P: "UnitScaleFactor", "double", "Number", "",1
+        P: "TimeMode", "enum", "", "",6
+    }
+}
+Definitions:  {
+    Version: 100
+    Count: 5
+    ObjectType: "Model" {
+        Count: 1
+    }
+    ObjectType: "Geometry" {
+        Count: 2
+    }
+    ObjectType: "Deformer" {
+        Count: 2
+    }
+}
+Objects:  {
+    Model: 11, "Model::Fold", "Mesh" {
+        Version: 232
+    }
+    Geometry: 12, "Geometry::Fold", "Mesh" {
+        Vertices: *198 {
+            a: 0,0,0,100,0,0,0,100,0,200,0,0,300,0,0,200,100,0,400,0,0,500,0,0,400,100,0,600,0,0,700,0,0,600,100,0,800,0,0,900,0,0,800,100,0,1000,0,0,1100,0,0,1000,100,0,1200,0,0,1300,0,0,1200,100,0,1400,0,0,1500,0,0,1400,100,0,1600,0,0,1700,0,0,1600,100,0,1800,0,0,1900,0,0,1800,100,0,2000,0,0,2100,0,0,2000,100,0,2200,0,0,2300,0,0,2200,100,0,2400,0,0,2500,0,0,2400,100,0,2600,0,0,2700,0,0,2600,100,0,2800,0,0,2900,0,0,2800,100,0,3000,0,0,3100,0,0,3000,100,0,3200,0,0,3300,0,0,3200,100,0,3400,0,0,3500,0,0,3400,100,0,3600,0,0,3700,0,0,3600,100,0,3800,0,0,3900,0,0,3800,100,0,4000,0,0,4100,0,0,4000,100,0,4200,0,0,4300,0,0,4200,100,0
+        }
+        PolygonVertexIndex: *66 {
+            a: 0,1,-3,3,4,-6,6,7,-9,9,10,-12,12,13,-15,15,16,-18,18,19,-21,21,22,-24,24,25,-27,27,28,-30,30,31,-33,33,34,-36,36,37,-39,39,40,-42,42,43,-45,45,46,-48,48,49,-51,51,52,-54,54,55,-57,57,58,-60,60,61,-63,63,64,-66
+        }
+        LayerElementUV: 0 {
+            Version: 101
+            Name: "UV"
+            MappingInformationType: "ByPolygonVertex"
+            ReferenceInformationType: "Direct"
+            UV: *132 {
+                a: 0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1,0,0,1,1,-1,1
+            }
+        }
+        LayerElementNormal: 0 {
+            Version: 101
+            Name: ""
+            MappingInformationType: "ByPolygonVertex"
+            ReferenceInformationType: "Direct"
+            Normals: *198 {
+                a: 0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1,0,0,1
+            }
+        }
+        Layer: 0 {
+            Version: 100
+            LayerElement:  {
+                Type: "LayerElementNormal"
+                TypedIndex: 0
+            }
+            LayerElement:  {
+                Type: "LayerElementUV"
+                TypedIndex: 0
+            }
+        }
+    }
+    Geometry: 930, "Geometry::Fold", "Shape" {
+        Version: 100
+        Indexes: *2 {
+            a: 2,5
+        }
+        Vertices: *6 {
+            a: 1e-23,-100,0,0,0,100
+        }
+        Normals: *6 {
+            a: 0,0,0,0,0,0
+        }
+    }
+    Deformer: 931, "Deformer::BodyShapes", "BlendShape" {
+        Version: 100
+    }
+    Deformer: 932, "SubDeformer::Fold", "BlendShapeChannel" {
+        Version: 100
+        DeformPercent: 0
+        FullWeights: *1 {
+            a: 100
+        }
+    }
+}
+Connections:  {
+    C: "OO",11,0
+    C: "OO",12,11
+    C: "OO",931,12
+    C: "OO",932,931
+    C: "OO",930,932
+}

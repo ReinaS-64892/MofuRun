@@ -1,0 +1,164 @@
+fileFormatVersion: 2
+guid: 536254d91c0945bca0d30b09de044be2
+ModelImporter:
+  serializedVersion: 22200
+  animationType: 3
+  avatarSetup: 1
+  importAnimation: 1
+  humanDescription:
+    serializedVersion: 3
+    human:
+    - boneName: Hips
+      humanName: Hips
+      limit: {modified: 0}
+    - boneName: Spine
+      humanName: Spine
+      limit: {modified: 0}
+    - boneName: Chest
+      humanName: Chest
+      limit: {modified: 0}
+    - boneName: Neck
+      humanName: Neck
+      limit: {modified: 0}
+    - boneName: Head
+      humanName: Head
+      limit: {modified: 0}
+    - boneName: LeftUpperArm
+      humanName: LeftUpperArm
+      limit: {modified: 0}
+    - boneName: LeftLowerArm
+      humanName: LeftLowerArm
+      limit: {modified: 0}
+    - boneName: LeftHand
+      humanName: LeftHand
+      limit: {modified: 0}
+    - boneName: RightUpperArm
+      humanName: RightUpperArm
+      limit: {modified: 0}
+    - boneName: RightLowerArm
+      humanName: RightLowerArm
+      limit: {modified: 0}
+    - boneName: RightHand
+      humanName: RightHand
+      limit: {modified: 0}
+    - boneName: LeftUpperLeg
+      humanName: LeftUpperLeg
+      limit: {modified: 0}
+    - boneName: LeftLowerLeg
+      humanName: LeftLowerLeg
+      limit: {modified: 0}
+    - boneName: LeftFoot
+      humanName: LeftFoot
+      limit: {modified: 0}
+    - boneName: RightUpperLeg
+      humanName: RightUpperLeg
+      limit: {modified: 0}
+    - boneName: RightLowerLeg
+      humanName: RightLowerLeg
+      limit: {modified: 0}
+    - boneName: RightFoot
+      humanName: RightFoot
+      limit: {modified: 0}
+    skeleton:
+    - name: Reparented
+      parentName: ''
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Hips
+      parentName: Reparented
+      position: {x: 0, y: 1, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Spine
+      parentName: Hips
+      position: {x: 0, y: 0.18, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Chest
+      parentName: Spine
+      position: {x: 0, y: 0.22, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Neck
+      parentName: Chest
+      position: {x: 0, y: 0.13, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Head
+      parentName: Neck
+      position: {x: 0, y: 0.12, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: LeftUpperArm
+      parentName: Chest
+      position: {x: -0.18, y: 0.07, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: LeftLowerArm
+      parentName: LeftUpperArm
+      position: {x: -0.26, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: LeftHand
+      parentName: LeftLowerArm
+      position: {x: -0.24, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: RightUpperArm
+      parentName: Chest
+      position: {x: 0.18, y: 0.07, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: RightLowerArm
+      parentName: RightUpperArm
+      position: {x: 0.26, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: RightHand
+      parentName: RightLowerArm
+      position: {x: 0.24, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: LeftUpperLeg
+      parentName: Hips
+      position: {x: -0.1, y: -0.07, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: LeftLowerLeg
+      parentName: LeftUpperLeg
+      position: {x: 0, y: -0.43, z: 0.03}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: LeftFoot
+      parentName: LeftLowerLeg
+      position: {x: 0, y: -0.43, z: -0.03}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: RightUpperLeg
+      parentName: Hips
+      position: {x: 0.1, y: -0.07, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: RightLowerLeg
+      parentName: RightUpperLeg
+      position: {x: 0, y: -0.43, z: 0.03}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: RightFoot
+      parentName: RightLowerLeg
+      position: {x: 0, y: -0.43, z: -0.03}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: SignalLamp
+      parentName: Reparented
+      position: {x: -0.32, y: 1.2, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    - name: Tip
+      parentName: SignalLamp
+      position: {x: 0, y: 0, z: 0}
+      rotation: {x: 0, y: 0, z: 0, w: 1}
+      scale: {x: 1, y: 1, z: 1}
+    globalScale: 1
+    skeletonHasParents: 1
