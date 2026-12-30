@@ -208,6 +208,8 @@ internal sealed partial class SceneBinding
                 if(type==typeof(AnimationClip) && MissingOptionalAsset(new ResourceReference(value),"AnimationClip"))return null;
                 if(type==typeof(VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu) &&
                     MissingOptionalAsset(new ResourceReference(value),"expressions menu"))return null;
+                if(type==typeof(VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionParameters) &&
+                    MissingOptionalAsset(new ResourceReference(value),"expression parameters"))return null;
                 // Untyped object replacement pairs still carry the asset kind
                 // in their main asset file ID. Restrict this to known readers.
                 if(type==typeof(Object))

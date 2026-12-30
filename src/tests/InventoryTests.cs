@@ -290,13 +290,17 @@ internal static class InventoryTests
                 """);
             var menuRoot=new SceneDocument().CreateGameObject("Menu");
             menuRoot.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,
-                ("customExpressions",Text("1")),("expressionsMenu",Reference(11400000,menuGuid,2)));
+                ("customExpressions",Text("1")),("expressionsMenu",Reference(11400000,menuGuid,2)),
+                ("expressionParameters",Reference(11400000,"44444444444444444444444444444444",2)));
             menuRoot.AddMonoBehaviour("3b29d45007c5493d926d2cd45a489529",("Control",Mapping(
                 ("name",Text("Keep item")),("type",Text("2")),("subMenu",Reference(11400000,"22222222222222222222222222222222",2)))));
             menuRoot.AddMonoBehaviour(PackageTests.Script<Aoyon.FaceTune.ExpressionDataComponent>(),
                 ("HasFacialBlendShapes",Text("1")),("FacialBlendShapes",Mapping(
                     ("Clip",Reference(7400000,"33333333333333333333333333333333",2)))));
             var menus=new SceneBinding(menuRoot.Scene,project.FullName,project:true,tolerateMissing:true);
+            var descriptor=menus.Root.GetComponent<VRC.SDK3.Avatars.Components.VRCAvatarDescriptor>();
+            check(descriptor.customExpressions && descriptor.expressionsMenu && !descriptor.expressionParameters,
+                "Local Test keeps a valid expressions menu when only the parameters asset is missing");
             var expression=menus.Root.GetComponent<Aoyon.FaceTune.ExpressionDataComponent>();
             check(expression.HasFacialBlendShapes && !expression.FacialBlendShapes.Clip,
                 "Local Test keeps FaceTune settings when a referenced animation clip is absent");
