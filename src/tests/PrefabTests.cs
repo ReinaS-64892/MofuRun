@@ -257,6 +257,22 @@ internal static class PrefabTests
         finally { folder.Delete(true); }
     }
 
+    static void VerifyAccessoryCase(string fixtures, Action<bool,string> check)
+    {
+        // Unity 6000.0.67f1 imports this synthetic FBX as a valid Humanoid.
+        // The imported description and the runtime path have distinct spellings.
+        var model=new Unilacrum.Prefabs.UfbxBackend().Import(Path.Combine(fixtures,"CaseLeaf.fbx"));
+        var root=model.Roots.Single();
+        root.HumanoidAvatar=root.HumanoidAvatar.WithModelPose(model);
+        using var stream=new MemoryStream();
+        ScenePackage.Write(stream,model);
+        stream.Position=0;
+        var rig=Unilacrum.AssetBundle.HumanoidRigBuilder.Build(ScenePackage.Read(stream));
+        check(rig["m_HumanDescription"]["m_Skeleton"].Children.Last()["m_Name"].GetValue<string>()=="Signallamp" &&
+            rig["m_TOS"].Children.Last()["second"].GetValue<string>()=="SignalLamp",
+            "Preserve the metadata spelling and compile the actual FBX accessory path");
+    }
+
     static void VerifyPelvisAxes(string fixtures,Action<bool,string> check)
     {
         // Express the synthetic Turn skeleton in a rotated parent frame.
@@ -340,6 +356,7 @@ internal static class PrefabTests
         var template=Path.Combine(UpstreamTests.Source,
             "modular-avatar/UnitTests~/GenericTests/MergeArmatureTests/TransformLookthrough/ac.controller");
         VerifyPelvisAxes(fixtures,check);
+        VerifyAccessoryCase(fixtures,check);
         VerifyHumanMotion(fixtures,template,run,check);
         const string guid="ef33d8b94f49e3bb0c31f55881e03125";
         const long id=-5378281657593939422;

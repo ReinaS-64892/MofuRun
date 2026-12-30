@@ -1,0 +1,171 @@
+; FBX 7.4.0 project file
+; Synthetic humanoid with one unmapped accessory. No external assets.
+FBXHeaderExtension:  {
+    FBXHeaderVersion: 1003
+    FBXVersion: 7400
+}
+GlobalSettings:  {
+    Version: 1000
+    Properties70:  {
+        P: "UpAxis", "int", "Integer", "",1
+        P: "UpAxisSign", "int", "Integer", "",1
+        P: "FrontAxis", "int", "Integer", "",2
+        P: "FrontAxisSign", "int", "Integer", "",-1
+        P: "CoordAxis", "int", "Integer", "",0
+        P: "CoordAxisSign", "int", "Integer", "",1
+        P: "UnitScaleFactor", "double", "Number", "",1
+    }
+}
+Documents:  {
+    Count: 1
+    Document: 900, "Scene", "Scene" {
+        RootNode: 0
+    }
+}
+Definitions:  {
+    Version: 100
+    Count: 20
+    ObjectType: "GlobalSettings" {
+        Count: 1
+    }
+    ObjectType: "Model" {
+        Count: 19
+    }
+}
+Objects:  {
+    Model: 101, "Model::CaseLeaf", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,0,0
+        }
+    }
+    Model: 102, "Model::Hips", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,100,0
+        }
+    }
+    Model: 103, "Model::Spine", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,18,0
+        }
+    }
+    Model: 104, "Model::Chest", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,22,0
+        }
+    }
+    Model: 105, "Model::Neck", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,13,0
+        }
+    }
+    Model: 106, "Model::Head", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,12,0
+        }
+    }
+    Model: 107, "Model::LeftUpperArm", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",18,7,0
+        }
+    }
+    Model: 108, "Model::LeftLowerArm", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",26,0,0
+        }
+    }
+    Model: 109, "Model::LeftHand", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",24,0,0
+        }
+    }
+    Model: 110, "Model::RightUpperArm", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",-18,7,0
+        }
+    }
+    Model: 111, "Model::RightLowerArm", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",-26,0,0
+        }
+    }
+    Model: 112, "Model::RightHand", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",-24,0,0
+        }
+    }
+    Model: 113, "Model::LeftUpperLeg", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",10,-7,0
+        }
+    }
+    Model: 114, "Model::LeftLowerLeg", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,-43,3
+        }
+    }
+    Model: 115, "Model::LeftFoot", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,-43,-3
+        }
+    }
+    Model: 116, "Model::RightUpperLeg", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",-10,-7,0
+        }
+    }
+    Model: 117, "Model::RightLowerLeg", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,-43,3
+        }
+    }
+    Model: 118, "Model::RightFoot", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",0,-43,-3
+        }
+    }
+    Model: 119, "Model::SignalLamp", "Null" {
+        Version: 232
+        Properties70:  {
+            P: "Lcl Translation", "Lcl Translation", "", "A",32,120,0
+        }
+    }
+}
+Connections:  {
+    C: "OO",101,0
+    C: "OO",102,101
+    C: "OO",103,102
+    C: "OO",104,103
+    C: "OO",105,104
+    C: "OO",106,105
+    C: "OO",107,104
+    C: "OO",108,107
+    C: "OO",109,108
+    C: "OO",110,104
+    C: "OO",111,110
+    C: "OO",112,111
+    C: "OO",113,102
+    C: "OO",114,113
+    C: "OO",115,114
+    C: "OO",116,102
+    C: "OO",117,116
+    C: "OO",118,117
+    C: "OO",119,101
+}
