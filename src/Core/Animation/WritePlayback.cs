@@ -160,7 +160,12 @@ internal sealed partial class SceneBinding
             {
                 if(layer.isDefault || !layer.animatorController || layer.animatorController.Origin!=null)continue;
                 AnimationIndex.OpaqueController=true;
-                if(descriptor.gameObject==Root)externalLayers.Add(layer.type,raw);
+                if(descriptor.gameObject!=Root)continue;
+                // ComponentValue points into a flat document. FlushSdkFields
+                // can resize an earlier field before WritePlayback uses this layer.
+                var copy=new Unilacrum.Yaml.Wire.Document();
+                raw.CopyTo(copy);
+                externalLayers.Add(layer.type,V.FromDocument(copy));
             }
         }
         Track("baseAnimationLayers",descriptor.baseAnimationLayers);

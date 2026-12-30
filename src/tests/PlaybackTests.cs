@@ -249,8 +249,51 @@ static class PlaybackTests
         finally { temp.Delete(true); }
     }
 
+    // A viseme list precedes the layer array in this descriptor. Shrinking it
+    // by one used to break projection, by five it broke RawLinks on write.
+    static void VerifyLayerResize(int before,int after,Action<bool,string> check)
+    {
+        const string guid="aaaabbbbccccddddeeeeffff00001111";
+        var root=new SceneDocument().CreateGameObject("Avatar");
+        root.AddSnapshot(Clip("Face"));
+        root.AddSnapshot(Controller());
+        var source=root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,
+            ("VisemeBlendShapes",Sequence(Enumerable.Repeat(Text("Old"),before).ToArray())),
+            ("customizeAnimationLayers",Text("1")),("baseAnimationLayers",Sequence(
+                Mapping(("type",Text("0")),("isDefault",Text("0")),("animatorController",Reference(9100000,guid,2))),
+                Mapping(("type",Text("5")),("isDefault",Text("0")),("animatorController",Mapping(("$snapshot",Text("AvatarController.1"))))))));
+        var temp=Directory.CreateTempSubdirectory();
+        try
+        {
+            temp.CreateSubdirectory("Assets");
+            var binding=new MofuRun.SceneBinding(root.Scene,temp.FullName,project:true,tolerateMissing:true);
+            binding.Enter();
+            try
+            {
+                binding.Root.GetComponent<Descriptor>().VisemeBlendShapes=Enumerable.Repeat("New",after).ToArray();
+                binding.FlushSdkFields();
+                binding.WritePlayback();
+                var written=source.Properties["baseAnimationLayers"].Items.First();
+                check(source.Properties["VisemeBlendShapes"].Items.Count()==after &&
+                    written["type"].Scalar=="0" && written["animatorController"]["guid"].Scalar==guid &&
+                    written["animatorController"]["fileID"].Scalar=="9100000",
+                    "External controller survives descriptor resize");
+                binding.ProjectComponents(true);
+                var layers=root.Snapshots["AvatarDescriptor"].Fields.Rows("baseAnimationLayers");
+                check(layers.First().Children.TextOf("animatorController")=="" &&
+                    layers.Single(l=>l.Children.IntOf("type")==5).Children.TextOf("animatorController")!="",
+                    "Only the missing controller becomes null during Local Test projection");
+            }
+            finally {binding.Exit();}
+        }
+        finally {temp.Delete(true);}
+    }
+
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check,Func<SceneDocument,SceneDocument> project)
     {
+        VerifyLayerResize(1,0,check);
+        VerifyLayerResize(5,0,check);
+        VerifyLayerResize(0,2,check);
         VerifyClipCache(check);
         VerifyMissingBehaviour(check);
         {
