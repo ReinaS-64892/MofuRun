@@ -347,10 +347,16 @@ Linux で Release CLI と上記の Local Test の依存関係、Python 3.9 以�
 
 `summary.json` の `vulkan` は要求した設定です。実際の選択は `results.jsonl` の `adapter.device`（`DiscreteGpu`、`IntegratedGpu`、`Cpu` など）と `adapter.backend`（`Vulkan` など）で確認します。デバイス名は非公開ログに残します。選択ログがない場合は `adapter` が `null` になります。TTT を使わない候補は Vulkan なしでもビルドできます。TTT の初期化で Vulkan デバイスが見つからない場合は `vulkan_unavailable`、TTCE-Wgpu が不足する場合は `ttce_unavailable` と記録します。
 
-入力直下の `Assets` を持つ各プロジェクト、または指定した単一プロジェクトの `Assets` と `Packages` 以下で、シンボリックリンクをたどらずに `.prefab` と `.unity` を探索します。Prefab Variant とネストを展開し、同一 GameObject 上の VRCAvatarDescriptor と PipelineManager で判定します。非アクティブ、同名、同じ Blueprint ID、同一 Prefab の複数のインスタンスも個別に数えます。シーンでは該当オブジェクトと子孫を切り出すため、外部オブジェクトへの参照は解決できないことがあります。ファイル全体の展開に失敗した場合は探索エラーとなり、その中の候補数は未確定です。
+入力直下の `Assets` を持つ各プロジェクト、または指定した単一プロジェクトの `Assets` と `Packages` 以下で、シンボリックリンクをたどらずに `.prefab` と `.unity` を探索します。Prefab Variant とネストを展開し、同一 GameObject 上の VRCAvatarDescriptor と PipelineManager で判定します。非アクティブ、同名、同じ Blueprint ID、同一 Prefab の複数のインスタンスも個別に数えます。シーンでは照明や NavMesh などのシーン設定を除き、該当オブジェクトと子孫を切り出すため、外部オブジェクトへの参照は解決できないことがあります。ファイル全体の展開に失敗した場合は探索エラーとなり、その中の候補数は未確定です。
 
-各ビルドは別プロセスで実行します。成功条件は Local Test が正常終了し、空でない `.vrca` とライセンスファイルを生成することです。VRChat での表示や動作は未検証です。既定では検査後にこの2ファイルを削除します。`--keep-bundles` で非公開側に残せます。`--preview-shaders`、`--trace-and-optimize` も指定できます。タイムアウトはプロジェクトの探索ごと、ビルドごとに `--timeout 1800` 秒です。途中で失敗しても次へ進み、探索エラー、ビルド失敗、候補ゼロのいずれかがあれば終了コード 1 を返します。
+親の Prefab ですでに消えた GameObject やコンポーネントに対する削除指定は、参照先の GUID が一致すれば警告を出してスキップします。追加コンポーネントの `m_AddedComponents` に対応する項目がない場合は、同じインスタンスの `m_GameObject` と `m_CorrespondingSourceObject` から所有先を確認して末尾に追加します。所有先を特定できない場合はエラーにします。
 
+各ビルドは別プロセスで実行します。成功条件は Local Test が正常終了し、空でない `.vrca` とライセンスファイルを生成することです。VRChat での表示や動作は未検証です。既定では検査後にこの2ファイルを削除します。`--keep-bundles` で非公開側に残せます。`--trace-and-optimize` も指定できます。タイムアウトはプロジェクトの探索ごと、ビルドの試行ごとに `--timeout 1800` 秒です。途中で失敗しても次へ進み、探索エラー、ビルド失敗、候補ゼロのいずれかがあれば終了コード 1 を返します。
+
+一括検証では、通常設定で lilToon 以外のシェーダーを検出して停止した場合だけ、`--preview-shaders` で一度再試行します。簡易表示では独自の効果や照明を再現できない場合があります。最初から簡易表示を許可するには `--preview-shaders`、自動再試行を無効にするには `--strict-shaders` を付けます。プロジェクト独自のシェーダーを自動コンパイルすることはありません。
+
+- `shader_retries` は再試行数、`recovered_with_preview` は再試行で成功した件数です。各候補の結果と `ms` は最終試行を示し、再試行した場合は `strict_attempt` に初回のエラー、時間、ログの場所を残します。`build_ms` は全試行の合計です。
+- Local Test で Animator Controller の GUID がプロジェクトのメタデータに存在しない場合、最適化後の出力で参照を空にし、警告と `missing_controllers` に件数を残します。対応していない形式でも GUID の所在が分かる場合は失敗として扱います。
 - **共有用の `public/`** に集計の `summary.json`、工程別の時間と結果を記録した `results.jsonl`、詳細な `logs/` を出力します。`results.jsonl` の `diagnostic_log` から、プロジェクトごとの探索ログ、展開に失敗したファイルの例外、成功・失敗を含む各ビルドのログを開けます。NDMF の警告、処理ログ、例外、スタックトレースのソースファイル名と行番号を残します。
 - **共有前に内容を確認してください。** 絶対パスと VRChat の識別 ID（`usr_`、`avtr_`、`wrld_` など）はパターンでマスクし、アダプターの詳細行を除きます。アバター名、オブジェクト名、相対パス、アセット GUID などはログに残ります。ツールが出す自由形式のメッセージは完全には匿名化できません。集計だけを渡す場合は `summary.json` と `results.jsonl` を選んでください。
 - **`private/` は共有しないでください。** `results.jsonl` で同じ `case` の入力パス、名前、再現コマンドを確認できます。プロジェクト別の `inventory.jsonl` は対象外を含む全ファイルと探索例外、`scan.log` は探索ログ、各 `.log` は警告と例外の詳細です。再実行時は出力と `--timings` に新しいパスを指定してください。

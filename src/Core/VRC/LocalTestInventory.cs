@@ -82,7 +82,9 @@ internal sealed partial class SceneBinding
     {
         var root=Avatars(scene).SingleOrDefault(n=>n.Id==id)
             ?? throw new InvalidDataException("The selected Local Test avatar is missing or has changed.");
-        if(scene.Roots.Count()==1 && root.ParentId==null)return scene;
+        // Settings such as lighting and NavMesh belong to the containing
+        // scene, even when the avatar is its only root. Bundles require a prefab.
+        if(scene.Roots.Count()==1 && root.ParentId==null && scene.Settings.Count==0)return scene;
         var children=scene.Nodes.ToLookup(n=>n.ParentId);
         var keep=new HashSet<string>();
         var queue=new Queue<string>();
@@ -94,6 +96,7 @@ internal sealed partial class SceneBinding
         }
         root.SetParent(null);
         var nodes=scene.Data.Nodes.Where(n=>keep.Contains(n.Id)).ToArray();
+        scene.Data.Settings.Clear();
         scene.Data.Nodes.Clear();
         scene.Data.Nodes.Add(nodes);
         return new SceneDocument(scene.Manifest,scene.Data);

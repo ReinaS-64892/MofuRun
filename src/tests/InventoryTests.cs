@@ -48,6 +48,7 @@ internal static class InventoryTests
             var other=scene.CreateGameObject("Duplicate");
             Descriptor(other);
             Pipeline(other);
+            scene.AddSetting(SceneSettingKind.RenderSettings,77,Mapping(("m_Fog",Text("1"))));
             Save("avatars.unity",scene);
             var broken=new SceneDocument();
             broken.AddPrefabInstance(45678,"abcdefabcdefabcdefabcdefabcdefab");
@@ -60,7 +61,11 @@ internal static class InventoryTests
             check(avatars.Length==2 && avatars.Select(a=>a.Id).Distinct().Count()==2,
                 "Include inactive and same-name avatars, require both components on one node");
             var selected=SceneBinding.SelectAvatar(scene,nested.Id);
-            check(selected.Nodes.Count==2 && selected.Roots.Single().Find("Keep")!=null,"Isolate a nested scene avatar");
+            check(selected.Settings.Count==0 && selected.Nodes.Count==2 && selected.Roots.Single().Find("Keep")!=null,"Isolate a nested scene avatar");
+            root.Scene.AddSetting(SceneSettingKind.NavMeshSettings,78,Mapping());
+            var single=SceneBinding.SelectAvatar(root.Scene,root.Id);
+            check(single.Settings.Count==0 && single.Roots.Single().Id==root.Id,
+                "Exclude scene settings even when the avatar is the only root");
         }
         finally { project.Delete(true); }
     }

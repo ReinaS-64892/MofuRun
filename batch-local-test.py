@@ -75,6 +75,7 @@ def reason(code, diagnostic):
         ("requires a compiled Humanoid", "missing_rig"),
         ("requires at least one material", "missing_material"),
         ("Expected a project lilToon", "unsupported_shader"),
+        ("Animator requires an embedded controller", "unembedded_controller"),
         ("Missing playback dependency", "missing_playback_dependency"),
         ("Missing menu icon", "missing_menu_icon"),
         ("Unresolved source object", "unresolved_prefab_object"),
@@ -83,6 +84,7 @@ def reason(code, diagnostic):
         ("Missing prefab parent", "missing_prefab_parent"),
         ("Native vkd3d build failed", "compiler_setup"),
         ("Native vkd3d failed", "shader_compiler"),
+        ("Unsupported playback script", "unsupported_playback_script"),
         ("Unsupported script", "unsupported_script"),
         ("FileNotFoundException", "missing_file"),
         ("DllNotFoundException", "missing_library"),
@@ -129,12 +131,12 @@ def redact(line):
     return VRC_ID.sub("<vrc-id>", line)
 
 
-def share_log(public, row, source, error=None):
+def share_log(public, row, source, error=None, suffix=""):
     # Only generated IDs can name a file.
     key = row.get("case") or row.get("asset") or row["project"]
     if not re.fullmatch(r"P[0-9]+(?:-F[0-9]+(?:-A[0-9]+)?)?", key):
         raise ValueError("Invalid report ID")
-    name = f"logs/{key}.log"
+    name = f"logs/{key}{suffix}.log"
     (public / "logs").mkdir(exist_ok=True)
     with (public / name).open("x", encoding="utf-8") as output:
         if error is not None:
@@ -145,11 +147,11 @@ def share_log(public, row, source, error=None):
     return dict(row, diagnostic_log=name)
 
 
-def build(args, folder, project, path, avatar, case, base, flags):
+def build(args, folder, project, path, avatar, case, base, flags, suffix=""):
     bundle = folder / (case + ".vrca")
     notices = Path(str(bundle) + ".licenses.txt")
-    timing = folder / (case + ".timings")
-    log = folder / (case + ".log")
+    timing = folder / (case + suffix + ".timings")
+    log = folder / (case + suffix + ".log")
     command = [CLI, path, bundle,
                "--project", project, "--local-test", "--local-test-root",
                avatar["Id"], "--timings", timing, *flags]
@@ -163,8 +165,11 @@ def build(args, folder, project, path, avatar, case, base, flags):
     row = dict(base, kind="build", case=case, ms=ms, stages_ms=times,
                status="ok" if ok else "failed")
     row["adapter"] = adapter(log)
+    diagnostic = log.read_text(errors="replace")
+    row["missing_controllers"] = diagnostic.count("Avatar preview resolved missing Animator controller ")
+    row["preview_shaders"] = "--preview-shaders" in flags
     if not ok:
-        category = reason(code, log.read_text(errors="replace")) if code != 0 else "missing_output"
+        category = reason(code, diagnostic) if code != 0 else "missing_output"
         row.update(stage=last, reason=category)
 
     detail = dict(row, path=path, avatar=avatar, exit_code=code, log=str(log), command=list(map(str, command)))
@@ -230,6 +235,17 @@ def batch(args, projects, private, public):
                             emit(details, dict(row, path=asset["Path"], avatar=avatar))
                             continue
                         row, detail = build(args, folder, project, asset["Path"], avatar, case, base, flags)
+                        if (not args.strict_shaders and not args.preview_shaders and
+                                row.get("reason") == "unsupported_shader" and row.get("stage") == "materials"):
+                            # Keep both logs and timings. The fallback is a second
+                            # isolated build of the same candidate, not another avatar.
+                            strict = share_log(public, row, Path(detail["log"]), suffix="-strict")
+                            strict_detail = detail
+                            print(case, "retrying with --preview-shaders", flush=True)
+                            row, detail = build(args, folder, project, asset["Path"], avatar, case, base,
+                                                [*flags, "--preview-shaders"], suffix="-preview")
+                            row["strict_attempt"] = strict
+                            detail["strict_attempt"] = strict_detail
                         if row["status"] == "failed":
                             failures[row["stage"] + "/" + row["reason"]] += 1
                         builds.append(row)
@@ -238,10 +254,13 @@ def batch(args, projects, private, public):
                         print(case, row["status"], row["ms"], "ms", row.get("reason", ""), flush=True)
 
     durations = sorted(b["ms"] for b in builds if b["status"] == "ok")
+    retries = [b for b in builds if "strict_attempt" in b]
     summary = dict(projects=len(projects), assets=assets, without_avatar=empty, scan_errors=scan_errors,
                    candidates=candidates, scan_only=args.scan_only, builds=len(builds),
                    succeeded=len(durations), failed=len(builds) - len(durations),
-                   elapsed_ms=elapsed(start), scan_ms=scan_ms, build_ms=sum(b["ms"] for b in builds),
+                   shader_retries=len(retries), recovered_with_preview=sum(b["status"] == "ok" for b in retries),
+                   strict_shaders=args.strict_shaders, elapsed_ms=elapsed(start), scan_ms=scan_ms,
+                   build_ms=sum(b["ms"] for b in builds) + sum(b["strict_attempt"]["ms"] for b in retries),
                    failures=failures, flags=flags, timeout_seconds=args.timeout, vulkan=args.vulkan,
                    import_cache=os.getenv("MFR_IMPORT_CACHE") != "0",
                    shader_cache=os.getenv("ULAC_SHADER_CACHE") != "0")
@@ -263,7 +282,9 @@ def main():
                         help="prefer the system GPU (default) or require Mesa Lavapipe for TexTransTool")
     parser.add_argument("--scan-only", action="store_true", help="inventory without building")
     parser.add_argument("--keep-bundles", action="store_true")
-    parser.add_argument("--preview-shaders", action="store_true")
+    shaders = parser.add_mutually_exclusive_group()
+    shaders.add_argument("--preview-shaders", action="store_true", help="use preview shaders from the first attempt")
+    shaders.add_argument("--strict-shaders", action="store_true", help="disable retry with preview shaders")
     parser.add_argument("--trace-and-optimize", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
