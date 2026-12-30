@@ -293,7 +293,13 @@ internal static class InventoryTests
                 ("customExpressions",Text("1")),("expressionsMenu",Reference(11400000,menuGuid,2)));
             menuRoot.AddMonoBehaviour("3b29d45007c5493d926d2cd45a489529",("Control",Mapping(
                 ("name",Text("Keep item")),("type",Text("2")),("subMenu",Reference(11400000,"22222222222222222222222222222222",2)))));
+            menuRoot.AddMonoBehaviour(PackageTests.Script<Aoyon.FaceTune.ExpressionDataComponent>(),
+                ("HasFacialBlendShapes",Text("1")),("FacialBlendShapes",Mapping(
+                    ("Clip",Reference(7400000,"33333333333333333333333333333333",2)))));
             var menus=new SceneBinding(menuRoot.Scene,project.FullName,project:true,tolerateMissing:true);
+            var expression=menus.Root.GetComponent<Aoyon.FaceTune.ExpressionDataComponent>();
+            check(expression.HasFacialBlendShapes && !expression.FacialBlendShapes.Clip,
+                "Local Test keeps FaceTune settings when a referenced animation clip is absent");
             var item=menus.Root.GetComponent<nadena.dev.modular_avatar.core.ModularAvatarMenuItem>().Control;
             check(item.name=="Keep item" && !item.subMenu,"Local Test keeps MA items with a missing external submenu");
             var controls=menus.Scene.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="VRCExpressionsMenu")["controls"].Children;

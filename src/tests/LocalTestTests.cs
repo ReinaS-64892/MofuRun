@@ -20,10 +20,12 @@ internal static class LocalTestTests
         check(run(root.Scene,true,[]).Roots.Single().Components.Any(c=>c.ScriptReference?["guid"].Scalar==Script),
             "Normal build retains unrecognized scripts");
         run(root.Scene,false,["--project-components"]);
+        root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",306702890);
+        root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",798808286);
         var test=new MofuRun.Build(root.Scene);
         test.Run(null,localTest:true);
         check(!test.Output.Nodes.SelectMany(n=>n.Components).Any() &&
-            test.Output.Roots.Single().Snapshots.ContainsKey("AvatarDescriptor"),"Local Test player components");
+            test.Output.Roots.Single().Snapshots.ContainsKey("AvatarDescriptor"),"Local Test keeps the descriptor and omits unsupported scripts and impostor setup");
         var projected=test.Output.Roots.Single();
         string assigned="avtr_"+Guid.NewGuid().ToString("D");
         var upload=MofuRun.AvatarBundleOptions.Assigned(assigned);

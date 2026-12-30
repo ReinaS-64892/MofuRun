@@ -198,16 +198,19 @@ internal sealed partial class SceneBinding
         var raw=Scene.Nodes.SelectMany(node=>node.Components.Select(source=>(node,source))).ToList();
         if(allowPreview)
         {
-            // Preserve opaque scripts throughout NDMF and dependency tracing.
-            // They have no runtime in the SDK test avatar. Omit them only at
-            // this explicit export boundary. Known scripts still resolve strictly.
+            // Keep dependencies visible to NDMF. The preview writer has no
+            // player layout for opaque scripts or the SDK impostor setup.
             int omitted=raw.RemoveAll(pair=>
             {
-                if(pair.source.ClassId!=114 || Local[pair.source.FileId] is not StoredComponent)return false;
+                if(pair.source.ClassId!=114)return false;
+                var component=Local[pair.source.FileId];
+                if(component is VRCImpostorEnvironment or VRCImpostorSettings)
+                    WarnMissing($"Avatar preview omitted {component.GetType().Name} ({pair.source.FileId}). Impostor setup is unsupported.");
+                else if(component is not StoredComponent)return false;
                 pair.node.Remove(pair.source);
                 return true;
             });
-            if(omitted!=0)Console.Error.WriteLine($"Avatar preview omitted {omitted} unrecognized MonoBehaviour(s).");
+            if(omitted!=0)Console.Error.WriteLine($"Avatar preview omitted {omitted} unsupported MonoBehaviour(s).");
         }
         var keys=new Dictionary<long,string>();
         SceneComponent pipeline=null,rootAnimator=null;
