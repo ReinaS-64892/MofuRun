@@ -18,10 +18,11 @@ api = runpy.run_path(str(Path(__file__).resolve().parents[2] / "batch-local-test
 class BatchTests(unittest.TestCase):
     def test_reports(self):
         def worker(command, log, timeout):
-            log.write_text("secret avatar, avtr_secret, Missing playback dependency secret")
+            log.write_text("[NDMF] Warning (Root/Body) avtr_secret, Missing playback dependency " +
+                           "0123456789abcdef0123456789abcdef in /secret/My Project/Source.cs:line 42\n")
             if command[1] == "--scan-local-test":
                 with command[3].open("w") as inventory:
-                    for error, avatars in (("secret", []), (None, []), (None, [
+                    for error, avatars in (("Broken /secret/asset: usr_secret", []), (None, []), (None, [
                             dict(Name="secret", Id=str(i)) for i in range(3)])):
                         api["emit"](inventory, dict(Path="/secret/secret.unity", Error=error, Avatars=avatars))
                 return 0, 10
@@ -59,9 +60,36 @@ class BatchTests(unittest.TestCase):
             self.assertEqual(summary["build_ms"], 1035)
             self.assertFalse(list(private.rglob("*.vrca*")))
             self.assertIn("secret", (private / "results.jsonl").read_text())
-            for item in public.iterdir():
+            rows = [json.loads(line) for line in (public / "results.jsonl").read_text().splitlines()]
+            self.assertEqual(len(rows), 5)
+            for row in rows:
+                log = (public / row["diagnostic_log"]).read_text()
+                if row["kind"] == "asset":
+                    self.assertEqual(log, "Broken <path>: <vrc-id>")
+                elif row["status"] != "ok" or row["kind"] == "scan":
+                    self.assertIn("[NDMF] Warning (Root/Body)", log)
+                    self.assertIn("0123456789abcdef0123456789abcdef in Source.cs:line 42", log)
+            self.assertIn("avtr_secret", (private / "P0001/scan.log").read_text())
+            copy = root / "export"
+            api["export_logs"](root, copy)
+            for item in public.rglob("*"):
+                if item.is_dir():
+                    continue
+                self.assertEqual(item.read_bytes(), (copy / item.relative_to(public)).read_bytes())
                 self.assertNotIn("secret", item.read_text())
                 self.assertNotIn(tmp, item.read_text())
+
+    def test_redaction(self):
+        redact = api["redact"]
+        for path in ("/home/secret/file", "/tmp/with spaces/secret", r"C:\secret\file",
+                     r"\\server\share\secret", "file:///secret/file"):
+            self.assertEqual(redact(f"Missing '{path}' (error)"), "Missing '<path>' (error)")
+        self.assertEqual(redact("   at Tool.Run() in /source/Check.cs:line 32"),
+                         "   at Tool.Run() in Check.cs:line 32")
+        self.assertEqual(redact("NDMF / Optimize Root/Body"), "NDMF / Optimize Root/Body")
+        self.assertEqual(redact("https://host/AVTR_1234-abcd?user=usr_secret"),
+                         "https://host/<vrc-id>?user=<vrc-id>")
+        self.assertEqual(redact("wrld_example avtr_abc-def usr_123"), "<vrc-id> <vrc-id> <vrc-id>")
 
     def test_missing_lavapipe(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"LAVAPIPE_ICD": tmp + "/missing"}):

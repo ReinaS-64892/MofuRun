@@ -341,6 +341,8 @@ Linux で Release CLI と上記の Local Test の依存関係、Python 3.9 以�
 ./batch-local-test.py ~/UnityProject ../LocalTest/run-01
 # 探索だけを行う場合
 ./batch-local-test.py ~/UnityProject ../LocalTest/scan-01 --scan-only
+# 既存の完了済みの実行結果から、再ビルドせず共有用の新しいフォルダを作る
+./batch-local-test.py --export-logs ../LocalTest/run-01 ../LocalTest/share-01
 ```
 
 既定の `--vulkan gpu` はシステムの Vulkan 設定を引き継ぎ、TexTransTool（TTT）で専用 GPU を優先します。対象が見つからない場合、TTCE-Wgpu は利用可能なアダプターを選び直します。特定のドライバーを使う場合は `VK_DRIVER_FILES` と `VK_ICD_FILENAMES` に同じ ICD JSON の絶対パスを指定できます。CPU での比較には `--vulkan lavapipe` を指定してください。こちらは Lavapipe の設定ファイルが見つからなければ探索前に終了します。`--scan-only` はこの確認を省略します。
@@ -351,8 +353,11 @@ Linux で Release CLI と上記の Local Test の依存関係、Python 3.9 以�
 
 各ビルドは別プロセスで実行します。成功条件は Local Test が正常終了し、空でない `.vrca` とライセンスファイルを生成することです。VRChat での表示や動作は未検証です。既定では検査後にこの2ファイルを削除します。`--keep-bundles` で非公開側に残せます。`--preview-shaders`、`--trace-and-optimize` も指定できます。タイムアウトはプロジェクトの探索ごと、ビルドごとに `--timeout 1800` 秒です。途中で失敗しても次へ進み、探索エラー、ビルド失敗、候補ゼロのいずれかがあれば終了コード 1 を返します。
 
-- **共有するのは `public/` のみ**です。`summary.json` に件数、失敗分類、実行条件、経過時間、成功時の中央値・95パーセンタイル・最大値を、`results.jsonl` に実行内の連番、入力種別、結果、工程別の時間を記録します。集計単位はファイルとアバターで異なります。件数や処理時間、同じファイルに属する候補の関係は公開されます。
+- **共有用の `public/`** に集計の `summary.json`、工程別の時間と結果を記録した `results.jsonl`、詳細な `logs/` を出力します。`results.jsonl` の `diagnostic_log` から、プロジェクトごとの探索ログ、展開に失敗したファイルの例外、成功・失敗を含む各ビルドのログを開けます。NDMF の警告、処理ログ、例外、スタックトレースのソースファイル名と行番号を残します。
+- **共有前に内容を確認してください。** 絶対パスと VRChat の識別 ID（`usr_`、`avtr_`、`wrld_` など）はパターンでマスクし、アダプターの詳細行を除きます。アバター名、オブジェクト名、相対パス、アセット GUID などはログに残ります。ツールが出す自由形式のメッセージは完全には匿名化できません。集計だけを渡す場合は `summary.json` と `results.jsonl` を選んでください。
 - **`private/` は共有しないでください。** `results.jsonl` で同じ `case` の入力パス、名前、再現コマンドを確認できます。プロジェクト別の `inventory.jsonl` は対象外を含む全ファイルと探索例外、`scan.log` は探索ログ、各 `.log` は警告と例外の詳細です。再実行時は出力と `--timings` に新しいパスを指定してください。
+
+以前の実行結果には、元の `public/` と `private/` が両方残っていれば `--export-logs` を使えます。指定した新規フォルダ（上の例では `share-01/`）に共有用のファイルだけを作成し、元の集計やビルド結果は変更しません。
 
 時間の単位はミリ秒です。`ms` はプロセス起動を含み、`stages_ms` は読み込みとバインド、NDMF、マテリアルとシェーダー、書き出しの順です。強制終了時は完了した工程のみ計測できます。探索や先行ビルドでキャッシュが温まります。比較時は同じビルド、フラグ、キャッシュ条件を使ってください。`MFR_IMPORT_CACHE=0 ULAC_SHADER_CACHE=0` で両キャッシュを無効にできます。レポートの分離と失敗後の継続は `python3 src/tests/batch-local-test.py` で検査できます。
 

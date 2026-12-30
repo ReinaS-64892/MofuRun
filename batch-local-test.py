@@ -59,8 +59,7 @@ def run(command, log, timeout):
 
 
 def reason(code, diagnostic):
-    # Only return fixed categories. Arbitrary text, including stack traces,
-    # project-controlled exception messages and asset identifiers stays private.
+    # Keep the summary categories stable even when diagnostic details vary.
     if code is None:
         return "timeout"
     if code < 0:
@@ -114,6 +113,60 @@ def emit(file, row):
     print(json.dumps(row, ensure_ascii=True), file=file, flush=True)
 
 
+# Keep relative Unity object paths and asset GUIDs. Absolute paths can contain
+# spaces, so prefer over-redacting the rest of an unquoted path to leaking it.
+VRC_ID = re.compile(r"(?i)(?:usr|avtr|wrld|grp|file|inst|prnt|prop|authcookie|twofactorcookie)_[a-z0-9_-]+")
+ABSOLUTE = r"""(?:file:/+|(?<!\w)[a-zA-Z]:[\\/]|\\\\|(?<![\w./])/(?![\s/]))"""
+SOURCE = re.compile(r"""\bin """ + ABSOLUTE + r"""[^\r\n]*?[\\/]([^\\/\r\n:]+\.cs):line (\d+)""")
+PATH = re.compile(ABSOLUTE + r"""[^\r\n"<>|]*?(?=:line \d+|:\s|['"](?:[\s,;.)]|$)|["<>|\r\n]|$)""")
+
+
+def redact(line):
+    if line.lstrip().startswith("AdapterInfo {"):
+        return "[adapter details omitted]\n"
+    line = SOURCE.sub(r"in \1:line \2", line)
+    line = PATH.sub("<path>", line)
+    return VRC_ID.sub("<vrc-id>", line)
+
+
+def share_log(public, row, source, error=None):
+    # Only generated IDs can name a file. Never follow a path from a report.
+    key = row.get("case") or row.get("asset") or row["project"]
+    if not re.fullmatch(r"P[0-9]+(?:-F[0-9]+(?:-A[0-9]+)?)?", key):
+        raise ValueError("Invalid report ID")
+    name = f"logs/{key}.log"
+    (public / "logs").mkdir(exist_ok=True)
+    with (public / name).open("x", encoding="utf-8") as output:
+        if error is not None:
+            output.writelines(map(redact, error.splitlines(keepends=True)))
+        else:
+            with source.open(encoding="utf-8", errors="replace") as lines:
+                output.writelines(map(redact, lines))
+    return dict(row, diagnostic_log=name)
+
+
+def export_logs(run_dir, output):
+    # Add logs to a copy of a completed public report, including older runs.
+    # Only asset exceptions need data from the private results index.
+    public, private = run_dir / "public", run_dir / "private"
+    summary = (public / "summary.json").read_bytes()
+    with (private / "results.jsonl").open() as details:
+        errors = {r["asset"]: r["error"] for r in map(json.loads, details) if r["kind"] == "asset"}
+    output.mkdir(parents=True)
+    with (public / "results.jsonl").open() as rows, (output / "results.jsonl").open("x") as results:
+        for row in map(json.loads, rows):
+            pid = row["project"]
+            if not re.fullmatch(r"P[0-9]+", pid):
+                raise ValueError("Invalid project ID")
+            if row["kind"] == "asset":
+                row = share_log(output, row, None, errors[row["asset"]])
+            elif row["kind"] in ("scan", "build"):
+                filename = "scan.log" if row["kind"] == "scan" else row["case"] + ".log"
+                row = share_log(output, row, private / pid / filename)
+            emit(results, row)
+    (output / "summary.json").write_bytes(summary)
+
+
 def build(args, folder, project, path, avatar, case, base, flags):
     bundle = folder / (case + ".vrca")
     notices = Path(str(bundle) + ".licenses.txt")
@@ -165,7 +218,7 @@ def batch(args, projects, private, public):
                 row["reason"] = reason(code, log.read_text(errors="replace"))
                 scan_errors += 1
                 failures["scan/" + row["reason"]] += 1
-            emit(results, row)
+            emit(results, share_log(public, row, log))
             emit(details, dict(row, directory=str(project), exit_code=code))
             if not inventory.exists():
                 continue
@@ -186,7 +239,7 @@ def batch(args, projects, private, public):
                         category = reason(1, asset["Error"])
                         failures["scan/" + category] += 1
                         row = dict(base, kind="asset", status="failed", reason=category)
-                        emit(results, row)
+                        emit(results, share_log(public, row, None, asset["Error"]))
                         emit(details, dict(row, path=asset["Path"], error=asset["Error"]))
                     elif not asset["Avatars"]:
                         empty += 1
@@ -202,7 +255,7 @@ def batch(args, projects, private, public):
                         if row["status"] == "failed":
                             failures[row["stage"] + "/" + row["reason"]] += 1
                         builds.append(row)
-                        emit(results, row)
+                        emit(results, share_log(public, row, Path(detail["log"])))
                         emit(details, detail)
                         print(case, row["status"], row["ms"], "ms", row.get("reason", ""), flush=True)
 
@@ -227,6 +280,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="Unity project or directory containing Unity projects")
     parser.add_argument("output", type=Path, help="new report directory outside the projects")
+    parser.add_argument("--export-logs", action="store_true",
+                        help="export a completed run to a new shareable directory without rebuilding")
     parser.add_argument("--timeout", type=int, default=1800, help="seconds per scan or build")
     parser.add_argument("--vulkan", choices=("gpu", "lavapipe"), default="gpu",
                         help="prefer the system GPU (default) or require Mesa Lavapipe for TexTransTool")
@@ -240,6 +295,14 @@ def main():
     os.environ["MOFURUN_DEBUG"] = "1"
     directory = args.directory.resolve()
     output = args.output.resolve()
+    if args.export_logs:
+        if args.output.is_symlink() or output.exists():
+            parser.error("Choose a new directory for the shareable report.")
+        try:
+            export_logs(directory, output)
+        except (OSError, KeyError, ValueError) as error:
+            parser.error(f"Cannot export logs from this run: {error}")
+        return 0
     if not directory.is_dir() or args.timeout <= 0 or not CLI.is_file():
         parser.error("Check the input directory, positive timeout and Release CLI build.")
     projects = [directory] if (directory / "Assets").is_dir() else sorted(
