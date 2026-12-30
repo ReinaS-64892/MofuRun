@@ -331,10 +331,10 @@ Local Test での描画には次の制約があります。近似や代替を使
 - 信頼できる入力に限り、`--preview-shaders --surface-shaders` でプロジェクトの Surface Shader や頂点・フラグメントプログラムをコンパイルできます。Local Test と `--avatar-check` 用です。生成した GPU プログラムはアバターを表示する際に実行されます。出力に必要な利用許諾とクレジットは入力ごとに確認してください。
 - Surface Shader は組み込みレンダーパイプラインの ForwardBase に対応します。`SurfaceOutput` と `LightingUnlit` を使う単一の Surface プログラム、または法線を書き換えない `SurfaceOutputStandard` のプログラムで、UV、ワールド座標、頂点色、2D テクスチャ、頂点変更、発光と透過を扱います。画面座標、ワールド法線（Standard）、単一の GrabPass にも対応します。Standard は距離減衰、頂点ライト、環境光、影、ForwardAdd に対応し、`addshadow` の指定で頂点変更を反映する ShadowCaster も生成します。独自のクリップ処理を伴う影は未対応です。
 - 明示的な `Pass` では先頭の SubShader が組み込みレンダーパイプライン向けの場合、`CGPROGRAM` / `HLSLPROGRAM` の頂点・フラグメント処理を使います。Always、ForwardBase、ForwardAdd、ShadowCaster、GrabPass の記述順を保持し、共有コード、ステンシル、ColorMask、ブレンド、深度設定を読み取ります。ForwardAdd は平行光源、点光源、スポットライト、平行・点光源の Cookie に対応します。追加光源の影はパスの宣言に従います。
-- 独自の Pass と Surface では、照明とステレオを除いて各パス最大4通りまで `shader_feature` と `multi_compile` を展開します。収まらないグループは保存済みの設定に固定します。`dynamic_branch` の真偽値は保存済みキーワードで固定し、実行中の切り替えには対応しません。明示的な ShadowCaster で深度とキューブの両方を除外する指定があればそのパスを省きます。霧への対応は限定的です。
+- 独自の Pass と Surface では、照明とステレオを除いて各パス最大4通りまで `shader_feature` と `multi_compile` を展開します。収まらないグループは保存済みの設定に固定します。必ず1つ選ぶグループに保存値がなければ先頭のキーワードを使います。`dynamic_branch` の真偽値は保存済みキーワードで固定し、実行中の切り替えには対応しません。明示的な ShadowCaster で深度とキューブの両方を除外する指定があればそのパスを省きます。霧への対応は限定的です。
 - `--preview-shaders` では既定マテリアルなどの Standard 表現に BRP の ForwardBase、ForwardAdd、ShadowCaster を使います。主テクスチャ、色、滑らかさ、法線、発光、透過に対応します。任意の Standard マテリアルの全機能には対応していません。
 - プロジェクトのシェーダーではカメラと共有する `.renderTexture` の参照も保持します。明示的なパスでは描画設定のない `Category`、タグ付き GrabPass に対応し、エディター用の選択パスは省きます。パーティクルの手続き的な GPU インスタンシングは使いません。
-- 組み込みヘッダーに加えて同じディレクトリとその配下の `.cginc` と `.hlsl` を展開できます。`#include "./CG/Lighting.cginc"` のように書き、入れ子の参照は各ヘッダーの位置から解決します。絶対パス、親ディレクトリへの移動、リンク、循環参照は対象外です。ジオメトリシェーダーや非対応のパス構成など、インポートできない場合は簡易表示に戻ります。単体ビルドでは、対応対象と判定したプログラムのコンパイルに失敗するとビルドを中断します。
+- 組み込みヘッダーに加えて同じディレクトリとその配下の `.cginc` と `.hlsl` を展開できます。`#include "./CG/Lighting.cginc"` のように書き、入れ子の参照は各ヘッダーの位置から解決します。絶対パス、親ディレクトリへの移動、リンク、循環参照は対象外です。明示的なパスのジオメトリシェーダーには `#pragma geometry` を使えます。エントリー名を `geom` に置き換える際、同名の識別子が既にあるパスは対象外です。外部の `UsePass` はベイク用の `/META` のみ省略し、それ以外の参照は未対応です。パス構成などをインポートできない場合は簡易表示に戻ります。単体ビルドでは、対応対象と判定したプログラムのコンパイルに失敗するとビルドを中断します。
 - 削除済みの Texture2D はシェーダーの既定値を使います。解決できた他のスロットは TTT の処理対象です。
 - TextureImporter の Cube かつ自動判定で、幅と高さの比が 2:1 のパノラマは出力時に Cubemap に変換します。LDR は取り込み後の各辺が2の累乗の画像が対象です。
 - Radiance RGBE（`.hdr`）は幅が高さの2倍から1ピクセルずれていても受け付け、面のサイズを2の累乗に揃えます。
@@ -642,6 +642,7 @@ dotnet run -c Release --project src/verification -- --noheader
 - `--bundle-corpus` は同じ 122 件に `--project-components` を適用し、再ビルド後に Unilacrum のバンドルライターを実行します。通常設定で 113 件、Trace and Optimize 追加時で 114 件が再ビルドに成功し、そのうち 108 件と 109 件がバンドル作成まで通ります。残る各 5 件はルート名、外部マテリアル、画像の欠落 のいずれかで書き出しが失敗することを確認します。
 - MA の重み付きカーブの組み合わせを追加で検査するには `dotnet run -c Release --project src/verification -p:CurveStress=true -- --test=nadena.dev.modular_avatar.test.Tests.BlendShapeSyncRemapCurveTest` を使います。
 - `dotnet run -c Release --project src/tests -- --vkd3d` でネイティブコンパイルとキャッシュの再利用、インクルード変更時の再ビルド、破損時の復旧を確認します。
+- 信頼できるシェーダーの互換性調査には `dotnet run -c Release --no-build --project src/tests -- --shader-survey /path/to/shaders > survey.jsonl` を使います。Release ビルド後に実行してください。ディレクトリ内の `.shader` ごとに空のマテリアルから独自シェーダーの取り込みと D3D11 プログラム生成を試し、相対パス、結果（`compiled`、`unsupported`、`failed`）、理由、ジョブ数（`variants`）、キャッシュを含む経過時間（`ms`）を記録します。コンパイラの詳細は標準エラー出力に出ます。個別の失敗後も続行するので、結果の判定には JSONL の `status` を使ってください。専用インポーターによる生成、実際のマテリアルの全設定、描画の確認は含みません。
 - Local Test の依存関係を用意した環境では `./with-lavapipe.sh dotnet run -c Release --project src/tests -- --local-test /path/to/jp.lilxyzw.liltoon` で合成 Humanoid に TTT と AAO を適用し、Multi・Fur・パーティクルを含むシェーダーコンパイル、簡易表示の明示指定、バンドルの新規作成、更新と失敗時の保護を検査できます。lilToon 2.4.1 で確認しています。
 - MA Native Facial Tracking の設定では、上流の Inspector から自動入力、Descriptor とのコピー、表情ごとの部分編集、Prefab の継承、取り消しとやり直しを検査します。テスト用の入力と選択、イベント処理をメモリ上で実行します。レイアウトや描画の再現は対象外です。
 - `src/verification` は上流のテストソースを選んで直接コンパイルし、NUnitLite で実行します。AAO のエンドツーエンドテストやプレハブの上書き、NDMF の Animator 再有効化や MA のリアクティブコンポーネントも含みます。[UpstreamTests.csproj](src/verification/UpstreamTests.csproj) に対象ファイルを列挙しています。作業ディレクトリには一時プロジェクトを使います。

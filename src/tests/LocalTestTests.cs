@@ -607,13 +607,28 @@ internal static class LocalTestTests
                     return o;
                 }
                 sampler2D _BaseMap;
-                float4 _BaseColor;
+                #if defined(USE_SRP)
+                #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Common.hlsl"
+                #endif
+                #define OPTIONAL_FIELD(name)
+                cbuffer OverlayProperties {
+                    OPTIONAL_FIELD(unused);
+                    float4 _BaseColor;
+                    OPTIONAL_FIELD(another);
+                };
                 #pragma dynamic_branch_local_fragment _ USE_TINT
                 #include "./CG/Overlay.cginc"
                 float4 Shade(InputData i) : SV_Target { return ApplyTint(tex2D(_BaseMap,i.uv)); }
                 ENDCG
                 Pass { Name "Mask" ColorMask 0
                     CGPROGRAM
+                    #pragma geometry OverlayStream
+                    [maxvertexcount(3)]
+                    void OverlayStream(triangle InputData input[3], inout TriangleStream<InputData> stream) {
+                        stream.Append(input[0]);
+                        stream.Append(input[1]);
+                        stream.Append(input[2]);
+                    }
                     #pragma vertex ProjectVertex
                     #pragma fragment Shade
                     ENDCG
@@ -626,7 +641,7 @@ internal static class LocalTestTests
                 }
             }}
             """);
-        check(Build(true,preview:true,effects:true)==0,"Compile explicit vertex and fragment passes with shared source");
+        check(Build(true,preview:true,effects:true)==0,"Compile explicit geometry and shared buffers with empty declarations");
         File.WriteAllText(particlePath,File.ReadAllText(particlePath)
             .Replace("fileID: 200,", "fileID: 211,")
             .Replace("2800000, guid: "+particleImage+", type: 3","10300, guid: 0000000000000000f000000000000000, type: 0")

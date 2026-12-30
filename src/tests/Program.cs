@@ -7,6 +7,7 @@ using Unilacrum;
 using nadena.dev.ndmf.localization;
 using static Unilacrum.ComponentValue;
 
+if (args is ["--shader-survey",var shaders]) { ShaderSurvey.Run(shaders); return; }
 if (args is ["--ttce"]) { WgpuTests.Run(); return; }
 
 const string trace = "8ad67726f6714ccbbb27913837ce7b15";
