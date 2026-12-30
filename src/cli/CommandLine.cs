@@ -79,7 +79,7 @@ internal static class CommandLine
             }
             try
             {
-                using var output=new System.IO.StreamWriter(System.IO.File.Open(inventory,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write));
+                using var output=new System.IO.StreamWriter(System.IO.File.Open(inventory,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write,System.IO.FileShare.Read));
                 output.AutoFlush=true;
                 foreach(var item in LocalTestInventory.Scan(directory,sdk,workers,fullScan))
                     output.WriteLine(System.Text.Json.JsonSerializer.Serialize(item));

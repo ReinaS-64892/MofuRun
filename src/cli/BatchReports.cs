@@ -4,7 +4,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 using System.Text.RegularExpressions;
 using static System.IO.Path;
 using Row=System.Collections.Generic.Dictionary<string,object>;
@@ -186,6 +188,42 @@ internal sealed partial class BatchLocalTest
         return result;
     }
 
+    // The inventory also serves as the queue. A slow build cannot block the
+    // scanner. Consume only complete UTF-8 records, even across short reads.
+    static IEnumerable<LocalTestInventory> Follow(string path,Task<(int? Code,long Ms)> scan)
+    {
+        while(!scan.IsCompleted && !File.Exists(path))scan.Wait(50);
+        if(!File.Exists(path))yield break;
+        using var file=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite);
+        using var reader=new StreamReader(file);
+        var partial=new StringBuilder();
+        var buffer=new char[8192];
+        while(true)
+        {
+            bool finished=scan.IsCompleted;
+            int count=reader.Read(buffer,0,buffer.Length);
+            if(count==0)
+            {
+                if(finished)break;
+                scan.Wait(50);
+                continue;
+            }
+            int start=0;
+            for(int i=0;i<count;i++)
+            {
+                if(buffer[i]!='\n')continue;
+                partial.Append(buffer,start,i-start);
+                yield return JsonSerializer.Deserialize<LocalTestInventory>(partial.ToString());
+                partial.Clear();
+                start=i+1;
+            }
+            partial.Append(buffer,start,count-start);
+        }
+        // A killed scanner may leave an incomplete final record.
+        if(partial.Length!=0 && scan.GetAwaiter().GetResult().Code==0)
+            yield return JsonSerializer.Deserialize<LocalTestInventory>(partial.ToString());
+    }
+
     [System.Runtime.Versioning.SupportedOSPlatform("linux")]
     int Execute(string[] projects)
     {
@@ -211,7 +249,14 @@ internal sealed partial class BatchLocalTest
             scan.AddRange(["--scan-workers",scanWorkers.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
             if(fullScan)scan.Add("--full-scan");
             if(includeSdk)scan.Add("--include-sdk-avatars");
-            var (code,ms)=run(scan.ToArray(),log,timeout);
+            var scanning=Task.Run(()=>run(scan.ToArray(),log,timeout));
+            int index=0;
+            try
+            {
+                foreach(var item in Follow(inventory,scanning))ProcessAsset(item);
+            }
+            finally { scanning.GetAwaiter().GetResult(); }
+            var (code,ms)=scanning.Result;
             scanMs+=ms;
             var scanRow=new Row { ["project"]=pid,["kind"]="scan",["ms"]=ms,["status"]=code==0?"ok":"failed" };
             var message=File.ReadAllText(log);
@@ -225,13 +270,9 @@ internal sealed partial class BatchLocalTest
             var scanDetail=new Row(scanRow){["directory"]=project,["exit_code"]=code};
             Share(scanRow,pid,message);
             Emit(scanRow,scanDetail);
-            if(!File.Exists(inventory))continue;
-            int index=0;
-            foreach(var line in File.ReadLines(inventory))
+
+            void ProcessAsset(LocalTestInventory item)
             {
-                LocalTestInventory item;
-                try { item=JsonSerializer.Deserialize<LocalTestInventory>(line); }
-                catch(JsonException) when(code!=0) { break; } // interrupted final record
                 assets++;
                 string aid=$"{pid}-F{++index:D5}";
                 var asset=new Row { ["project"]=pid,["asset"]=aid,
@@ -245,7 +286,7 @@ internal sealed partial class BatchLocalTest
                     var detail=new Row(error){["path"]=item.Path,["error"]=item.Error};
                     Share(error,aid,item.Error);
                     Emit(error,detail);
-                    continue;
+                    return;
                 }
                 if(item.Avatars.Length==0)empty++;
                 for(int a=0;a<item.Avatars.Length;a++)
@@ -259,6 +300,7 @@ internal sealed partial class BatchLocalTest
                         Emit(candidate,new Row(candidate){["path"]=item.Path,["avatar"]=avatar});
                         continue;
                     }
+                    Console.WriteLine($"{id} building");
                     var (row,detail)=Build(project,folder,asset,id,item.Path,avatar,false);
                     Emit(row,detail);
                     Console.WriteLine($"{id} {row["status"]} {row["ms"]} ms {row.GetValueOrDefault("reason")}");

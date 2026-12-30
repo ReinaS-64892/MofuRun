@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Unilacrum;
 
 namespace MofuRun;
@@ -93,34 +94,46 @@ internal sealed partial class SceneBinding
             try { return worker.Inspect(file,fullScan); }
             finally { pool.Add(worker); }
         }
-        var options=new EnumerationOptions
-        {
-            RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint,IgnoreInaccessible=false
-        };
+        // Start shallow builds without waiting for the slowest partition.
+        // Keep a bounded window of work and emit in deterministic input order.
+        var pending=new Queue<Task<LocalTestInventory>>();
         foreach(string folder in new[]{"Assets","Packages"})
         {
             string root=Path.Combine(project.FullName,folder);
             if(!Directory.Exists(root))continue;
-            // Filter entry points only. User variants and scene instances may
-            // still need prefabs, meshes and controllers from the SDK index.
-            bool SdkAsset(string path)
+            foreach(string file in BreadthFirst(root,folder=="Packages",includeSdkAvatars))
             {
-                string top=Path.GetRelativePath(root,path).Split(Path.DirectorySeparatorChar,2)[0];
-                return folder=="Packages" ? top is "com.vrchat.avatars" or "com.vrchat.base" : top=="VRCSDK";
+                if(workers==1)yield return scanner.Inspect(file,fullScan);
+                else
+                {
+                    pending.Enqueue(Task.Run(()=>InspectFile(file)));
+                    if(pending.Count==workers)yield return pending.Dequeue().GetAwaiter().GetResult();
+                }
             }
-            var files=Directory.EnumerateFiles(root,"*",options)
-                .Where(f=>Path.GetExtension(f).ToLowerInvariant() is ".prefab" or ".unity")
-                .Where(f=>includeSdkAvatars || !SdkAsset(f)).Order(StringComparer.Ordinal);
-            // Only the index and immutable model templates are shared. Expansion,
-            // cycle detection and variant edits stay local to each worker.
-            if(workers==1)
+        }
+        while(pending.TryDequeue(out var item))yield return item.GetAwaiter().GetResult();
+    }
+
+    static IEnumerable<string> BreadthFirst(string root,bool packages,bool includeSdk)
+    {
+        var options=new EnumerationOptions { AttributesToSkip=FileAttributes.ReparsePoint,IgnoreInaccessible=false };
+        var queue=new Queue<string>();
+        queue.Enqueue(root);
+        while(queue.TryDequeue(out var dir))
+        {
+            foreach(var entry in new DirectoryInfo(dir).EnumerateFileSystemInfos("*",options)
+                .OrderBy(e=>e.Name,StringComparer.Ordinal))
             {
-                foreach(string file in files)yield return scanner.Inspect(file,fullScan);
-                continue;
+                if(entry is DirectoryInfo)
+                {
+                    // SDK dependencies remain in the project index.
+                    if(!includeSdk && dir==root && (packages
+                        ? entry.Name is "com.vrchat.avatars" or "com.vrchat.base"
+                        : entry.Name=="VRCSDK"))continue;
+                    queue.Enqueue(entry.FullName);
+                }
+                else if(entry.Extension.ToLowerInvariant() is ".prefab" or ".unity")yield return entry.FullName;
             }
-            var ordered=files.AsParallel().AsOrdered().WithDegreeOfParallelism(workers)
-                .WithMergeOptions(ParallelMergeOptions.NotBuffered).Select(InspectFile);
-            foreach(var item in ordered)yield return item;
         }
     }
 
@@ -180,10 +193,62 @@ internal sealed partial class SceneBinding
         return (depth,model);
     }
 
+    // Recognize ordinary Unity model wrappers before constructing a YAML tree.
+    // Possible avatar scripts, indirect prefabs and ambiguous syntax go
+    // through the normal dependency walk, including its cycle and depth checks.
+    bool ModelWrapper(string file)
+    {
+        if(!file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase))return false;
+        var text=File.ReadAllText(file).AsSpan();
+        if(!text.StartsWith("%YAML 1.1") || text.Contains('\\'))return false;
+        const string script="  m_Script: {fileID: ";
+        const string source="  m_SourcePrefab: {fileID: 100100000, guid: ";
+        bool instance=false,model=false,behaviour=false;
+        foreach(var line in text.EnumerateLines())
+        {
+            if(line.StartsWith("---"))
+            {
+                if(instance || behaviour)return false;
+                instance=line.StartsWith("--- !u!1001 &");
+                behaviour=line.StartsWith("--- !u!114 &");
+                if(!instance && !behaviour && !line.StartsWith("--- !u!1 &") && !line.StartsWith("--- !u!4 &") &&
+                    !line.StartsWith("--- !u!23 &") && !line.StartsWith("--- !u!33 &") &&
+                    !line.StartsWith("--- !u!137 &"))return false;
+            }
+            else if(line.Contains("m_EditorClassIdentifier",StringComparison.Ordinal))
+            {
+                if(!line.TrimEnd().SequenceEqual("  m_EditorClassIdentifier:"))return false;
+            }
+            else if(line.Contains("m_Script",StringComparison.Ordinal))
+            {
+                if(!behaviour || !line.StartsWith(script))return false;
+                int separator=line.IndexOf(", guid: ");
+                if(separator<=script.Length || line.Length!=separator+8+32+10 ||
+                    !line.EndsWith(", type: 3}") || !long.TryParse(line[script.Length..separator],out long id))return false;
+                string guid=line.Slice(separator+8,32).ToString().ToLowerInvariant();
+                var type=BuiltinComponents.SdkScript(guid,id);
+                if(type==typeof(VRC.SDK3.Avatars.Components.VRCAvatarDescriptor) ||
+                    type==typeof(VRC.Core.PipelineManager))return false;
+                behaviour=false;
+            }
+            else if(line.Contains("m_SourcePrefab",StringComparison.Ordinal))
+            {
+                if(!instance || !line.StartsWith(source) || line.Length<source.Length+32 ||
+                    !line[(source.Length+32)..].SequenceEqual(", type: 3}"))return false;
+                string guid=line.Slice(source.Length,32).ToString();
+                if(!resourceFiles.TryGetValue(guid,out string path) || !IsModel(path))return false;
+                instance=false;
+                model=true;
+            }
+        }
+        return model && !instance && !behaviour;
+    }
+
     LocalTestInventory Inspect(string file,bool fullScan)
     {
         try
         {
+            if(!fullScan && ModelWrapper(file))return new(file,[],null);
             var source=ReadYamlPrefab(file);
             if(!fullScan && source.PrefabInstances.Count!=0 && InspectSources(source,0) is { Depth:>=0, Model:true })
                 return new(file,[],null);

@@ -17,7 +17,7 @@ internal static class InventoryTests
             var assets=project.CreateSubdirectory("Assets");
             string Save(string name,SceneDocument scene)
             {
-                var asset=SceneYaml.Export(scene,name).First();
+                var asset=SceneYaml.Export(scene,Path.GetFileName(name)).First();
                 string file=Path.Combine(assets.FullName,name);
                 File.WriteAllText(file,asset.Content.Source);
                 File.WriteAllText(file+".meta",asset.Metadata.Source);
@@ -74,13 +74,17 @@ internal static class InventoryTests
                 layer.AddPrefabInstance(100000+depth,chain);
                 chain=Save($"layer{depth:D3}.prefab",layer);
             }
+            assets.CreateSubdirectory("a/deep");
+            assets.CreateSubdirectory("z");
+            Save("a/deep/early.prefab",variant);
+            Save("z/late.prefab",variant);
             var ordered=LocalTestInventory.Scan(project.FullName,false,1).ToArray();
             var parallel=LocalTestInventory.Scan(project.FullName,false,4).ToArray();
             check(ordered.Length==parallel.Length && ordered.Zip(parallel).All(pair=>
                 pair.First.Path==pair.Second.Path && pair.First.Avatars.SequenceEqual(pair.Second.Avatars) &&
                 (pair.First.Error==null)==(pair.Second.Error==null)),
                 "Parallel discovery preserves paths, avatar IDs, ordering and failed entries");
-            check(ordered.Select(i=>i.Path).SequenceEqual(ordered.Select(i=>i.Path).Order(StringComparer.Ordinal)) &&
+            check(ordered.Select(i=>i.Path).SequenceEqual(ordered.Select(i=>i.Path).OrderBy(p=>p.Count(c=>c==Path.DirectorySeparatorChar)).ThenBy(p=>p,StringComparer.Ordinal)) &&
                 ordered.Single(i=>i.Path.EndsWith("layer128.prefab")).Avatars.Length==1 &&
                 ordered.Single(i=>i.Path.EndsWith("layer129.prefab")).Error?.Contains("excessively deep")==true &&
                 ordered.Single(i=>i.Path.EndsWith("variant.prefab")).Avatars.Length==1,
@@ -121,14 +125,24 @@ internal static class InventoryTests
             var derived=new SceneDocument();
             derived.AddPrefabInstance(5678,changedGuid);
             Save("derived.prefab",derived);
+            var direct=new SceneDocument().CreateGameObject("Direct");
+            direct.Scene.AddNestedPrefab(1102,model,tr,2202,direct.UnityIds().Value.Transform,0);
+            Descriptor(direct);
+            Pipeline(direct);
+            Save("direct.prefab",direct.Scene);
+            var brokenWrapper=File.ReadAllText(Path.Combine(assets.FullName,"prop.prefab"))
+                .Replace(model,"deadbeefdeadbeefdeadbeefdeadbeef");
+            File.WriteAllText(Path.Combine(assets.FullName,"missing-model.prefab"),brokenWrapper);
             var fast=LocalTestInventory.Scan(project.FullName,false,4).ToDictionary(i=>Path.GetFileName(i.Path));
             var full=LocalTestInventory.Scan(project.FullName,false,4,true).ToDictionary(i=>Path.GetFileName(i.Path));
+            check(fast["missing-model.prefab"].Error?.Contains("Missing prefab dependency")==true,
+                "Lightweight model wrapper scan preserves missing dependencies");
             foreach(string file in new[]{"prop.prefab","prop-variant.prefab"})
                 check(fast[file] is { Error:null,Avatars.Length:0 } &&
                     full[file].Error?.Contains("Unresolved source object")==true,"Full scan validates "+file);
             check(fast["reserved.prefab"].Error?.Contains("Reserved field")==true &&
                 full["reserved.prefab"].Error?.Contains("Reserved field")==true,"Do not skip unsupported script overrides");
-            foreach(string file in new[]{"changed.prefab","derived.prefab"})
+            foreach(string file in new[]{"changed.prefab","derived.prefab","direct.prefab"})
                 check(fast[file].Avatars.Length==1 && fast[file].Avatars.SequenceEqual(full[file].Avatars),
                     $"SDK override {file} fast={fast[file].Avatars.Length} full={full[file].Avatars.Length} {fast[file].Error} {full[file].Error}");
             var avatars=items["avatars.unity"].Avatars;

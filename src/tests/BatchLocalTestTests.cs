@@ -46,6 +46,7 @@ internal static class BatchLocalTestTests
             check(BatchLocalTest.Run(["sleep","5"],Combine(root,"timeout.log"),1).Code==null,"Kill timed out process");
 
             bool sdk=false,failInstall=false;
+            using var started=new System.Threading.ManualResetEventSlim();
             (int?,long) Worker(string[] cmd,string log,int timeout)
             {
                 File.WriteAllText(log,"[NDMF] Warning (Root/Body) avtr_secret in /secret/My Project/Source.cs:line 42\n");
@@ -61,8 +62,14 @@ internal static class BatchLocalTestTests
                     Inventory("bad.prefab","Broken /secret/asset: usr_secret");
                     Inventory("empty.prefab",null);
                     Inventory("/secret/secret.unity",null,new("0","secret"),new("1","secret"),new("2","secret"));
+                    // Keep the scan open halfway through the last record.
+                    writer.Write("{\"Path\":");
+                    writer.Flush();
+                    check(started.Wait(TimeSpan.FromSeconds(10)),"Build starts before discovery finishes");
+                    writer.WriteLine("\"late.prefab\",\"Avatars\":[],\"Error\":null}");
                     return (0,10);
                 }
+                started.Set();
                 check(cmd.Contains("ULAC_LOCAL_LZMA=fast") && cmd.Contains("MFR_PREFER_GPU=1") &&
                     cmd.Contains("WGPU_BACKEND=vulkan"),"Batch GPU and compression");
                 var timing=cmd[Array.IndexOf(cmd,"--timings")+1];
@@ -89,6 +96,7 @@ internal static class BatchLocalTestTests
             }
             JsonElement Batch(string name,params string[] flags)
             {
+                started.Reset();
                 output=Combine(root,name);
                 check(BatchLocalTest.MainCommand([project,output,"--avatars",avatars,"--scan-workers","3",..flags],Worker)==1,"Report partial failures");
                 return JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(Combine(output,"public/summary.json")));
@@ -98,12 +106,12 @@ internal static class BatchLocalTestTests
             var failures=summary.GetProperty("failures");
             check(summary.GetProperty("build_ms").GetInt32()==1049 && summary.GetProperty("installed").GetInt32()==1 &&
                 summary.GetProperty("success_ms").GetProperty("median").GetDouble()==20 &&
-                summary.GetProperty("recovered_with_preview").GetInt32()==1 && summary.GetProperty("without_avatar").GetInt32()==1 &&
+                summary.GetProperty("recovered_with_preview").GetInt32()==1 && summary.GetProperty("without_avatar").GetInt32()==2 &&
                 failures.GetProperty("ndmf/timeout").GetInt32()==1 && failures.GetProperty("scan/other").GetInt32()==1 &&
                 failures.GetProperty("ndmf/missing_playback_dependency").GetInt32()==1,"Batch totals including retries");
             string pub=Combine(output,"public");
             var rows=File.ReadAllLines(Combine(pub,"results.jsonl"));
-            var last=JsonSerializer.Deserialize<JsonElement>(rows.Last());
+            var last=rows.Select(line=>JsonSerializer.Deserialize<JsonElement>(line)).Single(row=>row.TryGetProperty("strict_attempt",out _));
             check(rows.Length==5 && last.GetProperty("adapter").GetProperty("device").GetString()=="DiscreteGpu" &&
                 last.GetProperty("strict_attempt").GetProperty("ms").GetInt32()==14,"Both shader attempts");
             check(File.ReadAllText(Combine(pub,"logs/P0001.log")).Contains("in Source.cs:line 42") &&
