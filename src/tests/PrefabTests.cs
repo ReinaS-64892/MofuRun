@@ -244,6 +244,38 @@ internal static class PrefabTests
         finally { folder.Delete(true); }
     }
 
+    static void VerifyPelvisAxes(string fixtures,Action<bool,string> check)
+    {
+        // Express the synthetic Turn skeleton in a rotated parent frame.
+        // Only the second FBX already accounts for that frame at the pelvis.
+        var temp=Directory.CreateTempSubdirectory();
+        try
+        {
+            var source=Path.Combine(fixtures,"Turn.fbx");
+            var path=Path.Combine(temp.FullName,"Tilt.fbx");
+            File.Copy(source+".meta",path+".meta");
+            static string Rotation(int x)=>"\n            P: \"RotationActive\", \"bool\", \"\", \"\",1"+
+                $"\n            P: \"Lcl Rotation\", \"Lcl Rotation\", \"\", \"A\",{x},0,0";
+            var text=File.ReadAllText(source);
+            var tilted=text.Replace("\"A\",0,0,0","\"A\",0,0,0"+Rotation(90));
+            var upright=tilted.Replace("\"A\",0,98,0","\"A\",0,0,98"+Rotation(90));
+            check(tilted!=text && upright!=tilted,"Generate both FBX axis variants");
+            foreach(var variant in new[]{tilted,upright})
+            {
+                File.WriteAllText(path,variant);
+                var model=new Unilacrum.Prefabs.UfbxBackend().Import(path);
+                var rig=Unilacrum.AssetBundle.HumanoidRigBuilder.Build(model)["m_Avatar"]["m_Human"]["data"];
+                var hip=rig["m_SkeletonPose"]["data"]["m_X"].Children[1];
+                // The FBX axis conversion can include yaw. Check the vertical axis independently.
+                var q=hip["q"].Children;
+                check(MathF.Abs(q.FloatOf("x"))<.0001f && MathF.Abs(q.FloatOf("z"))<.0001f &&
+                    MathF.Abs(hip["t"].Children.FloatOf("y")-.98f)<.0001f,
+                    "FBX auto-mapped pelvis remains upright and at rest height");
+            }
+        }
+        finally { temp.Delete(true); }
+    }
+
     static void VerifyHumanMotion(string fixtures,string template,Func<SceneDocument,bool,string[],SceneDocument> run,
         Action<bool,string> check)
     {
@@ -294,6 +326,7 @@ internal static class PrefabTests
             File.Copy(Path.Combine(fixtures,file),Path.Combine(directory,file));
         var template=Path.Combine(UpstreamTests.Source,
             "modular-avatar/UnitTests~/GenericTests/MergeArmatureTests/TransformLookthrough/ac.controller");
+        VerifyPelvisAxes(fixtures,check);
         VerifyHumanMotion(fixtures,template,run,check);
         const string guid="ef33d8b94f49e3bb0c31f55881e03125";
         const long id=-5378281657593939422;
