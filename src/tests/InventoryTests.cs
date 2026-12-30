@@ -57,6 +57,14 @@ internal static class InventoryTests
             check(items.Count==5 && items["base.prefab"].Avatars.Length==1 &&
                 items["variant.prefab"].Avatars.Length==1 && items["removed.prefab"] is {Error:null,Avatars.Length:0}
                 && items["broken.prefab"].Error!=null,"Scan inherited and removed components, report missing dependencies");
+            var sdk=project.CreateSubdirectory("Packages/com.vrchat.avatars/Samples");
+            foreach(string ext in new[]{".prefab",".prefab.meta"})
+                File.Move(Path.Combine(assets.FullName,"base"+ext),Path.Combine(sdk.FullName,"base"+ext));
+            var filtered=LocalTestInventory.Scan(project.FullName).ToDictionary(i=>Path.GetFileName(i.Path));
+            check(!filtered.ContainsKey("base.prefab") && filtered["variant.prefab"].Avatars.Length==1,
+                "Exclude SDK entries but resolve user variants of SDK prefabs");
+            check(LocalTestInventory.Scan(project.FullName,includeSdkAvatars:true)
+                .Single(i=>Path.GetFileName(i.Path)=="base.prefab").Avatars.Length==1,"Opt into SDK avatars");
             var avatars=items["avatars.unity"].Avatars;
             check(avatars.Length==2 && avatars.Select(a=>a.Id).Distinct().Count()==2,
                 "Include inactive and same-name avatars, require both components on one node");

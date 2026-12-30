@@ -262,7 +262,10 @@ def batch(args, projects, private, public):
             inventory = folder / "inventory.jsonl"
             log = folder / "scan.log"
             print(f"{pid} scanning ({number}/{len(projects)})", flush=True)
-            code, ms = run([CLI, "--scan-local-test", project, inventory], log, args.timeout)
+            scan = [CLI, "--scan-local-test", project, inventory]
+            if args.include_sdk_avatars:
+                scan.append("--include-sdk-avatars")
+            code, ms = run(scan, log, args.timeout)
             scan_ms += ms
             row = dict(project=pid, kind="scan", ms=ms, status="failed" if code != 0 else "ok")
             if code != 0:
@@ -327,6 +330,7 @@ def batch(args, projects, private, public):
     retries = [b for b in builds if "strict_attempt" in b]
     summary = dict(projects=len(projects), assets=assets, without_avatar=empty, scan_errors=scan_errors,
                    candidates=candidates, scan_only=args.scan_only, builds=len(builds),
+                   include_sdk_avatars=args.include_sdk_avatars,
                    succeeded=len(durations), failed=len(builds) - len(durations),
                    compression="lzma-fast", installed=sum(b.get("installed") is True for b in builds),
                    install_failed=sum(b.get("installed") is False for b in builds),
@@ -354,6 +358,7 @@ def main():
     parser.add_argument("--vulkan", choices=("gpu", "lavapipe"), default="gpu",
                         help="prefer the system GPU (default) or require Mesa Lavapipe for TexTransTool")
     parser.add_argument("--scan-only", action="store_true", help="inventory without building")
+    parser.add_argument("--include-sdk-avatars", action="store_true", help="also scan VRChat SDK avatars and sample scenes")
     parser.add_argument("--keep-bundles", action="store_true")
     install = parser.add_mutually_exclusive_group()
     install.add_argument("--avatars", type=Path, help="VRChat Local Test Avatars directory (default: auto-detect)")

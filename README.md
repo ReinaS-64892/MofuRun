@@ -356,6 +356,8 @@ Linux で Release CLI と上記の Local Test の依存関係、Python 3.9 以�
 
 `summary.json` の `vulkan` は要求した設定です。実際の選択は `results.jsonl` の `adapter.device`（`DiscreteGpu`、`IntegratedGpu`、`Cpu` など）と `adapter.backend`（`Vulkan` など）で確認します。デバイス名は非公開ログに残します。選択ログがない場合は `adapter` が `null` になります。TTT を使わない候補は Vulkan なしでもビルドできます。TTT の初期化で Vulkan デバイスが見つからない場合は `vulkan_unavailable`、TTCE-Wgpu が不足する場合は `ttce_unavailable` と記録します。
 
+既定では VRChat SDK 同梱の Robot Avatar などを除くため、`Packages/com.vrchat.avatars/`、`Packages/com.vrchat.base/`、`Assets/VRCSDK/` のファイルを探索対象から外します。これらを参照するユーザーの Prefab Variant やシーンは引き続き対象です。SDK 同梱のアバターも検証する場合は `--include-sdk-avatars` を指定します。`--scan-only` でも同じ設定が適用されます。
+
 入力直下の `Assets` を持つ各プロジェクト、または指定した単一プロジェクトの `Assets` と `Packages` 以下で、シンボリックリンクをたどらずに `.prefab` と `.unity` を探索します。Prefab Variant とネストを展開し、同一 GameObject 上の VRCAvatarDescriptor と PipelineManager で判定します。非アクティブ、同名、同じ Blueprint ID、同一 Prefab の複数のインスタンスも個別に数えます。シーンでは照明や NavMesh などのシーン設定を除き、該当オブジェクトと子孫を切り出すため、外部オブジェクトへの参照は解決できないことがあります。ファイル全体の展開に失敗した場合は探索エラーとなり、その中の候補数は未確定です。
 
 祖先の Prefab を指す削除指定は、Variant のルートをたどり、元の種類とファイル ID を確認して各階層の ID に変換します。親の Prefab ですでに消えた GameObject やコンポーネントに対する削除指定は、参照先の GUID が一致すれば警告を出してスキップします。追加コンポーネントの `m_AddedComponents` に対応する項目がない場合は、同じインスタンスの `m_GameObject` と `m_CorrespondingSourceObject` から所有先を確認して末尾に追加します。所有先を特定できない場合はエラーにします。

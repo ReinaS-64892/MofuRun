@@ -13,7 +13,7 @@ internal static class CommandLine
         MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [OPTIONS]
         MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --local-test [OPTIONS]
         MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --avatar-check [OPTIONS]
-        MofuRun --scan-local-test PROJECT INVENTORY.jsonl
+        MofuRun --scan-local-test PROJECT INVENTORY.jsonl [--include-sdk-avatars]
         MofuRun --list-components
         MofuRun --print-trace-settings
 
@@ -63,13 +63,13 @@ internal static class CommandLine
             foreach(var (guid,name) in AvatarBuilder.BuildScripts)Console.WriteLine($"{guid}\t{name}");
             return 0;
         }
-        if(args is ["--scan-local-test",var directory,var inventory])
+        if(args is ["--scan-local-test",var directory,var inventory,.. var extra] && extra is [] or ["--include-sdk-avatars"])
         {
             try
             {
                 using var output=new System.IO.StreamWriter(System.IO.File.Open(inventory,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write));
                 output.AutoFlush=true;
-                foreach(var item in LocalTestInventory.Scan(directory))
+                foreach(var item in LocalTestInventory.Scan(directory,includeSdkAvatars:extra.Length!=0))
                     output.WriteLine(System.Text.Json.JsonSerializer.Serialize(item));
                 return 0;
             }

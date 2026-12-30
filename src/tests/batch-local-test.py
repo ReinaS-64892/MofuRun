@@ -21,6 +21,7 @@ class BatchTests(unittest.TestCase):
             log.write_text("[NDMF] Warning (Root/Body) avtr_secret, Missing playback dependency " +
                            "0123456789abcdef0123456789abcdef in /secret/My Project/Source.cs:line 42\n")
             if command[1] == "--scan-local-test":
+                self.assertEqual("--include-sdk-avatars" in command, args.include_sdk_avatars)
                 with command[3].open("w") as inventory:
                     for error, avatars in (("Broken /secret/asset: usr_secret", []), (None, []), (None, [
                             dict(Name="secret", Id=str(i)) for i in range(3)])):
@@ -54,7 +55,7 @@ class BatchTests(unittest.TestCase):
             public.mkdir()
             (root / "Avatars").mkdir()
             args = type("Args", (), dict(timeout=1, strict_shaders=False, preview_shaders=False, surface_shaders=False, trace_and_optimize=False,
-                                         scan_only=False, keep_bundles=False, vulkan="gpu", avatars=root / "Avatars"))
+                                         scan_only=False, include_sdk_avatars=False, keep_bundles=False, vulkan="gpu", avatars=root / "Avatars"))
             with patch.dict(api["batch"].__globals__, run=worker), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(api["batch"](args, [root / "secret"], private, public), 1)
             summary = json.loads((public / "summary.json").read_text())
@@ -94,12 +95,14 @@ class BatchTests(unittest.TestCase):
                 self.assertNotIn("secret", item.read_text())
                 self.assertNotIn(tmp, item.read_text())
 
+            args.include_sdk_avatars = True
             args.strict_shaders = True
             (root / "strict-private").mkdir()
             (root / "strict-public").mkdir()
             with patch.dict(api["batch"].__globals__, run=worker), contextlib.redirect_stdout(io.StringIO()):
                 api["batch"](args, [root / "secret"], root / "strict-private", root / "strict-public")
             strict = json.loads((root / "strict-public/summary.json").read_text())
+            self.assertTrue(strict["include_sdk_avatars"])
             self.assertEqual(strict["shader_retries"], 0)
             self.assertEqual(strict["failures"]["materials/unsupported_shader"], 1)
 

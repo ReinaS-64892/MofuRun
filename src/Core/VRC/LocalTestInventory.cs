@@ -12,7 +12,9 @@ public sealed record LocalTestAvatar(string Id,string Name);
 /// <summary>Private inventory. An unreadable asset is distinct from an empty one.</summary>
 public sealed record LocalTestInventory(string Path,LocalTestAvatar[] Avatars,string? Error)
 {
-    public static IEnumerable<LocalTestInventory> Scan(string project) => SceneBinding.ScanProject(project);
+    public static IEnumerable<LocalTestInventory> Scan(string project) => Scan(project,false);
+    public static IEnumerable<LocalTestInventory> Scan(string project,bool includeSdkAvatars) =>
+        SceneBinding.ScanProject(project,includeSdkAvatars);
 }
 
 internal sealed partial class SceneBinding
@@ -26,7 +28,7 @@ internal sealed partial class SceneBinding
         IndexAssetDirectory(project.FullName,true);
     }
 
-    internal static IEnumerable<LocalTestInventory> ScanProject(string directory)
+    internal static IEnumerable<LocalTestInventory> ScanProject(string directory,bool includeSdkAvatars)
     {
         var project=new DirectoryInfo(directory);
         var scanner=new SceneBinding(project);
@@ -38,9 +40,16 @@ internal sealed partial class SceneBinding
         {
             string root=Path.Combine(project.FullName,folder);
             if(!Directory.Exists(root))continue;
+            // Filter entry points only. User variants and scene instances may
+            // still need prefabs, meshes and controllers from the SDK index.
+            bool SdkAsset(string path)
+            {
+                string top=Path.GetRelativePath(root,path).Split(Path.DirectorySeparatorChar,2)[0];
+                return folder=="Packages" ? top is "com.vrchat.avatars" or "com.vrchat.base" : top=="VRCSDK";
+            }
             foreach(string file in Directory.EnumerateFiles(root,"*",options)
                 .Where(f=>Path.GetExtension(f).ToLowerInvariant() is ".prefab" or ".unity").Order(StringComparer.Ordinal))
-                yield return scanner.Inspect(file);
+                if(includeSdkAvatars || !SdkAsset(file))yield return scanner.Inspect(file);
         }
     }
 
