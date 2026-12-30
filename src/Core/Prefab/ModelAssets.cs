@@ -114,7 +114,7 @@ internal sealed partial class SceneBinding
         return models[guid]=new(model,template,meshes);
     }
 
-    internal SceneDocument RigSource { get; private set; }
+    internal readonly Dictionary<string,SceneDocument> RigSources=new();
 
     void BindModelRigs(SceneDocument scene)
     {
@@ -142,7 +142,7 @@ internal sealed partial class SceneBinding
             }
             node.HumanoidAvatar=rig;
             node.GenericAvatar=model.GenericAvatar;
-            if(node.Parent==null && node.HumanoidAvatar!=null)RigSource=model.Scene;
+            if(node.HumanoidAvatar!=null)RigSources[node.Id]=model.Scene;
         }
     }
 }

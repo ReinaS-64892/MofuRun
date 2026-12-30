@@ -278,7 +278,7 @@ namespace UnityEngine
                 }
             }
             var node=gameObject.Node;
-            if(node.HumanoidAvatar==null || transform.parent)return;
+            if(node.HumanoidAvatar==null)return;
             node.HumanoidAvatar=new SceneHumanoidAvatar(input.Data);
             if(!changed && node.Snapshots.TryGetValue("Animator.avatar",out var existing))
             {
@@ -292,7 +292,7 @@ namespace UnityEngine
             try
             {
                 ObjectSnapshot snapshot;
-                try { snapshot=Unilacrum.AssetBundle.HumanoidRigBuilder.Build(node.Scene); }
+                try { snapshot=Unilacrum.AssetBundle.HumanoidRigBuilder.BuildForAnimator(node,node.HumanoidAvatar); }
                 catch(System.IO.InvalidDataException) when(model!=null)
                 {
                     // AAO can remove accessory nodes present in the FBX rig.

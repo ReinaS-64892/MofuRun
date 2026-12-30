@@ -114,7 +114,7 @@ internal class Build
         new NdmfBuildSteps(binding, ctx, diagnostics).Run(ttt, syncFrom);
 
         binding.CommitMeshes();
-        foreach(var animator in ctx.GetComponents<Animator>()) animator.WriteSkeleton(binding.RigSource);
+        foreach(var animator in ctx.GetComponents<Animator>()) animator.WriteSkeleton(binding.RigSources.TryGetValue(animator.gameObject.Node.Id,out var model)?model:null);
         foreach (var c in ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>())
             UnityEngine.Object.DestroyImmediate(c);
         foreach(var c in ctx.GetComponents<Component>().Where(c=>c is INDMFEditorOnly or VRC.SDKBase.IEditorOnly).ToArray())

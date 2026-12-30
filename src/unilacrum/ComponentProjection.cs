@@ -24,15 +24,6 @@ internal sealed partial class ComponentLayout
             List("m_BlendShapeWeights",Float("data")),Link("m_RootBone","Transform"),
             new("AABB","m_AABB",24,members:[V3("m_Center"),V3("m_Extent")]),
             Bool("m_DirtyAABB",TypeTree.Align|1)],137,2));
-        const int animator=0x800000;
-        Layouts.TryAdd("Animator",new("UnityEngine.AnimationModule","UnityEngine","Animator",[
-            new("UInt8","m_Enabled",1,TypeTree.Align|0x101,source:"bool"),Link("m_Avatar","Avatar"),
-            new("PPtr<RuntimeAnimatorController>","m_Controller",12,source:"PPtr<$RuntimeAnimatorController>"),
-            Int("m_CullingMode"),Int("m_UpdateMode"),Bool("m_ApplyRootMotion",animator),
-            Bool("m_LinearVelocityBlending",animator),Bool("m_StabilizeFeet",animator),
-            Bool("m_AnimatePhysics",animator|TypeTree.Align),Bool("m_HasTransformHierarchy",animator),
-            Bool("m_AllowConstantClipSamplingOptimization",animator),Bool("m_KeepAnimatorStateOnDisable",animator),
-            Bool("m_WriteDefaultValuesOnDisable",animator|TypeTree.Align)],95,7,true));
         // Shared line settings from MA Samples/Fingerpen.prefab.
         static TypeTree.PlayerField LineParameters()=>Group("m_Parameters","LineParameters",3,
             Float("widthMultiplier"),Curve("widthCurve"),Gradient("colorGradient"),

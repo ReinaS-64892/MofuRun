@@ -135,7 +135,7 @@ internal sealed partial class SceneBinding
                 // accessory nodes. Only mapped joints must survive by virtue
                 // of the humanoid rig. Mesh, animation and script links are
                 // tracked separately. Avoid pinning namesakes on other rigs.
-                if((node.Snapshots.ContainsKey("Animator.avatar") || go==Root && RigSource!=null) &&
+                if((node.Snapshots.ContainsKey("Animator.avatar") || RigSources.ContainsKey(node.Id)) &&
                     go.GetComponent<Animator>() is {isHuman:true} animator)
                 {
                     foreach(var human in description.Human)

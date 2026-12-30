@@ -26,7 +26,7 @@ internal sealed partial class SceneBinding
         return ProjectLayout(key,layout,data,component.enabled,ptr=>Field(ptr,"$snapshot")?.Scalar??"");
     }
 
-    ObjectSnapshot ProjectLayout(string key,ComponentLayout layout,V data,bool enabled,Func<V,string> resolve,bool fill=false,Renderer renderer=null)
+    ObjectSnapshot ProjectLayout(string key,ComponentLayout layout,V data,bool enabled,Func<V,string> resolve,bool fill=false,Renderer renderer=null,string avatarId=null)
     {
         var type=layout.Identity.Name;
         IEnumerable<F> Members(IEnumerable<PlayerField> specs,V mapping,string owner)
@@ -111,6 +111,7 @@ internal sealed partial class SceneBinding
                     .Select(b=>F.Scalar("data","byte",(uint)b)),"byte");
             if(spec.Element is {} element)
                 return F.Group(name,source,Items(value).Select(item=>Project(element,item,source)),element.Source);
+            if(source=="PPtr<Avatar>" && avatarId!=null)return F.Reference(name,source,avatarId);
             if(source=="PPtr<Mesh>" && Field(value,"fileID")!=null &&
                 ProjectDefaultMesh(new ResourceReference(value)) is {} mesh)
                 return F.Reference(name,source,mesh);
@@ -365,9 +366,11 @@ internal sealed partial class SceneBinding
                     if(node==Root.Node)data=AnimatorSettings(fields);
                     else
                     {
-                        if(node.HumanoidAvatar!=null || node.GenericAvatar!=null || node.CopiedHumanDescription!=null)
-                            throw new NotSupportedException("A child Animator with its own rig needs the raw component format");
-                        data=ProjectLayout(key,ComponentLayout.Native(95),fields,Flag(fields,"m_Enabled",true),Resolve,true);
+                        bool hasRig=node.HumanoidAvatar!=null || node.GenericAvatar!=null;
+                        if(!hasRig && node.CopiedHumanDescription!=null)
+                            throw new NotSupportedException("Child Animator requires its referenced Avatar asset.");
+                        data=ProjectLayout(key,ComponentLayout.Native(95),fields,Flag(fields,"m_Enabled",true),Resolve,true,
+                            avatarId:hasRig?node.Id:null);
                     }
                 }
                 else if(component is VRC.Core.PipelineManager)

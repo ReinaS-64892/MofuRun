@@ -39,7 +39,7 @@ internal sealed partial class SceneBinding
             if(description.Rows("m_Human").Count==0)
                 node.GenericAvatar=new SceneGenericAvatar(name,description.TextOf("m_RootMotionBoneName"),cull);
             else node.HumanoidAvatar=HumanAvatar(rig,name,cull);
-            if(node.Parent==null && !node.Snapshots.ContainsKey(rig.Key))node.AddSnapshot(rig);
+            if(!node.Snapshots.ContainsKey(rig.Key))node.AddSnapshot(rig);
         }
         catch(Exception ex)
         {

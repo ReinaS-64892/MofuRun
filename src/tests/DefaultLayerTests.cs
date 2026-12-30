@@ -98,19 +98,45 @@ internal static class DefaultLayerTests
                 root.Snapshots.Values.Count(x=>x.TypeName=="AnimationClip")==1,"Station playback round trip");
             PlaybackTests.Bundle(projected);
         }
-        var child=new SceneDocument();
-        child.CreateGameObject("Avatar").CreateChild("Actor").AddComponent(95,"Animator",
-            ("m_Controller",Reference(9100000,stationController,2)),("m_ApplyRootMotion",Text("1")));
-        projected=run(child,true,["--assets",directory,"--project-components"]);
-        for(int pass=0;pass<2;pass++)
+        var nested=HumanoidTests.Model();
+        nested.RemoveSnapshot(nested.Snapshots["Animator.avatar"]);
+        var parent=nested.Scene.CreateGameObject("Outer");
+        nested.Data.ParentId=parent.Id;
+        nested.AddComponent(95,"Animator",("m_Enabled",Text("1")));
+        var humanoid=run(nested.Scene,true,["--project-components"]);
+        foreach(var pass in new[]{humanoid,run(humanoid,true,[])})
         {
-            if(pass!=0)projected=run(projected,true,[]);
-            var root=projected.Roots.Single();
-            var actor=root.Find("Actor").Snapshots.Values.Single(s=>s.TypeName=="Animator");
-            check(actor.Fields.FlagOf("m_ApplyRootMotion") &&
-                root.Snapshots[actor.Fields.TextOf("m_Controller")].Fields.TextOf("name")=="TestLocomotion" &&
-                root.Snapshots.Values.Count(x=>x.TypeName=="AnimationClip")==1,"Child Animator playback round trip");
-            PlaybackTests.Bundle(projected);
+            var owner=pass.Roots.Single().Find("Avatar");
+            check(owner.Snapshots.Values.Single(s=>s.TypeName=="Animator").Fields.TextOf("m_Avatar")==owner.Id &&
+                owner.Snapshots["Animator.avatar"]["m_TOS"].Children.Any(r=>r["second"].GetValue<string>()=="Pelvis/Spine"),
+                "Child humanoid retains a relative skeleton across rebuilds");
+            PlaybackTests.Bundle(pass);
+        }
+        foreach(bool withRig in new[]{false,true})
+        {
+            var child=new SceneDocument();
+            var outer=child.CreateGameObject("Avatar");
+            outer.CreateChild("Joint").AddBoxCollider(System.Numerics.Vector3.One);
+            var actorNode=outer.CreateChild("Actor");
+            if(withRig)actorNode.GenericAvatar=new SceneGenericAvatar("ActorRig");
+            actorNode.CreateChild("Joint").AddBoxCollider(System.Numerics.Vector3.One);
+            actorNode.AddComponent(95,"Animator",
+                ("m_Controller",Reference(9100000,stationController,2)),("m_ApplyRootMotion",Text("1")));
+            projected=run(child,true,["--assets",directory,"--project-components"]);
+            for(int pass=0;pass<2;pass++)
+            {
+                if(pass!=0)projected=run(projected,true,[]);
+                var root=projected.Roots.Single();
+                var actor=root.Find("Actor").Snapshots.Values.Single(s=>s.TypeName=="Animator");
+                if(!withRig)check(actor.Fields.TextOf("m_Avatar")=="","Child Animator without a rig");
+                else check(actor.Fields.TextOf("m_Avatar")==root.Find("Actor").Id &&
+                    root.Find("Actor").Snapshots["Animator.avatar"]["m_TOS"].Children.Select(r=>r["second"].GetValue<string>())
+                        .SequenceEqual(new[]{"","Joint"}),"Child Animator owns a distinct relative rig");
+                check(actor.Fields.FlagOf("m_ApplyRootMotion") &&
+                    root.Snapshots[actor.Fields.TextOf("m_Controller")].Fields.TextOf("name")=="TestLocomotion" &&
+                    root.Snapshots.Values.Count(x=>x.TypeName=="AnimationClip")==1,"Child Animator playback round trip");
+                PlaybackTests.Bundle(projected);
+            }
         }
     }
 }

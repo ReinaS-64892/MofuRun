@@ -10,18 +10,31 @@ public static partial class HumanoidRigBuilder
     // by the user. Unilacrum writes only the declared fields of AvatarRig.
     internal static void UpdateGeneric(SceneDocument scene,bool project)
     {
-        var root=scene.Roots.Single();
-        root.Snapshots.TryGetValue("Animator.avatar",out var existing);
-        if(existing!=null && !existing.Fields.Any(f=>f.Name=="mofuRunGenericRig" && f.Value is true))return;
-        if(existing==null && (!project || root.GenericAvatar==null))return;
-        var generated=root.GenericAvatar==null?null:BuildGeneric(scene);
-        if(existing!=null)root.RemoveSnapshot(existing);
-        if(generated!=null)root.AddSnapshot(generated);
+        IReadOnlyList<SceneNode>? ordered=null;
+        foreach(var root in scene.Nodes)
+        {
+            if(root.GenericAvatar==null && !root.Snapshots.ContainsKey("Animator.avatar"))continue;
+            Update(root);
+        }
+
+        void Update(SceneNode root)
+        {
+            root.Snapshots.TryGetValue("Animator.avatar",out var existing);
+            if(existing!=null && !existing.Fields.Any(f=>f.Name=="mofuRunGenericRig" && f.Value is true))return;
+            if(existing==null && (!project || root.GenericAvatar==null))return;
+            var generated=root.GenericAvatar==null?null:BuildGeneric(ordered??=scene.Validate(),root);
+            if(existing!=null)root.RemoveSnapshot(existing);
+            if(generated!=null)root.AddSnapshot(generated);
+        }
     }
 
-    static ObjectSnapshot BuildGeneric(SceneDocument scene)
+    static ObjectSnapshot BuildGeneric(IReadOnlyList<SceneNode> ordered,SceneNode root)
     {
-        var nodes=scene.Validate();
+        // Validation gives parent-before-child order. Exclude siblings and
+        // ancestors so the Animator sees only its own relative bone paths.
+        var subtree=new HashSet<string>{root.Id};
+        var nodes=ordered.Where(n=>n.Id==root.Id ||
+            n.ParentId!=null && subtree.Contains(n.ParentId) && subtree.Add(n.Id)).ToList();
         var rig=nodes[0].GenericAvatar??throw new InvalidDataException("Expected a generic root avatar");
         if(rig.RootMotionTransform.Length!=0)
             throw new NotSupportedException("Generic root motion requires an existing Animator.avatar");
@@ -32,7 +45,7 @@ public static partial class HumanoidRigBuilder
         {
             var node=nodes[i];
             indices.Add(node.Id,i);
-            int parent=parents[i]=node.ParentId==null?-1:indices[node.ParentId];
+            int parent=parents[i]=i==0?-1:indices[node.ParentId!];
             paths[i]=parent<0?"":parent==0?node.Name:paths[parent]+"/"+node.Name;
         }
         var ids=paths.Select(AnimationWriter.Id).ToArray();

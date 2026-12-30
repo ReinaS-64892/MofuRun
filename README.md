@@ -165,7 +165,7 @@ TTT の Inspector、プレビュー、Unity 用の描画バックエンド、旧
 
 インポート中の `System.Diagnostics.Debug.Assert` は標準エラーに記録して処理を続けます。パーサーが読み取れなかった調整レイヤーは上流の処理に従うため、成功したキャンバスでも表示が異なる場合があります。インポーターから例外が伝わった場合は、そのアセットの失敗として記録します。
 
-`--project` または `--assets` で原本と `.meta` を参照できる状態にします。`.psd` と `.psb` のキャンバス展開では、`.meta` の `ScriptedImporter.script` が TTT を指す場合、または `importerOverride` に対応する TTT の型名または Unity で確認済みの型ハッシュが指定された場合に、固定した TTT-PSDImporter の `OnImportAsset` を呼び出します。`TextureImporter` のみの場合や、他のスクリプト、型を判別できないハッシュ形式の指定は TTT として展開しません。生成したキャンバスにインスタンスごとの上書きを適用し、TTT のパスが必要な画像とマスクを読み込みます。通常の Texture2D 参照には PSD の合成画像を使います。
+`--project` または `--assets` で原本と `.meta` を参照できる状態にします。`.psd` と `.psb` のキャンバス展開では、`.meta` の `ScriptedImporter.script` が TTT を指す場合、または `importerOverride` に対応する TTT の型名または Unity で確認済みの型ハッシュが指定された場合に、固定した TTT-PSDImporter の `OnImportAsset` を呼び出します。`TextureImporter` のみの場合や、他のスクリプト、型を判別できないハッシュ形式の指定は TTT として展開しません。生成したキャンバスにインスタンスごとの上書きを適用し、TTT のパスが必要な画像とマスクを読み込みます。標準の TextureImporter が選択された場合、Texture2D 参照には保存済みの合成画像を使います。通常の探索と Local Test では、以前のキャンバスを指す Prefab インスタンスは警告して省きます。`--full-scan` では参照エラーとして報告します。
 
 CLI の探索では、登録した Prefab インポーターを子プロセスで実行します。異常終了時は、該当する入力のエラーと終了コードを記録して残りの探索を続けます。FBX・OBJ のモデル読み込みは探索プロセス内で行います。バッチのビルドはアバターごとに別プロセスです。
 
@@ -470,7 +470,7 @@ Mesh、Avatar、Texture2D、Material は YAML に加え、型情報を含むリ�
 
 圧縮メッシュは `m_CompressedMesh` から位置、法線、接線、頂点色、UV、ウェイト、インデックスを展開します。[AssetStudio のメッシュ処理](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/Mesh.cs) と [ビット列の形式](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/AnimationClip.cs) を参照し、合成データで検証しています。
 
-画像は PNG、JPEG、TGA、BMP と、[StbImageSharp](https://github.com/StbSharp/StbImageSharp) が読み取れる PSD の合成画像に対応します。TTT のレイヤーは [PSD インポーター](#ttt-の-psd-インポーター) で扱います。`.meta` にあるミップマップやフィルター、ストリーミングなどの設定を SceneTexture と `AvatarTexture.*` に格納します。画像はビルド中に RGBA32 として読み取ります。 ミップを生成するときは画素の重なり面積で重み付けし、[sRGB の色成分](https://www.w3.org/TR/css-color-4/#predefined-sRGB) を線形に変換してから平均します。
+PNG、JPEG、TGA、BMP に加え、PSD / PSB の合成画像を扱えます。標準の PSD 読み込みでは TTT-PSDImporter のチャンネル処理を使い、8 / 16 bit の RGB とグレースケール（非圧縮または RLE）を RGBA32 に変換します。TTT のレイヤーは [PSD インポーター](#ttt-の-psd-インポーター) で扱います。`.meta` にあるミップマップやフィルター、ストリーミングなどの設定を SceneTexture と `AvatarTexture.*` に格納します。画像はビルド中に RGBA32 として読み取ります。 ミップを生成するときは画素の重なり面積で重み付けし、[sRGB の色成分](https://www.w3.org/TR/css-color-4/#predefined-sRGB) を線形に変換してから平均します。
 
 Texture2D の `.asset` は画像の向き、ミップマップ、サンプラー設定を保持します。非圧縮の [TextureFormat](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/TextureFormat.html) のうち対応する形式は [TexturePixels.cs](src/Compatibility/TexturePixels.cs) を参照してください。DXT1・3・5、BC4〜7、ASTC の LDR、ETC、ETC2、EAC、ATC、PVRTC は [AssetRipper.TextureDecoder](https://github.com/AssetRipper/AssetRipper.TextureDecoder/tree/2.6.3) で展開します。独立したブロックで圧縮されている画像はビルド中に元データも保持し、Trace and Optimize のアトラス化と Max Texture Size のミップ抽出で AAO がブロック単位のコピーを使えます。PVRTC は隣接ブロックにも依存するため展開して処理します。MA や AAO が作成したテクスチャの圧縮データを別の処理が要求すると、Unilacrum の DirectXTex と astcenc を利用できます。サブモジュールを使用する場合は .NET のビルド前に `bash Unilacrum/native/texture/build.sh` を実行します。BC6H、ASTC HDR およびネイティブライブラリがない環境では [BCnEncoder.Net](https://github.com/Nominom/BCnEncoder.NET) または [AstcSharp](https://github.com/Erik-White/AstcSharp/tree/v3.1.0) で各ミップを個別にエンコードします。`.ulac` の画像は RGBA32 で、高精度画像の各成分は 0〜1 に制限し、8 ビットに変換します。ASTC HDR の 6 形式は AstcSharp で展開します。Crunch は未対応です。
 
@@ -492,7 +492,7 @@ Humanoid の FBX では、Unilacrum がボーン対応と基準姿勢から体�
 
 AudioSource と [VRC Animator Play Audio](https://creators.vrchat.com/avatars/state-behaviors/) から参照する WAV、MP3、Ogg Vorbis は、`--assets` で解決した場合に PCM16 の `AvatarAudio.*` として収録します。対応形式はモノラルまたはステレオの 4–192 kHz です。MP3 は NLayer、Ogg Vorbis は NVorbis でデコードします。WAV は整数 PCM（8、16、24、32 ビット）と 32 ビット浮動小数点です。AudioSource と VRCSpatialAudioSource はプレイヤー向けの投影にも対応します。明示的な `Animator.Update` ではクリップの選択順、ステート入退場時の再生と停止、遅延、音量、ピッチ、ループを無音で評価します。バンドルには `VRCAnimatorPlayAudio` の再生設定とパスの変更を反映し、AudioSource と同じ音声ファイルを参照する場合は AudioClip を共有します。
 
-子オブジェクトの Animator や旧形式の Animation に割り当てられたコントローラーとクリップも、解決できれば出力に収録します。旧形式の `.anim` は Animation ごとの相対パスを追跡し、対象が移動した場合は必要に応じて共有クリップを分けます。プレイヤー向けの `--project-components` はルートの Animator と、専用リグを持たない子の Animator に対応します。子が独自のリグを持つ場合や旧形式の Animation を残す場合は、既定の出力を使います。
+子オブジェクトの Animator や旧形式の Animation に割り当てられたコントローラーとクリップも、解決できれば出力に収録します。旧形式の `.anim` は Animation ごとの相対パスを追跡し、対象が移動した場合は必要に応じて共有クリップを分けます。プレイヤー向けの `--project-components` では、子の Animator に設定された Generic / Humanoid の Avatar も、その子を起点に解決して収録します。別の VRCAvatarDescriptor を持つ入れ子のアバターは対象外です。旧形式の Animation を残す場合は既定の出力を使います。
 
 `--project-components` では、旧形式の Camera と Light の省略項目や、Prefab 上書きで作ったパーティクルのバーストとカーブの省略値を補います。カメラの参照するテキスト形式の 2D `.renderTexture` は、割り当てとサンプラーの設定を `AvatarRenderTexture.*` に保存します。複数のカメラが同じサブアセットを参照していれば、出力も同じ描画先を共有します。
 
