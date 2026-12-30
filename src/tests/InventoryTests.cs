@@ -56,7 +56,7 @@ internal static class InventoryTests
             var items=LocalTestInventory.Scan(project.FullName).ToDictionary(i=>Path.GetFileName(i.Path));
             check(items.Count==5 && items["base.prefab"].Avatars.Length==1 &&
                 items["variant.prefab"].Avatars.Length==1 && items["removed.prefab"] is {Error:null,Avatars.Length:0}
-                && items["broken.prefab"].Error!=null,"Scan inherited and removed components, report missing dependencies");
+                && items["broken.prefab"] is {Error:null,Avatars.Length:0},"Keep scanning after a missing prefab dependency");
             var sdk=project.CreateSubdirectory("Packages/com.vrchat.avatars/Samples");
             foreach(string ext in new[]{".prefab",".prefab.meta"})
                 File.Move(Path.Combine(assets.FullName,"base"+ext),Path.Combine(sdk.FullName,"base"+ext));
@@ -133,10 +133,56 @@ internal static class InventoryTests
             var brokenWrapper=File.ReadAllText(Path.Combine(assets.FullName,"prop.prefab"))
                 .Replace(model,"deadbeefdeadbeefdeadbeefdeadbeef");
             File.WriteAllText(Path.Combine(assets.FullName,"missing-model.prefab"),brokenWrapper);
+            var mixed=new SceneDocument().CreateGameObject("StillPresent");
+            Descriptor(mixed);
+            Pipeline(mixed);
+            mixed.Scene.AddNestedPrefab(991,"abcdefabcdefabcdefabcdefabcdefab",42,992,mixed.UnityIds().Value.Transform,0);
+            Save("mixed.prefab",mixed.Scene);
+            var stale=new SceneDocument();
+            var staleInstance=stale.AddPrefabInstance(333,guid);
+            var edits=staleInstance.Modification;
+            edits.SetEntry("m_RemovedComponents",edits["m_RemovedComponents"],Sequence(
+                Reference(1234567,"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")));
+            Save("stale.prefab",stale);
+            var stripped=new SceneDocument().CreateGameObject("Kept");
+            Descriptor(stripped);
+            Pipeline(stripped);
+            stripped.Scene.AddNestedPrefab(993,guid,998877,994,stripped.UnityIds().Value.Transform,0);
+            Save("stripped.prefab",stripped.Scene);
             var fast=LocalTestInventory.Scan(project.FullName,false,4).ToDictionary(i=>Path.GetFileName(i.Path));
             var full=LocalTestInventory.Scan(project.FullName,false,4,true).ToDictionary(i=>Path.GetFileName(i.Path));
-            check(fast["missing-model.prefab"].Error?.Contains("Missing prefab dependency")==true,
-                "Lightweight model wrapper scan preserves missing dependencies");
+            check(fast["missing-model.prefab"].Error==null && full["missing-model.prefab"].Error?.Contains("Missing prefab dependency")==true,
+                "Full scan still diagnoses missing dependencies");
+            foreach(string file in new[]{"mixed.prefab","stale.prefab"})
+                check(fast[file] is {Error:null,Avatars.Length:1} && full[file].Error!=null,
+                    "Preserve surviving avatar during discovery: "+file);
+            check(fast["stripped.prefab"] is {Error:null,Avatars.Length:2} && full["stripped.prefab"].Error!=null,
+                "A stale stripped pointer does not discard the live nested avatar");
+            const string menuGuid="11111111111111111111111111111111";
+            string menuPath=Path.Combine(assets.FullName,"Menu.asset");
+            File.WriteAllText(menuPath+".meta","guid: "+menuGuid+"\n");
+            File.WriteAllText(menuPath,"""
+                %YAML 1.1
+                %TAG !u! tag:unity3d.com,2011:
+                --- !u!114 &11400000
+                MonoBehaviour:
+                  m_Script: {fileID: -340790334, guid: 67cc4cb7839cd3741b63733d5adf0442, type: 3}
+                  controls:
+                  - name: Lost
+                    type: 2
+                    subMenu: {fileID: 11400000, guid: 22222222222222222222222222222222, type: 2}
+                  - name: Kept
+
+                """);
+            var menuRoot=new SceneDocument().CreateGameObject("Menu");
+            menuRoot.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,
+                ("customExpressions",Text("1")),("expressionsMenu",Reference(11400000,menuGuid,2)));
+            var menus=new SceneBinding(menuRoot.Scene,project.FullName,project:true,tolerateMissing:true);
+            var controls=menus.Scene.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="VRCExpressionsMenu")["controls"].Children;
+            check(controls.Count==2 && controls[0]["subMenu"].GetValue<string>()=="" && controls[1]["name"].GetValue<string>()=="Kept",
+                "Local Test clears only the missing submenu");
+            var preview=new SceneBinding(mixed.Scene,project.FullName,project:true,tolerateMissing:true,localTestRoot:mixed.Id);
+            check(preview.Scene.Roots.Single().Id==mixed.Id,"Missing nested prefab does not hide the selected avatar");
             foreach(string file in new[]{"prop.prefab","prop-variant.prefab"})
                 check(fast[file] is { Error:null,Avatars.Length:0 } &&
                     full[file].Error?.Contains("Unresolved source object")==true,"Full scan validates "+file);

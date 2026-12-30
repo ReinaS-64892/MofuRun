@@ -86,6 +86,15 @@ internal static class AudioTests
             var pending=run(root.Scene,true,[]);
             var cue=pending.Roots.Single().Snapshots.Values.Single(s=>s.TypeName=="VRCAnimatorPlayAudio");
             check(cue["Clips"].Children.Single()["guid"].GetValue<string>()==Guid,"PlayAudio retains unresolved clip GUID");
+            var empty=dir.CreateSubdirectory("Empty");
+            empty.CreateSubdirectory("Assets");
+            var missing=new MofuRun.SceneBinding(new SceneDocument(pending.Manifest,pending.Data.Clone()),
+                empty.FullName,project:true,tolerateMissing:true);
+            missing.ProjectComponents(true);
+            var absent=missing.Scene.Nodes.SelectMany(n=>n.Snapshots.Values).ToArray();
+            check(absent.Single(s=>s.TypeName=="AudioSource").Fields.TextOf("m_Resource")=="" &&
+                absent.Single(s=>s.TypeName=="VRCAnimatorPlayAudio")["Clips"].Children.Single().GetValue<string>()=="",
+                "Local Test clears missing audio on the source and state behaviour");
             var result=run(pending,true,["--assets",dir.FullName]);
             result=run(result,true,["--trace-and-optimize"]);
             var built=result.Roots.Single();

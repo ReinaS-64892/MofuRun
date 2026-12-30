@@ -231,9 +231,15 @@ internal sealed partial class SceneBinding
                 if(resourceFiles.TryGetValue(link.Guid,out var path) &&
                     path.EndsWith(".rendertexture",StringComparison.OrdinalIgnoreCase))
                     return ProjectRenderTarget(path,link);
+                if(MissingOptionalAsset(link,"player asset"))return "";
                 throw new NotSupportedException($"Unresolved player asset {link.Guid}:{link.FileId}");
             }
             if(keys.TryGetValue(link.FileId,out var key))return key;
+            if(tolerateMissing && !Local.ContainsKey(link.FileId))
+            {
+                WarnMissing($"Missing player object {link.FileId}. Using a null reference for Local Test.");
+                return "";
+            }
             return Local.GetValueOrDefault(link.FileId) switch
             {
                 GameObject go=>go.Node.Id,

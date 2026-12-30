@@ -112,14 +112,14 @@ public static class AvatarBuilder
         using (var stream = File.OpenRead(input))
             scene = project && (input.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase) ||
                 options.LocalTestRoot != null && input.EndsWith(".unity", StringComparison.OrdinalIgnoreCase))
-                ? ImportCache.Yaml.ReadScene(stream)
+                ? ImportCache.Yaml.ReadScene(stream, options.LocalTest ? SceneBinding.WarnMissing : null)
                 : ScenePackage.Read(stream, ScenePackage.ExtendedAvatarSceneLimit);
         using var logging = new BuildLogging(options.Tracing, options.Dump == AvatarBuildDump.ReactiveObjects,
             target, options.Dump == AvatarBuildDump.AvatarOptimizer);
         bool captureCubemaps = options.LocalTest || options.PreviewShaders || options.SurfaceShaders;
         bool export = options.AvatarBundle != null;
         var build = new Build(scene, options.ProjectDirectory ?? options.AssetDirectory, project,
-            captureCubemapReferences: captureCubemaps, localTestRoot: options.LocalTestRoot);
+            captureCubemapReferences: captureCubemaps, localTestRoot: options.LocalTestRoot, tolerateMissing: options.LocalTest);
         if (options.OptimizerSettings != null) build.Binding.ReadOptimizerSettings(options.OptimizerSettings);
         if (options.TraceSettings != null) build.Binding.ReadTraceSettings(options.TraceSettings);
         options.StageStarted?.Invoke("ndmf");

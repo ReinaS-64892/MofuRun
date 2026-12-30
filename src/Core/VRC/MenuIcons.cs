@@ -31,6 +31,7 @@ internal sealed partial class SceneBinding
         if(reference.IsLocal)throw new InvalidDataException("Unresolved local menu icon "+reference.FileId);
         if(EmbeddedImage(reference) is {} image)return image;
         string guid=reference.Guid;
+        if(MissingOptionalAsset(reference,"menu icon"))return null;
         if(resourceFiles.ContainsKey(guid))return LoadTexture(guid,reference.FileId);
         string alias=FormattableString.Invariant($"{ExternalIcon}{guid}:{reference.FileId}:{reference.Type??3}");
         if(textures.TryGetValue(alias,out var known))return known;

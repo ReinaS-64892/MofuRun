@@ -37,7 +37,7 @@ internal sealed partial class SceneBinding
                 int depth=1;
                 if(source!=null)
                     foreach(var instance in source.PrefabInstances)
-                        depth=Math.Max(depth,1+inventoryDepths[instance.SourceGuid]);
+                        depth=Math.Max(depth,1+inventoryDepths.GetValueOrDefault(instance.SourceGuid));
                 templateBytes+=template.Data.CalculateSize();
                 inventoryDepths[guid]=depth;
             }
@@ -65,7 +65,8 @@ internal sealed partial class SceneBinding
             var expanded=ExpandPrefabs(doc);
             foreach(var parent in doc.PrefabInstances.Where(i=>i.ParentFileId==0))
             {
-                long root=templates[parent.SourceGuid].Roots.Single().UnityIds().Value.GameObject;
+                if(!templates.TryGetValue(parent.SourceGuid,out var source) || !source.Roots.Any())continue;
+                long root=source.Roots.Single().UnityIds().Value.GameObject;
                 if(expanded.Roots.Single().UnityIds().Value.GameObject==ImportedObjectIds.Instance(root,parent.FileId))
                     variantBases[guid]=(parent.SourceGuid,parent.FileId);
             }
@@ -87,7 +88,18 @@ internal sealed partial class SceneBinding
         var addedChildren=new List<(long child,long parent,int index)>();
         foreach(var instance in source.PrefabInstances)
         {
-            try { InstantiatePrefab(ResolvePrefab(instance.SourceGuid),instance,data,aliases,order,addedChildren); }
+            try
+            {
+                var template=tolerateMissing && MissingProjectAsset(instance.SourceGuid) ? null : ResolvePrefab(instance.SourceGuid);
+                if(tolerateMissing && (template==null || !template.Roots.Any()))
+                {
+                    WarnMissing($"Missing prefab dependency {instance.SourceGuid}. Skipping instance {instance.FileId}.");
+                    foreach(var doc in instance.Stripped)aliases.Add(doc.FileId,0);
+                    foreach(var component in instance.ComponentDocuments)aliases.Add(component.FileId,0);
+                    continue;
+                }
+                InstantiatePrefab(template,instance,data,aliases,order,addedChildren);
+            }
             catch(Exception error)
             {
                 throw new InvalidDataException($"Prefab {instance.SourceGuid}:{instance.FileId}: {error.Message}",error);
@@ -116,6 +128,12 @@ internal sealed partial class SceneBinding
             if(node.UnityIds() is {} ids && parents.TryGetValue(ids.Transform,out var target))parent=target;
             if(parent==0)continue;
             parent=aliases.GetValueOrDefault(parent,parent);
+            if(parent==0 && tolerateMissing)
+            {
+                WarnMissing("Missing prefab parent. Keeping the added child as a root.");
+                node.Data.PrefabParentFileId=0;
+                continue;
+            }
             if(!nodes.TryGetValue(parent,out var obj))throw new InvalidDataException("Missing prefab parent "+parent);
             node.Data.ParentId=obj.Id;
             node.Data.PrefabParentFileId=0;
@@ -173,8 +191,8 @@ internal sealed partial class SceneBinding
             }
         }
         // Re-exporting a model can leave edits on deleted nodes, including
-        // in the containing prefab variants. Require a matching source root
-        // and retain strict checks for added and stripped object references.
+        // in the containing prefab variants. Outside Local Test, require
+        // independent evidence that generated source IDs still match.
         var rootIds=root.UnityIds().Value;
         bool SameSource(ResourceReference link)=>!link.IsNull &&
             string.Equals(link.Guid,instance.SourceGuid,StringComparison.OrdinalIgnoreCase);
@@ -191,7 +209,7 @@ internal sealed partial class SceneBinding
             var link=new ResourceReference(ptr);
             if(SameSource(link))
             {
-                if((file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase) || identified) && Missing(link))return 0;
+                if((tolerateMissing || file.EndsWith(".prefab",StringComparison.OrdinalIgnoreCase) || identified) && Missing(link))return 0;
                 return Target(ptr);
             }
             // Some variants retain an ancestor's original GUID and fileID.
@@ -216,6 +234,7 @@ internal sealed partial class SceneBinding
                 }
                 return id;
             }
+            if(tolerateMissing)return 0;
             throw new InvalidDataException($"Unresolved source object {link.Guid}:{link.FileId} for removal from {instance.SourceGuid}");
         }
         long Target(V ptr)
@@ -233,7 +252,7 @@ internal sealed partial class SceneBinding
             long id=Removal(ptr,true);
             if(id==0)
             {
-                Console.Error.WriteLine("Skipped removal of a GameObject already absent from the source prefab.");
+                WarnMissing("Skipped removal of a GameObject already absent from the source prefab.");
                 continue;
             }
             pending.Push(objects[id]);
@@ -252,7 +271,7 @@ internal sealed partial class SceneBinding
             long id=Removal(ptr,false);
             if(id==0 || ids[id]==0)
             {
-                Console.Error.WriteLine("Skipped removal of a component already absent from the source prefab.");
+                WarnMissing("Skipped removal of a component already absent from the source prefab.");
                 continue;
             }
             var (owner,c)=components[id];
@@ -262,7 +281,14 @@ internal sealed partial class SceneBinding
         foreach(var stripped in instance.Stripped)
         {
             var body=V.FromDocument(stripped).Entries.Single().Value;
-            long target=Target(body["m_CorrespondingSourceObject"]);
+            var pointer=body["m_CorrespondingSourceObject"];
+            if(tolerateMissing && Missing(new ResourceReference(pointer)))
+            {
+                WarnMissing($"Missing source for stripped object {stripped.FileId}. Clearing its references.");
+                aliases.Add(stripped.FileId,0);
+                continue;
+            }
+            long target=Target(pointer);
             int type=objects.ContainsKey(target)?1:transforms.ContainsKey(target)?4:components[target].component.ClassId;
             if(type!=stripped.ClassId)throw new InvalidDataException($"Stripped object type {stripped.ClassId} does not match {type}");
             aliases.Add(stripped.FileId,ids[target]);
@@ -282,7 +308,7 @@ internal sealed partial class SceneBinding
             edit.mod["propertyPath"].Scalar.StartsWith("managedReferences[",StringComparison.Ordinal) &&
             !edit.mod["propertyPath"].Scalar.Contains('.')))
         {
-            if(identified && Missing(link))
+            if((identified || tolerateMissing) && Missing(link))
             {
                 if(stale==0)firstMissing=link;
                 stale++;
@@ -347,7 +373,9 @@ internal sealed partial class SceneBinding
             int index=-1;
             if(additions.TryGetValue(item.FileId,out var entry))
             {
-                id=Target(entry["targetCorrespondingSourceObject"]);
+                var pointer=entry["targetCorrespondingSourceObject"];
+                if(tolerateMissing && Missing(new ResourceReference(pointer)))id=0;
+                else id=Target(pointer);
                 index=(int)Number(entry,"insertIndex",-1);
             }
             else
@@ -355,8 +383,15 @@ internal sealed partial class SceneBinding
                 long local=LocalId(item.Properties["m_GameObject"]);
                 var stripped=instance.Stripped.SingleOrDefault(d=>d.FileId==local && d.ClassId==1)
                     ?? throw new InvalidDataException("Missing component addition owner");
-                id=Target(V.FromDocument(stripped).Entries.Single().Value["m_CorrespondingSourceObject"]);
-                Console.Error.WriteLine("Appended prefab component using its stripped GameObject owner.");
+                id=tolerateMissing && aliases[local]==0 ? 0 :
+                    Target(V.FromDocument(stripped).Entries.Single().Value["m_CorrespondingSourceObject"]);
+                if(id!=0)Console.Error.WriteLine("Appended prefab component using its stripped GameObject owner.");
+            }
+            if(tolerateMissing && (id==0 || ids[id]==0))
+            {
+                WarnMissing($"Missing owner for added component {item.FileId}. Skipping the component.");
+                aliases.Add(item.FileId,0);
+                continue;
             }
             if(ids[id]==0)throw new InvalidDataException("Cannot add a component to a removed prefab object");
             var owner=objects[id];

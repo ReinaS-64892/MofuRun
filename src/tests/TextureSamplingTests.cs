@@ -113,8 +113,79 @@ internal static class TextureSamplingTests
         }
     }
 
+    internal static void WriteHdr(string path,string guid)
+    {
+        File.WriteAllText(path+".meta","guid: "+guid+"\nTextureImporter:\n  textureShape: 2\n  generateCubemap: 6\n  mipmaps: {enableMipMap: 1, sRGBTexture: 1}\n");
+        using(var file=File.Create(path))
+        {
+            // Radiance RLE, odd width, bright red upper hemisphere and dim lower hemisphere.
+            file.Write("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 4 +X 9\n"u8);
+            for(int row=0;row<4;row++)file.Write([2,2,0,9,137,128,137,0,137,0,137,(byte)(row<2?131:128)]);
+        }
+    }
+
+    // One scanline of uncompressed OpenEXR stored under a .hdr name.
+    static void Exr(string directory,Action<bool,string> check)
+    {
+        const string guid="45454545454545454545454545454545";
+        string path=Path.Combine(directory,"bright.hdr");
+        File.WriteAllText(path+".meta","guid: "+guid+"\nTextureImporter:\n  textureShape: 2\n");
+        using(var w=new BinaryWriter(File.Create(path)))
+        {
+            w.Write(20000630);w.Write(2);
+            w.Write("channels\0chlist\0"u8);w.Write(55);
+            foreach(char channel in "BGR")
+            {
+                w.Write(channel);w.Write((byte)0);w.Write(2);w.Write(0);w.Write(1);w.Write(1);
+            }
+            w.Write((byte)0);
+            w.Write("compression\0compression\0"u8);w.Write(1);w.Write((byte)0);
+            w.Write("dataWindow\0box2i\0"u8);w.Write(16);w.Write(0);w.Write(0);w.Write(1);w.Write(0);
+            w.Write("displayWindow\0box2i\0"u8);w.Write(16);w.Write(0);w.Write(0);w.Write(1);w.Write(0);
+            w.Write("lineOrder\0lineOrder\0"u8);w.Write(1);w.Write((byte)0);
+            w.Write("pixelAspectRatio\0float\0"u8);w.Write(4);w.Write(1f);
+            w.Write("screenWindowCenter\0v2f\0"u8);w.Write(8);w.Write(0L);
+            w.Write("screenWindowWidth\0float\0"u8);w.Write(4);w.Write(1f);w.Write((byte)0);
+            w.Write(w.BaseStream.Position+8);w.Write(0);w.Write(24);
+            w.Write(0f);w.Write(0f);w.Write(0f);w.Write(0f);w.Write(3f);w.Write(100000f);
+        }
+        var scene=new SceneDocument();
+        scene.CreateGameObject("Avatar");
+        var binding=new MofuRun.SceneBinding(scene,directory);
+        try { binding.LoadTexture(guid,8900000); }
+        catch(NotSupportedException e) when(e.InnerException is DllNotFoundException)
+        {
+            Console.Error.WriteLine(e.Message);
+            return;
+        }
+        var data=binding.Scene.Roots.Single().Snapshots["AvatarTexture."+guid+":8900000"]["rgbaHalf"].GetValue<ReadOnlyMemory<byte>>().Span;
+        check(BitConverter.ToHalf(data)==(Half)3 && BitConverter.ToHalf(data[8..])==Half.MaxValue,
+            "Read OpenEXR by signature and limit highlights before generating mipmaps");
+    }
+
+    static void Hdr(string directory,Action<bool,string> check)
+    {
+        const string guid="33333333333333333333333333333333";
+        WriteHdr(Path.Combine(directory,"sky.hdr"),guid);
+        var scene=new SceneDocument();
+        scene.CreateGameObject("Avatar");
+        var binding=new MofuRun.SceneBinding(scene,directory);
+        var image=binding.LoadTexture(guid,8900000);
+        var id=guid+":8900000";
+        var settings=binding.Scene.Roots.Single().Snapshots["AvatarTexture."+id];
+        var half=settings["rgbaHalf"].GetValue<ReadOnlyMemory<byte>>().Span;
+        check(settings.TypeName=="Cubemap" && image.width==8 && image.height==4 && !image.isDataSRGB &&
+            BitConverter.ToHalf(half)==(Half).5f && BitConverter.ToHalf(half[(8*3*8)..])==(Half)4 &&
+            BitConverter.ToHalf(half[^8..])==(Half)2.25f && binding.LoadTexture(guid,8900000)==image,
+            "HDR panorama keeps radiance, flips rows and filters mips in linear space");
+        var flat=binding.LoadTexture(guid);
+        check(flat!=image && !flat.isDataSRGB && flat.width==9,"A two-dimensional HDR view stays separate");
+    }
+
     internal static void VerifyImport(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check,string directory)
     {
+        Hdr(directory,check);
+        Exr(directory,check);
         const string texture="78147814781478147814781478147814";
         const string material="43524352435243524352435243524352";
         var image=Path.Combine(directory,"jacket.tga");

@@ -99,7 +99,7 @@ internal sealed partial class SceneBinding
                 return "";
             }
             var fields=data!=null ? LocalMaterialFields(data,guid,Resolve) :
-                material.External!=null ? MaterialFields(material.External) : SurfaceFields(material);
+                material.External!=null ? MaterialFields(material.External,clearMissing:localTest) : SurfaceFields(material);
             if(Field(fields,"m_SavedProperties")==null)
                 throw new NotSupportedException("Missing project material properties.");
             // Materials with camera targets can retain their external .mat

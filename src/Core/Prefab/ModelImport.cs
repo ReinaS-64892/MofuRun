@@ -48,10 +48,13 @@ internal sealed partial class SceneBinding
         return scene;
     }
 
-    static SceneDocument ReadYamlPrefab(string path)
+    readonly bool tolerateMissing;
+    internal static void WarnMissing(string message)=>Console.Error.WriteLine("Warning: "+message);
+
+    SceneDocument ReadYamlPrefab(string path)
     {
         using var input=File.OpenRead(path);
-        return ImportCache.Yaml.ReadScene(input);
+        return ImportCache.Yaml.ReadScene(input,tolerateMissing?WarnMissing:null);
     }
 
     readonly Dictionary<string,Func<SceneDocument>> pendingPrefabs=new(StringComparer.Ordinal);

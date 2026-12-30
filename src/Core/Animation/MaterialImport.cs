@@ -19,7 +19,7 @@ internal sealed partial class SceneBinding
 
     // Normalize local texture references before merging variant properties,
     // while the GUID of the file containing each layer is still known.
-    static V QualifyTextures(V fields,string guid)
+    V QualifyTextures(V fields,string guid,bool clearMissing)
     {
         if(Field(Field(fields,"m_SavedProperties"),"m_TexEnvs") is not {} slots)return fields;
         static V Map(V source,Func<string,V,V> convert)=>V.Mapping(source.Entries
@@ -28,6 +28,8 @@ internal sealed partial class SceneBinding
         {
             if(key!="m_Texture")return item;
             var link=new ResourceReference(item);
+            if(clearMissing && tolerateMissing && !link.IsNull && !link.IsLocal && !resourceFiles.ContainsKey(link.Guid) && EmbeddedImage(link)==null &&
+                MissingOptionalAsset(link,"material texture"))return V.Reference(0);
             return link.IsLocal ? V.Reference(link.FileId,guid,2):item;
         });
         var textures=V.Sequence(Items(slots).Select(entry=>Map(entry,Environment)).ToArray());
@@ -46,7 +48,7 @@ internal sealed partial class SceneBinding
         return document==null?null:V.FromDocument(document)["Material"];
     }
 
-    V MaterialFields(ResourceReference link)
+    V MaterialFields(ResourceReference link,bool clearMissing=false)
     {
         var visited=new HashSet<(string,long)>();
         var layers=new Stack<V>();
@@ -59,7 +61,7 @@ internal sealed partial class SceneBinding
             var fields=MaterialDocument(path,link.FileId);
             if(fields==null && layers.Count!=0)return null;
             if(fields==null)throw new InvalidDataException($"No material {link.FileId} in {path}");
-            fields=QualifyTextures(fields,link.Guid);
+            fields=QualifyTextures(fields,link.Guid,clearMissing);
             layers.Push(fields);
             if(Field(fields,"m_Parent") is not {} pointer)break;
             var parent=new ResourceReference(pointer);
@@ -122,7 +124,10 @@ internal sealed partial class SceneBinding
         foreach(var (name,value) in textures)
         {
             var property=name switch { "_BumpMap"=>"NormalMap", "_EmissionMap"=>"EmissiveColor", _=>"DiffuseColor" };
-            var image=(Texture2D)ResolveRenderingAsset(typeof(Texture2D),new ResourceReference(value["m_Texture"]));
+            var pointer=new ResourceReference(value["m_Texture"]);
+            if(tolerateMissing && !resourceFiles.ContainsKey(pointer.Guid) && EmbeddedImage(pointer)==null &&
+                MissingOptionalAsset(pointer,"material texture"))continue;
+            var image=(Texture2D)ResolveRenderingAsset(typeof(Texture2D),pointer);
             var scale=Field(value,"m_Scale");
             var offset=Field(value,"m_Offset");
             bindings.Add(new(image.Id,property,image.name,"",new N.Matrix3x2(Number(scale,"x",1),0,0,Number(scale,"y",1),

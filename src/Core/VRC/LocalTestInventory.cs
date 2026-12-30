@@ -62,7 +62,7 @@ internal sealed partial class SceneBinding
     readonly int inventoryWorkers;
 
     // Index once per project. Discovery stops before rig, material and NDMF binding.
-    private SceneBinding(DirectoryInfo project,int workers,SceneBinding index=null)
+    private SceneBinding(DirectoryInfo project,int workers,bool fullScan,SceneBinding index=null)
     {
         Build.EnsureInitialized();
         // Discovery needs only the hierarchy, never build-time PSD subasset registrations.
@@ -70,6 +70,7 @@ internal sealed partial class SceneBinding
         inventoryDepths=new(StringComparer.OrdinalIgnoreCase);
         inventoryHints=new(StringComparer.OrdinalIgnoreCase);
         inventoryWorkers=workers;
+        tolerateMissing=!fullScan;
         if(index==null)
         {
             inventoryModels=new();
@@ -78,6 +79,8 @@ internal sealed partial class SceneBinding
         else
         {
             resourceFiles=index.resourceFiles;
+            projectLayout=index.projectLayout;
+            otherGuids=index.otherGuids;
             inventoryModels=index.inventoryModels;
         }
     }
@@ -86,11 +89,11 @@ internal sealed partial class SceneBinding
     {
         var project=new DirectoryInfo(directory);
         if(workers is <1 or >64)throw new ArgumentOutOfRangeException(nameof(workers));
-        var scanner=new SceneBinding(project,workers);
+        var scanner=new SceneBinding(project,workers,fullScan);
         var pool=new ConcurrentBag<SceneBinding> { scanner };
         LocalTestInventory InspectFile(string file)
         {
-            if(!pool.TryTake(out var worker))worker=new SceneBinding(project,workers,scanner);
+            if(!pool.TryTake(out var worker))worker=new SceneBinding(project,workers,fullScan,scanner);
             try { return worker.Inspect(file,fullScan); }
             finally { pool.Add(worker); }
         }

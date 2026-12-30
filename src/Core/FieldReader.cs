@@ -219,6 +219,11 @@ internal sealed partial class SceneBinding
             long id = LocalId(value);
             if (id == 0) return null;
             if (Local.TryGetValue(id,out var target) && type.IsInstanceOfType(target)) return target;
+            if(tolerateMissing && !Local.ContainsKey(id))
+            {
+                WarnMissing($"Missing {type.Name} object {id}. Using a null reference for Local Test.");
+                return null;
+            }
             throw new InvalidDataException($"Unresolved {type.Name} reference {id}");
         }
         if (type.IsArray || (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>)))

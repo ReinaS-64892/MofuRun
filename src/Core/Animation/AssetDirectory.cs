@@ -17,7 +17,18 @@ internal sealed partial class SceneBinding
     // assets. Script identities use metadata alone, no DLLs are ever opened.
     bool projectLayout;
     readonly List<string> otherMetadata=new();
-    HashSet<string> otherGuids;
+    Lazy<HashSet<string>> otherGuids;
+
+    HashSet<string> ReadOtherGuids()
+    {
+        var guids=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(string meta in otherMetadata)
+        {
+            string line=File.ReadLines(meta).FirstOrDefault(s=>s.StartsWith("guid:",StringComparison.Ordinal));
+            if(line!=null)guids.Add(line[5..].Trim());
+        }
+        return guids;
+    }
 
     // A stale PPtr and a real asset with an unsupported importer both miss
     // resourceFiles. Only the former reads as null in an imported project.
@@ -25,17 +36,15 @@ internal sealed partial class SceneBinding
     {
         if(!projectLayout || !Guid.TryParseExact(guid,"N",out _) ||
             guid.StartsWith("0000000000000000",StringComparison.Ordinal) || resourceFiles.ContainsKey(guid))return false;
-        if(otherGuids==null)
-        {
-            otherGuids=new(StringComparer.OrdinalIgnoreCase);
-            foreach(string meta in otherMetadata)
-            {
-                string line=File.ReadLines(meta).FirstOrDefault(s=>s.StartsWith("guid:",StringComparison.Ordinal));
-                if(line!=null)otherGuids.Add(line[5..].Trim());
-            }
-        }
-        return !otherGuids.Contains(guid);
+        return !otherGuids.Value.Contains(guid);
     }
+    bool MissingOptionalAsset(ResourceReference link,string slot)
+    {
+        if(!tolerateMissing || link.IsNull || link.IsLocal || !MissingProjectAsset(link.Guid))return false;
+        WarnMissing($"Missing {slot} {link.Guid}:{link.FileId}. Using a null reference for Local Test.");
+        return true;
+    }
+
     string LogicalAssetPath(string path) => (projectLayout ? "" : "Assets/") + Path.GetRelativePath(assetRoot,path);
     void IndexAssetDirectory(string directory,bool project)
     {
@@ -46,6 +55,9 @@ internal sealed partial class SceneBinding
         {
             if((File.GetAttributes(assetRoot)&FileAttributes.ReparsePoint)!=0)
                 throw new IOException("The project directory must not be a symbolic link");
+            // All inventory workers share this fallback index. Most projects
+            // never need to open metadata for unsupported file types.
+            otherGuids=new(ReadOtherGuids);
             IndexFolder(Path.Combine(assetRoot,"Assets"));
             string packages=Path.Combine(assetRoot,"Packages");
             if(Directory.Exists(packages))IndexFolder(packages);
@@ -185,6 +197,7 @@ internal sealed partial class SceneBinding
                 YamlCache=ImportCache.Yaml,Workers=ImportWorkers.Count,
                 ExtraBehaviours=extraBehaviours,FallbackMask=GestureMask,FallbackClip=ProxySnapshot,
                 ModelSource=guid=>(LoadModel(guid).Scene,ModelIdentities(files[guid])),
+                MissingSubmenu=ptr=>MissingOptionalAsset(new ResourceReference(ptr),"expressions submenu"),
                 ResolveScript=BuiltinComponents.SdkScript,MissingMotion=projectLayout?MissingMotion:null
             };
         foreach(var asset in loader.ImportBuildAssets(roots))

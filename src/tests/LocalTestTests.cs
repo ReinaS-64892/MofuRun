@@ -358,6 +358,12 @@ internal static class LocalTestTests
         string withCube=Path.Combine(offline.FullName,"cube.vrca");
         MofuRun.AvatarBuilder.Build(strictInput,withCube,trusted);
         check(new FileInfo(withCube).Length>0,"Compile a supported panorama as a cubemap");
+        const string hdr="33333333333333333333333333333333";
+        TextureSamplingTests.WriteHdr(Path.Combine(assets.FullName,"radiance.hdr"),hdr);
+        File.WriteAllText(mat,File.ReadAllText(mat).Replace(panorama,hdr));
+        string withHdr=Path.Combine(offline.FullName,"radiance.vrca");
+        MofuRun.AvatarBuilder.Build(strictInput,withHdr,trusted);
+        check(new FileInfo(withHdr).Length>0,"Compile a Radiance panorama as a linear cubemap");
 
         const string unavailable="10126b7ea6e54fee9c764e7227fdacb8";
         File.WriteAllText(mat,original.Replace(Texture,unavailable));

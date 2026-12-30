@@ -25,7 +25,7 @@ internal sealed partial class SceneBinding
             if(link.FileId!=8300000 || link.IsLocal)return null;
             string key="AvatarAudio."+link.Guid+":"+link.FileId;
             if(Root.Node.Snapshots.ContainsKey(key))return key;
-            if(!resourceFiles.TryGetValue(link.Guid,out string path))return null;
+            if(!resourceFiles.TryGetValue(link.Guid,out string path))return MissingOptionalAsset(link,"audio clip")?"":null;
             var clip=Path.GetExtension(path).ToLowerInvariant() switch
             {
                 ".wav"=>Wave.Read(path,key),
@@ -42,9 +42,9 @@ internal sealed partial class SceneBinding
         {
             if(audio.Source==null)continue;
             foreach(string name in new[]{"m_audioClip","m_Resource"})
-                if(Field(audio.Source.Properties,name) is {} raw && Resolve(raw) is {Length:>0} key &&
-                    Field(raw,"$snapshot")==null)
-                    audio.Source.SetField(name,V.Mapping(("$snapshot",V.Text(key))));
+                if(Field(audio.Source.Properties,name) is {} raw && Field(raw,"$snapshot")==null &&
+                    Resolve(raw) is {} key && (key.Length!=0 || !new ResourceReference(raw).IsNull))
+                    audio.Source.SetField(name,key.Length==0?V.Reference(0):V.Mapping(("$snapshot",V.Text(key))));
         }
         foreach(var data in Root.Node.Snapshots.Values.Where(s=>s.TypeName==nameof(VRCAnimatorPlayAudio)).ToArray())
         {

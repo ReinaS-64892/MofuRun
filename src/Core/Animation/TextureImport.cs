@@ -13,7 +13,7 @@ namespace MofuRun;
 internal sealed partial class SceneBinding
 {
     readonly Dictionary<string,string> resourceFiles=new(StringComparer.OrdinalIgnoreCase);
-    static bool ImagePath(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".tga" or ".bmp" or ".psd";
+    static bool ImagePath(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".tga" or ".bmp" or ".psd" or ".hdr";
 
     internal Texture2D LoadTexture(string guid,long fileId=2800000)=>TextureAsset(ReadTextureAsset(guid,fileId));
 
@@ -21,6 +21,7 @@ internal sealed partial class SceneBinding
     {
         if(resourceFiles.TryGetValue(guid,out var asset)&&Path.GetExtension(asset).ToLowerInvariant() is ".asset" or ".mat")
             return ReadSerializedTexture(guid,fileId,asset);
+        if(fileId==8900000)return ImportCubemap(guid) ?? throw new InvalidDataException("Unsupported cubemap "+guid);
         if(Scene.Textures.ContainsKey(guid))return guid;
         if(!resourceFiles.TryGetValue(guid,out var path) || !ImagePath(path))
             throw new InvalidDataException("Missing image "+guid);
@@ -78,7 +79,10 @@ internal sealed partial class SceneBinding
     }
 
     sealed record ImageJob(Texture2D Image,string Path,Stream Stream,int Width,int Height,
-        Dictionary<string,int> Options,string Group);
+        Dictionary<string,int> Options,string Group)
+    {
+        internal byte[] HalfPixels;
+    }
 
     static ImageJob PrepareImage(string guid,string path,Stream stream)
     {
@@ -102,9 +106,9 @@ internal sealed partial class SceneBinding
         // For a latitude-longitude map the size limit is per square face.
         if(options.TryGetValue("maxTextureSize",out int limit) && limit is >0 and <=8192)
             options["maxTextureSize"]=limit*2;
-        var job=CreateImage(id,path,stream,options,bias,group);
+        var job=CreateImage(id,path,stream,options,bias,group,cube:true);
         int size=job.Image.height;
-        if(job.Width!=2*job.Height || job.Image.width!=2*size || (size&(size-1))!=0)return null;
+        if(Math.Abs(job.Width-2L*job.Height)>(IsHdr(path)?1:0) || job.Image.width!=2*size || (size&(size-1))!=0)return null;
         FillPixels(job);
         RegisterImage(job,true);
         return id;
@@ -121,7 +125,8 @@ internal sealed partial class SceneBinding
         // Build passes always have access to decoded RGBA. Readability here
         // describes the texture written by Unilacrum's player bundle writer.
         Store(new("AvatarTexture."+guid,cube?"Cubemap":"Texture2D",[
-            I("m_TextureFormat",format),
+            I("m_TextureFormat",job.HalfPixels==null?format:(int)TextureFormat.RGBAHalf),
+            ..(job.HalfPixels==null ? Array.Empty<SnapshotField>() : [SnapshotField.Scalar("rgbaHalf","bytes",job.HalfPixels)]),
             B("normalMap",options.GetValueOrDefault("textureType")==1),
             B("m_IsReadable",options.GetValueOrDefault("isReadable",1)!=0),
             B("m_IgnoreMipmapLimit",options.GetValueOrDefault("ignoreMipmapLimit",1)!=0),
@@ -139,15 +144,36 @@ internal sealed partial class SceneBinding
         AddImage(job.Image);
     }
 
-    static ImageJob CreateImage(string id,string path,Stream stream,Dictionary<string,int> options,float mipBias,string group)
+    static ImageJob CreateImage(string id,string path,Stream stream,Dictionary<string,int> options,float mipBias,string group,bool cube=false)
     {
-        var info=ImageInfo.FromStream(stream) ?? throw new InvalidDataException("Unsupported texture "+path);
+        (int Width,int Height) info;
+        if(IsHdr(path) && ExrImage.Matches(stream))
+        {
+            var header=ExrImage.Read(path,false);
+            info=(header.Width,header.Height);
+        }
+        else
+        {
+            var header=ImageInfo.FromStream(stream) ?? throw new InvalidDataException("Unsupported texture "+path);
+            info=(header.Width,header.Height);
+        }
         if(info.Width<=0 || info.Height<=0 || (long)info.Width*info.Height>67108864)
             throw new InvalidDataException("Invalid texture dimensions in "+path);
         stream.Position=0;
         int Get(string key,int fallback,int limit)=>options.TryGetValue(key,out var n) && n>=0 && n<=limit?n:fallback;
-        bool linear=Get("sRGBTexture",1,1)==0 || Get("textureType",0,100)==1;
+        bool hdr=IsHdr(path);
+        bool linear=hdr || Get("sRGBTexture",1,1)==0 || Get("textureType",0,100)==1;
         var (width,height)=TextureSize(info.Width,info.Height,Get("nPOTScale",0,3),Get("maxTextureSize",0,16384));
+        if(hdr && cube && Math.Abs(info.Width-2L*info.Height)<=1)
+        {
+            // Exporters can round the two dimensions independently. Normalize
+            // the face size even for NPOT input with an odd panorama width.
+            int limit=Get("maxTextureSize",0,16384)/2;
+            (height,_)=TextureSize(info.Height,info.Height,Get("nPOTScale",1,3),0);
+            if(limit>0)height=Math.Min(height,limit);
+            height=1<<System.Numerics.BitOperations.Log2((uint)height);
+            width=2*height;
+        }
         var texture=new Texture2D(width,height,TextureFormat.RGBA32,Get("enableMipMap",0,1)!=0?-1:1,linear,defer:true)
         {
             name=Path.GetFileNameWithoutExtension(path),Id=id,
@@ -162,6 +188,11 @@ internal sealed partial class SceneBinding
     static void FillPixels(ImageJob job)
     {
         var (texture,_,stream,w,h,options,_)=job;
+        if(IsHdr(job.Path))
+        {
+            FillHdr(job);
+            return;
+        }
         // Only effective importer options influence pixels. Name, GUID and
         // sampler metadata are rebound from the current asset even on a hit.
         var (swizzle,alpha,flip)=ChannelSettings(options);
