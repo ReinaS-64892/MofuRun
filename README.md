@@ -334,7 +334,7 @@ MA がメッシュの一部を隠すために生成した 3 軸すべてが NaN 
 
 ### Local Test の一括検証と計測
 
-Linux で Release CLI と上記の Local Test の依存関係、Lavapipe、Python 3.9 以降を用意します。出力にはプロジェクト外の**新しい**ディレクトリを指定します。
+Linux で Release CLI と上記の Local Test の依存関係、Python 3.9 以降を用意します。出力にはプロジェクト外の**新しい**ディレクトリを指定します。
 
 ```sh
 # UnityProject/proj1、UnityProject/proj2、… の全候補を順番に検証
@@ -342,6 +342,10 @@ Linux で Release CLI と上記の Local Test の依存関係、Lavapipe、Pytho
 # 探索だけを行う場合
 ./batch-local-test.py ~/UnityProject ../LocalTest/scan-01 --scan-only
 ```
+
+既定の `--vulkan gpu` はシステムの Vulkan 設定を引き継ぎ、TexTransTool（TTT）で専用 GPU を優先します。対象が見つからない場合、TTCE-Wgpu は利用可能なアダプターを選び直します。特定のドライバーを使う場合は `VK_DRIVER_FILES` と `VK_ICD_FILENAMES` に同じ ICD JSON の絶対パスを指定できます。CPU での比較には `--vulkan lavapipe` を指定してください。こちらは Lavapipe の設定ファイルが見つからなければ探索前に終了します。`--scan-only` はこの確認を省略します。
+
+`summary.json` の `vulkan` は要求した設定です。実際の選択は `results.jsonl` の `adapter.device`（`DiscreteGpu`、`IntegratedGpu`、`Cpu` など）と `adapter.backend`（`Vulkan` など）で確認します。デバイス名は非公開ログに残します。選択ログがない場合は `adapter` が `null` になります。TTT を使わない候補は Vulkan なしでもビルドできます。TTT の初期化で Vulkan デバイスが見つからない場合は `vulkan_unavailable`、TTCE-Wgpu が不足する場合は `ttce_unavailable` と記録します。
 
 入力直下の `Assets` を持つ各プロジェクト、または指定した単一プロジェクトの `Assets` と `Packages` 以下で、シンボリックリンクをたどらずに `.prefab` と `.unity` を探索します。Prefab Variant とネストを展開し、同一 GameObject 上の VRCAvatarDescriptor と PipelineManager で判定します。非アクティブ、同名、同じ Blueprint ID、同一 Prefab の複数のインスタンスも個別に数えます。シーンでは該当オブジェクトと子孫を切り出すため、外部オブジェクトへの参照は解決できないことがあります。ファイル全体の展開に失敗した場合は探索エラーとなり、その中の候補数は未確定です。
 

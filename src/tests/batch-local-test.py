@@ -4,6 +4,7 @@
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import runpy
 import sys
@@ -29,8 +30,13 @@ class BatchTests(unittest.TestCase):
                 return 1, 15
             if command[-3] == "1":
                 return None, 1000
-            command[3].write_text("secret")
-            Path(str(command[3]) + ".licenses.txt").write_text("secret")
+            self.assertIn("MFR_PREFER_GPU=1", command)
+            self.assertIn("WGPU_BACKEND=vulkan", command)
+            self.assertNotIn(api["ROOT"] / "with-lavapipe.sh", command)
+            log.write_text('[TTCE-Wgpu] Adapter : \nAdapterInfo { name: "secret", device_type: DiscreteGpu, backend: Vulkan }')
+            bundle = command[command.index("--project") - 1]
+            bundle.write_text("secret")
+            Path(str(bundle) + ".licenses.txt").write_text("secret")
             return 0, 20
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -39,12 +45,15 @@ class BatchTests(unittest.TestCase):
             private.mkdir()
             public.mkdir()
             args = type("Args", (), dict(timeout=1, preview_shaders=False, trace_and_optimize=False,
-                                         scan_only=False, keep_bundles=False))
+                                         scan_only=False, keep_bundles=False, vulkan="gpu"))
             with patch.dict(api["batch"].__globals__, run=worker), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(api["batch"](args, [root / "secret"], private, public), 1)
             summary = json.loads((public / "summary.json").read_text())
             self.assertEqual(summary["failures"], {"scan/other": 1, "ndmf/timeout": 1,
                                                    "ndmf/missing_playback_dependency": 1})
+            self.assertEqual(summary["vulkan"], "gpu")
+            last = json.loads((public / "results.jsonl").read_text().splitlines()[-1])
+            self.assertEqual(last["adapter"], dict(device="DiscreteGpu", backend="Vulkan"))
             self.assertEqual(summary["success_ms"]["median"], 20)
             self.assertEqual(summary["without_avatar"], 1)
             self.assertEqual(summary["build_ms"], 1035)
@@ -53,6 +62,14 @@ class BatchTests(unittest.TestCase):
             for item in public.iterdir():
                 self.assertNotIn("secret", item.read_text())
                 self.assertNotIn(tmp, item.read_text())
+
+    def test_missing_lavapipe(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {"LAVAPIPE_ICD": tmp + "/missing"}):
+            with self.assertRaisesRegex(ValueError, "Install Mesa Lavapipe"):
+                api["check_lavapipe"]()
+            self.assertEqual(api["reason"](1, "InvalidOperationException: No Vulkan device. Install Mesa Lavapipe"),
+                             "vulkan_unavailable")
+            self.assertEqual(api["reason"](1, "TexTransTool requires TTCE-Wgpu."), "ttce_unavailable")
 
     def test_timeout(self):
         with tempfile.TemporaryDirectory() as tmp:

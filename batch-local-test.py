@@ -7,6 +7,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import resource
 import signal
 import statistics
@@ -16,6 +17,25 @@ import time
 ROOT = Path(__file__).resolve().parent
 CLI = ROOT / "src/cli/bin/Release/net11.0/MofuRun"
 STAGES = ("import", "ndmf", "materials", "write")
+
+
+def check_lavapipe():
+    probe = subprocess.run([ROOT / "with-lavapipe.sh", "true"], capture_output=True)
+    if probe.returncode:
+        raise ValueError(probe.stderr.decode(errors="replace").strip())
+
+
+def adapter(log):
+    # Export only known enum values from the TTCE-Wgpu diagnostic.
+    with log.open(errors="replace") as lines:
+        for line in lines:
+            if line.strip() != "[TTCE-Wgpu] Adapter :":
+                continue
+            info = next(lines, "")
+            device = re.search(r"device_type: (DiscreteGpu|IntegratedGpu|VirtualGpu|Cpu|Other),", info)
+            backend = re.search(r"backend: (Vulkan|Gl|Metal|Dx12) ", info)
+            return dict(device=device[1] if device else "unknown", backend=backend[1] if backend else "unknown")
+    return None
 
 
 def elapsed(start):
@@ -46,6 +66,9 @@ def reason(code, diagnostic):
     if code < 0:
         return "signal"
     for token, category in (
+        ("No Vulkan device.", "vulkan_unavailable"),
+        ("TexTransTool requires TTCE-Wgpu", "ttce_unavailable"),
+        ("Install Mesa Lavapipe (vulkan-swrast", "lavapipe_unavailable"),
         ("Duplicate asset GUID", "duplicate_guid"),
         ("Missing prefab dependency", "missing_prefab"),
         ("Circular or excessively deep", "prefab_cycle_or_depth"),
@@ -96,14 +119,19 @@ def build(args, folder, project, path, avatar, case, base, flags):
     notices = Path(str(bundle) + ".licenses.txt")
     timing = folder / (case + ".timings")
     log = folder / (case + ".log")
-    command = [ROOT / "with-lavapipe.sh", CLI, path, bundle,
+    command = [CLI, path, bundle,
                "--project", project, "--local-test", "--local-test-root",
                avatar["Id"], "--timings", timing, *flags]
+    if args.vulkan == "lavapipe":
+        command[:0] = ["env", "MFR_PREFER_GPU=0", ROOT / "with-lavapipe.sh"]
+    else:
+        command[:0] = ["env", "WGPU_BACKEND=vulkan", "MFR_PREFER_GPU=1"]
     code, ms = run(command, log, args.timeout)
     times, last = stages(timing)
     ok = code == 0 and all(p.is_file() and p.stat().st_size for p in (bundle, notices))
     row = dict(base, kind="build", case=case, ms=ms, stages_ms=times,
                status="ok" if ok else "failed")
+    row["adapter"] = adapter(log)
     if not ok:
         category = reason(code, log.read_text(errors="replace")) if code != 0 else "missing_output"
         row.update(stage=last, reason=category)
@@ -183,7 +211,7 @@ def batch(args, projects, private, public):
                    candidates=candidates, scan_only=args.scan_only, builds=len(builds),
                    succeeded=len(durations), failed=len(builds) - len(durations),
                    elapsed_ms=elapsed(start), scan_ms=scan_ms, build_ms=sum(b["ms"] for b in builds),
-                   failures=failures, flags=flags, timeout_seconds=args.timeout,
+                   failures=failures, flags=flags, timeout_seconds=args.timeout, vulkan=args.vulkan,
                    import_cache=os.getenv("MFR_IMPORT_CACHE") != "0",
                    shader_cache=os.getenv("ULAC_SHADER_CACHE") != "0")
     if durations:
@@ -200,6 +228,8 @@ def main():
     parser.add_argument("directory", type=Path, help="Unity project or directory containing Unity projects")
     parser.add_argument("output", type=Path, help="new report directory outside the projects")
     parser.add_argument("--timeout", type=int, default=1800, help="seconds per scan or build")
+    parser.add_argument("--vulkan", choices=("gpu", "lavapipe"), default="gpu",
+                        help="prefer the system GPU (default) or require Mesa Lavapipe for TexTransTool")
     parser.add_argument("--scan-only", action="store_true", help="inventory without building")
     parser.add_argument("--keep-bundles", action="store_true")
     parser.add_argument("--preview-shaders", action="store_true")
@@ -216,6 +246,15 @@ def main():
         p for p in directory.iterdir() if not p.is_symlink() and (p / "Assets").is_dir())
     if not projects or any(p in output.parents for p in projects) or args.output.is_symlink() or output.exists():
         parser.error("Expected projects with Assets and a new output directory outside them.")
+    if args.scan_only:
+        args.vulkan = None
+    elif args.vulkan == "lavapipe":
+        if os.getenv("LAVAPIPE_ICD"):
+            os.environ["LAVAPIPE_ICD"] = os.path.abspath(os.environ["LAVAPIPE_ICD"])
+        try:
+            check_lavapipe()
+        except ValueError as error:
+            parser.error(str(error))
     output.mkdir(parents=True)
     private, public = output / "private", output / "public"
     private.mkdir()
