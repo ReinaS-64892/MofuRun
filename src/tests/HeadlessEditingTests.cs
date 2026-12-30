@@ -19,6 +19,18 @@ internal static class HeadlessEditingTests
         {
             binding.Enter();
             var parent=binding.Root.transform.Find("NewParent");
+            parent.localRotation=new Quaternion(0,0,1,2);
+            check(Mathf.Abs(parent.localRotation.z-.4472136f)<1e-6f && Mathf.Abs(parent.localRotation.w-.8944272f)<1e-6f,
+                "Transform normalizes an assigned quaternion");
+            parent.localRotation=default;
+            check(parent.localRotation==Quaternion.identity,"Transform maps a zero quaternion to identity");
+            parent.localScale=new(1,1.1f,1);
+            var tilted=new GameObject("Tilted").transform;
+            tilted.localRotation=Quaternion.Euler(0,0,45);
+            var before=tilted.rotation;
+            tilted.SetParent(parent,true);
+            check(Mathf.Abs(Quaternion.Dot(tilted.localRotation,tilted.localRotation)-1)<1e-6f &&
+                Mathf.Abs(Quaternion.Dot(before,tilted.rotation))>.999999f,"Preserve rotation under mild shear");
             parent.localScale=new(2f,0.5f,1.5f);
             parent.localPosition=new(1f,-2f,3f);
             parent.localRotation=Quaternion.Euler(20,70,-30);

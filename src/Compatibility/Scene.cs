@@ -186,7 +186,18 @@ namespace UnityEngine
             }
         }
         public Vector3 localPosition { get=>Node.LocalPosition; set {Node.LocalPosition=value;hasChanged=true;} }
-        public Quaternion localRotation { get=>Node.LocalRotation; set {Node.LocalRotation=value;hasChanged=true;} }
+        public Quaternion localRotation
+        {
+            get=>Node.LocalRotation;
+            set
+            {
+                N.Quaternion q=value;
+                float length=q.LengthSquared();
+                Node.LocalRotation=length==0 ? N.Quaternion.Identity :
+                    MathF.Abs(length-1)>1e-6f ? N.Quaternion.Normalize(q) : q;
+                hasChanged=true;
+            }
+        }
         public Vector3 localScale { get=>Node.LocalScale; set {Node.LocalScale=value;hasChanged=true;} }
         public Matrix4x4 localToWorldMatrix => (parent?.localToWorldMatrix ?? Matrix4x4.identity)
             * Matrix4x4.TRS(localPosition, localRotation, localScale);
@@ -244,7 +255,10 @@ namespace UnityEngine
                     return;
                 }
                 var local = (value?.worldToLocalMatrix ?? Matrix4x4.identity) * localToWorldMatrix;
-                if (!N.Matrix4x4.Decompose(local.Value, out var scale, out var rot, out var pos))
+                // Decompose can accept a slightly sheared matrix but return a
+                // non-unit quaternion. Keep the world rotation in that case too.
+                if (!N.Matrix4x4.Decompose(local.Value, out var scale, out var rot, out var pos) ||
+                    MathF.Abs(rot.LengthSquared()-1)>1e-6f)
                 {
                     // Rotating below a nonuniformly scaled ancestor can shear
                     // the local matrix. A TRS cannot store shear, but can keep
@@ -259,7 +273,7 @@ namespace UnityEngine
                 }
                 SetParentLink(value);
                 Node.LocalPosition = pos;
-                Node.LocalRotation = rot;
+                localRotation = rot;
                 Node.LocalScale = scale;
         }
         private void SetParentLink(Transform target)
