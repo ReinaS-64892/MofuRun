@@ -12,7 +12,7 @@ internal static class PsdFixture
 
     // Two identically named RGB layers with opaque alpha. The flattened
     // image is black to catch accidental use of the PSD composite.
-    internal static byte[] Layers(bool packed,bool mask=false,bool psb=false)
+    internal static byte[] Layers(bool packed,bool mask=false,bool psb=false,bool gradient=false)
     {
         using var stream=new MemoryStream();
         void U16(int value)
@@ -66,6 +66,23 @@ internal static class PsdFixture
                         }
                         else U32(0);
                         U32(0); stream.WriteByte(3); stream.Write("Ink"u8);
+                        if(gradient && layer==1)
+                        {
+                            // A readable gradient with an unexpected version.
+                            stream.Write("8BIMgrdm"u8);
+                            Block(()=>
+                            {
+                                U16(4); U16(0); stream.Write("Gcls"u8); U32(0); U16(2);
+                                foreach(int v in new[]{0,4096})
+                                {
+                                    U32(v); U32(50); U16(0);
+                                    U16(v); U16(v); U16(v); U32(0);
+                                }
+                                U16(2);
+                                foreach(int v in new[]{0,4096}) { U32(v); U32(50); U16(255); }
+                                U16(0); U16(4096);
+                            });
+                        }
                     });
                 }
                 foreach(int color in new[]{2,1})

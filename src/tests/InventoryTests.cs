@@ -226,6 +226,27 @@ internal static class InventoryTests
                 Layer(legacy.Replace("98f16ade","98f16adf")).Error?.Contains("does not select")==true &&
                 Layer(legacy.Replace("2089858483","28")).Error?.Contains("does not select")==true,
                 "Legacy importer override requires both the ScriptedImporter ID and the matching TTT type hash");
+            File.WriteAllBytes(psd,PsdFixture.Layers(false,gradient:true));
+            var previousError=Console.Error;
+            var cacheSetting=Environment.GetEnvironmentVariable("MFR_IMPORT_CACHE");
+            using(var assertions=new StringWriter())
+            {
+                try
+                {
+                    Environment.SetEnvironmentVariable("MFR_IMPORT_CACHE","0");
+                    Console.SetError(assertions);
+                    var imported=Layer(PsdFixture.CanvasMeta);
+                    check(imported.Error==null && assertions.ToString().Contains("[Assertion]"),
+                        "Importer assertion must log and continue: "+imported.Error+" "+assertions);
+                }
+                finally
+                {
+                    Console.SetError(previousError);
+                    Environment.SetEnvironmentVariable("MFR_IMPORT_CACHE",cacheSetting);
+                }
+            }
+            File.WriteAllBytes(psd,PsdFixture.Layers(false));
+            File.WriteAllText(psd+".meta",legacy);
             if(OperatingSystem.IsLinux())
             {
                 var rows=LocalTestInventory.Scan(project.FullName,false,2,false,new CrashingImporter()).ToDictionary(i=>Path.GetFileName(i.Path));
