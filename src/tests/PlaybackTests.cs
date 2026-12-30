@@ -176,9 +176,80 @@ static class PlaybackTests
         finally { temp.Delete(true); }
     }
 
+    static void VerifyMissingBehaviour(Action<bool,string> check)
+    {
+        const string guid="abababababababababababababababab", script="cccccccccccccccccccccccccccccccc";
+        var temp=Directory.CreateTempSubdirectory();
+        try
+        {
+            string file=Path.Combine(temp.FullName,"Behaviour.controller");
+            File.WriteAllText(file,$$"""
+                --- !u!91 &9100000
+                AnimatorController:
+                  m_Name: Example
+                  m_AnimatorLayers:
+                  - m_Name: Base
+                    m_StateMachine: {fileID: 2}
+                  - m_Name: Synced
+                    m_SyncedLayerIndex: 0
+                    m_Behaviours:
+                    - m_State: {fileID: 3}
+                      m_StateMachineBehaviours: [{fileID: 4}]
+                --- !u!1107 &2
+                AnimatorStateMachine:
+                  m_DefaultState: {fileID: 3}
+                  m_ChildStates:
+                  - m_State: {fileID: 3}
+                  m_StateMachineTransitions: {}
+                --- !u!1102 &3
+                AnimatorState:
+                  m_Name: Wait
+                  m_Motion: {fileID: 0}
+                  m_StateMachineBehaviours: [{fileID: 4}, {fileID: 5}]
+                --- !u!114 &4
+                MonoBehaviour:
+                  m_Script: {fileID: 11500000, guid: {{script}}, type: 3}
+                --- !u!114 &5
+                MonoBehaviour:
+                  m_Script: {fileID: 11500000, guid: d1d979d3cedd4ddd969f414e2ea04fb8, type: 3}
+                """);
+            var files=new System.Collections.Generic.Dictionary<string,string>{{guid,file}};
+            int warnings=0;
+            ObjectSnapshot[] Import(bool preview)
+            {
+                var loader=new Unilacrum.Prefabs.AvatarPlayback(temp.FullName,files,id=>files[id],_=>"",_=>"")
+                {
+                    MissingScriptAsset=preview?(type,pointer)=>
+                    {
+                        warnings++;
+                        return type=="StateMachineBehaviour script" && pointer["guid"].Scalar==script;
+                    }:null
+                };
+                return loader.ImportBuildAssets([Reference(9100000,guid,2)]).ToArray();
+            }
+            void Reject(bool preview,string reason)
+            {
+                try { Import(preview);check(false,"Unknown behaviours must fail"); }
+                catch(InvalidDataException e) when(e.Message.Contains(reason) && e.Message.Contains("fileID 11500000")) {}
+            }
+            Reject(false,"outside the asset index");
+            var assets=Import(true);
+            var layers=assets.Single(s=>s.TypeName=="AnimatorController")["layers"].Children;
+            var remaining=layers[0]["states"].Children.Single()["behaviours"].Children.Single();
+            check(warnings==2 && layers[1]["states"].Children.Single()["behaviours"].Children.Count==0 &&
+                remaining.GetValue<string>()==assets.Single(s=>s.TypeName=="ModularAvatarMMDLayerControl").Key,
+                "Only the confirmed missing behaviour is omitted");
+            files.Add(script,Path.Combine(temp.FullName,"Unknown.cs"));
+            Reject(true,"unrecognized script");
+            check(warnings==2,"Indexed scripts cannot be discarded as missing");
+        }
+        finally { temp.Delete(true); }
+    }
+
     internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check,Func<SceneDocument,SceneDocument> project)
     {
         VerifyClipCache(check);
+        VerifyMissingBehaviour(check);
         {
             var timed=new UnityEngine.AnimationClip {frameRate=30};
             check(timed.length==1,"Empty animation duration");

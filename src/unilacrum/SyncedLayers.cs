@@ -49,14 +49,14 @@ internal sealed partial class AvatarPlayback
                 if(motion.Local!=0 && !keys.ContainsKey(motion))Prepare(Read(motion));
                 return EditorMotions(motion,Motions(motion,clips,out _));
             });
-            F Script(V pointer)
+            Id Script(V pointer)
             {
                 var id=Pointer(pointer,owner);
                 if(id.Local!=0)Prepare(Read(id));
-                return Ref("data","StateMachineBehaviour",Asset(id,"StateMachineBehaviour"));
+                return id;
             }
             var behaviours=Overrides("m_Behaviours").ToDictionary(State,field=>
-                Items("behaviours","PPtr<StateMachineBehaviour>",List(field,"m_StateMachineBehaviours").Select(Script)));
+                BehaviourLinks(List(field,"m_StateMachineBehaviours").Select(Script)));
             var toCopy=rows[sync]["states"].Children.Select((state,index)=>
             {
                 var map=state.Children.ToDictionary(f=>f.Name);
