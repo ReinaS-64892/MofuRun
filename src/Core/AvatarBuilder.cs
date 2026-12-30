@@ -31,8 +31,9 @@ public sealed record AvatarBuildOptions
     public bool LocalTest { get; init; }
     public AvatarBundleOptions? AvatarBundle { get; init; }
     public bool PreviewShaders { get; init; }
-    /// <summary>Compile supported ShaderLab programs from trusted project sources during avatar export.</summary>
-    public bool SurfaceShaders { get; init; }
+    bool? surfaceShaders;
+    /// <summary>Compile trusted project ShaderLab programs. Defaults to true only for Local Test.</summary>
+    public bool SurfaceShaders { get => surfaceShaders ?? LocalTest; init => surfaceShaders = value; }
     public AvatarBuildDump Dump { get; init; }
 
     internal TracingArea Tracing
@@ -57,8 +58,8 @@ public sealed record AvatarBuildOptions
             throw new ArgumentException("Choose either Local Test or an avatar bundle.");
         if (PreviewShaders && !LocalTest && AvatarBundle?.Anonymous != true)
             throw new ArgumentException("Preview shaders require Local Test or an anonymous check.");
-        if (SurfaceShaders && !PreviewShaders && AvatarBundle == null)
-            throw new ArgumentException("Surface shaders require an avatar export or preview shaders.");
+        if (SurfaceShaders && !LocalTest && AvatarBundle == null)
+            throw new ArgumentException("Surface shaders require Local Test or an avatar export.");
         if ((LocalTest || AvatarBundle != null) && (ProjectDirectory == null || Target != AvatarBuildTarget.PC ||
             Platform != null && Platform != WellKnownPlatforms.VRChatAvatar30))
             throw new ArgumentException("Avatar export requires a project directory and the PC VRChat avatar platform.");

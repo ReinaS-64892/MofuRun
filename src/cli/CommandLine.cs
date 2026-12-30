@@ -35,7 +35,8 @@ internal static class CommandLine
         --avatar-check          Verify packaging offline with an empty blueprint and no Local Test marker
         --avatar-build          Package an existing avatar matching ULAC_AVATAR_ID offline, never uploads
         --preview-shaders       Allow shader approximations for --local-test or --avatar-check
-        --surface-shaders       Compile trusted project shaders for avatar export or preview
+        --surface-shaders       Compile trusted project shaders (default for Local Test)
+        --no-surface-shaders    Disable generic project shader compilation for Local Test
         --project-components    Convert supported raw components to player snapshots
         --aao-settings FILE     Use ignored script references from AvatarOptimizerSettings.asset
         --aao-trace AREAS       Log AAO decisions on stderr (All or comma-separated names)
@@ -90,7 +91,7 @@ internal static class CommandLine
         }
         string localRoot=null,timings=null;
         bool trace=false,projection=false,dump=false,dumpAao=false,project=false,localTest=false,previewShaders=false;
-        bool surfaceShaders=false;
+        bool? surfaceShaders=null;
         bool? check=null;
         string areas=null;
         AvatarBuildTarget? target=null;
@@ -107,7 +108,8 @@ internal static class CommandLine
                 case "--avatar-check" when check==null:check=true;break;
                 case "--avatar-build" when check==null:check=false;break;
                 case "--preview-shaders" when !previewShaders:previewShaders=true;break;
-                case "--surface-shaders" when !surfaceShaders:surfaceShaders=true;break;
+                case "--surface-shaders" when surfaceShaders==null:surfaceShaders=true;break;
+                case "--no-surface-shaders" when surfaceShaders==null:surfaceShaders=false;break;
                 case "--project-components" when !projection:projection=true;break;
                 case "--dump-aao" when !dump && !dumpAao:dumpAao=true;break;
                 case "--dump-reactive" when !dump && !dumpAao:dump=true;break;
@@ -146,7 +148,7 @@ internal static class CommandLine
                     break;
             }
         }
-        if(paths.Count is <2 or >3)return InvalidArguments();
+        if(paths.Count is <2 or >3 || surfaceShaders==false && !localTest)return InvalidArguments();
         AvatarBundleOptions avatar=null;
         try
         {
@@ -174,7 +176,7 @@ internal static class CommandLine
             LocalTestRoot = localRoot,
             AvatarBundle = avatar,
             PreviewShaders = previewShaders,
-            SurfaceShaders = surfaceShaders,
+            SurfaceShaders = surfaceShaders ?? localTest,
             Dump = dump ? AvatarBuildDump.ReactiveObjects :
                 dumpAao ? AvatarBuildDump.AvatarOptimizer : AvatarBuildDump.None
         };

@@ -466,7 +466,7 @@ internal static class LocalTestTests
             "anonymous marker-free avatar writer and notices");
         string output=Path.Combine(dir.FullName,"Local Test.vrca");
         const string glow="3d8491fed0774fb493085c236347ca10";
-        int Build(bool replace=false,string source=null,string destination=null,bool preview=false,string compression=null,string shader=null,bool effects=false,bool standardParticles=false,string expectedWarning=null)
+        int Build(bool replace=false,string source=null,string destination=null,bool preview=false,string compression=null,string shader=null,bool effects=false,bool standardParticles=false,string expectedWarning=null,bool? surfaceShaders=null)
         {
             var script=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../../write-local-test.sh"));
             var info=new ProcessStartInfo(script){UseShellExecute=false,RedirectStandardError=true};
@@ -478,7 +478,7 @@ internal static class LocalTestTests
             foreach(string option in new[]{project.FullName,source??input,destination??output,"--trace-and-optimize"})
                 info.ArgumentList.Add(option);
             if(preview)info.ArgumentList.Add("--preview-shaders");
-            if(effects)info.ArgumentList.Add("--surface-shaders");
+            if(surfaceShaders is bool enabled)info.ArgumentList.Add(enabled?"--surface-shaders":"--no-surface-shaders");
             using var p=Process.Start(info);
             string log=p.StandardError.ReadToEnd();
             Console.Error.Write(log);
@@ -574,14 +574,14 @@ internal static class LocalTestTests
             child.MaterialId=id;
         }
         using(var f=File.Create(input))ScenePackage.Write(f,scene);
-        check(Build(true)!=0 && first.SequenceEqual(File.ReadAllBytes(output)),
+        check(Build(true,surfaceShaders:false)!=0 && first.SequenceEqual(File.ReadAllBytes(output)),
             "Surface approximation is opt-in");
-        check(Build(true,preview:true,compression:"none",expectedWarning:"Missing external texture "+modelGuid+"-texture-")==0 &&
+        check(Build(true,preview:true,surfaceShaders:false,compression:"none",expectedWarning:"Missing external texture "+modelGuid+"-texture-")==0 &&
             new FileInfo(output).Length>first.Length &&
             File.ReadAllText(output+".licenses.txt").StartsWith("updated notice") &&
             dir.EnumerateFiles("*.vrca").Single().FullName==output && !dir.EnumerateDirectories(".mofurun.*").Any(),
             "Replace the same Local Test slot and clean up staging");
-        check(Build(true,preview:true,effects:true)==0,"Compile a project surface shader only on request");
+        check(Build(true,effects:true)==0,"Compile a project surface shader by default");
         var headers=Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(effectFile),"CG"));
         File.WriteAllText(Path.Combine(headers.FullName,"Overlay.cginc"),
             "float4 ApplyTint(float4 c) { return USE_TINT ? c * _BaseColor : c; }");
@@ -641,7 +641,7 @@ internal static class LocalTestTests
                 }
             }}
             """);
-        check(Build(true,preview:true,effects:true)==0,"Compile explicit geometry and shared buffers with empty declarations");
+        check(Build(true,preview:true,effects:true,surfaceShaders:true)==0,"Compile explicit geometry and shared buffers with empty declarations");
         File.WriteAllText(particlePath,File.ReadAllText(particlePath)
             .Replace("fileID: 200,", "fileID: 211,")
             .Replace("2800000, guid: "+particleImage+", type: 3","10300, guid: 0000000000000000f000000000000000, type: 0")

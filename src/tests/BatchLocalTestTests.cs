@@ -94,6 +94,7 @@ internal static class BatchLocalTestTests
                     File.AppendAllText(log,"Missing playback dependency");
                     return (1,15);
                 }
+                check(cmd.Contains("--surface-shaders")!=cmd.Contains("--no-surface-shaders"),"Explicit shader mode for every build and retry");
                 if(avatar=="1")return (null,1000);
                 if(rejectShader && cmd.Contains("--surface-shaders"))
                 {
@@ -125,7 +126,7 @@ internal static class BatchLocalTestTests
                 check(BatchLocalTest.MainCommand([project,output,"--avatars",avatars,"--scan-workers","3",..flags],Worker)==1,"Report partial failures");
                 return JsonSerializer.Deserialize<JsonElement>(File.ReadAllText(Combine(output,"public/summary.json")));
             }
-            var summary=Batch("normal");
+            var summary=Batch("normal","--no-surface-shaders");
             check(summary.GetProperty("scan_workers").GetInt32()==3,"Record scan concurrency");
             var failures=summary.GetProperty("failures");
             check(summary.GetProperty("build_ms").GetInt32()==1049 && summary.GetProperty("installed").GetInt32()==1 &&
@@ -150,7 +151,7 @@ internal static class BatchLocalTestTests
             }
             attempts.Clear();
             reorder=true;
-            var resumed=Batch("normal");
+            var resumed=Batch("normal","--no-surface-shaders");
             check(resumed.GetProperty("run").GetInt32()==2 && resumed.GetProperty("skipped").GetInt32()==1 &&
                 resumed.GetProperty("builds").GetInt32()==3 && resumed.GetProperty("failed").GetInt32()==3 &&
                 resumed.GetProperty("build_ms").GetInt32()==1030 && attempts.SequenceEqual(["1","0","3"]),
@@ -165,7 +166,7 @@ internal static class BatchLocalTestTests
             foreach(string sub in new[]{"private","public"})File.AppendAllText(Combine(output,sub,"results.jsonl"),"{");
             onlyPassed=true;
             attempts.Clear();
-            check(BatchLocalTest.MainCommand([project,output,"--avatars",avatars,"--scan-workers","3"],Worker)==0 &&
+            check(BatchLocalTest.MainCommand([project,output,"--avatars",avatars,"--scan-workers","3","--no-surface-shaders"],Worker)==0 &&
                 attempts.Count==0,"All previously successful returns success even without a summary");
             foreach(string sub in new[]{"private","public"})
                 check(File.ReadLines(Combine(output,sub,"results.jsonl")).Select(l=>JsonSerializer.Deserialize<JsonElement>(l))
@@ -181,7 +182,7 @@ internal static class BatchLocalTestTests
                 Directory.GetFiles(avatars,"*.vrca").Length==2 && Directory.GetFiles(avatars,"*.licenses.txt").Length==2,
                 "Surface shaders and install collisions");
             rejectShader=true;
-            var fallback=Batch("shader-error","--surface-shaders","--include-sdk-avatars","--full-scan");
+            var fallback=Batch("shader-error","--include-sdk-avatars","--full-scan");
             var retry=File.ReadLines(Combine(output,"public/results.jsonl")).Select(l=>JsonSerializer.Deserialize<JsonElement>(l))
                 .Single(r=>r.TryGetProperty("surface_attempt",out _));
             check(fallback.GetProperty("shader_retries").GetInt32()==1 && fallback.GetProperty("with_preview_materials").GetInt32()==1 &&
@@ -189,7 +190,7 @@ internal static class BatchLocalTestTests
                 retry.GetProperty("surface_attempt").GetProperty("reason").GetString()=="shader_compiler" &&
                 retry.GetProperty("status").GetString()=="ok" && !retry.GetProperty("surface_shaders").GetBoolean(),
                 "Keep the native error and retry without project shaders only once");
-            check(Batch("shader-error","--surface-shaders","--include-sdk-avatars","--full-scan").GetProperty("skipped").GetInt32()==1,
+            check(Batch("shader-error","--include-sdk-avatars","--full-scan").GetProperty("skipped").GetInt32()==1,
                 "A successful fallback records the surface attempt for resume");
             rejectShader=false;
             var source=Combine(root,"sample");
@@ -210,10 +211,12 @@ internal static class BatchLocalTestTests
             sdk=false;
             onlyPassed=true;
             output=temp.CreateSubdirectory("empty").FullName;
+            // Simulate an older report produced before project shaders were enabled by default.
+            string[] mode=["--no-surface-shaders"];
             void Successful(int expectedAttempts,params string[] options)
             {
                 attempts.Clear();
-                check(BatchLocalTest.MainCommand([project,output,"--scan-workers","3",..options],Worker)==0 &&
+                check(BatchLocalTest.MainCommand([project,output,"--scan-workers","3",..mode,..options],Worker)==0 &&
                     attempts.Count==expectedAttempts,"Resume delivery options "+string.Join(" ",options));
             }
             scans=0;
@@ -240,7 +243,8 @@ internal static class BatchLocalTestTests
             Successful(0,"--scan-only","--full-scan","--include-sdk-avatars");
             check(scans==6,"Explicit scan-only still enumerates completed projects");
             Successful(0,"--avatars",avatars,"--full-scan","--include-sdk-avatars");
-            Successful(1,"--avatars",avatars,"--full-scan","--include-sdk-avatars","--surface-shaders");
+            mode=[];
+            Successful(1,"--avatars",avatars,"--full-scan","--include-sdk-avatars");
             var upgraded=File.ReadLines(Combine(output,"public/results.jsonl")).Select(l=>JsonSerializer.Deserialize<JsonElement>(l))
                 .Last(r=>r.GetProperty("kind").GetString()=="build");
             check(upgraded.GetProperty("surface_shaders").GetBoolean() && upgraded.GetProperty("preview_materials").GetInt32()==0 &&

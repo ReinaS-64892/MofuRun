@@ -127,8 +127,7 @@ internal sealed partial class SceneBinding
             {
                 if(lilToon.Material(material.Id,fields))fur++;
             }
-            // Known SDK mobile materials use fixed local programs. No project
-            // shader source enters the compiler without an explicit opt-in.
+            // Prefer the dedicated SDK mobile programs over generic project shaders.
             else if(localTest && guid=="0b7113dea2069fc4e8943843eff19f70")
             {
                 lilToon.MobileStandardLite(material.Id,fields);
@@ -150,8 +149,8 @@ internal sealed partial class SceneBinding
                 standardParticles++;
             else if(surfaceShaders && path!=null && lilToon.TryAuthoredMaterial(material.Id,fields,guid))
                 authored++;
-            else if(!previewShaders && !surfaceShaders && !(localTest && particle && material.External!=null))
-                throw new NotSupportedException($"Unsupported avatar shader on material {material.Id} (GUID {guid}). For Local Test use --preview-shaders. Add --surface-shaders only for trusted project shaders.");
+            else if(!previewShaders && (localTest || !surfaceShaders) && !(localTest && particle && material.External!=null))
+                throw new NotSupportedException($"Unsupported avatar shader on material {material.Id} (GUID {guid}). Use --preview-shaders for Local Test approximations or --surface-shaders for trusted avatar exports.");
             else if(!allowApproximation)
                 throw new NotSupportedException("Avatar export requires a supported shader. Unlit previews are disabled.");
             else if(particle)

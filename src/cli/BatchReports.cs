@@ -225,6 +225,7 @@ internal sealed partial class BatchLocalTest
         cmd.AddRange([path,bundle,"--project",project,"--local-test","--local-test-root",avatar.Id,"--timings",timings]);
         bool surface=!retry && flags.Contains("--surface-shaders");
         cmd.AddRange(flags.Where(flag=>!retry || flag!="--surface-shaders"));
+        if(!surface)cmd.Add("--no-surface-shaders");
         if(retry && !flags.Contains("--preview-shaders"))cmd.Add("--preview-shaders");
         var (code,ms)=run(cmd.ToArray(),log,timeout);
         buildMs+=ms;

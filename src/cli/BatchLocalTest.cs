@@ -25,9 +25,10 @@ internal sealed partial class BatchLocalTest
           --keep-bundles             also retain private bundles and notices
           --timeout SECONDS          per scan or build attempt (default: 1800)
           --vulkan gpu|lavapipe      prefer system GPU (default) or require Mesa Lavapipe
-          --strict-shaders           disable preview fallback
-          --preview-shaders          use preview shaders immediately
-          --surface-shaders          compile trusted project shaders and retry earlier previews
+          --strict-shaders           disable project shaders and preview fallback
+          --preview-shaders          skip project shaders and allow previews immediately
+          --surface-shaders          compile trusted project shaders and retry earlier previews (default)
+          --no-surface-shaders       skip project shaders and retry unsupported materials with previews
           --trace-and-optimize       enable Avatar Optimizer Trace and Optimize
         """;
 
@@ -81,8 +82,8 @@ internal sealed partial class BatchLocalTest
     string[] Parse(string[] args)
     {
         var paths=new List<string>();
-        int shaderOptions=0;
-        bool surface=false,trace=false;
+        string shaderMode=null;
+        bool trace=false;
         for(int i=0;i<args.Length;i++)
         {
             string Value()=>++i<args.Length && !args[i].StartsWith("--",StringComparison.Ordinal) ? args[i] : throw new ArgumentException("Missing option value.");
@@ -103,19 +104,22 @@ internal sealed partial class BatchLocalTest
                         throw new ArgumentException("Invalid timeout.");
                     break;
                 case "--vulkan": vulkan=Value(); break;
-                case "--strict-shaders": shaderOptions++; strict=true; break;
-                case "--preview-shaders": shaderOptions++; break;
-                case "--surface-shaders": shaderOptions++; surface=true; break;
+                case "--strict-shaders" or "--preview-shaders" or "--surface-shaders" or "--no-surface-shaders":
+                    if(shaderMode!=null)throw new ArgumentException("Choose one batch shader mode.");
+                    shaderMode=args[i];
+                    break;
                 case "--trace-and-optimize": trace=true; break;
                 default:
                     if(args[i].StartsWith('-'))throw new ArgumentException("Unknown option: "+args[i]);
                     paths.Add(args[i]); break;
             }
         }
-        if(paths.Count!=2 || shaderOptions>1 || noInstall && avatars!=null || vulkan is not ("gpu" or "lavapipe"))
+        if(paths.Count!=2 || noInstall && avatars!=null || vulkan is not ("gpu" or "lavapipe"))
             throw new ArgumentException("Invalid batch arguments.");
-        if(shaderOptions>0 && !strict)flags.Add("--preview-shaders");
-        if(surface)flags.Add("--surface-shaders");
+        shaderMode??="--surface-shaders";
+        strict=shaderMode=="--strict-shaders";
+        if(shaderMode is "--surface-shaders" or "--preview-shaders")flags.Add("--preview-shaders");
+        if(shaderMode=="--surface-shaders")flags.Add(shaderMode);
         if(trace)flags.Add("--trace-and-optimize");
         string input=Physical(paths[0]);
         if(!Directory.Exists(input) || File.Exists(paths[1]) || Link(paths[1]))
