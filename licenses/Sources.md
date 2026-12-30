@@ -7,3 +7,4 @@
 - [LZMA-SDK](https://github.com/monemihir/LZMA-SDK/blob/master/LICENSE) supplies the notice in LZMA-SDK.txt. Package 22.1.1 credits (c) 2023 Mihir Mone and identifies Igor Pavlov as the original SDK author.
 - [System.IO.Hashing 10.0.0](https://github.com/dotnet/runtime/blob/v10.0.0/LICENSE.TXT) uses the .NET runtime license in System.IO.Hashing.txt.
 - [YamlDotNet 18.1.2](https://github.com/aaubry/YamlDotNet/tree/96e95091cd4f554fe0e6b5adfdd78032aed87272) supplies the notices in YamlDotNet.txt and libyaml.txt.
+- [VYaml and VYaml.Annotations 1.6.2](https://github.com/hadashiA/VYaml/tree/283f8959e948591f15286f7b178221de8252b69c) use the MIT license in VYaml.txt.

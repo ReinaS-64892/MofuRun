@@ -196,6 +196,7 @@ var expanded = resolver.Flatten("Assets/Avatar.prefab");
 - Linux では `$XDG_CACHE_HOME/MofuRun/imports/v1`（未設定・相対パスなら `~/.cache/MofuRun/imports/v1`）。
   macOS は `~/Library/Caches/MofuRun/imports/v1`、Windows は `%LOCALAPPDATA%\MofuRun\imports\v1`。
 - YAML の解析結果、展開前の Prefab、AnimationClip の変換結果は Unilacrum が管理します。
+  Unity 形式の YAML はキャッシュがない場合も UTF-8 のまま VYaml で読みます。対応範囲外の構文は YamlDotNet で再解析します。
   同じユーザーキャッシュの `Unilacrum/yaml/v1` に保存します。`ULAC_YAML_CACHE=0` でこの部分だけを無効化できます。
   FBX の保存済みオブジェクト ID 表と、対象プラットフォームごとの TextureImporter 設定もここに保存します。
   どちらも `.meta` の内容が変わると再解析します。画像キャッシュがヒットしたときは、書き込みや

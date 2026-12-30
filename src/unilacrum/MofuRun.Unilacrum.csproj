@@ -20,13 +20,14 @@
     <Compile Include="$(Models)/AvatarPlayback*.cs;$(Models)/Fbx*.cs;$(Models)/Ufbx*.cs" />
     <Compile Include="$(Models)/LilToon*.cs" />
     <Compile Include="$(Models)/PrefabImporters.cs" />
-    <Compile Include="$(Models)/ImportCacheEntry.cs;$(Models)/YamlAssetCache.cs" />
+    <Compile Include="$(Models)/ImportCacheEntry.cs;$(Models)/YamlAssetCache.cs;$(Models)/UnityImportReader.cs" />
     <Compile Include="$(Models)/LegacyClipBounds.cs;$(Models)/SecondaryUV.cs;$(Models)/ModelImporter.cs" />
     <PackageReference Include="AssimpNetter" Version="6.0.6" ExcludeAssets="native" />
     <None Include="$(UfbxPath)/libunilacrum_ufbx.so" Condition="Exists('$(UfbxPath)/libunilacrum_ufbx.so')" Link="libunilacrum_ufbx.so" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(UfbxPath)/libmofurun_ufbx.so" Condition="Exists('$(UfbxPath)/libmofurun_ufbx.so')" Link="libmofurun_ufbx.so" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(UfbxPath)/*-LICENSE" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
+    <PackageReference Include="VYaml" Version="1.6.2" ExcludeAssets="analyzers" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.0" />
     <PackageReference Include="StbImageSharp" Version="2.30.15" />
     <Protobuf Include="$(Uni)/schemas/yaml.proto;$(Uni)/schemas/behaviour.proto" ProtoRoot="$(Uni)/schemas" GrpcServices="None" />
