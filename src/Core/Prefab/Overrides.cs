@@ -99,6 +99,11 @@ internal sealed partial class SceneBinding
                     if(size<values.Count)values.RemoveRange(size,values.Count-size);
                     while(values.Count<size)values.Add(parts[0] switch
                     {
+                        // A new serialized key starts with zero weights. Leaving
+                        // them absent would apply the Keyframe constructor's 1/3
+                        // default and make AAO see a different unweighted curve.
+                        _ when i>0 && parts[i-1]=="m_Curve" && values.Count==0=>
+                            V.Mapping(("inWeight",V.Text("0")),("outWeight",V.Text("0"))),
                         _ when streams=>V.Text("0"),
                         "m_BlendShapeWeights"=>V.Text("0"),
                         "m_Bones" or "m_Materials" or "ignoreTransforms" or "colliders"=>V.Reference(0),

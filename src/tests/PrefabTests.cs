@@ -50,6 +50,37 @@ internal static class PrefabTests
                 check(streams["m_VertexStreams"].Scalar=="000103040A" && streams["m_TrailVertexStreams"].Scalar=="0001",
                     "Particle stream overrides resize and edit packed bytes");
             }
+            {
+                // AAO compares the serialized keyframes of both PhysBones.
+                var rig=new SceneDocument().CreateGameObject("Rig");
+                var strands=rig.CreateChild("Strands");
+                SceneComponent Bone(string name,ComponentValue keys)
+                {
+                    var strand=strands.CreateChild(name);
+                    strand.CreateChild("Tip");
+                    return strand.AddMonoBehaviour("2a2c05204084d904aa4945ccff20d8e5",1661641543,
+                        ("stretchMotionCurve",Mapping(("m_Curve",keys))));
+                }
+                ComponentValue Frame(string time,string value)=>Mapping(("time",Text(time)),("value",Text(value)),
+                    ("inWeight",Text("0")),("outWeight",Text("0")));
+                var left=Bone("Left",Sequence(Frame("0","0.25"),Frame("1","0.75")));
+                var right=Bone("Right",Sequence());
+                rig.CreateChild("Combined").AddMonoBehaviour("2650884bd6834672915418cf56ffbfde",
+                    ("componentsSet",Mapping(("mainSet",Sequence(left.Reference,right.Reference)))));
+                string source=Save("curves",rig.Scene);
+                ComponentValue KeyEdit(string path,string value)=>Mapping(("target",Reference(right.FileId,source)),
+                    ("propertyPath",Text("stretchMotionCurve.m_Curve.Array."+path)),
+                    ("value",Text(value)),("objectReference",Reference(0)));
+                foreach(bool same in new[]{true,false})
+                {
+                    var variantDoc=new SceneDocument();
+                    variantDoc.AddPrefabInstance(9991,source,KeyEdit("size","2"),KeyEdit("data[1].time","1"),
+                        KeyEdit("data[0].value","0.25"),KeyEdit("data[1].value",same?"0.75":"0.5"));
+                    var merged=run(variantDoc,same,["--assets",folder.FullName]);
+                    if(same)check(merged.Roots.Single().Find("Combined").Components.Any(c=>c.ClassId==114),
+                        "MergePhysBone accepts equivalent direct and overridden curves");
+                }
+            }
             VerifyObj(check);
             VerifyModelMaterials(run,check);
             VerifyModelAnimation(folder.FullName,run,check);
