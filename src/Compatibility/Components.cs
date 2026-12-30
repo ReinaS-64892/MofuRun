@@ -85,6 +85,9 @@ namespace UnityEditor
     {
         public static int GetObjectEnabled(UnityEngine.Object obj) => obj switch
         {
+            // These SDK components have no Inspector enable checkbox.
+            // AAO treats -1 as an entry point even on an inactive GameObject.
+            VRC.SDK3.Avatars.Components.VRCAvatarDescriptor or VRC.Core.PipelineManager => -1,
             Behaviour b => b.enabled ? 1 : 0,
             Renderer r => r.enabled ? 1 : 0,
             Collider c => c.enabled ? 1 : 0,

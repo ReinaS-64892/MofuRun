@@ -12,6 +12,25 @@ internal static class TraceSettingsTests
 
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check,string directory)
     {
+        // Unity 6000.0.67f1 + SDK 3.11.0-beta.3 report -1 for both
+        // components. With AAO the root survives without becoming active.
+        foreach(UnityEngine.Behaviour component in new UnityEngine.Behaviour[]{
+            new VRC.SDK3.Avatars.Components.VRCAvatarDescriptor(),new VRC.Core.PipelineManager()})
+        {
+            check(UnityEditor.EditorUtility.GetObjectEnabled(component)==-1,"SDK component has no enable checkbox");
+            component.enabled=false;
+            check(UnityEditor.EditorUtility.GetObjectEnabled(component)==-1,"Disabled field does not create an enable checkbox");
+        }
+        var inactive=new SceneDocument().CreateGameObject("Avatar");
+        inactive.Active=false;
+        inactive.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242);
+        inactive.AddMonoBehaviour("4ecd63eff847044b68db9453ce219299",-1427037861);
+        inactive.AddMonoBehaviour(Trace);
+        inactive.CreateChild("Unused");
+        var swept=run(inactive.Scene,true,[]);
+        check(swept.Roots.Single().Id==inactive.Id && !swept.Roots.Single().Active && swept.Nodes.Count==1,
+            "AAO keeps the inactive descriptor root and removes its unused child");
+
         var path=Path.Combine(directory,"trace.json");
         using var report=new StringWriter();
         var output=Console.Out;
