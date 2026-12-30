@@ -13,7 +13,7 @@ namespace MofuRun;
 internal sealed partial class SceneBinding
 {
     readonly Dictionary<string,string> resourceFiles=new(StringComparer.OrdinalIgnoreCase);
-    static bool ImagePath(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".tga" or ".bmp" or ".psd" or ".hdr";
+    static bool ImagePath(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".tga" or ".bmp" or ".psd" or ".psb" or ".hdr";
 
     internal Texture2D LoadTexture(string guid,long fileId=2800000)=>TextureAsset(ReadTextureAsset(guid,fileId));
 
@@ -147,7 +147,13 @@ internal sealed partial class SceneBinding
     static ImageJob CreateImage(string id,string path,Stream stream,Dictionary<string,int> options,float mipBias,string group,bool cube=false)
     {
         (int Width,int Height) info;
-        if(IsHdr(path) && ExrImage.Matches(stream))
+        if(PsdComposite.Matches(path))
+        {
+            if(File.Exists(path+".meta") && !TexTransToolPsdImporter.IsTexture(path))
+                throw new InvalidDataException("PSD importer does not provide a standard Texture2D.");
+            info=PsdComposite.Header(stream);
+        }
+        else if(IsHdr(path) && ExrImage.Matches(stream))
         {
             var header=ExrImage.Read(path,false);
             info=(header.Width,header.Height);
@@ -198,16 +204,24 @@ internal sealed partial class SceneBinding
         var (swizzle,alpha,flip)=ChannelSettings(options);
         string settings=FormattableString.Invariant(
             $"{typeof(ImageResult).Module.ModuleVersionId}:{texture.width}:{texture.height}:{texture.mipmapCount}:{texture.isDataSRGB}:{swizzle}:{alpha}:{flip}");
+        bool psd=PsdComposite.Matches(job.Path);
+        if(psd)settings+=":composite:"+typeof(PsdComposite).Module.ModuleVersionId+":"+typeof(net.rs64.PSDParser.PSDLowLevelParser).Module.ModuleVersionId;
         var cache=ImportCache.Open("texture",ImportCache.TexturePixelsVersion,settings,stream);
         if(cache?.Read(texture.PixelCount*4) is {} bytes)
         {
             texture.AdoptPixels(bytes);
             return;
         }
-        var data=ImageResult.FromStream(stream,ColorComponents.RedGreenBlueAlpha);
-        if(data.Width!=w || data.Height!=h)throw new InvalidDataException("Texture dimensions changed");
-        ConvertChannels(MemoryMarshal.Cast<byte,Color32>(data.Data.AsSpan()),swizzle,alpha,flip);
-        texture.ImportImage(data.Data,data.Width,data.Height);
+        byte[] Decode()
+        {
+            if(psd)return PsdComposite.Read(stream,w,h);
+            var data=ImageResult.FromStream(stream,ColorComponents.RedGreenBlueAlpha);
+            if(data.Width!=w || data.Height!=h)throw new InvalidDataException("Texture dimensions changed");
+            return data.Data;
+        }
+        var pixels=Decode();
+        ConvertChannels(MemoryMarshal.Cast<byte,Color32>(pixels.AsSpan()),swizzle,alpha,flip);
+        texture.ImportImage(pixels,w,h);
         texture.Apply();
         cache?.Write(MemoryMarshal.AsBytes(texture.ReadPixelsSpan));
     }

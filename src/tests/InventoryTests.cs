@@ -229,9 +229,20 @@ internal static class InventoryTests
             }
             check(Layer(PsdFixture.CanvasMeta).Error==null,"ScriptedImporter selects TTT in the inventory worker");
             string ordinary="guid: "+PsdFixture.Source+"\nTextureImporter: {}\n";
-            check(Layer(ordinary).Error?.Contains("does not select") == true &&
+            check(Layer(ordinary).Error==null &&
+                LocalTestInventory.Scan(project.FullName,false,2,true,isolated).Single(i=>Path.GetFileName(i.Path)=="layer.prefab")
+                    .Error?.Contains("does not select")==true &&
                 Layer(PsdFixture.CanvasMeta.Replace("c8ff8c08909365c428b76b2e5a47e7b6","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")).Error?.Contains("does not select")==true,
                 "A prior canvas cache hit cannot override TextureImporter or a different script");
+            File.WriteAllText(psd+".meta",ordinary);
+            var textureScene=new SceneDocument();
+            textureScene.CreateGameObject("Avatar");
+            textureScene.AddPrefabInstance(458,PsdFixture.Source);
+            var standard=new SceneBinding(textureScene,project.FullName,project:true,tolerateMissing:true);
+            var composite=standard.LoadTexture(PsdFixture.Source);
+            check(standard.Scene.Nodes.Count==1 && composite.width==64 &&
+                composite.GetPixels32().All(pixel=>pixel.r==0 && pixel.g==0 && pixel.b==0 && pixel.a==255),
+                "A stale canvas instance does not hide the saved black composite behind the visible green layer");
             check(Layer(ordinary+"importerOverride: net.rs64.ttt-psd-importer.editor:net.rs64.TexTransTool.PSDImporter:TexTransToolPSDImporter\n").Error==null,
                 "An explicit TTT override takes precedence over retained texture settings");
             string legacy=ordinary+"""

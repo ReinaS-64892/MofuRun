@@ -32,14 +32,25 @@ public sealed partial class TexTransToolPsdImporter : IPrefabImporter
     public TexTransToolPsdImporter() { }
     internal TexTransToolPsdImporter(SceneBinding owner)=>this.owner=owner;
 
-    internal static bool IsCanvas(string path)
+    static YamlMappingNode Metadata(string path)
     {
         string meta=path+".meta";
         if((File.GetAttributes(meta)&FileAttributes.ReparsePoint)!=0)
             throw new IOException("Linked PSD importer metadata");
         using var input=File.OpenRead(meta);
         var yaml=SceneBinding.ImporterMetadata(input);
-        if(yaml.Documents.Single().RootNode is not YamlMappingNode root)return false;
+        return yaml.Documents.Single().RootNode as YamlMappingNode ?? throw new InvalidDataException("Invalid PSD metadata.");
+    }
+
+    internal static bool IsTexture(string path)
+    {
+        var root=Metadata(path);
+        return !root.Children.ContainsKey("importerOverride") && !root.Children.ContainsKey("ScriptedImporter");
+    }
+
+    internal static bool IsCanvas(string path)
+    {
+        var root=Metadata(path);
         // A PSD can retain its TextureImporter settings under an explicit
         // override. Never infer the script from the generic native type ID.
         if(root.Children.TryGetValue("importerOverride",out var selector))

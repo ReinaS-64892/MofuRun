@@ -380,6 +380,17 @@ static class ReactiveTests
                 PlaybackTests.Bundle(resultScene);
             }
 
+            // Unity 6000 TextureImporter keeps RGB unchanged at partial alpha,
+            // uses channel four as alpha, and ignores the extra channel.
+            byte[] rgbaPsd=[56,66,80,83,0,1, 0,0,0,0,0,0, 0,5, 0,0,0,2, 0,0,0,2, 0,8, 0,3,
+                0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0, 200,128,255,77,140,128,0,88,128,128,255,99,128,255,0,255,90,90,90,90];
+            File.WriteAllBytes(Path.Combine(dir.FullName,"layered.psd"),rgbaPsd);
+            var flat=new SceneDocument();
+            flat.CreateGameObject("Avatar");
+            var pixels=new MofuRun.SceneBinding(flat,dir.FullName).LoadTexture(MaskId).GetPixels32();
+            check(pixels[2].r==200 && pixels[2].g==140 && pixels[2].b==128 && pixels[2].a==128 &&
+                pixels[0].r==255 && pixels[0].a==0,"PSD alpha and row order match Unity TextureImporter");
+
             const string sdkShader="affc81f3d164d734d8f13053effb1c5c";
             File.WriteAllText(path,File.ReadAllText(path)
                 .Replace("46, guid: 0000000000000000f000000000000000, type: 0","4800000, guid: "+sdkShader+", type: 3")

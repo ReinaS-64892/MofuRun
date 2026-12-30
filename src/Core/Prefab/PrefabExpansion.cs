@@ -59,6 +59,10 @@ internal sealed partial class SceneBinding
                 return Remember(inventoryModels?.Get(this,guid)??LoadModel(guid).Template);
             if(Importers.Supports(file))
             {
+                // A PSD switched back to TextureImporter has no GameObject
+                // hierarchy. Preserve its normal texture references.
+                if(tolerateMissing && PsdComposite.Matches(file) && TexTransToolPsdImporter.IsTexture(file))
+                    return Remember(new SceneDocument());
                 // The PSD importer uses shared editor state. Keep its callbacks
                 // serialized even when unrelated inventory files run concurrently.
                 if(inventoryModels!=null)
