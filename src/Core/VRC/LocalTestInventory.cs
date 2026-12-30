@@ -133,6 +133,7 @@ internal sealed partial class SceneBinding
             {
                 if(entry is DirectoryInfo)
                 {
+                    if(IgnoredProjectDirectory(entry.Name))continue;
                     // SDK dependencies remain in the project index.
                     if(!includeSdk && dir==root && (packages
                         ? entry.Name is "com.vrchat.avatars" or "com.vrchat.base"

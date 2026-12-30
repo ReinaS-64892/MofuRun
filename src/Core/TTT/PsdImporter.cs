@@ -43,9 +43,20 @@ public sealed partial class TexTransToolPsdImporter : IPrefabImporter
         // A PSD can retain its TextureImporter settings under an explicit
         // override. Never infer the script from the generic native type ID.
         if(root.Children.TryGetValue("importerOverride",out var selector))
+        {
+            // Unity also serializes the importer type as a hash of the type
+            // identity. Verified with AssetDatabase.GetImporterOverride on a
+            // synthetic PSD using the pinned assembly, namespace and class.
+            if(selector is YamlMappingNode legacy)
+                return legacy.Children.TryGetValue("nativeImporterType",out var native) &&
+                    native is YamlScalarNode {Value:"2089858483"} &&
+                    legacy.Children.TryGetValue("scriptedImporterType",out var type) && type is YamlMappingNode scripted &&
+                    scripted.Children.TryGetValue("Hash",out var hash) && hash is YamlScalarNode {Value:var text} &&
+                    string.Equals(text,"98f16ade8d836d8ce6bf5570ab660d2e",StringComparison.OrdinalIgnoreCase);
             return selector is YamlScalarNode {Value:
                 "net.rs64.ttt-psd-importer.editor:net.rs64.TexTransTool.PSDImporter:TexTransToolPSDImporter" or
                 "net.rs64.tex-trans-tool:net.rs64.TexTransTool.MultiLayerImage.Importer:TexTransToolPSDImporter"};
+        }
         return root.Children.TryGetValue("ScriptedImporter",out var section) && section is YamlMappingNode importer &&
             importer.Children.TryGetValue("script",out var script) && script is YamlMappingNode reference &&
             reference.Children.TryGetValue("fileID",out var id) && id is YamlScalarNode {Value:"11500000"} &&

@@ -161,7 +161,7 @@ TTT の Inspector、プレビュー、Unity 用の描画バックエンド、旧
 
 ### TTT の PSD インポーター
 
-`--project` または `--assets` で原本と `.meta` を参照できる状態にします。`.psd` と `.psb` のキャンバス展開では、`.meta` の `ScriptedImporter.script` が TTT を指す場合、または `importerOverride` に対応する TTT の型名が明記された場合に、固定した TTT-PSDImporter の `OnImportAsset` を呼び出します。`TextureImporter` のみの場合や、他のスクリプト、型を判別できないハッシュ形式の指定は TTT として展開しません。生成したキャンバスにインスタンスごとの上書きを適用し、TTT のパスが必要な画像とマスクを読み込みます。通常の Texture2D 参照には PSD の合成画像を使います。
+`--project` または `--assets` で原本と `.meta` を参照できる状態にします。`.psd` と `.psb` のキャンバス展開では、`.meta` の `ScriptedImporter.script` が TTT を指す場合、または `importerOverride` に対応する TTT の型名または Unity で確認済みの型ハッシュが指定された場合に、固定した TTT-PSDImporter の `OnImportAsset` を呼び出します。`TextureImporter` のみの場合や、他のスクリプト、型を判別できないハッシュ形式の指定は TTT として展開しません。生成したキャンバスにインスタンスごとの上書きを適用し、TTT のパスが必要な画像とマスクを読み込みます。通常の Texture2D 参照には PSD の合成画像を使います。
 
 CLI の探索では、登録した Prefab インポーターを子プロセスで実行します。異常終了時は、該当する入力のエラーと終了コードを記録して残りの探索を続けます。FBX・OBJ のモデル読み込みは探索プロセス内で行います。バッチのビルドはアバターごとに別プロセスです。
 
@@ -369,6 +369,8 @@ mfr=./src/cli/bin/Release/net11.0/MofuRun
 既定の `--vulkan gpu` はシステムの Vulkan 設定を引き継ぎ、TexTransTool（TTT）で専用 GPU を優先します。対象が見つからない場合、TTCE-Wgpu は利用可能なアダプターを選び直します。特定のドライバーを使う場合は `VK_DRIVER_FILES` と `VK_ICD_FILENAMES` に同じ ICD JSON の絶対パスを指定できます。CPU での比較には `--vulkan lavapipe` を指定してください。こちらは Lavapipe の設定ファイルが見つからなければ探索前に終了します。`--scan-only` はこの確認を省略します。
 
 `summary.json` の `vulkan` は要求した設定です。実際の選択は `results.jsonl` の `adapter.device`（`DiscreteGpu`、`IntegratedGpu`、`Cpu` など）と `adapter.backend`（`Vulkan` など）で確認します。デバイス名は非公開ログに残します。選択ログがない場合は `adapter` が `null` になります。TTT を使わない候補は Vulkan なしでもビルドできます。TTT の初期化で Vulkan デバイスが見つからない場合は `vulkan_unavailable`、TTCE-Wgpu が不足する場合は `ttce_unavailable` と記録します。
+
+プロジェクトの探索と GUID 索引では、名前が `.` で始まるディレクトリと `~` で終わるディレクトリ（`UnitTests~`、`Samples~` など）を除きます。`--full-scan` も同じ範囲です。
 
 既定では VRChat SDK 同梱の Robot Avatar などを除くため、`Packages/com.vrchat.avatars/`、`Packages/com.vrchat.base/`、`Assets/VRCSDK/` のファイルを探索対象から外します。これらを参照するユーザーの Prefab Variant やシーンは引き続き対象です。SDK 同梱のアバターも検証する場合は `--include-sdk-avatars` を指定します。`--scan-only` でも同じ設定が適用されます。
 

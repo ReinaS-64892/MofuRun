@@ -72,11 +72,20 @@ internal static class InventoryTests
             var sdk=project.CreateSubdirectory("Packages/com.vrchat.avatars/Samples");
             foreach(string ext in new[]{".prefab",".prefab.meta"})
                 File.Move(Path.Combine(assets.FullName,"base"+ext),Path.Combine(sdk.FullName,"base"+ext));
+            foreach(string folder in new[]{"Packages/example/UnitTests~/Nested","Packages/example/Test~",
+                "Packages/example/Samples~","Assets/.hidden","Assets/Backup~"})
+            {
+                var ignored=project.CreateSubdirectory(folder);
+                foreach(string ext in new[]{".prefab",".prefab.meta"})
+                    File.Copy(Path.Combine(sdk.FullName,"base"+ext),Path.Combine(ignored.FullName,"ignored"+ext));
+            }
             var filtered=LocalTestInventory.Scan(project.FullName).ToDictionary(i=>Path.GetFileName(i.Path));
-            check(!filtered.ContainsKey("base.prefab") && filtered["variant.prefab"].Avatars.Length==1,
+            check(!filtered.ContainsKey("ignored.prefab") && !filtered.ContainsKey("base.prefab") && filtered["variant.prefab"].Avatars.Length==1,
                 "Exclude SDK entries but resolve user variants of SDK prefabs");
             check(LocalTestInventory.Scan(project.FullName,includeSdkAvatars:true)
                 .Single(i=>Path.GetFileName(i.Path)=="base.prefab").Avatars.Length==1,"Opt into SDK avatars");
+            check(!LocalTestInventory.Scan(project.FullName,true,2,fullScan:true)
+                .Any(i=>i.Path.EndsWith("ignored.prefab")),"Ignored project folders stay outside full validation and GUID indexing");
             // Each file warms its parent for the next one. Reuse cannot bypass
             // the expansion depth check or mutate a sibling's inherited components.
             var chain=guid;
@@ -196,6 +205,16 @@ internal static class InventoryTests
                 "A prior canvas cache hit cannot override TextureImporter or a different script");
             check(Layer(ordinary+"importerOverride: net.rs64.ttt-psd-importer.editor:net.rs64.TexTransTool.PSDImporter:TexTransToolPSDImporter\n").Error==null,
                 "An explicit TTT override takes precedence over retained texture settings");
+            string legacy=ordinary+"""
+                importerOverride:
+                  nativeImporterType: 2089858483
+                  scriptedImporterType:
+                    Hash: 98f16ade8d836d8ce6bf5570ab660d2e
+                """;
+            check(Layer(legacy).Error==null &&
+                Layer(legacy.Replace("98f16ade","98f16adf")).Error?.Contains("does not select")==true &&
+                Layer(legacy.Replace("2089858483","28")).Error?.Contains("does not select")==true,
+                "Legacy importer override requires both the ScriptedImporter ID and the matching TTT type hash");
             if(OperatingSystem.IsLinux())
             {
                 var rows=LocalTestInventory.Scan(project.FullName,false,2,false,new CrashingImporter()).ToDictionary(i=>Path.GetFileName(i.Path));

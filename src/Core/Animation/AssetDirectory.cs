@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
+using System.IO.Enumeration;
 using Unilacrum;
 using Unilacrum.Prefabs;
 using V=Unilacrum.ComponentValue;
@@ -65,16 +66,30 @@ internal sealed partial class SceneBinding
         resourceFiles[BuiltinComponents.Avatars]="VRCSDK3A.dll";
         resourceFiles[BuiltinComponents.PhysBones]="VRC.SDK3.Dynamics.PhysBone.dll";
     }
-    void IndexFolder(string directory)
+    // Prune before descending so package tests and unimported samples cannot
+    // shadow installed assets with the same GUID. Explicit --assets is a raw folder.
+    static bool IgnoredProjectDirectory(ReadOnlySpan<char> name)=>name[0]=='.' || name[^1]=='~';
+
+    IEnumerable<string> AssetFiles(string directory,bool metadataOnly=false)
     {
-        if((File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0)
-            throw new IOException("The asset directory must not be a symbolic link");
         var options=new EnumerationOptions
         {
             RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint,IgnoreInaccessible=false
         };
+        return new FileSystemEnumerable<string>(directory,(ref FileSystemEntry entry)=>entry.ToFullPath(),options)
+        {
+            ShouldRecursePredicate=(ref FileSystemEntry entry)=>!projectLayout || !IgnoredProjectDirectory(entry.FileName),
+            ShouldIncludePredicate=(ref FileSystemEntry entry)=>!entry.IsDirectory &&
+                (!metadataOnly || entry.FileName.EndsWith(".meta",StringComparison.Ordinal))
+        };
+    }
+
+    void IndexFolder(string directory)
+    {
+        if((File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0)
+            throw new IOException("The asset directory must not be a symbolic link");
         var files=resourceFiles;
-        foreach(var meta in Directory.EnumerateFiles(directory,"*",options))
+        foreach(var meta in AssetFiles(directory))
         {
             if(meta.EndsWith(".resS",StringComparison.OrdinalIgnoreCase) || meta.EndsWith(".resource",StringComparison.OrdinalIgnoreCase))
                 assetStreams.Add(meta);
@@ -248,13 +263,11 @@ internal sealed partial class SceneBinding
     // second scan on projects reporting missing clip references.
     bool HasUnindexedMotion(HashSet<string> missing)
     {
-        var options=new EnumerationOptions { RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint,
-            IgnoreInaccessible=false };
         foreach(var folder in new[]{"Assets","Packages"})
         {
             string path=Path.Combine(assetRoot,folder);
             if(!Directory.Exists(path))continue;
-            foreach(var meta in Directory.EnumerateFiles(path,"*.meta",options))
+            foreach(var meta in AssetFiles(path,metadataOnly:true))
             {
                 var line=File.ReadLines(meta).FirstOrDefault(s=>s.StartsWith("guid:",StringComparison.Ordinal));
                 if(line!=null && missing.Contains(line[5..].Trim()))return true;
