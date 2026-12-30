@@ -47,6 +47,17 @@ internal sealed partial class SceneBinding
                 foreach(var weight in Items(Field(data,"m_BlendShapeWeights")))
                     skin.SetBlendShapeWeight(i++,float.Parse(weight.Scalar,Invariant));
                 if(Field(data,"m_AABB")==null)skin.localBounds=mesh.bounds;
+                else if(tolerateMissing)
+                {
+                    // A stale serialized AABB must not discard a valid mesh.
+                    // ExportSkin still validates the actual mesh bounds.
+                    try { _=new SceneBounds(skin.localBounds.center,skin.localBounds.extents); }
+                    catch(InvalidDataException)
+                    {
+                        WarnMissing($"Invalid SkinnedMeshRenderer bounds on {node.Id}. Using mesh bounds for Local Test.");
+                        skin.localBounds=mesh.bounds;
+                    }
+                }
                 ExportSkin(node,skin,mesh);
                 foreach(var cloth in node.Components.Where(c=>c.ClassId==183))
                 {

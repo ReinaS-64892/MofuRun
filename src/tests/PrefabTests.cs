@@ -113,6 +113,8 @@ internal static class PrefabTests
                 Change(parent.Components.Last().FileId,"managedReferences[9].weight","2"),
                 Change(parent.Components.Last().FileId,"customEyeLookSettings.eyelidsBlendshapes.Array.data[0]","5"),
                 Change(parent.Components.Last().FileId,"values.Array.data[1]","edited"),
+                Change(parent.Components.Last().FileId,"shapeKeysSet.prefabLayers.Array.size","2"),
+                Change(parent.Components.Last().FileId,"shapeKeysSet.prefabLayers.Array.data[1].additions.Array.data[0]","Blink"),
                 Change(parent.Components.Last().FileId,"items.Array.size","1"),
                 Change(parent.Components.Last().FileId,"items.Array.data[0].nested.value","5"));
             var removed=nested.Modification;
@@ -137,6 +139,9 @@ internal static class PrefabTests
             var script=changed.Components.Single().Properties;
             check(script["customEyeLookSettings"]["eyelidsBlendshapes"].Items.Select(v=>v.Scalar).SequenceEqual(["5","-1","256"]),
                 "Eyelid overrides preserve adjacent signed little-endian indices");
+            var layers=script["shapeKeysSet"]["prefabLayers"];
+            check(layers[0].Kind==Unilacrum.Yaml.Wire.Node.KindOneofCase.Mapping && !layers[0].Entries.Any() &&
+                layers[1]["additions"][0].Scalar=="Blink","AAO prefab layers include empty intermediate objects");
             var registry=script["references"]["RefIds"];
             check(script["setting"]["rid"].Scalar=="9007199254740993" &&
                 registry[0]["data"]["weight"].Scalar=="2" && registry[1]["rid"].Scalar=="9007199254740993" &&

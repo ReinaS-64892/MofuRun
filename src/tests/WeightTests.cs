@@ -96,6 +96,18 @@ internal static class WeightTests
             """);
         string[] assets=["--assets",directory];
         Write("");
+        SceneDocument InvalidBounds()
+        {
+            var scene=Model();
+            scene.Roots.Single().Find("Body").Components.Single().SetField("m_AABB",
+                Mapping(("m_Extent",Mapping(("x",Text("-1")),("y",Text("1")),("z",Text("1"))))));
+            return scene;
+        }
+        try {new MofuRun.SceneBinding(InvalidBounds(),directory);check(false,"Invalid bounds accepted in strict mode");}
+        catch(InvalidDataException e) when(e.Message.Contains("non-negative extents")) {}
+        var preview=new MofuRun.SceneBinding(InvalidBounds(),directory,tolerateMissing:true);
+        var previewSkin=preview.Root.GetComponentInChildren<UnityEngine.SkinnedMeshRenderer>();
+        check(previewSkin.localBounds==previewSkin.sharedMesh.bounds,"Local Test replaces a negative renderer extent with mesh bounds");
         var implicitWeights=run(Model(),true,assets).Roots.Single().Find("Body").Deformation;
         check(implicitWeights.Influences.Select(w=>w.Bone).SequenceEqual([2,0,1]) &&
             implicitWeights.Influences.All(w=>w.Weight==1),"single index implies full weight");

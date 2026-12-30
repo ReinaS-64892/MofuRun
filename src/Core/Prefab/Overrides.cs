@@ -104,6 +104,9 @@ internal sealed partial class SceneBinding
                         // default and make AAO see a different unweighted curve.
                         _ when i>0 && parts[i-1]=="m_Curve" && values.Count==0=>
                             V.Mapping(("inWeight",V.Text("0")),("outWeight",V.Text("0"))),
+                        // AAO may only write overrides for the last layer.
+                        // Intermediate inline PrefabLayer objects still exist.
+                        _ when i>0 && parts[i-1]=="prefabLayers" && values.Count==0=>V.Mapping(),
                         _ when streams=>V.Text("0"),
                         "m_BlendShapeWeights"=>V.Text("0"),
                         "m_Bones" or "m_Materials" or "ignoreTransforms" or "colliders"=>V.Reference(0),
