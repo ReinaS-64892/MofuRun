@@ -42,48 +42,65 @@ public sealed partial class TexTransToolPsdImporter : IPrefabImporter
         return yaml.Documents.Single().RootNode as YamlMappingNode ?? throw new InvalidDataException("Invalid PSD metadata.");
     }
 
-    internal static bool IsTexture(string path)
-    {
-        var root=Metadata(path);
-        return !root.Children.ContainsKey("importerOverride") && !root.Children.ContainsKey("ScriptedImporter");
-    }
+    enum Importer { Texture, Canvas, OtherScript, OtherName, OtherType }
 
-    static bool IsCanvas(YamlMappingNode root)
+    internal static bool IsTexture(string path)=>SelectImporter(Metadata(path))==Importer.Texture;
+
+    static Importer SelectImporter(YamlMappingNode root)
     {
-        // A PSD can retain its TextureImporter settings under an explicit
-        // override. Never infer the script from the generic native type ID.
-        if(root.Children.TryGetValue("importerOverride",out var selector))
+        static bool Empty(YamlNode node)=>node is YamlScalarNode {Value:null or "" or "~" or "null"} ||
+            node is YamlMappingNode {Children.Count:0};
+        static string Scalar(YamlMappingNode map,string key)=>
+            map.Children.TryGetValue(key,out var field)?(field as YamlScalarNode)?.Value:null;
+
+        // A PSD can retain TextureImporter settings under an explicit override.
+        // Unity 6000 also accepts empty overrides and an all-zero importer ID.
+        if(root.Children.TryGetValue("importerOverride",out var selector) && !Empty(selector))
         {
-            // Unity also serializes the importer type as a hash of the type
-            // identity. Verified with AssetDatabase.GetImporterOverride on a
-            // synthetic PSD using the pinned assembly, namespace and class.
             if(selector is YamlMappingNode legacy)
-                return legacy.Children.TryGetValue("nativeImporterType",out var native) &&
-                    native is YamlScalarNode {Value:"2089858483"} &&
-                    legacy.Children.TryGetValue("scriptedImporterType",out var type) && type is YamlMappingNode scripted &&
-                    scripted.Children.TryGetValue("Hash",out var hash) && hash is YamlScalarNode {Value:var text} &&
-                    string.Equals(text,"98f16ade8d836d8ce6bf5570ab660d2e",StringComparison.OrdinalIgnoreCase);
-            return selector is YamlScalarNode {Value:
-                "net.rs64.ttt-psd-importer.editor:net.rs64.TexTransTool.PSDImporter:TexTransToolPSDImporter" or
-                "net.rs64.tex-trans-tool:net.rs64.TexTransTool.MultiLayerImage.Importer:TexTransToolPSDImporter"};
+            {
+                string native=Scalar(legacy,"nativeImporterType");
+                legacy.Children.TryGetValue("scriptedImporterType",out var type);
+                string hash=type is YamlMappingNode map?Scalar(map,"Hash"):null;
+                if(native=="2089858483" &&
+                    string.Equals(hash,"98f16ade8d836d8ce6bf5570ab660d2e",StringComparison.OrdinalIgnoreCase))
+                    return Importer.Canvas;
+                bool noScript=type==null || Empty(type) || hash=="00000000000000000000000000000000";
+                if(native=="1006" && noScript)return Importer.Texture;
+                if(native!="0" || !noScript)return Importer.OtherType;
+            }
+            else return selector switch
+            {
+                YamlScalarNode {Value:"net.rs64.ttt-psd-importer.editor:net.rs64.TexTransTool.PSDImporter:TexTransToolPSDImporter" or
+                    "net.rs64.tex-trans-tool:net.rs64.TexTransTool.MultiLayerImage.Importer:TexTransToolPSDImporter"}=>Importer.Canvas,
+                YamlScalarNode {Value:"TextureImporter"}=>Importer.Texture,
+                _=>Importer.OtherName
+            };
         }
-        return root.Children.TryGetValue("ScriptedImporter",out var section) && section is YamlMappingNode importer &&
-            importer.Children.TryGetValue("script",out var script) && script is YamlMappingNode reference &&
-            reference.Children.TryGetValue("fileID",out var id) && id is YamlScalarNode {Value:"11500000"} &&
-            reference.Children.TryGetValue("guid",out var guid) && guid is YamlScalarNode value &&
-            string.Equals(value.Value,"c8ff8c08909365c428b76b2e5a47e7b6",StringComparison.OrdinalIgnoreCase);
+        if(!root.Children.TryGetValue("ScriptedImporter",out var section) || Empty(section))return Importer.Texture;
+        if(section is not YamlMappingNode importer)return Importer.OtherScript;
+        if(!importer.Children.TryGetValue("script",out var script) || Empty(script))return Importer.Texture;
+        if(script is not YamlMappingNode reference)return Importer.OtherScript;
+        string id=Scalar(reference,"fileID");
+        if(id=="0")return Importer.Texture;
+        return id=="11500000" && string.Equals(Scalar(reference,"guid"),"c8ff8c08909365c428b76b2e5a47e7b6",
+            StringComparison.OrdinalIgnoreCase)?Importer.Canvas:Importer.OtherScript;
     }
 
     public void Import(PrefabImportContext context,Stream destination)
     {
         if(!Extensions.Contains(Path.GetExtension(context.SourcePath),StringComparer.OrdinalIgnoreCase))
             throw new ArgumentException("Expected a PSD or PSB canvas.",nameof(context));
-        var metadata=Metadata(context.SourcePath);
-        if(!IsCanvas(metadata))
+        var importer=SelectImporter(Metadata(context.SourcePath));
+        if(importer!=Importer.Canvas)
         {
-            string selector=metadata.Children.TryGetValue("importerOverride",out var value)
-                ? value is YamlMappingNode ? "importerOverride (type hash)" : "importerOverride (name)"
-                : metadata.Children.ContainsKey("ScriptedImporter") ? "ScriptedImporter" : "TextureImporter";
+            string selector=importer switch
+            {
+                Importer.OtherType=>"importerOverride (type hash)",
+                Importer.OtherName=>"importerOverride (name)",
+                Importer.OtherScript=>"ScriptedImporter",
+                _=>"TextureImporter"
+            };
             throw new NotSupportedException($"PSD metadata does not select the TexTransTool canvas importer ({selector}).");
         }
         string assetGuid=context.AssetGuid;

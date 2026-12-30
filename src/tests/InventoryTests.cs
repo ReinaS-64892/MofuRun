@@ -234,7 +234,17 @@ internal static class InventoryTests
                     .Error?.Contains("does not select")==true &&
                 Layer(PsdFixture.CanvasMeta.Replace("c8ff8c08909365c428b76b2e5a47e7b6","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")).Error?.Contains("does not select")==true,
                 "A prior canvas cache hit cannot override TextureImporter or a different script");
-            File.WriteAllText(psd+".meta",ordinary);
+            foreach(string selector in new[]{"importerOverride:", "importerOverride: {}", "importerOverride: TextureImporter",
+                "importerOverride: {nativeImporterType: 0, scriptedImporterType: {Hash: 00000000000000000000000000000000}}",
+                "importerOverride: {nativeImporterType: 1006, scriptedImporterType: {Hash: 00000000000000000000000000000000}}",
+                "ScriptedImporter: {}", "ScriptedImporter: {script: {fileID: 0}}"})
+            {
+                File.WriteAllText(psd+".meta",ordinary+selector+"\n");
+                check(TexTransToolPsdImporter.IsTexture(psd),"Empty or default PSD selection should use TextureImporter: "+selector);
+            }
+            check(Layer(PsdFixture.CanvasMeta+"importerOverride: {}\n").Error==null && !TexTransToolPsdImporter.IsTexture(psd),
+                "An empty override does not mask an explicit TTT script");
+            check(Layer(ordinary+"importerOverride: {}\n").Error==null,"A default importer does not create a canvas");
             var textureScene=new SceneDocument();
             textureScene.CreateGameObject("Avatar");
             textureScene.AddPrefabInstance(458,PsdFixture.Source);
