@@ -20,7 +20,19 @@ namespace MofuRun.Unity.Editor
         const string Menu = "MofuRun/Build And Test";
         const string ProjectMenu = "Assets/" + Menu;
         const string HierarchyMenu = "GameObject/" + Menu;
-        internal static bool Running { get; set; }
+        static bool running;
+        static (Scene scene, GameObject avatar) pendingSave;
+
+        internal static bool Running
+        {
+            get => running;
+            set
+            {
+                running = value;
+                if (!running && pendingSave.avatar) SchedulePendingSave();
+            }
+        }
+
         internal static string Status { get; private set; } = "待機中";
         internal static event Action StatusChanged;
 
@@ -67,18 +79,34 @@ namespace MofuRun.Unity.Editor
             return root;
         }
 
+        static bool CanBuildOnSave(Scene scene) =>
+            MofuRunSettings.BuildOnSave && !EditorApplication.isPlayingOrWillChangePlaymode &&
+            scene.IsValid() && !EditorSceneManager.IsPreviewScene(scene);
+
         static void OnSceneSaved(Scene scene)
         {
-            if (Running || !MofuRunSettings.BuildOnSave || EditorApplication.isPlayingOrWillChangePlaymode ||
-                EditorSceneManager.IsPreviewScene(scene)) return;
+            if (!CanBuildOnSave(scene)) return;
             var avatar = SelectedAvatar(scene);
             if (!avatar) return;
-            // Wait until Unity has finished saving before importing the temporary prefab.
-            EditorApplication.delayCall += () =>
-            {
-                if (!Running && avatar && MofuRunSettings.BuildOnSave && !EditorApplication.isPlayingOrWillChangePlaymode &&
-                    SelectedAvatar(scene) == avatar) Build(avatar, true, onSave: true);
-            };
+            // Only another eligible save can replace the target, not a selection change.
+            pendingSave = (scene, avatar);
+            if (!Running) SchedulePendingSave();
+        }
+
+        static void SchedulePendingSave()
+        {
+            // Import the temporary prefab only after Unity finishes saving the scene.
+            EditorApplication.delayCall -= StartPendingSave;
+            EditorApplication.delayCall += StartPendingSave;
+        }
+
+        static void StartPendingSave()
+        {
+            if (Running) return;
+            var (scene, avatar) = pendingSave;
+            pendingSave = default;
+            if (avatar && avatar.scene == scene && CanBuildOnSave(scene) && FindAvatar(avatar) == avatar)
+                Build(avatar, true, onSave: true);
         }
 
         [MenuItem(ProjectMenu, true)]

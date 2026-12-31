@@ -98,8 +98,27 @@ public static class UploadSmoke
         Directory.CreateDirectory(directory);
         var output = Path.Combine(directory, "00-MFR-TestBuild.vrca");
         File.WriteAllText(output, "old");
-        Selection.activeGameObject = child;
-        Assert(EditorSceneManager.SaveScene(root.scene));
+        // Simulate a busy builder and save two different targets. Only the last
+        // save should run, even if selection changes again before the builder exits.
+        var first = new GameObject("Superseded");
+        first.AddComponent<VRCAvatarDescriptor>();
+        BuildAndTest.Running = true;
+        try
+        {
+            Selection.activeGameObject = first;
+            Assert(EditorSceneManager.SaveScene(root.scene));
+            Selection.activeGameObject = child;
+            Assert(EditorSceneManager.SaveScene(root.scene));
+            Assert(EditorSceneManager.SaveScene(root.scene));
+            Selection.activeGameObject = first;
+            await Task.Delay(200);
+            Assert(BuildAndTest.Status == before);
+        }
+        finally
+        {
+            BuildAndTest.Running = false;
+            UnityEngine.Object.DestroyImmediate(first);
+        }
         for (int i = 0; i < 100 && BuildAndTest.Status == before; i++) await Task.Delay(50);
         while (BuildAndTest.Running) await Task.Delay(100);
         Assert(Directory.GetFiles(directory, "*.vrca").Length == 1 && new FileInfo(output).Length > 3);
