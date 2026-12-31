@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## GitHub Actions の配布物
 
-[Releases](https://github.com/ReinaS-64892/MofuRun/releases) では CLI を `MofuRun-<version>-<rid>.zip` で配布します。対象は linux-x64、linux-arm64、win-x64、win-arm64、osx-x64、osx-arm64 です。Release 構成で ReadyToRun と Server GC を有効にし、.NET ランタイム、シェーダーコンパイラ、インクルードとライセンスを同梱します。オプションの TTCE-Wgpu は含みません。
+[Releases](https://github.com/ReinaS-64892/MofuRun/releases) では CLI を `MofuRun-<version>-<rid>.zip` で配布します。対象は linux-x64、linux-arm64、win-x64、win-arm64、osx-x64、osx-arm64 です。Release 構成で ReadyToRun と Server GC を有効にし、シェーダーコンパイラ、インクルードとライセンスを同梱します。実行には同じアーキテクチャの .NET 11 Runtime が必要です。オプションの TTCE-Wgpu は含みません。
 
 Unity 連携は全環境共通の `MofuRun-UnityIntegration-<version>.zip` を展開し、直下の `package.json` を Unity から開きます。本体は別途インストールします。[Unity 連携の説明](unityeditor-integration/README.md) を参照してください。
 

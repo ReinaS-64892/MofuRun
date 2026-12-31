@@ -17,6 +17,7 @@ internal static class CommandLine
         MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --avatar-check [OPTIONS]
         MofuRun --batch-local-test DIRECTORY OUTPUT [OPTIONS]  (see --batch-local-test --help)
         MofuRun --scan-local-test PROJECT INVENTORY.jsonl [--include-sdk-avatars] [--scan-workers N] [--full-scan]
+        MofuRun --service INSTANCE  (user-local JSON Lines pipe)
         MofuRun --list-components
         MofuRun --print-trace-settings
 
@@ -53,6 +54,12 @@ internal static class CommandLine
 
     public static int Main(string[] args)
     {
+        if(args is ["--runtime-info"])
+        {
+            Console.WriteLine($"{Environment.Version} {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}");
+            return 0;
+        }
+        if(args is ["--service",var instance])return BuildService.Run(instance,TimeSpan.FromMinutes(10));
         if(args is ["--inventory-import",var sourcePath,var sourceGuid])return InventoryImporter.Write(sourcePath,sourceGuid);
         if(args is ["--batch-local-test",.. var batch])return BatchLocalTest.MainCommand(batch);
         if(args is ["--help"] or ["-h"])
@@ -194,7 +201,13 @@ internal static class CommandLine
             return 2;
         }
 
-        var stdout=Console.Out;
+        return Execute(paths[0],paths[1],options,progress,timings,Console.Out);
+    }
+
+    internal static int Execute(string input,string destination,AvatarBuildOptions options,bool progress,
+        string timings,System.IO.TextWriter stdout)
+    {
+        var previous=Console.Out;
         var elapsed=System.Diagnostics.Stopwatch.StartNew();
         var tools=new Dictionary<string,ToolTiming>();
         void RecordPass(string name,double milliseconds)
@@ -227,7 +240,7 @@ internal static class CommandLine
             void Mark(string stage)=>output?.WriteLine(FormattableString.Invariant($"{stage} {timer.ElapsedMilliseconds}"));
             if(output!=null)options=options with { StageStarted=Mark };
             string json;
-            try { json=AvatarBuilder.Build(paths[0],paths[1],options); }
+            try { json=AvatarBuilder.Build(input,destination,options); }
             finally { Mark("end"); }
             if(json!=null)Console.WriteLine(json);
             return 0;
@@ -238,6 +251,6 @@ internal static class CommandLine
             Console.Error.WriteLine(Environment.GetEnvironmentVariable("MOFURUN_DEBUG") == "1" ? ex.ToString() : ex.Message);
             return 1;
         }
-        finally { if(progress)Console.SetOut(stdout); }
+        finally { if(progress)Console.SetOut(previous); }
     }
 }

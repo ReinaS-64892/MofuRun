@@ -29,6 +29,8 @@ jobs:
       - run: dotnet build MofuRun.slnx -c Release
       - name: Run round-trip tests
         run: dotnet run -c Release --no-build --project src/tests
+      - name: Test shared build service
+        run: dotnet run -c Release --no-build --project src/tests -- --service
       - name: Test Unilacrum integration
         run: dotnet run -c Release --no-build --project src/integration
       - name: Run upstream tests
@@ -123,6 +125,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
       - uses: actions/download-artifact@v4
         with:
           name: MofuRun-CLI-${{ matrix.target }}

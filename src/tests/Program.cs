@@ -45,6 +45,12 @@ try
         Console.WriteLine("PASS TexTransTool");
         return;
     }
+    if (args is ["--service"])
+    {
+        ServiceTests.Verify(dir,Check);
+        Console.WriteLine("PASS service");
+        return;
+    }
     AssemblyTests.Verify(Check);
     if (args is ["--packages"])
     {

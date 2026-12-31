@@ -15,7 +15,7 @@ case "$MOFU_RID" in
     *) ./build-ufbx.sh ;;
 esac
 compiler=$(./build-vkd3d.sh)
-dotnet publish src/cli/MofuRun.csproj -c Release -r "$MOFU_RID" --self-contained \
+dotnet publish src/cli/MofuRun.csproj -c Release -r "$MOFU_RID" --no-self-contained \
     -p:PublishReadyToRun=true -p:ServerGarbageCollection=true -p:UfbxPath="$native" -o "$cli"
 for lib in mofurun_ufbx unilacrum_ufbx; do
     test -s "$cli/lib$lib.so"
