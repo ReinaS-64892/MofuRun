@@ -12,26 +12,19 @@ namespace MofuRun.Unity.Editor
 {
     internal sealed class UploadPanel : MofuRunWindow.IUpload
     {
-        const string Menu = "GameObject/MofuRun/Build And Upload...";
         const string Title = "MofuRun Upload";
         GameObject target;
         string avatarName, description, status;
         bool verifyInEditor;
         CancellationTokenSource operation;
 
-        [MenuItem(Menu, true)]
         static bool Available() => BuildAndTest.ValidateHierarchy() &&
             Selection.activeGameObject.GetComponent<VRCAvatarDescriptor>();
 
         [InitializeOnLoadMethod]
         static void Register() => MofuRunWindow.CreateUpload = () => new UploadPanel();
 
-        [MenuItem(Menu, false, 11)]
-        static void Open()
-        {
-            if (Available()) MofuRunWindow.OpenUpload();
-        }
-
+        public bool IsUploading => operation != null;
         public void Cancel() => operation?.Cancel();
 
         public void Draw()
@@ -105,7 +98,7 @@ namespace MofuRun.Unity.Editor
 
         async void StartUpload()
         {
-            if (operation != null || BuildAndTest.Running) return;
+            if (!MofuRunSettings.UploadEnabled || operation != null || BuildAndTest.Running) return;
             var root = target;
             bool verify = verifyInEditor;
             var folder = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Temp", $"MofuRun-{Guid.NewGuid():N}");

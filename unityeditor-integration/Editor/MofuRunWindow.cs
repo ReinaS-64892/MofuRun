@@ -11,13 +11,15 @@ namespace MofuRun.Unity.Editor
     {
         internal interface IUpload
         {
+            bool IsUploading { get; }
             void Draw();
             void Cancel();
         }
 
         internal static Func<IUpload> CreateUpload;
         enum Tab { Status, Upload, Settings }
-        static readonly string[] Tabs = { "Status", "Upload", "Settings" };
+        static readonly string[] Tabs = { "Status", "Settings" };
+        static readonly string[] TabsWithUpload = { "Status", "Upload", "Settings" };
         [SerializeField] Tab tab;
         IUpload upload;
         Vector2 scroll;
@@ -26,14 +28,10 @@ namespace MofuRun.Unity.Editor
         GUIStyle durationStyle;
 
         [MenuItem("Tools/MofuRun")]
-        static void Open() => ShowTab(Tab.Settings);
-
-        internal static void OpenUpload() => ShowTab(Tab.Upload);
-
-        static void ShowTab(Tab next)
+        static void Open()
         {
             var window = GetWindow<MofuRunWindow>("MofuRun");
-            window.tab = next;
+            window.tab = Tab.Settings;
             window.scroll = Vector2.zero;
             window.Repaint();
         }
@@ -55,7 +53,11 @@ namespace MofuRun.Unity.Editor
 
         void OnGUI()
         {
-            var next = (Tab)GUILayout.Toolbar((int)tab, Tabs, EditorStyles.toolbarButton);
+            bool enabled = MofuRunSettings.UploadEnabled;
+            // Keep serialized tab values stable when the middle tab is hidden.
+            int selected = !enabled && tab != Tab.Status ? 1 : (int)tab;
+            int index = GUILayout.Toolbar(selected, enabled ? TabsWithUpload : Tabs, EditorStyles.toolbarButton);
+            var next = !enabled && index == 1 ? Tab.Settings : (Tab)index;
             if (next != tab)
             {
                 GUI.FocusControl(null);
@@ -175,7 +177,7 @@ namespace MofuRun.Unity.Editor
             }
         }
 
-        static void DrawSettings()
+        void DrawSettings()
         {
             EditorGUILayout.LabelField("ユーザー設定", EditorStyles.boldLabel);
             EditorGUILayout.LabelField("VRChat Avatars 出力パス");
@@ -215,6 +217,17 @@ namespace MofuRun.Unity.Editor
                 EditorGUILayout.HelpBox("フォルダーを含まないファイル名を指定してください。", MessageType.Warning);
             else
                 EditorGUILayout.HelpBox($"保存のたびに {MofuRunSettings.SceneSaveFile()} を上書きします。", MessageType.Info);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("実験的機能", EditorStyles.boldLabel);
+            using (new EditorGUI.DisabledScope(upload?.IsUploading == true))
+            {
+                bool uploadEnabled = MofuRunSettings.UploadEnabled;
+                if (EditorGUILayout.ToggleLeft("MofuRun Upload 機能の有効化", uploadEnabled) != uploadEnabled)
+                {
+                    MofuRunSettings.UploadEnabled = !uploadEnabled;
+                    Repaint();
+                }
+            }
         }
     }
 }

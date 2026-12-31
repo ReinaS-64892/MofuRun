@@ -52,7 +52,11 @@ public static class UploadSmoke
 
     static async Task CheckSceneSave(GameObject root)
     {
-        Assert(MofuRunWindow.CreateUpload?.Invoke() is UploadPanel);
+        Assert(!MofuRunSettings.UploadEnabled);
+        MofuRunSettings.UploadEnabled = true;
+        Assert(MofuRunSettings.UploadEnabled && MofuRunWindow.CreateUpload?.Invoke() is UploadPanel);
+        MofuRunSettings.UploadEnabled = false;
+        Assert(!MofuRunSettings.UploadEnabled);
         Assert(MofuRunSettings.BuildOnSave);
         Selection.activeGameObject = root;
         Assert(BuildAndTest.SelectedAvatar(root.scene) == root);

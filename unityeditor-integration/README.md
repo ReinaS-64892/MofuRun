@@ -12,7 +12,7 @@ UPM の Add package from disk で package.json を選ぶか、VPM のローカ�
   - 直近の結果にはアバター名、Success・Error・Canceled、出力先やエラーの内容、全体時間を表示します。次の処理が完了すると結果が入れ替わります。**Clear** で表示を消しても出力ファイルは残ります。スクリプトの再読み込みでも結果は消えます。
   - 全体時間には Unity での準備や確認待ち、アップロード時の送信も含みます。CLI の各工程と、NDMF が計測したツールごとのパス数・実行時間を展開して確認できます。ツール別の時間は NDMF 工程の内訳です。
   - **CLI の診断** には標準エラー、**実行ログ** には進捗の履歴を表示します。各欄の **Copy** で全文をコピーできます。
-- **Upload** では Hierarchy で選択したアバターをアップロードできます。対応する VRChat SDK が必要です。
+- **Upload** は既定で非表示です。Settings → 実験的機能 → **MofuRun Upload 機能の有効化** をオンにすると表示されます。設定はプロジェクトごとに EditorUserSettings に保存されます。
 - **Settings** で変更した設定は自動保存されます。
   - **VRChat Avatars 出力パス** は全プロジェクト共通のユーザー設定（EditorPrefs）です。絶対パスを入力するか、参照ボタンでフォルダーを選択します。空欄に戻すと、プレースホルダーに表示される既定の出力先を使います。
   - **シーン保存時に Build And Test** はプロジェクトごとのユーザー設定（EditorUserSettings）で、既定はオンです。再生中は実行しません。
@@ -49,7 +49,7 @@ Windows ではユーザーフォルダーの `AppData/LocalLow/VRChat/VRChat/Ava
 
 Unity 6000.0.67f1、Windows x64 ターゲット、VRChat SDK Base と Avatars が必要です。3.11.0-beta.1 と beta.3 で模擬送信を検証しています。信頼できるプロジェクトでのみ使用してください。
 
-1. SDK で投稿可能なアカウントにログインします。Hierarchy でシーン上のアバターのルートを右クリックし、**MofuRun → Build And Upload...** を選ぶと Upload タブが開きます。
+1. SDK で投稿可能なアカウントにログインします。**Tools → MofuRun** を開き、Settings の「実験的機能」で **MofuRun Upload 機能の有効化** をオンにします。Hierarchy でアバターのルートを選択し、Upload タブを開きます。
 2. ID が空なら名前、説明、サムネイルを指定します。予約を承認すると名前と説明が VRChat に送信されます。所有者と非公開の予約を確認して、シーンの PipelineManager に ID を書き込みます。必要ならシーンを保存してください。元の Prefab には自動適用しません。途中で中止しても予約は残り、同じ ID で再試行できます。サムネイルは中央を 4:3 に切り抜いて 800 × 600 の PNG に変換します。
 3. MofuRun がシーンの一時 Prefab を `--avatar-build --surface-shaders` で処理します。SDK の Build を呼ばず、NDMF と互換前処理、Unilacrum Writer を通ったファイルをそのまま使用します。簡易シェーダーへの置換は許可しません。
 4. **Unity Editor で AssetBundle を読み戻して検査する** は初期状態でオフです。アップロード対象を変更するとオフに戻ります。有効にした場合だけ同じ Editor で Bundle を読み戻し、コンテナ、ID、リグ、メッシュ、テストマーカー、禁止コンポーネント、Missing Script と同期容量を検査します。SDK の全バリデーションを網羅していません。

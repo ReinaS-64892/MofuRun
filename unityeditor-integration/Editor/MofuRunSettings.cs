@@ -10,6 +10,7 @@ namespace MofuRun.Unity.Editor
     {
         const string PathKey = "net.rs64.mofurun.AvatarPath";
         const string SaveKey = "net.rs64.mofurun.BuildOnSave";
+        const string UploadKey = "net.rs64.mofurun.UploadEnabled";
         const string NameKey = "net.rs64.mofurun.SceneSaveName";
         internal const string DefaultName = "00-MFR-TestBuild";
 
@@ -42,6 +43,12 @@ namespace MofuRun.Unity.Editor
                 if (string.IsNullOrWhiteSpace(value)) EditorPrefs.DeleteKey(PathKey);
                 else EditorPrefs.SetString(PathKey, value);
             }
+        }
+
+        internal static bool UploadEnabled
+        {
+            get => bool.TryParse(EditorUserSettings.GetConfigValue(UploadKey), out var enabled) && enabled;
+            set => EditorUserSettings.SetConfigValue(UploadKey, value.ToString());
         }
 
         internal static bool BuildOnSave
