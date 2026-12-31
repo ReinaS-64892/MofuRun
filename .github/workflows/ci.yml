@@ -7,18 +7,85 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      without_ttce:
+        description: Omit the native TTCE-Wgpu backend
+        type: boolean
+        default: false
+
+env:
+  MOFU_TTCE: ${{ !inputs.without_ttce && 'true' || 'false' }}
 
 permissions:
   contents: read
 
 jobs:
+  # Build on the target OS so Windows uses the native MSVC toolchain even
+  # though the CLI's other Windows libraries are cross-compiled on Linux.
+  ttce:
+    if: ${{ !inputs.without_ttce }}
+    name: TTCE-Wgpu ${{ matrix.rid }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, rid: linux-x64 }
+          - { runner: ubuntu-24.04-arm, rid: linux-arm64 }
+          - { runner: windows-2025, rid: win-x64 }
+          - { runner: windows-11-arm, rid: win-arm64 }
+          - { runner: macos-15-intel, rid: osx-x64 }
+          - { runner: macos-15, rid: osx-arm64 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare native toolchain
+        shell: bash
+        run: |
+          git submodule update --init -- upstream/TTCE-Wgpu
+          if [[ "${{ matrix.rid }}" == win-arm64 ]]; then
+            rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal
+            echo "RUSTUP_TOOLCHAIN=stable-aarch64-pc-windows-msvc" >> "$GITHUB_ENV"
+          fi
+          if [[ "${{ matrix.rid }}" == linux-arm64 ]]; then
+            sudo apt-get update
+            sudo apt-get install -y ninja-build
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            command -v ninja || brew install ninja
+          fi
+      - uses: actions/cache@v4
+        if: runner.os == 'macOS' || matrix.rid == 'linux-arm64'
+        with:
+          path: obj/ttt/dxc-build
+          key: dxc-${{ matrix.rid }}-${{ hashFiles('src/ttce/dxc.py') }}
+      - name: Build TTCE-Wgpu and prepare DXC
+        shell: bash
+        env:
+          MOFU_RID: ${{ matrix.rid }}
+        run: bash build-ttce.sh --prepared
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ttce-${{ matrix.rid }}
+          path: obj/ttt/bin/
+          if-no-files-found: error
+
   build-and-test:
+    needs: ttce
+    if: ${{ !cancelled() && (needs.ttce.result == 'success' || inputs.without_ttce) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 11.0.x
@@ -26,7 +93,19 @@ jobs:
         run: ./fetch.sh
       - name: Build FBX importer
         run: ./build-ufbx.sh
+      - uses: actions/download-artifact@v4
+        if: env.MOFU_TTCE == 'true'
+        with:
+          name: ttce-linux-x64
+          path: obj/ttt/bin
       - run: dotnet build MofuRun.slnx -c Release
+      - name: Test TTCE-Wgpu and TexTransTool on Lavapipe
+        if: env.MOFU_TTCE == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+          ./with-lavapipe.sh dotnet run -c Release --no-build --project src/tests -- --ttce
+          ./with-lavapipe.sh dotnet run -c Release --no-build --project src/tests -- --ttt
       - name: Run round-trip tests
         run: dotnet run -c Release --no-build --project src/tests
       - name: Test shared build service
@@ -37,6 +116,8 @@ jobs:
         run: dotnet run -c Release --no-build --project src/verification -- --noheader
 
   package:
+    needs: ttce
+    if: ${{ !cancelled() && (needs.ttce.result == 'success' || inputs.without_ttce) }}
     name: Package ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -55,6 +136,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 11.0.x
@@ -95,6 +179,11 @@ jobs:
           for tool in bison flex; do
             echo "$(brew --prefix "$tool")/bin" >> "$GITHUB_PATH"
           done
+      - uses: actions/download-artifact@v4
+        if: env.MOFU_TTCE == 'true'
+        with:
+          name: ttce-${{ matrix.rid }}
+          path: obj/ttt/bin
       - name: Build release packages
         run: bash .github/package.sh ${{ matrix.rid }}
       - uses: actions/upload-artifact@v4

@@ -20,17 +20,20 @@ public static class WgpuRuntime
             string folder = Path.Combine(AppContext.BaseDirectory, "TexTransCore");
             if (!initialized)
             {
-                if (!OperatingSystem.IsLinux() ||
-                    !File.Exists(Path.Combine(AppContext.BaseDirectory, "libttce_wgpu_rust_core.so")) ||
-                    !File.Exists(Path.Combine(folder, "libdxcompiler.so")))
-                    throw new InvalidOperationException("TexTransTool requires TTCE-Wgpu. Run ./build-ttce.sh and rebuild MofuRun on Linux x86_64.");
+                static string Library(string name) => OperatingSystem.IsWindows() ? name + ".dll" :
+                    "lib" + name + (OperatingSystem.IsMacOS() ? ".dylib" : ".so");
+                string dxc = Path.Combine(folder, Library("dxcompiler"));
+                if (!File.Exists(Path.Combine(AppContext.BaseDirectory, Library("ttce_wgpu_rust_core"))) ||
+                    !File.Exists(dxc))
+                    throw new InvalidOperationException("TexTransTool requires TTCE-Wgpu. Install a full MofuRun build or run ./build-ttce.sh and rebuild.");
                 if (!File.Exists(Path.Combine(folder, "ColorFill.ttcomp")))
                     throw new FileNotFoundException("Missing TexTransCore shaders", folder);
-                if (!HasVulkanDevice())
+                // Windows and macOS can use DX12 and Metal without a Vulkan loader.
+                if (OperatingSystem.IsLinux() && !HasVulkanDevice())
                     throw new InvalidOperationException("No Vulkan device. Install Mesa Lavapipe and run MofuRun with ./with-lavapipe.sh.");
                 // DirectXCompilerContext drops its module before releasing its COM
                 // objects. Keep one process-wide reference so Release remains callable.
-                NativeLibrary.Load(Path.Combine(folder, "libdxcompiler.so"));
+                NativeLibrary.Load(dxc);
                 TTCEWgpuRustCoreDebug.DebugLog += s => Console.Error.WriteLine($"[TTCE-Wgpu] {s}");
                 TTCEWgpuRustCoreDebug.LogHandlerInitialize();
                 initialized = true;

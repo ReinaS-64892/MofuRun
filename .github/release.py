@@ -45,6 +45,15 @@ else:
     rid, root = sys.argv[1], Path(sys.argv[2])
     if rid not in targets:
         sys.exit("Unknown runtime")
+    prefix, suffix = ("", "dll") if rid.startswith("win-") else ("lib", "dylib" if rid.startswith("osx-") else "so")
+    required = [root / f"{prefix}ttce_wgpu_rust_core.{suffix}",
+                root / "TexTransCore" / f"{prefix}dxcompiler.{suffix}",
+                root / "licenses/TTCE-Rust.txt"]
+    if os.getenv("MOFU_TTCE") == "false":
+        if any(p.exists() for p in required):
+            sys.exit("Unexpected native TTCE-Wgpu files in opt-out build")
+    elif not all(p.is_file() and p.stat().st_size for p in required) or not any((root / "licenses").glob("DXC-*.txt")):
+        sys.exit(f"Incomplete TTCE-Wgpu backend for {rid}")
     (root / "manifest.json").write_text(json.dumps(dict(metadata, rid=rid)))
     archive(f"MofuRun-{version}-{rid}.zip", root, root.rglob("*"))
     if rid == "linux-x64":

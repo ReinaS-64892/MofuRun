@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## GitHub Actions の配布物
 
-[Releases](https://github.com/ReinaS-64892/MofuRun/releases) では CLI を `MofuRun-<version>-<rid>.zip` で配布します。対象は linux-x64、linux-arm64、win-x64、win-arm64、osx-x64、osx-arm64 です。Release 構成で ReadyToRun と Server GC を有効にし、シェーダーコンパイラ、インクルードとライセンスを同梱します。実行には同じアーキテクチャの .NET 11 Runtime が必要です。オプションの TTCE-Wgpu は含みません。
+[Releases](https://github.com/ReinaS-64892/MofuRun/releases) では CLI を `MofuRun-<version>-<rid>.zip` で配布します。対象は linux-x64、linux-arm64、win-x64、win-arm64、osx-x64、osx-arm64 です。Release 構成で ReadyToRun と Server GC を有効にし、シェーダーコンパイラ、インクルードとライセンスを同梱します。実行には同じアーキテクチャの .NET 11 Runtime が必要です。TTCE-Wgpu の Rust コアと DXC は本体に標準で同梱します。手動 CI で省く場合は `without_ttce` をオンにしてください。
 
 Unity 連携は全環境共通の `MofuRun-UnityIntegration-<version>.zip` を展開し、直下の `package.json` を Unity から開きます。本体は別途インストールします。[Unity 連携の説明](unityeditor-integration/README.md) を参照してください。
 
@@ -14,14 +14,14 @@ Unity 連携は全環境共通の `MofuRun-UnityIntegration-<version>.zip` を�
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl を用意します。通常の `git clone` 後、リポジトリのルートで目的に合うコマンドを **どちらか一つ** 実行します。
+Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl、Python 3.11 以降、Rust と Cargo を用意します。Linux Arm64 の DXC ビルドには CMake と Ninja も必要です。通常の `git clone` 後、リポジトリのルートで目的に合うコマンドを **どちらか一つ** 実行します。
 
 | 用途 | コマンド | 完了後 |
 |---|---|---|
 | CLI | `./build-cli.sh` | `src/cli` で `dotnet run -c Release --no-build -- --help` |
 | [Unity 連携](unityeditor-integration/README.md#ソースからの準備) | `./build-unity-integration.sh` | 表示されたリンクまたはコピーの例で Unity プロジェクトの `Packages/` に配置 |
 
-Unity 連携には [vkd3d のビルド環境](#vrchat-の-local-test-で確認する) も必要です。[TexTransTool](#textranstooltextranscore-と-ttce-wgpu) を使う場合は、どちらのコマンドにも第1引数として `--with-ttce` を指定できます。Rust と Cargo が追加で必要です。
+Unity 連携には [vkd3d のビルド環境](#vrchat-の-local-test-で確認する) も必要です。どちらのコマンドも [TTCE-Wgpu](#textranstooltextranscore-と-ttce-wgpu) を標準でビルドします。第1引数に `--without-ttce` を指定するとネイティブの Rust コアと DXC を省けます。C# バインディングの生成にはこの場合も Rust、Cargo、Python 3.11 以降が必要です。従来の `--with-ttce` も引き続き使えます。
 
 両方のスクリプトが `./fetch.sh` で Unilacrum と `upstream/` の各サブモジュールを固定コミットに揃え、`./build-ufbx.sh` で FBX・OBJ インポーターをビルドします。Unilacrum のみ再帰的に取得します。別の Unilacrum を使う場合は環境変数 `Uni` に絶対パスを指定します。`dotnet msbuild src/cli/MofuRun.csproj -getProperty:Uni` で参照先を確認できます。
 
@@ -153,7 +153,7 @@ dotnet build MofuRun.slnx -c Release
 ./with-lavapipe.sh ./src/cli/bin/Release/net11.0/MofuRun avatar.ulac built.ulac --project ./Project
 ```
 
-`build-ttce.sh` は固定した Cargo.lock で Rust コアをビルドし、生成した C# バインディングが同梱版と一致することを確認します。Microsoft の Linux 版 DXC をハッシュ検証して取得します。ネイティブライブラリを追加・更新したら .NET プロジェクトを再ビルドしてください。ドライバーの JSON を直接指定する場合は環境変数 `LAVAPIPE_ICD` を使えます。`--ttce` テストはアダプター情報を標準エラーに出し、`AlphaMultiply` と TTC 0.3 系の `ClipPostScreen` を上流の Wgpu コンテキストで実行して、全画素の RGBA 値を検査します。
+上流の TTCE-Wgpu は Cargo.lock を追跡していないため、[src/ttce/Cargo.lock](src/ttce/Cargo.lock) で Rust コアとバインディング生成の依存関係を固定します。`build-ttce.sh` は Rust コアをビルドし、ネイティブビルド時の C# バインディングが、[バインディング単体の生成処理](src/ttce/bindings/generate.py) の出力と一致することを確認します。両方で同じ上流の `build.rs` を実行します。`dotnet build` 単独でも `obj/ttt/bindings/` に `TTCEWgpuRustCore.g.cs` を生成します。DXC は Linux x64 と Windows では Microsoft のアーカイブをハッシュ検証して取得し、Linux Arm64 と macOS では固定コミットからビルドします。ネイティブライブラリを追加・更新したら .NET プロジェクトを再ビルドしてください。ドライバーの JSON を直接指定する場合は環境変数 `LAVAPIPE_ICD` を使えます。`--ttce` テストはアダプター情報を標準エラーに出し、`AlphaMultiply` と TTC 0.3 系の `ClipPostScreen` を上流の Wgpu コンテキストで実行して、全画素の RGBA 値を検査します。
 
 [TexTransTool](https://github.com/ReinaS-64892/TexTransTool)（TTT）のビルド用コンポーネントがあるときだけ NDMF のプラグインを有効にし、TTCE-Wgpu を使います。通常の MA・AAO のみのビルドには Vulkan や Rust は不要です。TTT のコンポーネントは上流の探索規則に従い、アバタールートの子以下に配置してください。
 

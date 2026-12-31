@@ -19,10 +19,12 @@
     <None Include="$(PackageDir)/TTT-ReinaSAdditionalBlending/LICENSE" Link="licenses/TTT-ReinaSAdditionalBlending.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../upstream/TexTransCore/LICENSE.md" Link="licenses/TexTransCore.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../upstream/TTCE-Wgpu/LICENSE" Link="licenses/TTCE-Wgpu.txt" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(Native)/libttce_wgpu_rust_core.so" Condition="Exists('$(Native)/libttce_wgpu_rust_core.so')"
-          Link="libttce_wgpu_rust_core.so" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(Native)/libdxcompiler.so" Condition="Exists('$(Native)/libdxcompiler.so')"
-          Link="TexTransCore/libdxcompiler.so" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MOFU_TTCE)' != 'false'">
+    <None Include="$(Native)/*ttce_wgpu_rust_core.*"
+          Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(Native)/*dxcompiler.*"
+          Link="TexTransCore/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(Native)/*.txt" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="GenerateTTCEBindings" BeforeTargets="CoreCompile"

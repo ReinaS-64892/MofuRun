@@ -89,7 +89,7 @@ SDK の応答または再取得で Windows 版の更新を確認します。送�
 ./build-unity-integration.sh
 ```
 
-TexTransTool を使う場合は `./build-unity-integration.sh --with-ttce` を実行します。完了時の `ln -sT` または `cp -aT` の例で、プロジェクトのパスを置き換えてください。リンクなら再ビルドがそのまま反映されます。コピーした場合は更新後に再度コピーしてください。
+配布版と開発版の本体には TTCE-Wgpu と DXC が標準で入ります。開発版で省く場合は `./build-unity-integration.sh --without-ttce` を実行します。どちらもソースからの生成には Python 3.11 以降、Rust と Cargo が必要です。完了時の `ln -sT` または `cp -aT` の例で、プロジェクトのパスを置き換えてください。リンクなら再ビルドがそのまま反映されます。コピーした場合は更新後に再度コピーしてください。
 
 このスクリプトは [ネイティブビルド環境](../README.md#vrchat-の-local-test-で確認する) を使い、CLI と Linux 用シェーダーコンパイラ `mofurun-shader` を `Binary~/Linux-x86_64/` に配置します。Local Test とアップロードの両方で、`Unilacrum/native/vkd3d` の `SV_InstanceID` 修正版とパッケージ内の `BuiltinShaders~/Shaders/CGIncludes` を使います。Wine や Windows の DLL は不要です。
 
