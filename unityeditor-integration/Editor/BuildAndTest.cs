@@ -154,7 +154,7 @@ namespace MofuRun.Unity.Editor
             string snapshot = null;
             try
             {
-                BuildProgress.Begin($"Local Test / {avatar.name}");
+                BuildProgress.Begin("Local Test", avatar.name);
                 BuildProgress.Report("Prefab を準備中", .01f);
                 var project = Directory.GetParent(Application.dataPath).FullName;
                 if (fromScene)
@@ -174,7 +174,7 @@ namespace MofuRun.Unity.Editor
                 try
                 {
                     await BuildProgress.Run(info, .03f, .98f);
-                    BuildProgress.Report("出力ファイルを配置中", .99f);
+                    BuildProgress.StartSection("出力", "出力ファイルを配置中", .99f);
                     Publish(bundle, output);
                 }
                 finally { Directory.Delete(stage, true); }

@@ -115,7 +115,7 @@ namespace MofuRun.Unity.Editor
             bool sending = false;
             try
             {
-                BuildProgress.Begin($"Upload / {root.name}");
+                BuildProgress.Begin("Upload", root.name);
                 Publication.RequireScene(root);
                 if (Selection.activeGameObject != root) throw new InvalidOperationException("対象を選択し直してください。");
                 Directory.CreateDirectory(folder);
@@ -130,27 +130,27 @@ namespace MofuRun.Unity.Editor
                         $"「{avatarName}」の名前と説明を VRChat に送信し、非公開 ID を予約します。\n中止しても予約とシーンへの ID 設定は残ります。", "予約する", "中止"))
                         throw new OperationCanceledException();
                 }
-                BuildProgress.Report("SDK で送信先を確認中…", .02f);
+                BuildProgress.StartSection("送信先の確認", "SDK で送信先を確認中…", .02f);
                 if (account != sdk.Account) throw new InvalidOperationException("アカウントが変わりました。");
                 var job = await Publication.Prepare(sdk, root, avatarName, description, token);
                 var destination = job.Destination;
                 if (destination.PendingUpload && image == null) image = Thumbnail();
-                BuildProgress.Report("Prefab を準備中", .05f);
+                BuildProgress.StartSection("Prefab", "Prefab を準備中", .05f);
                 var bundle = await UploadBundle.Build(root, folder, job, image, token);
                 if (verify)
                 {
-                    BuildProgress.Report("Unity Editor で AssetBundle を検査中…", .8f);
+                    BuildProgress.StartSection("検査", "Unity Editor で AssetBundle を検査中…", .8f);
                     bundle.VerifyInEditor();
                 }
                 job.Check(token);
                 string verification = verify ? "読み戻し検査済み" : "読み戻し検査なし";
                 string action = destination.PendingUpload ? "新規作成" : "Windows 版を更新";
-                BuildProgress.Report("送信内容を確認中", .82f);
+                BuildProgress.StartSection("最終確認", "送信内容を確認中", .82f);
                 if (!EditorUtility.DisplayDialog(Title,
                     $"{action}\n{destination.Name}\n{destination.ID}\n公開範囲　{destination.ReleaseStatus}\n{bundle.Size / 1048576d:F2} MiB\n{verification}\n\n生成した .vrca をそのまま VRChat に送信しますか？",
                     action, "中止")) throw new OperationCanceledException();
                 sending = true;
-                BuildProgress.Report("SDK で権利確認・送信中…", .85f);
+                BuildProgress.StartSection("送信", "SDK で権利確認・送信中…", .85f);
                 var progress = new System.Progress<float>(value =>
                 {
                     if (operation != null && operation.Token == token)

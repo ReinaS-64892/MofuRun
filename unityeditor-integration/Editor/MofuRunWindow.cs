@@ -21,7 +21,9 @@ namespace MofuRun.Unity.Editor
         [SerializeField] Tab tab;
         IUpload upload;
         Vector2 scroll;
-        bool showDiagnostics;
+        bool showTimings = true, showTools = true, showDiagnostics, showLog;
+        Vector2 diagnosticScroll, logScroll;
+        GUIStyle durationStyle;
 
         [MenuItem("Tools/MofuRun")]
         static void Open() => ShowTab(Tab.Settings);
@@ -67,26 +69,7 @@ namespace MofuRun.Unity.Editor
                 switch (tab)
                 {
                     case Tab.Status:
-                        if (!BuildAndTest.Running)
-                        {
-                            var candidate = BuildAndTest.TestBuildCandidate();
-                            var label = $"待機中 : TestBuild 候補 : {(candidate ? candidate.name : "なし")}";
-                            var result = BuildProgress.Title == null ? "" : BuildProgress.Status;
-                            if (!string.IsNullOrEmpty(BuildProgress.Diagnostics))
-                                result += "\n" + BuildProgress.Diagnostics;
-                            EditorGUILayout.LabelField(new GUIContent(label, result));
-                            break;
-                        }
-                        EditorGUILayout.LabelField(BuildProgress.Title, EditorStyles.boldLabel);
-                        EditorGUI.ProgressBar(EditorGUILayout.GetControlRect(), BuildProgress.Fraction,
-                            $"{BuildProgress.Fraction:P0}");
-                        EditorGUILayout.LabelField(BuildProgress.Status, EditorStyles.wordWrappedLabel);
-                        if (!string.IsNullOrEmpty(BuildProgress.Diagnostics))
-                        {
-                            showDiagnostics = EditorGUILayout.Foldout(showDiagnostics, "CLI の診断", true);
-                            if (showDiagnostics)
-                                EditorGUILayout.LabelField(BuildProgress.Diagnostics, EditorStyles.wordWrappedLabel);
-                        }
+                        DrawStatus();
                         break;
                     case Tab.Upload:
                         upload ??= CreateUpload?.Invoke();
@@ -97,6 +80,95 @@ namespace MofuRun.Unity.Editor
                         DrawSettings();
                         break;
                 }
+            }
+        }
+
+        void DrawStatus()
+        {
+            if (BuildAndTest.Running)
+            {
+                EditorGUILayout.LabelField(BuildProgress.Title, EditorStyles.boldLabel);
+                EditorGUI.ProgressBar(EditorGUILayout.GetControlRect(), BuildProgress.Fraction,
+                    $"{BuildProgress.Fraction:P0}");
+                EditorGUILayout.LabelField(BuildProgress.Status, EditorStyles.wordWrappedLabel);
+            }
+            else
+            {
+                var candidate = BuildAndTest.TestBuildCandidate();
+                EditorGUILayout.LabelField($"待機中 : TestBuild 候補 : {(candidate ? candidate.name : "なし")}");
+            }
+
+            var result = BuildProgress.LastResult;
+            if (result == null) return;
+            EditorGUILayout.Space();
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField($"{result.Avatar} : {result.Outcome}", EditorStyles.boldLabel);
+                    if (GUILayout.Button("Clear", GUILayout.Width(60)))
+                    {
+                        BuildProgress.ClearResult();
+                        scroll = diagnosticScroll = logScroll = Vector2.zero;
+                        return;
+                    }
+                }
+                EditorGUILayout.LabelField(result.Message, EditorStyles.wordWrappedLabel);
+                EditorGUILayout.Space();
+                Timing($"{result.Operation}  全体", result.TotalMs);
+                showTimings = EditorGUILayout.Foldout(showTimings, "実行時間の内訳", true);
+                if (showTimings)
+                {
+                    using (new EditorGUI.IndentLevelScope())
+                    {
+                        foreach (var section in result.Sections)
+                        {
+                            Timing(section.name, section.ms);
+                            if (section.name != "CLI") continue;
+                            using (new EditorGUI.IndentLevelScope())
+                                foreach (var stage in result.Stages) Timing(stage.name, stage.ms);
+                        }
+                    }
+                }
+                if (result.Tools.Length > 0)
+                {
+                    showTools = EditorGUILayout.Foldout(showTools, "NDMF ツール別のパス実行時間", true);
+                    if (showTools)
+                    {
+                        using (new EditorGUI.IndentLevelScope())
+                            foreach (var tool in result.Tools)
+                                Timing($"{tool.name}  ({tool.passes})", tool.milliseconds);
+                    }
+                }
+                DrawLog("CLI の診断", result.Diagnostics, ref showDiagnostics, ref diagnosticScroll);
+                DrawLog("実行ログ", result.Log, ref showLog, ref logScroll);
+            }
+        }
+
+        void Timing(string label, double milliseconds)
+        {
+            durationStyle ??= new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleRight };
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.LabelField(label);
+                GUILayout.Label(milliseconds >= 1000 ? $"{milliseconds / 1000:F2} s" : $"{milliseconds:F2} ms",
+                    durationStyle, GUILayout.Width(96));
+            }
+        }
+
+        static void DrawLog(string title, string text, ref bool expanded, ref Vector2 position)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                expanded = EditorGUILayout.Foldout(expanded, title, true);
+                if (GUILayout.Button("Copy", GUILayout.Width(60))) EditorGUIUtility.systemCopyBuffer = text;
+            }
+            if (!expanded) return;
+            using (var view = new EditorGUILayout.ScrollViewScope(position, GUILayout.Height(160)))
+            {
+                position = view.scrollPosition;
+                EditorGUILayout.LabelField(text, EditorStyles.wordWrappedLabel);
             }
         }
 

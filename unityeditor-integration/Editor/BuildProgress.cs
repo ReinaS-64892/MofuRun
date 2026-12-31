@@ -18,27 +18,43 @@ namespace MofuRun.Unity.Editor
         {
             public string stage = "", detail = "";
             public float progress = 0;
+            public double elapsedMs = 0;
+            public BuildResult.ToolTiming[] tools = null;
         }
 
         internal static int UnityId { get; private set; } = -1;
         internal static event Action Changed;
         internal static string Title { get; private set; }
         internal static string Status { get; private set; } = "待機中";
-        internal static string Diagnostics { get; private set; }
+        static BuildResult current;
+        internal static BuildResult LastResult { get; private set; }
         internal static float Fraction { get; private set; }
 
-        internal static void Begin(string title)
+        internal static void ClearResult()
+        {
+            LastResult = null;
+            Changed?.Invoke();
+        }
+
+        internal static void Begin(string operation, string avatar)
         {
             EndUnityProgress(UnityProgress.Status.Canceled);
-            Title = title;
-            Diagnostics = "";
+            current = new BuildResult(operation, avatar);
+            Title = $"{operation} / {avatar}";
             Fraction = 0;
-            UnityId = UnityProgress.Start("MofuRun / " + title);
+            UnityId = UnityProgress.Start("MofuRun / " + Title);
             Report("準備中", 0);
+        }
+
+        internal static void StartSection(string name, string text, float fraction)
+        {
+            current?.NextSection(name);
+            Report(text, fraction);
         }
 
         internal static void Report(string text, float fraction)
         {
+            current?.Record(text);
             Status = text;
             Fraction = Mathf.Clamp(fraction, Fraction, 1);
             // Unity can remove the item while the CLI is still writing progress.
@@ -54,7 +70,9 @@ namespace MofuRun.Unity.Editor
         internal static void AddDiagnostics(string message)
         {
             if (string.IsNullOrWhiteSpace(message)) return;
-            Diagnostics = string.IsNullOrEmpty(Diagnostics) ? message : Diagnostics + "\n" + message;
+            var target = current ?? LastResult;
+            if (target == null) return;
+            target.Diagnostics = string.IsNullOrEmpty(target.Diagnostics) ? message : target.Diagnostics + "\n" + message;
             Changed?.Invoke();
         }
 
@@ -62,6 +80,10 @@ namespace MofuRun.Unity.Editor
         {
             Report(text, result == UnityProgress.Status.Succeeded ? 1 : Fraction);
             EndUnityProgress(result);
+            current.Complete(text, result);
+            LastResult = current;
+            current = null;
+            Changed?.Invoke();
         }
 
         static void EndUnityProgress(UnityProgress.Status result)
@@ -74,6 +96,7 @@ namespace MofuRun.Unity.Editor
         internal static async Task Run(ProcessStartInfo info, float start, float end, CancellationToken token = default)
         {
             token.ThrowIfCancellationRequested();
+            current?.NextSection("CLI");
             info.RedirectStandardOutput = info.RedirectStandardError = true;
             info.StandardOutputEncoding = info.StandardErrorEncoding = System.Text.Encoding.UTF8;
             using var process = Process.Start(info);
@@ -92,14 +115,16 @@ namespace MofuRun.Unity.Editor
                 try { item = JsonUtility.FromJson<Update>(line); }
                 catch (ArgumentException) { continue; }
                 if (item == null || string.IsNullOrEmpty(item.stage)) continue;
+                current?.RecordStage(item.stage, item.elapsedMs, item.tools);
                 if (item.stage == "Failed") failure = item.detail;
                 Report($"{item.stage} / {item.detail}", Mathf.Lerp(start, end, item.progress));
             }
             await Task.Run(process.WaitForExit);
-            AddDiagnostics((await errors).Trim());
+            var diagnostics = (await errors).Trim();
+            if (current != null) AddDiagnostics(diagnostics);
             token.ThrowIfCancellationRequested();
             if (process.ExitCode != 0)
-                throw new IOException($"MofuRun 終了コード {process.ExitCode}　{failure ?? Diagnostics}");
+                throw new IOException($"MofuRun 終了コード {process.ExitCode}　{failure ?? diagnostics}");
         }
     }
 }

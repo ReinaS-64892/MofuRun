@@ -10,11 +10,16 @@ internal static class ProgressSmoke
     {
         foreach (var result in new[] { Progress.Status.Succeeded, Progress.Status.Failed, Progress.Status.Canceled })
         {
-            BuildProgress.Begin("Progress test");
+            BuildProgress.Begin("Local Test", "Progress test");
             int id = BuildProgress.UnityId;
             if (!Progress.Exists(id)) throw new Exception("Missing Unity progress item");
             BuildProgress.Report("NDMF", .5f);
             BuildProgress.Finish("Done", result);
+            var outcome = result == Progress.Status.Succeeded ? "Success" :
+                result == Progress.Status.Canceled ? "Canceled" : "Error";
+            var report = BuildProgress.LastResult;
+            if (report.Avatar != "Progress test" || report.Outcome != outcome || !report.Log.Contains("NDMF"))
+                throw new Exception("Missing build result");
             // Finish is deferred. A successful item can disappear on the next update.
             for (int i = 0; i < 100 && Progress.Exists(id) && Progress.GetStatus(id) == Progress.Status.Running; i++)
                 await Task.Delay(20);
@@ -22,7 +27,11 @@ internal static class ProgressSmoke
                 throw new Exception("Unexpected Unity progress result");
         }
 
-        BuildProgress.Begin("Removed during build");
+        var previous = BuildProgress.LastResult;
+        BuildProgress.Begin("Local Test", "Removed during build");
+        if (BuildProgress.LastResult != previous) throw new Exception("Previous result cleared on start");
+        BuildProgress.ClearResult();
+        if (BuildProgress.LastResult != null) throw new Exception("Clear did not hide result");
         int removed = BuildProgress.UnityId;
         Progress.Remove(removed);
         // Removal can be deferred until a subsequent editor update.
@@ -33,6 +42,8 @@ internal static class ProgressSmoke
             throw new Exception("Stale Unity progress ID or lost Status update");
         BuildProgress.Finish("Done", Progress.Status.Succeeded);
         if (BuildProgress.Fraction != 1) throw new Exception("Lost completion after removal");
+        if (BuildProgress.LastResult.Avatar != "Removed during build") throw new Exception("Missing new result");
+        BuildProgress.ClearResult();
         UnityEngine.Debug.Log("MFR_PROGRESS_OK");
     }
 }

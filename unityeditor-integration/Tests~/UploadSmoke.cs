@@ -145,11 +145,16 @@ public static class UploadSmoke
         }
         finally { BuildProgress.Changed -= Observe; }
         if (BuildProgress.Fraction != 1)
-            throw new Exception(BuildProgress.Status + "\n" + BuildProgress.Diagnostics);
+            throw new Exception(BuildProgress.Status + "\n" + BuildProgress.LastResult?.Diagnostics);
         Assert(stages.IsSupersetOf(new[] { "Import", "NDMF", "Materials", "Shaders", "Write" }));
         Assert(fractions[0] == 0 && BuildProgress.Fraction == 1);
         for (int i = 1; i < fractions.Count; i++) Assert(fractions[i] >= fractions[i - 1]);
         Assert(Directory.GetFiles(directory, "*.vrca").Length == 1 && new FileInfo(output).Length > 3);
+        var result = BuildProgress.LastResult;
+        Assert(result.Avatar == root.name && result.Outcome == "Success" && result.TotalMs > 0);
+        Assert(result.Stages.Exists(stage => stage.name == "NDMF" && stage.ms > 0));
+        Assert(result.Tools.Length > 0 && result.Tools[0].milliseconds > 0);
+        Assert(result.Log.Contains("NDMF / " + result.Tools[0].name + " / "));
         Debug.Log("MFR_SCENE_SAVE_OK");
     }
 
