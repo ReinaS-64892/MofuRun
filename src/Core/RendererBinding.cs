@@ -64,7 +64,7 @@ internal sealed partial class SceneBinding
     void TrackProjectedRenderer(Renderer renderer,ObjectSnapshot snapshot,V data)
     {
         if(Field(data,"m_Materials") is {} slots)
-            renderer.sharedMaterials=Items(slots).Select(LinkedMaterial).ToArray();
+            renderer.sharedMaterials=Items(slots).Select(RendererMaterial).ToArray();
         saveSdkChanges.Add(()=>
         {
             if(!renderer)return;

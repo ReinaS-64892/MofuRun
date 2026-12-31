@@ -204,8 +204,32 @@ internal static class ProjectionTests
         PlaybackTests.Bundle(output);
     }
 
+    static void MissingRendererMaterial(Action<bool,string> check)
+    {
+        var project=Directory.CreateTempSubdirectory();
+        try
+        {
+            project.CreateSubdirectory("Assets");
+            var root=new SceneDocument().CreateGameObject("Missing");
+            var body=root.CreateChild("Body");
+            var keep=Reference(10303,"0000000000000000f000000000000000",0);
+            var missing=Reference(2100000,"abababababababababababababababab",2);
+            body.AddComponent(33,"MeshFilter",("m_Mesh",Reference(10202,"0000000000000000e000000000000000",0)));
+            body.AddComponent(23,"MeshRenderer",("m_Materials",Sequence(keep,keep,missing)));
+            var build=new MofuRun.Build(root.Scene,project.FullName,project:true,tolerateMissing:true);
+            build.Run(null,localTest:true);
+            var mesh=build.Output.Nodes.Single(n=>n.MeshId!="");
+            var slots=mesh.Snapshots["Renderer.materials"]["m_Materials"].Children.Select(s=>s.GetValue<string>()).ToArray();
+            check(slots.Length==3 && slots[0]!="" && slots[1]==slots[0] && slots[2]=="" &&
+                build.Output.Materials.Count==1,"Keep missing renderer material slots null without a white preview");
+            PlaybackTests.Bundle(build.Output);
+        }
+        finally {project.Delete(true);}
+    }
+
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
+        MissingRendererMaterial(check);
         Cloth(run,check);
         var grid=Directory.CreateTempSubdirectory();
         try { foreach(bool trace in new[]{false,true})Cloth(run,check,grid.FullName,trace); }

@@ -15,7 +15,9 @@ internal sealed partial class SceneBinding
     const string BuiltinExtra="0000000000000000f000000000000000";
     readonly Dictionary<string,V> linkedMaterials=new();
 
-    Material LinkedMaterial(V pointer)
+    Material RendererMaterial(V pointer)=>LinkedMaterial(pointer,rendererSlot:true);
+
+    Material LinkedMaterial(V pointer,bool rendererSlot=false)
     {
         if(Field(pointer,"$snapshot")!=null)return (Material)Read(typeof(Material),pointer);
         var link=new ResourceReference(pointer);
@@ -38,6 +40,9 @@ internal sealed partial class SceneBinding
             result=(Material)ResolveRenderingAsset(typeof(Material),link);
         else
         {
+            // Unity preserves the slot but clears the reference, including prefab overrides.
+            // Keep unsupported assets with metadata and unresolved non-renderer selectors intact.
+            if(rendererSlot && MissingOptionalAsset(link,"renderer material"))return null;
             // An unresolved shader or embedded FBX material remains opaque to AAO.
             inputMaterials.Add(id);
             result=BindMaterial(Scene.AddExternalMaterial(id,link.Guid,link.FileId,link.Type??2));
@@ -56,8 +61,10 @@ internal sealed partial class SceneBinding
         var volume=renderer.lightProbeProxyVolumeOverride;
         var links=Field(fields,"m_Materials");
         bool linked=links!=null && (renderer is not (MeshRenderer or SkinnedMeshRenderer) || renderer.gameObject.Node.MeshId.Length==0);
-        if(linked)renderer.sharedMaterials=Items(links).Select(LinkedMaterial).ToArray();
+        if(linked)renderer.sharedMaterials=Items(links).Select(RendererMaterial).ToArray();
         var ids=renderer.sharedMaterials.Select(m=>m?.Id).ToArray();
+        bool cleared=linked && Items(links).Where((ptr,i)=>ids[i]==null && Field(ptr,"$snapshot")==null &&
+            !new ResourceReference(ptr).IsNull).Any();
         saveSdkChanges.Add(()=>
         {
             if(!renderer || renderer.Source!=source)return;
@@ -66,7 +73,7 @@ internal sealed partial class SceneBinding
                 source.SetField("m_ProbeAnchor",V.Reference(LocalFileId(renderer.probeAnchor)));
             if(!ReferenceEquals(volume,renderer.lightProbeProxyVolumeOverride))
                 source.SetField("m_LightProbeVolumeOverride",V.Reference(LocalFileId(renderer.lightProbeProxyVolumeOverride)));
-            if(linked && !ids.SequenceEqual(renderer.sharedMaterials.Select(m=>m?.Id)))
+            if(linked && (cleared || !ids.SequenceEqual(renderer.sharedMaterials.Select(m=>m?.Id))))
             {
                 V Pointer(Material material)
                 {
