@@ -586,6 +586,10 @@ internal static class LocalTestTests
             File.ReadAllText(output+".licenses.txt").StartsWith("updated notice") &&
             dir.EnumerateFiles("*.vrca").Single().FullName==output && !dir.EnumerateDirectories(".mofurun.*").Any(),
             "Replace the same Local Test slot and clean up staging");
+        File.Move(effectFile+".meta",effectFile+".disabled");
+        check(Build(true,preview:true,expectedWarning:"Missing project shader "+glow)==0,
+            "Use the error shader preview when the project shader GUID is absent");
+        File.Move(effectFile+".disabled",effectFile+".meta");
         check(Build(true,effects:true)==0,"Compile a project surface shader by default");
         var headers=Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(effectFile),"CG"));
         File.WriteAllText(Path.Combine(headers.FullName,"Overlay.cginc"),

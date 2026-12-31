@@ -164,6 +164,11 @@ internal sealed partial class SceneBinding
             else
             {
                 ReportPreview("surface");
+                if(previewMaterial && MissingProjectAsset(guid))
+                {
+                    WarnMissing($"Missing project shader {guid}. Approximating Unity's InternalErrorShader with magenta.");
+                    fields=ErrorMaterialFields(fields);
+                }
                 shaderCompiler.PreviewSurfaceMaterial(material.Id,fields);
                 surfaces++;
             }

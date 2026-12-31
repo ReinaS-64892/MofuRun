@@ -48,6 +48,13 @@ internal sealed partial class SceneBinding
         return document==null?null:V.FromDocument(document)["Material"];
     }
 
+    static V ErrorMaterialFields(V fields)
+    {
+        var error=V.Mapping(("r",V.Text("1")),("g",V.Text("0")),("b",V.Text("1")),("a",V.Text("1")));
+        return V.Mapping(("m_Name",Field(fields,"m_Name")??V.Text("Missing Shader")),
+            ("m_SavedProperties",V.Mapping(("m_Colors",V.Sequence(V.Mapping(("_Color",error)))))));
+    }
+
     V MaterialFields(ResourceReference link,bool clearMissing=false,Action<string> previewWarning=null)
     {
         var visited=new HashSet<(string,long)>();
@@ -96,9 +103,7 @@ internal sealed partial class SceneBinding
             {
                 if(previewWarning==null)return null;
                 previewWarning("Missing variant shader. Approximating Unity's InternalErrorShader with magenta.");
-                var error=V.Mapping(("r",V.Text("1")),("g",V.Text("0")),("b",V.Text("1")),("a",V.Text("1")));
-                return V.Mapping(("m_Name",Field(basis,"m_Name")??V.Text("Missing Shader")),
-                    ("m_SavedProperties",V.Mapping(("m_Colors",V.Sequence(V.Mapping(("_Color",error)))))));
+                return ErrorMaterialFields(basis);
             }
         }
         // Only layers with a surviving parent need the serialized override mask.
