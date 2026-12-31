@@ -49,6 +49,7 @@ namespace MofuRun.Unity.Editor
         }
 
         void OnSelectionChange() => Repaint();
+        void OnHierarchyChange() => Repaint();
 
         void OnGUI()
         {
@@ -66,6 +67,16 @@ namespace MofuRun.Unity.Editor
                 switch (tab)
                 {
                     case Tab.Status:
+                        if (!BuildAndTest.Running)
+                        {
+                            var candidate = BuildAndTest.TestBuildCandidate();
+                            var label = $"待機中 : TestBuild 候補 : {(candidate ? candidate.name : "なし")}";
+                            var result = BuildProgress.Title == null ? "" : BuildProgress.Status;
+                            if (!string.IsNullOrEmpty(BuildProgress.Diagnostics))
+                                result += "\n" + BuildProgress.Diagnostics;
+                            EditorGUILayout.LabelField(new GUIContent(label, result));
+                            break;
+                        }
                         EditorGUILayout.LabelField(BuildProgress.Title, EditorStyles.boldLabel);
                         EditorGUI.ProgressBar(EditorGUILayout.GetControlRect(), BuildProgress.Fraction,
                             $"{BuildProgress.Fraction:P0}");

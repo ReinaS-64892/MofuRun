@@ -22,7 +22,7 @@ namespace MofuRun.Unity.Editor
 
         static int id = -1;
         internal static event Action Changed;
-        internal static string Title { get; private set; } = "ビルドとアップロード";
+        internal static string Title { get; private set; }
         internal static string Status { get; private set; } = "待機中";
         internal static string Diagnostics { get; private set; }
         internal static float Fraction { get; private set; }

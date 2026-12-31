@@ -60,6 +60,7 @@ public static class UploadSmoke
         var child = root.transform.GetChild(0).gameObject;
         root.SetActive(false);
         Selection.activeGameObject = child;
+        Assert(BuildAndTest.TestBuildCandidate() == root);
         Assert(BuildAndTest.SelectedAvatar(root.scene) == root);
         root.SetActive(true);
         var other = new GameObject("Other");
@@ -69,6 +70,7 @@ public static class UploadSmoke
         Assert(BuildAndTest.SelectedAvatar(root.scene) == other);
         Selection.activeGameObject = child;
         Selection.activeObject = null;
+        Assert(BuildAndTest.TestBuildCandidate() == root);
         Assert(BuildAndTest.SelectedAvatar(root.scene) == root);
         UnityEngine.Object.DestroyImmediate(other);
 

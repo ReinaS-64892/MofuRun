@@ -8,7 +8,7 @@ UPM の Add package from disk で package.json を選ぶか、VPM のローカ�
 
 **Tools → MofuRun** で Settings が開きます。上部のバーで画面を切り替えます。
 
-- **Status** と Unity の Progress に、現在の処理内容と全体の進捗率を表示します。CLI の `--progress-jsonl` から NDMF のパス名やマテリアルの処理件数を受け取り、Prefab の準備やファイルの配置、アップロード時の検査と送信も含めて進捗を見積もります。Status の「CLI の診断」で警告やエラーの詳細を確認できます。
+- **Status** の待機中は TestBuild 候補の名前（候補がなければ「なし」）だけを表示します。実行中は Status と Unity の Progress に現在の処理内容と全体の進捗率を表示します。CLI の `--progress-jsonl` から NDMF のパス名やマテリアルの処理件数を受け取り、Prefab の準備やファイルの配置、アップロード時の検査と送信も含めて進捗を見積もります。待機中の表示にマウスを合わせると、直前の結果と診断を確認できます。
 - **Upload** では Hierarchy で選択したアバターをアップロードできます。対応する VRChat SDK が必要です。
 - **Settings** で変更した設定は自動保存されます。
   - **VRChat Avatars 出力パス** は全プロジェクト共通のユーザー設定（EditorPrefs）です。絶対パスを入力するか、参照ボタンでフォルダーを選択します。空欄に戻すと、プレースホルダーに表示される既定の出力先を使います。
@@ -30,7 +30,7 @@ Windows ではユーザーフォルダーの `AppData/LocalLow/VRChat/VRChat/Ava
 - Project では保存済みの .prefab を使います。
 - Hierarchy ではアバターのルートを選択します。シーン上の変更を一時 Prefab に保存してビルドします。Prefab インスタンス内ではインスタンスのルートを選んでください。選択範囲外のシーンオブジェクトへの参照は保持できません。
 
-Status に成功時の出力先または失敗の原因を表示します。手動ビルドでは毎回別名で .vrca を追加し、付属の .licenses.txt があれば一緒に置きます。不要になったファイルは手動で削除してください。クライアント起動とアップロードは行いません。
+Status のツールチップに成功時の出力先または失敗の原因を表示します。手動ビルドでは毎回別名で .vrca を追加し、付属の .licenses.txt があれば一緒に置きます。不要になったファイルは手動で削除してください。クライアント起動とアップロードは行いません。
 
 ## 出力先
 
@@ -66,7 +66,7 @@ TexTransTool を使う場合は `./build-unity-integration.sh --with-ttce` を�
 
 このスクリプトは [ネイティブビルド環境](../README.md#vrchat-の-local-test-で確認する) を使い、CLI と Linux 用シェーダーコンパイラ `mofurun-shader` を `Binary~/Linux-x86_64/` に配置します。Local Test とアップロードの両方で、`Unilacrum/native/vkd3d` の `SV_InstanceID` 修正版とパッケージ内の `BuiltinShaders~/Shaders/CGIncludes` を使います。Wine や Windows の DLL は不要です。
 
-シェーダー生成時に「CLI の診断」に `Native vkd3d:` で始まる行が出れば、C# 側のキャッシュと Linux 版コンパイラが使われています。`shader_cache.py` や `wine compile.exe` が出る場合は、パッケージを再ビルドし、Unity が参照するパスを確認してください。コピーで導入した場合はプロジェクト側のパッケージも更新します。
+シェーダー生成後の診断に `Native vkd3d:` で始まる行が出れば、C# 側のキャッシュと Linux 版コンパイラが使われています。`shader_cache.py` や `wine compile.exe` が出る場合は、パッケージを再ビルドし、Unity が参照するパスを確認してください。コピーで導入した場合はプロジェクト側のパッケージも更新します。
 
 ビルド後に MofuRun のルートで `./src/tests/vkd3d.sh` を実行すると、Unity を起動せずに頂点・ジオメトリ・ピクセルシェーダーのコンパイルを確認できます。lilToon Fur で使う条件分岐を含むストリーム出力と `SV_InstanceID` の受け渡しも検査します。
 

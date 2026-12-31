@@ -59,10 +59,16 @@ namespace MofuRun.Unity.Editor
             if (root && !EditorSceneManager.IsPreviewScene(root.scene)) lastAvatar = root;
         }
 
-        internal static GameObject SelectedAvatar(Scene scene)
+        internal static GameObject TestBuildCandidate()
         {
             var root = FindAvatar(Selection.activeGameObject);
             if (!root) root = FindAvatar(lastAvatar);
+            return root && !EditorSceneManager.IsPreviewScene(root.scene) ? root : null;
+        }
+
+        internal static GameObject SelectedAvatar(Scene scene)
+        {
+            var root = TestBuildCandidate();
             if (!root || root.scene != scene) return null;
             lastAvatar = root;
             return root;
