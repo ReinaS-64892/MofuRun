@@ -277,7 +277,11 @@ namespace MofuRun.Unity.Editor
             {
                 if (GUILayout.Button("セットアップ")) Run(() => Setup(true));
                 if (GUILayout.Button("更新を確認")) Run(async () => { await Refresh(true); message = "リリース一覧を更新しました。"; });
-                if (GUILayout.Button("フォルダーを開く")) { Directory.CreateDirectory(Root); EditorUtility.RevealInFinder(Root); }
+                if (GUILayout.Button("フォルダーを開く"))
+                {
+                    var folder = Directory.CreateDirectory(Root);
+                    Application.OpenURL(new Uri(folder.FullName).AbsoluteUri);
+                }
             }
             foreach (var r in Versions.ToArray())
             {
