@@ -2,7 +2,30 @@
 
 Unity Editor から外部 CLI を呼び、Humanoid アバターの Local Test と Windows 版のアップロードを行います。
 
-UPM の Add package from disk で package.json を選ぶか、VPM のローカルパッケージとしてこのフォルダーを追加します。CI の配布物は Unity Editor の OS とアーキテクチャに合わせて選びます。ソースからビルドする場合は .NET 11 Runtime が必要です。Local Test だけなら SDK は不要です。ソースから使う場合は、先に下記の CLI を生成します。
+[GitHub Releases](https://github.com/ReinaS-64892/MofuRun/releases) の `MofuRun-UnityIntegration-<version>.zip` を展開し、UPM の Add package from disk で package.json を選ぶか、VPM のローカルパッケージとしてこのフォルダーを追加します。全 OS 共通で、MofuRun 本体はユーザー単位で管理します。Local Test だけなら VRChat SDK は不要です。
+
+## 初回セットアップ
+
+最初の Build And Test で本体や .NET Runtime が見つからないときは、MofuRun の Settings が開きます。**セットアップ** ボタンでも開始できます。
+
+1. Unity Editor の CPU に対応する [.NET 11 Runtime](https://dotnet.microsoft.com/download/dotnet/11.0) を確認します。SDK は不要です。Windows の「いい感じに入れて」は WinGet の `Microsoft.DotNet.Runtime.11` を実行します。インストーラーの確認が出たら内容を確認してください。「自分で入れる」と Linux・macOS の手動導入では公式ページを開き、導入後に「再確認」を押します。
+2. 本体のバージョンと容量が表示されます。**ダウンロード** を選ぶと ZIP のサイズと SHA-256、展開した本体のバージョン・対象環境・コミットを確認してからインストールします。セットアップの途中でビルドを中断した場合は、完了後にもう一度 Build And Test を実行します。
+
+**チャンネル** は既定の Stable で正式版、Preview で正式版とプレリリース版のうち、対応する最新バージョンを選びます。既定ではプロジェクト起動後の最初のビルドで更新し、そのセッションでは同じバージョンを使います。リリース一覧はユーザー共通で6時間キャッシュされ、**更新を確認** で再取得できます。更新できないときはインストール済みの対応版を使います。**最新バージョンを自動で使用** をオフにするとバージョンを固定できます。固定した版がなければインストールを案内します。設定はプロジェクトごとに EditorUserSettings に保存します。
+
+**インストール管理** では他のプロジェクトと共有する本体の追加・削除と使用容量の確認ができます。インストール先は次のフォルダーの `versions/<version>/<rid>` です。未使用の古い版も自動削除しません。
+
+- Windows は `%LOCALAPPDATA%/MofuRun`
+- Linux は `$XDG_DATA_HOME/MofuRun`（既定は `~/.local/share/MofuRun`）
+- macOS は `~/Library/Application Support/MofuRun`
+
+## 常駐サービス
+
+**常駐サービスを使用** は既定でオンです。同じユーザーの同じ本体を使うプロジェクトからの要求を1つのプロセスで順番に処理します。各プロジェクトの連続保存は最後の1件だけを待機させます。サービスとはローカルの名前付きパイプで通信し、VRChat への送信は引き続き Unity 側で行います。
+
+利用開始後は約5分ごとに生存通知を送ります。ビルドと待機要求がなく、どのプロジェクトからも10分間通知がなければ終了します。Settings でアイドル中のサービスを停止すると次回の要求で再起動します。常駐をオフにすると毎回 CLI を起動します。接続が切れたビルドを自動で再送することはありません。
+
+開発用に `Binary~` がある場合は **同梱の開発版を使用** が優先されます。ビルドスクリプトは発行ごとに別のサービス識別子を生成します。バイナリを更新する前にサービスを停止してください。
 
 ## Tools → MofuRun
 

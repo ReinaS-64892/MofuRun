@@ -87,7 +87,11 @@ namespace MofuRun.Unity.Editor
             var prefab = FilePath.Combine(folder, "source.prefab");
             var output = FilePath.Combine(folder, "upload.vrca");
             var id = publication.Destination.ID;
-            var info = BuildAndTest.Command(Directory.GetParent(Application.dataPath).FullName, prefab, output, id);
+            var request = new ServiceClient.Request
+            {
+                project = Directory.GetParent(Application.dataPath).FullName, input = prefab,
+                output = output, mode = "avatar-build", blueprint = id
+            };
             BuildAndTest.Snapshot(root, prefab);
             string image = null;
             if (publication.Destination.PendingUpload)
@@ -95,7 +99,7 @@ namespace MofuRun.Unity.Editor
                 image = FilePath.Combine(folder, "thumbnail.png");
                 File.WriteAllBytes(image, thumbnail);
             }
-            await BuildProgress.Run(info, .05f, .78f, token);
+            await ServiceClient.Run(request, .05f, .78f, token);
             publication.Check(token);
             return new UploadBundle(output, id, image);
         }

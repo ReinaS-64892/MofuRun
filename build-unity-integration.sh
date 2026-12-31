@@ -27,6 +27,7 @@ cp "$Uni/native/vkd3d"/{LICENSE,AUTHORS} "$out/licenses/vkd3d/"
 git -C "$Uni/native/vkd3d" rev-parse HEAD > "$out/licenses/vkd3d/revision"
 if [[ -f $out/ULAC_D3DCOMPILER.path ]]; then unlink "$out/ULAC_D3DCOMPILER.path"; fi
 
+python3 -c 'import uuid; print(uuid.uuid4().hex)' > "$out/build-id"
 package="$PWD/unityeditor-integration"
 target=/path/to/UnityProject/Packages/net.rs64.mofurun.unity
 printf '\nUnity package ready. Choose one (replace /path/to/UnityProject):\n'

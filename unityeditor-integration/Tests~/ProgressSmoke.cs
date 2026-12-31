@@ -1,13 +1,47 @@
 // SPDX-License-Identifier: MPL-2.0
 using System;
+using System.IO;
+using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using MofuRun.Unity.Editor;
 using UnityEditor;
 
 internal static class ProgressSmoke
 {
+    static void VerifyRelease()
+    {
+        if (RuntimeStore.Valid("../0.3.0") || RuntimeStore.Valid("0.3.0/../../") ||
+            !RuntimeStore.Valid("0.3.0-beta.10") || RuntimeStore.Compare("0.3.0-beta.9", "0.3.0-beta.10") >= 0 ||
+            RuntimeStore.Compare("0.3.0", "0.3.0-rc.1") <= 0 || RuntimeStore.Compare("0.10.0", "0.9.0") <= 0)
+            throw new Exception("Release ordering or path validation");
+        var dir = Directory.CreateDirectory("Temp/MofuRun-Zip-" + Guid.NewGuid().ToString("N")).FullName;
+        try
+        {
+            var file = Path.Combine(dir, "test.zip");
+            var stage = Path.Combine(dir, "stage");
+            using (var zip = ZipFile.Open(file, ZipArchiveMode.Create)) zip.CreateEntry("../outside");
+            var asset = new RuntimeStore.Asset { rid = RuntimeStore.Rid, size = new FileInfo(file).Length };
+            var release = new RuntimeStore.Release { assets = new[] { asset } };
+            void Reject()
+            {
+                try { RuntimeStore.Extract(release, file, stage); }
+                catch (InvalidDataException) { return; }
+                throw new Exception("Invalid ZIP accepted");
+            }
+            Reject();
+            if (Directory.Exists(stage)) throw new Exception("Unverified ZIP extracted");
+            using var sha = SHA256.Create();
+            asset.sha256 = BitConverter.ToString(sha.ComputeHash(File.ReadAllBytes(file))).Replace("-", "");
+            Reject();
+            if (File.Exists(Path.Combine(dir, "outside"))) throw new Exception("File outside staging directory");
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
     internal static async Task Verify()
     {
+        VerifyRelease();
         foreach (var result in new[] { Progress.Status.Succeeded, Progress.Status.Failed, Progress.Status.Canceled })
         {
             BuildProgress.Begin("Local Test", "Progress test");

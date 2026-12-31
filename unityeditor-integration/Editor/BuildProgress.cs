@@ -93,10 +93,20 @@ namespace MofuRun.Unity.Editor
             if (id >= 0 && UnityProgress.Exists(id)) UnityProgress.Finish(id, result);
         }
 
+        internal static string Receive(string line, float start, float end)
+        {
+            Update item;
+            try { item = JsonUtility.FromJson<Update>(line); }
+            catch (ArgumentException) { return null; }
+            if (item == null || string.IsNullOrEmpty(item.stage)) return null;
+            current?.RecordStage(item.stage, item.elapsedMs, item.tools);
+            Report($"{item.stage} / {item.detail}", Mathf.Lerp(start, end, item.progress));
+            return item.stage == "Failed" ? item.detail : null;
+        }
+
         internal static async Task Run(ProcessStartInfo info, float start, float end, CancellationToken token = default)
         {
             token.ThrowIfCancellationRequested();
-            current?.NextSection("CLI");
             info.RedirectStandardOutput = info.RedirectStandardError = true;
             info.StandardOutputEncoding = info.StandardErrorEncoding = System.Text.Encoding.UTF8;
             using var process = Process.Start(info);
@@ -111,13 +121,7 @@ namespace MofuRun.Unity.Editor
             string failure = null;
             while (await process.StandardOutput.ReadLineAsync() is string line)
             {
-                Update item;
-                try { item = JsonUtility.FromJson<Update>(line); }
-                catch (ArgumentException) { continue; }
-                if (item == null || string.IsNullOrEmpty(item.stage)) continue;
-                current?.RecordStage(item.stage, item.elapsedMs, item.tools);
-                if (item.stage == "Failed") failure = item.detail;
-                Report($"{item.stage} / {item.detail}", Mathf.Lerp(start, end, item.progress));
+                failure = Receive(line, start, end) ?? failure;
             }
             await Task.Run(process.WaitForExit);
             var diagnostics = (await errors).Trim();

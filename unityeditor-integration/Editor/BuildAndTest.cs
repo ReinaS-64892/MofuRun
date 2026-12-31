@@ -169,16 +169,20 @@ namespace MofuRun.Unity.Editor
                 var output = Path.Combine(avatars, file);
                 var stage = Path.Combine(avatars, ".mofurun-" + Guid.NewGuid().ToString("N"));
                 var bundle = Path.Combine(stage, "avatar.vrca");
-                var info = Command(project, prefab, bundle, null);
+                var request = new ServiceClient.Request { project = project, input = prefab, output = bundle, mode = "local-test" };
                 Directory.CreateDirectory(stage);
                 try
                 {
-                    await BuildProgress.Run(info, .03f, .98f);
+                    await ServiceClient.Run(request, .03f, .98f);
                     BuildProgress.StartSection("出力", "出力ファイルを配置中", .99f);
                     Publish(bundle, output);
                 }
                 finally { Directory.Delete(stage, true); }
                 BuildProgress.Finish($"Local Test 完了　{output}", Progress.Status.Succeeded);
+            }
+            catch (OperationCanceledException error)
+            {
+                BuildProgress.Finish(error.Message, Progress.Status.Canceled);
             }
             catch (Exception error)
             {
@@ -236,16 +240,13 @@ namespace MofuRun.Unity.Editor
 
         static string Quote(string path) => "\"" + path.Replace("\"", "\\\"") + "\"";
 
-        internal static ProcessStartInfo Command(string project, string prefab, string bundle, string blueprint)
+        internal static ProcessStartInfo Command(string binary, ServiceClient.Request request)
         {
-            var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BuildAndTest).Assembly);
-            var windows = Application.platform == RuntimePlatform.WindowsEditor;
-            var platform = windows ? "Win" : Application.platform == RuntimePlatform.OSXEditor ? "Mac" : "Linux";
-            var arch = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
-            var target = platform + (arch == System.Runtime.InteropServices.Architecture.Arm64 ? "-Arm64" : "-x86_64");
-            var binary = Path.Combine(package.resolvedPath, "Binary~", target);
-            var cli = Path.Combine(binary, windows ? "MofuRun.exe" : "MofuRun");
-            if (!File.Exists(cli)) throw new FileNotFoundException("Install the UnityIntegration package for " + target, cli);
+            var cli = RuntimeStore.Executable(binary);
+            var project = request.project;
+            var prefab = request.input;
+            var bundle = request.output;
+            var blueprint = request.blueprint;
             var mode = blueprint == null ? "--local-test" : "--avatar-build --surface-shaders";
             var info = new ProcessStartInfo(cli,
                 $"{Quote(prefab)} {Quote(bundle)} --project {Quote(project)} {mode} --progress-jsonl")
@@ -254,14 +255,17 @@ namespace MofuRun.Unity.Editor
                 UseShellExecute = false
             };
             info.EnvironmentVariables["Uni"] = binary;
-            // Package-relative headers work from both embedded and symlinked packages.
+            info.CreateNoWindow = true;
+            RuntimeManager.Configure(info);
             var headers = info.EnvironmentVariables["ULAC_BUILTIN_SHADERS"];
             if (string.IsNullOrEmpty(headers) || !File.Exists(Path.Combine(headers, "Shaders/CGIncludes/UnityCG.cginc")) ||
                 !File.Exists(Path.Combine(headers, "license.txt")))
-                info.EnvironmentVariables["ULAC_BUILTIN_SHADERS"] = Path.Combine(package.resolvedPath, "BuiltinShaders~");
-
-            // Use the same patched vkd3d compiler for Local Test and upload.
-            var compiler = Path.Combine(binary, windows ? "mofurun-shader.exe" : "mofurun-shader");
+            {
+                headers = Path.Combine(binary, "BuiltinShaders~");
+                if (!Directory.Exists(headers)) headers = Path.Combine(Directory.GetParent(binary).Parent.FullName, "BuiltinShaders~");
+            }
+            info.EnvironmentVariables["ULAC_BUILTIN_SHADERS"] = headers;
+            var compiler = RuntimeStore.Compiler(binary);
             if (!File.Exists(compiler)) throw new FileNotFoundException("Run build-unity-integration.sh to build vkd3d.", compiler);
             if (blueprint != null) info.EnvironmentVariables["ULAC_AVATAR_ID"] = blueprint;
             return info;

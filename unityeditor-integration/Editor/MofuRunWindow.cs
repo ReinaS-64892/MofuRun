@@ -28,9 +28,10 @@ namespace MofuRun.Unity.Editor
         GUIStyle durationStyle;
 
         [MenuItem("Tools/MofuRun")]
-        static void Open()
+        internal static void Open()
         {
             var window = GetWindow<MofuRunWindow>("MofuRun");
+            window.Focus();
             window.tab = Tab.Settings;
             window.scroll = Vector2.zero;
             window.Repaint();
@@ -39,11 +40,13 @@ namespace MofuRun.Unity.Editor
         void OnEnable()
         {
             minSize = new Vector2(460, 380);
+            RuntimeManager.Changed += Repaint;
             BuildProgress.Changed += Repaint;
         }
 
         void OnDisable()
         {
+            RuntimeManager.Changed -= Repaint;
             BuildProgress.Changed -= Repaint;
             upload?.Cancel();
         }
@@ -179,6 +182,7 @@ namespace MofuRun.Unity.Editor
 
         void DrawSettings()
         {
+            RuntimeManager.Draw();
             EditorGUILayout.LabelField("ユーザー設定", EditorStyles.boldLabel);
             EditorGUILayout.LabelField("VRChat Avatars 出力パス");
             var path = MofuRunSettings.AvatarPath;
