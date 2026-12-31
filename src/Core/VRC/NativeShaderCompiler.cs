@@ -63,7 +63,14 @@ internal static class NativeShaderCompiler
             {
                 byte[] source=File.ReadAllBytes(Path.Combine(folder,$"{id}.hlsl"));
                 entry=new ImportCacheEntry(cache,shared,SHA256.HashData(source));
-                string[] stages=source.AsSpan().StartsWith("// ULAC_GEOMETRY\n"u8)?["vert","frag","geom"]:["vert","frag"];
+                var stages=new List<string>{"vert","frag"};
+                ReadOnlySpan<byte> header=source;
+                if(header.StartsWith("// ULAC_GEOMETRY\n"u8))
+                {
+                    stages.Add("geom");
+                    header=header["// ULAC_GEOMETRY\n"u8.Length..];
+                }
+                if(header.StartsWith("// ULAC_TESSELLATION\n"u8))stages.AddRange(["hull","domain"]);
                 files=stages.SelectMany(stage=>new[]{stage,stage+".dxbc"}).Select(s=>Path.Combine(folder,$"{id}.{s}")).ToArray();
                 if(entry.Read() is {} data && Restore(data,files))continue;
             }

@@ -36,6 +36,26 @@ for stage in vert frag; do
 done
 echo 'PASS vkd3d SV_InstanceID'
 
+# Pass the vertex instance ID through tessellation control points.
+{
+    echo '// ULAC_TESSELLATION'
+    echo '#define SHADER_API_D3D11 1'
+    echo '#define SHADER_TARGET 50'
+    echo '#include "HLSLSupport.cginc"'
+    echo '#include "UnityShaderVariables.cginc"'
+    echo '#include "UnityShaderUtilities.cginc"'
+    echo '#define control vert'
+    echo '#define pixel frag'
+    echo '#define makeHull hull'
+    echo '#define evaluatePatch domain'
+    sed -n '/^float _Factor;/,/^ENDHLSL/{ /^ENDHLSL/!p; }' src/tests/Fixtures/Triangle.shader
+} > "$work/71.hlsl"
+(cd "$work" && "$compiler" 71)
+for stage in vert frag hull domain; do
+    test "$(head -c4 "$work/71.$stage.dxbc")" = DXBC
+done
+echo 'PASS vkd3d tessellation SV_InstanceID'
+
 # Unilacrum's authored pass aliases collide with the separate surface vert()
 # declared by the same BRP include. Exercise both regular and stereo variants.
 cat > "$work/1.hlsl" <<'HLSL'

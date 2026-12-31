@@ -261,12 +261,13 @@ internal static class LocalTestTests
         }
         Copy("LICENSE");
         if(File.Exists(Path.Combine(package,"Third Party Notices.md")))Copy("Third Party Notices.md");
-        foreach(var name in new[]{"lts","ltsmulti_o","lts_fur_two","lts_gem","ltsmulti_gem","lts_ref"})
+        foreach(var name in new[]{"lts","ltsmulti_o","lts_fur_two","lts_gem","ltsmulti_gem","lts_ref","lts_tess"})
         {
             Copy($"Shader/{name}.shader");
             Copy($"Shader/{name}.shader.meta");
         }
         Copy("Shader/ltspass_opaque.shader");
+        Copy("Shader/ltspass_tess_opaque.shader");
         foreach(var file in Directory.EnumerateFiles(Path.Combine(shader,"Includes"),"*",SearchOption.AllDirectories))
             Copy(Path.GetRelativePath(package,file));
 
@@ -392,13 +393,13 @@ internal static class LocalTestTests
         check(new FileInfo(withHdr).Length>0,"Compile a Radiance panorama as a linear cubemap");
 
         string skyMaterial=File.ReadAllText(mat);
-        foreach(string variant in new[]{"lts_gem","ltsmulti_gem","lts_ref"})
+        foreach(string variant in new[]{"lts_gem","ltsmulti_gem","lts_ref","lts_tess"})
         {
             string variantGuid=File.ReadLines(Path.Combine(shader,variant+".shader.meta")).Single(s=>s.StartsWith("guid: "))[6..].Trim();
             File.WriteAllText(mat,skyMaterial.Replace(guid,variantGuid));
             string result=Path.Combine(offline.FullName,variant+".vrca");
             MofuRun.AvatarBuilder.Build(strictInput,result,trusted);
-            check(new FileInfo(result).Length>0,"Compile "+variant+" with HDR reflection and GrabPass");
+            check(new FileInfo(result).Length>0,"Compile "+variant+" with an HDR material");
         }
 
         const string unavailable="10126b7ea6e54fee9c764e7227fdacb8";
@@ -642,6 +643,8 @@ internal static class LocalTestTests
             }}
             """);
         check(Build(true,preview:true,effects:true,surfaceShaders:true)==0,"Compile explicit geometry and shared buffers with empty declarations");
+        File.Copy(Path.Combine(AppContext.BaseDirectory,"../../../Fixtures/Triangle.shader"),effectFile,true);
+        check(Build(true,preview:true,effects:true)==0,"Compile authored hull and domain stages with custom entry points");
         File.WriteAllText(particlePath,File.ReadAllText(particlePath)
             .Replace("fileID: 200,", "fileID: 211,")
             .Replace("2800000, guid: "+particleImage+", type: 3","10300, guid: 0000000000000000f000000000000000, type: 0")
