@@ -220,7 +220,7 @@ public static class UploadSmoke
             try { await Publication.Prepare(sdk, root, "", "", token); Assert(false); }
             catch (InvalidOperationException) { }
             Assert(sdk.uploads == 2 && sdk.reservations == 1);
-            Assert(await ServiceClient.Running(RuntimeManager.BundledFolder));
+            Assert(await RuntimeManager.ServerStatus() == "MofuRun Server : 起動中 : 同梱版");
             await ServiceClient.Stop(RuntimeManager.BundledFolder);
             Debug.Log("MFR_UPLOAD_OFFLINE_OK");
             EditorApplication.Exit(0);

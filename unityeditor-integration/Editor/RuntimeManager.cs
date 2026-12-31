@@ -48,6 +48,26 @@ namespace MofuRun.Unity.Editor
         static Task<Release[]> refresh;
         internal static event Action Changed;
 
+        internal static async Task<string> ServerStatus()
+        {
+            bool bundled = Bundled;
+            string version = bundled ? "同梱版" : Selected;
+            string state = "非常駐設定";
+            if (UseService)
+            {
+                var folder = bundled ? BundledFolder : Valid(version) ? Folder(version) : null;
+                try
+                {
+                    state = folder != null && await ServiceClient.Running(folder) ? "起動中" : "起動していない";
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    state = "確認できません";
+                }
+            }
+            return $"MofuRun Server : {state} : {(version == "" ? "未インストール" : version)}";
+        }
+
         static RuntimeManager()
         {
             EditorApplication.delayCall += () =>

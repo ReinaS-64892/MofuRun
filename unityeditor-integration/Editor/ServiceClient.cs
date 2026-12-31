@@ -92,7 +92,12 @@ namespace MofuRun.Unity.Editor
             return reply;
         });
 
-        internal static async Task<bool> Running(string folder) => await Control(Identity(folder), "heartbeat") != null;
+        // A connection closed before the first request leaves the service's idle timer untouched.
+        internal static Task<bool> Running(string folder) => Task.Run(() =>
+        {
+            using var pipe = Connect(Identity(folder), 300);
+            return pipe != null;
+        });
 
         internal static async Task Stop(string folder)
         {

@@ -26,6 +26,9 @@ namespace MofuRun.Unity.Editor
         bool showTimings = true, showTools = true, showDiagnostics, showLog;
         Vector2 diagnosticScroll, logScroll;
         GUIStyle durationStyle;
+        string serverStatus = "MofuRun Server : 確認中";
+        double nextServerCheck;
+        bool checkingServer;
 
         [MenuItem("Tools/MofuRun")]
         internal static void Open()
@@ -54,6 +57,21 @@ namespace MofuRun.Unity.Editor
         void OnSelectionChange() => Repaint();
         void OnHierarchyChange() => Repaint();
 
+        async void OnInspectorUpdate()
+        {
+            if (tab != Tab.Status || checkingServer || EditorApplication.timeSinceStartup < nextServerCheck) return;
+            checkingServer = true;
+            nextServerCheck = EditorApplication.timeSinceStartup + 2;
+            try
+            {
+                var status = await RuntimeManager.ServerStatus();
+                if (!this || serverStatus == status) return;
+                serverStatus = status;
+                Repaint();
+            }
+            finally { checkingServer = false; }
+        }
+
         void OnGUI()
         {
             bool enabled = MofuRunSettings.UploadEnabled;
@@ -66,6 +84,7 @@ namespace MofuRun.Unity.Editor
                 GUI.FocusControl(null);
                 scroll = Vector2.zero;
                 tab = next;
+                nextServerCheck = 0;
             }
             using (var view = new EditorGUILayout.ScrollViewScope(scroll))
             {
@@ -90,6 +109,7 @@ namespace MofuRun.Unity.Editor
 
         void DrawStatus()
         {
+            EditorGUILayout.LabelField(serverStatus);
             if (BuildAndTest.Running)
             {
                 EditorGUILayout.LabelField(BuildProgress.Title, EditorStyles.boldLabel);
