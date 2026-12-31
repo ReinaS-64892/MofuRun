@@ -647,6 +647,9 @@ internal static class LocalTestTests
             }}
             """);
         check(Build(true,preview:true,effects:true,surfaceShaders:true)==0,"Compile explicit geometry and shared buffers with empty declarations");
+        File.Copy(Path.Combine(AppContext.BaseDirectory,"../../../Fixtures/InvalidForwardAdd.shader"),effectFile,true);
+        check(Build(true,preview:true,effects:true,expectedWarning:"ForwardAdd pass kept 0/15 variants.")==0,
+            "Keep the base pass and empty ForwardAdd stage tables after invalid lvalue diagnostics");
         File.Copy(Path.Combine(AppContext.BaseDirectory,"../../../Fixtures/Triangle.shader"),effectFile,true);
         check(Build(true,preview:true,effects:true)==0,"Compile authored hull and domain stages with custom entry points");
         File.WriteAllText(particlePath,File.ReadAllText(particlePath)

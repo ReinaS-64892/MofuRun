@@ -110,7 +110,7 @@ internal static class BatchLocalTestTests
                 }
                 File.WriteAllText(log,"[TTCE-Wgpu] Adapter : \nAdapterInfo { name: secret, device_type: DiscreteGpu, backend: Vulkan }");
                 if(cmd.Contains("--surface-shaders"))
-                    File.AppendAllText(log,"\nLocal Test compiled authored shader effects for 2 material(s).\n");
+                    File.AppendAllText(log,"\nLocal Test compiled authored shader effects for 2 material(s).\nLocal Test omitted 15 invalid D3D11 shader jobs (E5010).\n");
                 else File.AppendAllText(log,"\nLocal Test shader preview surface GUID 11111111111111111111111111111111 material a\n"+
                     "Local Test shader preview particle GUID 11111111111111111111111111111111 material b\n");
                 var bundle=cmd[Array.IndexOf(cmd,"--project")-1];
@@ -181,6 +181,9 @@ internal static class BatchLocalTestTests
             check(surface.GetProperty("flags").GetArrayLength()==2 && surface.GetProperty("shader_retries").GetInt32()==0 &&
                 Directory.GetFiles(avatars,"*.vrca").Length==2 && Directory.GetFiles(avatars,"*.licenses.txt").Length==2,
                 "Surface shaders and install collisions");
+            check(File.ReadLines(Combine(output,"public/results.jsonl")).Select(l=>JsonSerializer.Deserialize<JsonElement>(l))
+                .Any(r=>r.TryGetProperty("invalid_shader_jobs",out var omitted) && omitted.GetInt32()==15),
+                "Report invalid shader jobs even when remaining passes build");
             rejectShader=true;
             var fallback=Batch("shader-error","--include-sdk-avatars","--full-scan");
             var retry=File.ReadLines(Combine(output,"public/results.jsonl")).Select(l=>JsonSerializer.Deserialize<JsonElement>(l))

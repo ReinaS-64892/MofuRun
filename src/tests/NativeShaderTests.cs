@@ -56,6 +56,29 @@ internal static class NativeShaderTests
         check(first.SequenceEqual(File.ReadAllBytes(Path.Combine(bom.FullName,"0.frag.dxbc"))) &&
             File.ReadAllBytes(include).AsSpan().StartsWith(System.Text.Encoding.UTF8.Preamble),
             "UTF-8 signature in an include leaves shader output and source bytes intact");
+        var mixed=root.CreateSubdirectory("mixed");
+        var bad=Path.Combine(mixed.FullName,"1.hlsl");
+        File.Copy(Path.Combine(bom.FullName,"0.hlsl"),Path.Combine(mixed.FullName,"0.hlsl"));
+        File.Copy(include,Path.Combine(mixed.CreateSubdirectory("VRC Light Volumes").FullName,"LightVolumes.cginc"));
+        File.WriteAllText(bad,"""
+            float4 vert(float4 pos : POSITION) : SV_Position { (2.0) += pos.x; return pos; }
+            float4 frag() : SV_Target { return 1; }
+            """);
+        void MustFail(System.Collections.Generic.HashSet<int> failed)
+        {
+            try { NativeShaderCompiler.Compile(mixed.FullName,2,failed); }
+            catch(InvalidDataException ex) when(ex.Message.Contains("failed on shader job 1")) { return; }
+            throw new Exception("Unexpected success for invalid shader");
+        }
+        MustFail(null);
+        var invalid=new System.Collections.Generic.HashSet<int>();
+        NativeShaderCompiler.Compile(mixed.FullName,2,invalid);
+        check(invalid.SetEquals([1]) && File.Exists(Path.Combine(mixed.FullName,"0.frag.dxbc")),
+            "Only the job with an invalid lvalue is omitted for Local Test");
+        MustFail(null);
+        File.WriteAllText(bad,"#error broken shader");
+        MustFail(invalid);
+
         var plain=root.CreateSubdirectory("plain");
         File.WriteAllText(Path.Combine(plain.FullName,"0.hlsl"),"""
             float4 vert(float4 pos : POSITION) : SV_Position { return pos; }

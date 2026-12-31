@@ -49,10 +49,11 @@ internal sealed partial class SceneBinding
         if(localTest && root.Snapshots.TryGetValue("PipelineManager",out var pipeline))root.RemoveSnapshot(pipeline);
         string package=Path.Combine(assetRoot,"Packages","jp.lilxyzw.liltoon","Shader");
         string licenses=null;
+        var invalidVariants=localTest && previewShaders ? new System.Collections.Generic.HashSet<int>() : null;
         void Compile(string folder,int count)
         {
             Console.Error.WriteLine($"Compiling {count} D3D11 variants.");
-            licenses=NativeShaderCompiler.Compile(folder,count);
+            licenses=NativeShaderCompiler.Compile(folder,count,invalidVariants);
         }
         // Unilacrum also uses the display name as a binding file name. A
         // generated TTT texture can have a label containing a path separator.
@@ -181,7 +182,9 @@ internal sealed partial class SceneBinding
         if(previews!=0)Console.Error.WriteLine($"{mode} used an unlit particle preview for {previews} material(s). Custom shader effects are not included.");
         if(surfaces!=0)Console.Error.WriteLine($"{mode} used an unlit surface preview for {surfaces} material(s). Lighting and custom shader effects are not included.");
         if(fur!=0)Console.Error.WriteLine($"{mode} compiled geometry passes for {fur} Fur material(s).");
-        shaderCompiler.Build();
+        shaderCompiler.Build(invalidVariants,message=>Console.Error.WriteLine("Warning: "+message));
+        if(invalidVariants is { Count: >0 })
+            Console.Error.WriteLine($"{mode} omitted {invalidVariants.Count} invalid D3D11 shader jobs (E5010).");
         return licenses;
     }
 

@@ -407,6 +407,7 @@ mfr=./src/cli/bin/Release/net11.0/MofuRun
 同じ出力先に既定の設定で再実行すると、以前プレビューを許可して成功したケースのうち、独自シェーダーをまだ試していないものを再検証します。通常設定で簡易表示なしに成功したケースは引き続き省きます。ネイティブコンパイラがシェーダーのジョブに失敗した場合は、そのアバター全体を独自シェーダーのコンパイルなしで一度だけ再試行します。
 
 - `preview_shaders` は簡易表示の許可、`surface_shaders` は独自シェーダーのコンパイル指定です。成功時の `preview_materials` と `authored_materials` はそれぞれ簡易表示と独自シェーダーを使ったマテリアル数です。`preview_shader_guids` に簡易表示の対象を重複なしで記録します。GUID 不明の場合は `unknown` です。集計の `with_preview_materials` と `with_authored_materials` はそれぞれに該当する今回の成功件数で、両方に該当する場合があります。
+- `invalid_shader_jobs` は、プレビューを許可した Local Test で vkd3d の `E5010: Invalid lvalue` により除外したコンパイルジョブ数です。成功したバリアントを残し、全バリアントが失敗したパスはプログラム数ゼロで出力します。該当パスの描画効果は失われます。詳細は診断ログに記録します。
 - `shader_retries` は再試行数、`recovered_with_preview` は再試行で成功した件数です。各候補の結果と `ms` は最終試行を示し、再試行した場合は `strict_attempt` または `surface_attempt` に初回のエラー、時間、ログの場所を残します。`build_ms` は全試行の合計です。
 - Local Test で Animator Controller の GUID がプロジェクトのメタデータに存在しない場合、最適化後の出力で参照を空にし、警告と `missing_controllers` に件数を残します。対応していない形式でも GUID の所在が分かる場合は失敗として扱います。
 - **共有用の `public/`** に集計の `summary.json`、工程別の時間と結果を記録した `results.jsonl`、詳細な `logs/` を出力します。`results.jsonl` の `diagnostic_log` から、プロジェクトごとの探索ログ、展開に失敗したファイルの例外、成功・失敗を含む各ビルドのログを開けます。NDMF の警告、処理ログ、例外、スタックトレースのソースファイル名と行番号を残します。

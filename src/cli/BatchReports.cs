@@ -234,7 +234,9 @@ internal sealed partial class BatchLocalTest
         string message=File.ReadAllText(log);
         var previews=Regex.Matches(message,@"(?m)^Local Test shader preview (?:particle|surface) GUID ([a-f0-9]{32}|unknown) ");
         var authored=Regex.Match(message,@"(?m)^Local Test compiled authored shader effects for (\d+) material");
+        var invalid=Regex.Match(message,@"(?m)^Local Test omitted (\d+) invalid D3D11 shader jobs");
         var row=new Row(asset) {
+            ["invalid_shader_jobs"]=int.TryParse(invalid.Groups[1].Value,out var omitted)?omitted:0,
             ["kind"]="build",["case"]=id,["ms"]=ms,["stages_ms"]=times,["status"]=ok?"ok":"failed",
             ["adapter"]=Adapter(message),["preview_shaders"]=retry || flags.Contains("--preview-shaders"),
             ["surface_shaders"]=surface,

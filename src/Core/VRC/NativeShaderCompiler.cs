@@ -29,7 +29,7 @@ internal static class NativeShaderCompiler
         return path;
     }
 
-    internal static string Compile(string folder,int count)
+    internal static string Compile(string folder,int count,ISet<int> invalidVariants=null)
     {
         if(count is <1 or >1024)throw new InvalidDataException("Expected 1 to 1024 shader jobs.");
         var root=SceneBinding.RepositoryDirectory(AppContext.BaseDirectory);
@@ -80,14 +80,24 @@ internal static class NativeShaderCompiler
         int failed=-1;
         Parallel.ForEach(missing,new ParallelOptions{MaxDegreeOfParallelism=workers},(job,loop)=>
         {
-            var info=new ProcessStartInfo(compiler){UseShellExecute=false,WorkingDirectory=folder};
+            var info=new ProcessStartInfo(compiler){UseShellExecute=false,WorkingDirectory=folder,
+                RedirectStandardError=invalidVariants!=null};
             info.Environment.TryAdd("VKD3D_DEBUG","err");
             info.Environment.TryAdd("VKD3D_SHADER_DEBUG","err");
             info.ArgumentList.Add(job.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
             using var process=Process.Start(info) ?? throw new IOException("Cannot start native vkd3d.");
+            string diagnostics=info.RedirectStandardError?process.StandardError.ReadToEnd():"";
+            if(diagnostics.Length!=0)Console.Error.Write(diagnostics);
             process.WaitForExit();
             if(process.ExitCode!=0)
             {
+                // D3DCompile rejects assignments to literals. Unity keeps the other
+                // variants and writes empty stage tables if an entire pass fails.
+                if(process.ExitCode==1 && invalidVariants!=null && OnlyInvalidLvalues(diagnostics))
+                {
+                    lock(invalidVariants)invalidVariants.Add(job.Id);
+                    return; // Never cache partial outputs.
+                }
                 System.Threading.Interlocked.CompareExchange(ref failed,job.Id,-1);
                 loop.Stop();
                 return;
@@ -105,6 +115,13 @@ internal static class NativeShaderCompiler
         });
         if(failed>=0)throw new InvalidDataException($"Native vkd3d failed on shader job {failed}.");
         return notices.ToString();
+    }
+
+    static bool OnlyInvalidLvalues(string diagnostics)
+    {
+        var errors=System.Text.RegularExpressions.Regex.Matches(diagnostics,@"(?m)^.+?:\d+:\d+: (E\d+): ([^\r\n]*)");
+        return errors.Count>0 && errors.All(e=>e.Groups[1].Value=="E5010" &&
+            e.Groups[2].Value.TrimEnd('\0')=="Invalid lvalue.");
     }
 
     // Match compile.c's include allowlist. A retry may see outputs from a
