@@ -4,6 +4,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -41,13 +42,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-24.04, rid: linux-x64, target: Linux-x86_64, unity: true }
-          - { runner: ubuntu-24.04-arm, rid: linux-arm64, target: Linux-Arm64, unity: false }
+          - { runner: ubuntu-24.04, rid: linux-x64, target: Linux-x86_64 }
+          - { runner: ubuntu-24.04-arm, rid: linux-arm64, target: Linux-Arm64 }
           # Build the Windows native libraries and shader compiler with MinGW.
-          - { runner: ubuntu-24.04, rid: win-x64, target: Win-x86_64, unity: true }
-          - { runner: ubuntu-24.04, rid: win-arm64, target: Win-Arm64, unity: false }
-          - { runner: macos-15-intel, rid: osx-x64, target: Mac-x86_64, unity: true }
-          - { runner: macos-15, rid: osx-arm64, target: Mac-Arm64, unity: true }
+          - { runner: ubuntu-24.04, rid: win-x64, target: Win-x86_64 }
+          - { runner: ubuntu-24.04, rid: win-arm64, target: Win-Arm64 }
+          - { runner: macos-15-intel, rid: osx-x64, target: Mac-x86_64 }
+          - { runner: macos-15, rid: osx-arm64, target: Mac-Arm64 }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -93,18 +94,18 @@ jobs:
             echo "$(brew --prefix "$tool")/bin" >> "$GITHUB_PATH"
           done
       - name: Build release packages
-        run: bash .github/package.sh ${{ matrix.rid }} ${{ matrix.target }} ${{ matrix.unity }}
+        run: bash .github/package.sh ${{ matrix.rid }}
       - uses: actions/upload-artifact@v4
         with:
           name: MofuRun-CLI-${{ matrix.target }}
-          path: artifacts/*-CLI-*.tar.gz
+          path: artifacts/MofuRun-*-${{ matrix.rid }}.zip
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@v4
-        if: matrix.unity
+        if: matrix.rid == 'linux-x64'
         with:
-          name: MofuRun-UnityIntegration-${{ matrix.target }}
-          path: artifacts/*-UnityIntegration-*.tar.gz
+          name: MofuRun-UnityIntegration
+          path: artifacts/*-UnityIntegration-*.zip
           if-no-files-found: error
           compression-level: 0
 
@@ -128,6 +129,30 @@ jobs:
       - name: Verify Windows CLI and shader compiler
         shell: bash
         run: |
-          tar -xzf MofuRun-CLI-${{ matrix.target }}.tar.gz
+          unzip -q MofuRun-*.zip -d MofuRun
           ./MofuRun/MofuRun.exe --help
           bash src/tests/vkd3d.sh "$PWD/MofuRun/mofurun-shader.exe"
+
+  release:
+    needs: [build-and-test, windows-smoke]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: MofuRun-*
+          merge-multiple: true
+          path: artifacts
+      - run: python3 .github/release.py index
+      - name: Publish tested ZIPs and checksums
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${flags[@]}" artifacts/*.zip artifacts/manifest.json

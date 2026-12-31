@@ -6,9 +6,11 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## GitHub Actions の配布物
 
-[CI](.github/workflows/ci.yml) は main への push、プルリクエスト、手動実行で動きます。実行結果の Artifacts から環境に合う `MofuRun-CLI` を選び、ZIP 内の `.tar.gz` を展開してください。対象は Linux-x86_64、Linux-Arm64、Win-x86_64、Win-Arm64、Mac-x86_64、Mac-Arm64 です。Release 構成で ReadyToRun と Server GC を有効にし、.NET ランタイムを同梱しています。
+[Releases](https://github.com/ReinaS-64892/MofuRun/releases) では CLI を `MofuRun-<version>-<rid>.zip` で配布します。対象は linux-x64、linux-arm64、win-x64、win-arm64、osx-x64、osx-arm64 です。Release 構成で ReadyToRun と Server GC を有効にし、.NET ランタイム、シェーダーコンパイラ、インクルードとライセンスを同梱します。オプションの TTCE-Wgpu は含みません。
 
-Unity 連携の `MofuRun-UnityIntegration` は Linux-x86_64、Win-x86_64、Mac-x86_64、Mac-Arm64 の4環境向けです。展開した `unityeditor-integration/package.json` を Unity から開きます。CLI は同梱されています。オプションの TTCE-Wgpu は含みません。
+Unity 連携は全環境共通の `MofuRun-UnityIntegration-<version>.zip` を展開し、直下の `package.json` を Unity から開きます。本体は別途インストールします。[Unity 連携の説明](unityeditor-integration/README.md) を参照してください。
+
+[CI](.github/workflows/ci.yml) は main、プルリクエスト、手動実行でも ZIP を Artifacts に保存します。`v0.3.0` や `v0.4.0-beta.1` 形式のタグを push すると、テスト通過後に6環境の CLI と Unity 連携、SHA-256・サイズ・サービスのプロトコル番号を含む `manifest.json` を公開します。ハイフン付きはプレリリースです。Unity パッケージ自体のバージョンは `package.json` で独立に管理します。
 
 ## ビルドと実行
 
