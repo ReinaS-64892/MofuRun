@@ -13,11 +13,12 @@ crate="$out/ttce-wgpu-rust-core"
 mkdir -p "$out"/{TTCE-Wgpu,bin} "$crate"
 
 # Upstream build.rs writes the bindings to a sibling directory. Keep its
-# layout and compare with the checked-in bindings used for managed-only builds.
+# layout and compare with the managed-only binding generator.
 cp -R upstream/TTCE-Wgpu/ttce-wgpu-rust-core/{src,build.rs,Cargo.toml} "$crate/"
 cp src/ttce/Cargo.lock "$crate/"
 (cd "$crate" && cargo build --release --locked)
-cmp "$out/TTCE-Wgpu/TTCEWgpuRustCore.g.cs" src/ttce/TTCEWgpuRustCore.g.cs
+python3 src/ttce/bindings/generate.py
+cmp "$out/TTCE-Wgpu/TTCEWgpuRustCore.g.cs" "$out/bindings/TTCE-Wgpu/TTCEWgpuRustCore.g.cs"
 cargo metadata --manifest-path "$crate/Cargo.toml" --offline --locked --format-version 1 \
     --filter-platform x86_64-unknown-linux-gnu | python3 src/ttce/notices.py > "$out/bin/TTCE-Rust.txt"
 cp "${CARGO_TARGET_DIR:-$crate/target}/release/libttce_wgpu_rust_core.so" "$out/bin/"
