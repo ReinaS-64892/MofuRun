@@ -124,12 +124,12 @@ internal static class TextureSamplingTests
         }
     }
 
-    // One scanline of uncompressed OpenEXR stored under a .hdr name.
-    static void Exr(string directory,Action<bool,string> check)
+    // One scanline of uncompressed OpenEXR under both native and legacy extensions.
+    static void Exr(string directory,Action<bool,string> check,string extension)
     {
-        const string guid="45454545454545454545454545454545";
-        string path=Path.Combine(directory,"bright.hdr");
-        File.WriteAllText(path+".meta","guid: "+guid+"\nTextureImporter:\n  textureShape: 2\n");
+        string guid=extension==".hdr"?"45454545454545454545454545454545":"56565656565656565656565656565656";
+        string path=Path.Combine(directory,"bright"+extension);
+        File.WriteAllText(path+".meta","guid: "+guid+"\nTextureImporter:\n  textureShape: 2\n  generateCubemap: 6\n  cubemapConvolution: 0\n  sRGBTexture: 1\n");
         using(var w=new BinaryWriter(File.Create(path)))
         {
             w.Write(20000630);w.Write(2);
@@ -159,7 +159,7 @@ internal static class TextureSamplingTests
             return;
         }
         var data=binding.Scene.Roots.Single().Snapshots["AvatarTexture."+guid+":8900000"]["rgbaHalf"].GetValue<ReadOnlyMemory<byte>>().Span;
-        check(BitConverter.ToHalf(data)==(Half)3 && BitConverter.ToHalf(data[8..])==Half.MaxValue,
+        check(!binding.LoadTexture(guid,8900000).isDataSRGB && BitConverter.ToHalf(data)==(Half)3 && BitConverter.ToHalf(data[8..])==Half.MaxValue,
             "Read OpenEXR by signature and limit highlights before generating mipmaps");
     }
 
@@ -188,7 +188,8 @@ internal static class TextureSamplingTests
             check(MofuRun.SceneBinding.ImporterMetadata(metadata).Documents.Single().RootNode["TextureImporter"]["maxTextureSize"].ToString()=="512",
                 "Repair only a misplaced TextureImporter header");
         Hdr(directory,check);
-        Exr(directory,check);
+        Exr(directory,check,".hdr");
+        Exr(directory,check,".exr");
         const string texture="78147814781478147814781478147814";
         const string material="43524352435243524352435243524352";
         var image=Path.Combine(directory,"jacket.tga");

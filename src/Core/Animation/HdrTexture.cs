@@ -9,7 +9,8 @@ namespace MofuRun;
 
 internal sealed partial class SceneBinding
 {
-    static bool IsHdr(string path)=>path.EndsWith(".hdr",StringComparison.OrdinalIgnoreCase);
+    static bool IsHdr(string path)=>path.EndsWith(".hdr",StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith(".exr",StringComparison.OrdinalIgnoreCase);
 
     // Keep the linear radiance separate from the compatibility API's RGBA8
     // view. Filtering after clipping would discard the energy of bright texels.
