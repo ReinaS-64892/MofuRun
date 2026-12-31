@@ -83,10 +83,10 @@ public static class UploadSmoke
         Assert(BuildAndTest.DefaultDirectory() == directory);
         MofuRunSettings.BuildOnSave = false;
         Assert(!MofuRunSettings.BuildOnSave);
-        var before = BuildAndTest.Status;
+        var before = BuildProgress.Status;
         Assert(EditorSceneManager.SaveScene(root.scene, "Assets/SaveTest.unity"));
         await Task.Delay(200);
-        Assert(!BuildAndTest.Running && BuildAndTest.Status == before);
+        Assert(!BuildAndTest.Running && BuildProgress.Status == before);
         MofuRunSettings.BuildOnSave = true;
         // Never write to an existing user override during a smoke test.
         if (!string.IsNullOrEmpty(MofuRunSettings.AvatarPath))
@@ -112,15 +112,30 @@ public static class UploadSmoke
             Assert(EditorSceneManager.SaveScene(root.scene));
             Selection.activeGameObject = first;
             await Task.Delay(200);
-            Assert(BuildAndTest.Status == before);
+            Assert(BuildProgress.Status == before);
         }
         finally
         {
             BuildAndTest.Running = false;
             UnityEngine.Object.DestroyImmediate(first);
         }
-        for (int i = 0; i < 100 && BuildAndTest.Status == before; i++) await Task.Delay(50);
-        while (BuildAndTest.Running) await Task.Delay(100);
+        var stages = new HashSet<string>();
+        var fractions = new List<float>();
+        void Observe()
+        {
+            stages.Add(BuildProgress.Status.Split(' ')[0]);
+            fractions.Add(BuildProgress.Fraction);
+        }
+        BuildProgress.Changed += Observe;
+        try
+        {
+            for (int i = 0; i < 100 && BuildProgress.Status == before; i++) await Task.Delay(50);
+            while (BuildAndTest.Running) await Task.Delay(100);
+        }
+        finally { BuildProgress.Changed -= Observe; }
+        Assert(stages.IsSupersetOf(new[] { "Import", "NDMF", "Materials", "Shaders", "Write" }));
+        Assert(fractions[0] == 0 && BuildProgress.Fraction == 1);
+        for (int i = 1; i < fractions.Count; i++) Assert(fractions[i] >= fractions[i - 1]);
         Assert(Directory.GetFiles(directory, "*.vrca").Length == 1 && new FileInfo(output).Length > 3);
         Debug.Log("MFR_SCENE_SAVE_OK");
     }

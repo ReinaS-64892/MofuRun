@@ -21,6 +21,7 @@ namespace MofuRun.Unity.Editor
         [SerializeField] Tab tab;
         IUpload upload;
         Vector2 scroll;
+        bool showDiagnostics;
 
         [MenuItem("Tools/MofuRun")]
         static void Open() => ShowTab(Tab.Settings);
@@ -38,12 +39,12 @@ namespace MofuRun.Unity.Editor
         void OnEnable()
         {
             minSize = new Vector2(460, 380);
-            BuildAndTest.StatusChanged += Repaint;
+            BuildProgress.Changed += Repaint;
         }
 
         void OnDisable()
         {
-            BuildAndTest.StatusChanged -= Repaint;
+            BuildProgress.Changed -= Repaint;
             upload?.Cancel();
         }
 
@@ -65,8 +66,16 @@ namespace MofuRun.Unity.Editor
                 switch (tab)
                 {
                     case Tab.Status:
-                        EditorGUILayout.LabelField("ビルドとアップロード", EditorStyles.boldLabel);
-                        EditorGUILayout.LabelField(BuildAndTest.Status, EditorStyles.wordWrappedLabel);
+                        EditorGUILayout.LabelField(BuildProgress.Title, EditorStyles.boldLabel);
+                        EditorGUI.ProgressBar(EditorGUILayout.GetControlRect(), BuildProgress.Fraction,
+                            $"{BuildProgress.Fraction:P0}");
+                        EditorGUILayout.LabelField(BuildProgress.Status, EditorStyles.wordWrappedLabel);
+                        if (!string.IsNullOrEmpty(BuildProgress.Diagnostics))
+                        {
+                            showDiagnostics = EditorGUILayout.Foldout(showDiagnostics, "CLI の診断", true);
+                            if (showDiagnostics)
+                                EditorGUILayout.LabelField(BuildProgress.Diagnostics, EditorStyles.wordWrappedLabel);
+                        }
                         break;
                     case Tab.Upload:
                         upload ??= CreateUpload?.Invoke();

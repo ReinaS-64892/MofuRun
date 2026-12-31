@@ -4,12 +4,10 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
-using System.Threading.Tasks;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using Debug = UnityEngine.Debug;
 
 [assembly: InternalsVisibleTo("MofuRun.Unity.Upload.Editor")]
 
@@ -31,15 +29,6 @@ namespace MofuRun.Unity.Editor
                 running = value;
                 if (!running && pendingSave.avatar) SchedulePendingSave();
             }
-        }
-
-        internal static string Status { get; private set; } = "待機中";
-        internal static event Action StatusChanged;
-
-        internal static void Report(string message)
-        {
-            Status = message;
-            StatusChanged?.Invoke();
         }
 
         static GameObject lastAvatar;
@@ -148,7 +137,7 @@ namespace MofuRun.Unity.Editor
             finally
             {
                 if (!AssetDatabase.DeleteAsset(asset))
-                    Debug.LogWarning($"MofuRun could not remove temporary prefab at {asset}.");
+                    BuildProgress.AddDiagnostics($"MofuRun could not remove temporary prefab at {asset}.");
             }
         }
 
@@ -156,10 +145,11 @@ namespace MofuRun.Unity.Editor
         {
             if (!avatar) return;
             Running = true;
-            Report($"Local Test ビルド中　{avatar.name}");
             string snapshot = null;
             try
             {
+                BuildProgress.Begin($"Local Test / {avatar.name}");
+                BuildProgress.Report("Prefab を準備中", .01f);
                 var project = Directory.GetParent(Application.dataPath).FullName;
                 if (fromScene)
                 {
@@ -171,31 +161,28 @@ namespace MofuRun.Unity.Editor
                 var file = onSave ? MofuRunSettings.SceneSaveFile() :
                     ManualFile(fromScene ? avatar.name : Path.GetFileNameWithoutExtension(prefab));
                 var output = Path.Combine(avatars, file);
-                Debug.Log($"MofuRun starting Local Test build for {prefab}");
                 var stage = Path.Combine(avatars, ".mofurun-" + Guid.NewGuid().ToString("N"));
                 var bundle = Path.Combine(stage, "avatar.vrca");
                 var info = Command(project, prefab, bundle, null);
-                int code = await Task.Run(() => Run(info, bundle, output));
-                if (code == 0)
+                Directory.CreateDirectory(stage);
+                try
                 {
-                    Report($"Local Test 完了　{output}");
-                    Debug.Log($"MofuRun exited with 0. Local Test file: {output}");
+                    await BuildProgress.Run(info, .03f, .98f);
+                    BuildProgress.Report("出力ファイルを配置中", .99f);
+                    Publish(bundle, output);
                 }
-                else
-                {
-                    Report($"Local Test 失敗（終了コード {code}）。Editor.log を確認してください。");
-                    Debug.LogError($"MofuRun exited with {code}. See Editor.log for details.");
-                }
+                finally { Directory.Delete(stage, true); }
+                BuildProgress.Finish($"Local Test 完了　{output}", Progress.Status.Succeeded);
             }
             catch (Exception error)
             {
-                Report($"Local Test 失敗　{error.Message}");
-                Debug.LogException(error);
+                BuildProgress.Finish($"Local Test 失敗　{error.Message}", Progress.Status.Failed);
             }
             finally
             {
                 Running = false;
-                if (snapshot != null) File.Delete(snapshot);
+                try { if (File.Exists(snapshot)) File.Delete(snapshot); }
+                catch (Exception e) { BuildProgress.AddDiagnostics($"一時 Prefab を削除できませんでした。{e.Message}"); }
             }
         }
 
@@ -255,7 +242,7 @@ namespace MofuRun.Unity.Editor
             if (!File.Exists(cli)) throw new FileNotFoundException("Install the UnityIntegration package for " + target, cli);
             var mode = blueprint == null ? "--local-test" : "--avatar-build --surface-shaders";
             var info = new ProcessStartInfo(cli,
-                $"{Quote(prefab)} {Quote(bundle)} --project {Quote(project)} {mode}")
+                $"{Quote(prefab)} {Quote(bundle)} --project {Quote(project)} {mode} --progress-jsonl")
             {
                 WorkingDirectory = project,
                 UseShellExecute = false
@@ -286,24 +273,6 @@ namespace MofuRun.Unity.Editor
                 else File.Move(bundle + notices, output + notices);
             }
             else File.Delete(output + notices);
-        }
-
-        static int Run(ProcessStartInfo info, string bundle, string output)
-        {
-            // Keep incomplete bundles out of the client's avatar list.
-            var stage = Path.GetDirectoryName(bundle);
-            Directory.CreateDirectory(stage);
-            try
-            {
-                using (var process = Process.Start(info))
-                {
-                    process.WaitForExit();
-                    if (process.ExitCode != 0) return process.ExitCode;
-                }
-                Publish(bundle, output);
-                return 0;
-            }
-            finally { Directory.Delete(stage, true); }
         }
     }
 }

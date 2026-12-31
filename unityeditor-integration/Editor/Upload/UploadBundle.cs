@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #if UNITY_EDITOR_LINUX || UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -96,20 +95,7 @@ namespace MofuRun.Unity.Editor
                 image = FilePath.Combine(folder, "thumbnail.png");
                 File.WriteAllBytes(image, thumbnail);
             }
-            await Task.Run(() =>
-            {
-                using var process = Process.Start(info);
-                while (!process.WaitForExit(250))
-                {
-                    if (!token.IsCancellationRequested) continue;
-                    try { process.Kill(); }
-                    catch (InvalidOperationException) { }
-                    process.WaitForExit();
-                    token.ThrowIfCancellationRequested();
-                }
-                if (process.ExitCode != 0)
-                    throw new IOException($"MofuRun 終了コード {process.ExitCode}。Editor.log を確認してください。");
-            }, token);
+            await BuildProgress.Run(info, .05f, .78f, token);
             publication.Check(token);
             return new UploadBundle(output, id, image);
         }

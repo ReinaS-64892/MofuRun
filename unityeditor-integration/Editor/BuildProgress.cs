@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: MPL-2.0
+#if UNITY_EDITOR_LINUX || UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+using UnityEngine;
+using UnityProgress = UnityEditor.Progress;
+
+namespace MofuRun.Unity.Editor
+{
+    // Local Test and Upload share one operation, including the steps outside the CLI.
+    internal static class BuildProgress
+    {
+        [Serializable]
+        sealed class Update
+        {
+            public string stage = "", detail = "";
+            public float progress = 0;
+        }
+
+        static int id = -1;
+        internal static event Action Changed;
+        internal static string Title { get; private set; } = "ビルドとアップロード";
+        internal static string Status { get; private set; } = "待機中";
+        internal static string Diagnostics { get; private set; }
+        internal static float Fraction { get; private set; }
+
+        internal static void Begin(string title)
+        {
+            Title = title;
+            Diagnostics = "";
+            Fraction = 0;
+            id = UnityProgress.Start("MofuRun / " + title);
+            Report("準備中", 0);
+        }
+
+        internal static void Report(string text, float fraction)
+        {
+            Status = text;
+            Fraction = Mathf.Clamp(fraction, Fraction, 1);
+            if (id >= 0) UnityProgress.Report(id, Fraction, text);
+            Changed?.Invoke();
+        }
+
+        internal static void AddDiagnostics(string message)
+        {
+            if (string.IsNullOrWhiteSpace(message)) return;
+            Diagnostics = string.IsNullOrEmpty(Diagnostics) ? message : Diagnostics + "\n" + message;
+            Changed?.Invoke();
+        }
+
+        internal static void Finish(string text, UnityProgress.Status result)
+        {
+            Report(text, result == UnityProgress.Status.Succeeded ? 1 : Fraction);
+            if (id >= 0) UnityProgress.Finish(id, result);
+            id = -1;
+        }
+
+        internal static async Task Run(ProcessStartInfo info, float start, float end, CancellationToken token = default)
+        {
+            token.ThrowIfCancellationRequested();
+            info.RedirectStandardOutput = info.RedirectStandardError = true;
+            info.StandardOutputEncoding = info.StandardErrorEncoding = System.Text.Encoding.UTF8;
+            using var process = Process.Start(info);
+            using var cancellation = token.Register(() =>
+            {
+                try { process.Kill(); }
+                catch (InvalidOperationException) { }
+            });
+            // Drain both pipes concurrently. Await stdout on Unity's synchronization
+            // context so that all Progress calls and repaints stay on the editor thread.
+            var errors = process.StandardError.ReadToEndAsync();
+            string failure = null;
+            while (await process.StandardOutput.ReadLineAsync() is string line)
+            {
+                Update item;
+                try { item = JsonUtility.FromJson<Update>(line); }
+                catch (ArgumentException) { continue; }
+                if (item == null || string.IsNullOrEmpty(item.stage)) continue;
+                if (item.stage == "Failed") failure = item.detail;
+                Report($"{item.stage} / {item.detail}", Mathf.Lerp(start, end, item.progress));
+            }
+            await Task.Run(process.WaitForExit);
+            AddDiagnostics((await errors).Trim());
+            token.ThrowIfCancellationRequested();
+            if (process.ExitCode != 0)
+                throw new IOException($"MofuRun 終了コード {process.ExitCode}　{failure ?? Diagnostics}");
+        }
+    }
+}
+#endif

@@ -75,13 +75,7 @@ namespace MofuRun.Unity.Editor
                 if (GUILayout.Button("ビルドしてアップロード…", GUILayout.Height(30))) StartUpload();
             }
             if (operation != null && GUILayout.Button("中止")) operation.Cancel();
-            EditorGUILayout.LabelField(status, EditorStyles.wordWrappedLabel);
-        }
-
-        void Report(string text)
-        {
-            status = text;
-            BuildAndTest.Report(text);
+            EditorGUILayout.LabelField(operation != null ? BuildProgress.Status : status, EditorStyles.wordWrappedLabel);
         }
 
         static byte[] Thumbnail()
@@ -121,6 +115,7 @@ namespace MofuRun.Unity.Editor
             bool sending = false;
             try
             {
+                BuildProgress.Begin($"Upload / {root.name}");
                 Publication.RequireScene(root);
                 if (Selection.activeGameObject != root) throw new InvalidOperationException("対象を選択し直してください。");
                 Directory.CreateDirectory(folder);
@@ -135,36 +130,45 @@ namespace MofuRun.Unity.Editor
                         $"「{avatarName}」の名前と説明を VRChat に送信し、非公開 ID を予約します。\n中止しても予約とシーンへの ID 設定は残ります。", "予約する", "中止"))
                         throw new OperationCanceledException();
                 }
-                Report("SDK で送信先を確認中…");
+                BuildProgress.Report("SDK で送信先を確認中…", .02f);
                 if (account != sdk.Account) throw new InvalidOperationException("アカウントが変わりました。");
                 var job = await Publication.Prepare(sdk, root, avatarName, description, token);
                 var destination = job.Destination;
                 if (destination.PendingUpload && image == null) image = Thumbnail();
-                Report("MofuRun でビルド中…");
+                BuildProgress.Report("Prefab を準備中", .05f);
                 var bundle = await UploadBundle.Build(root, folder, job, image, token);
                 if (verify)
                 {
-                    Report("Unity Editor で AssetBundle を検査中…");
+                    BuildProgress.Report("Unity Editor で AssetBundle を検査中…", .8f);
                     bundle.VerifyInEditor();
                 }
                 job.Check(token);
                 string verification = verify ? "読み戻し検査済み" : "読み戻し検査なし";
                 string action = destination.PendingUpload ? "新規作成" : "Windows 版を更新";
+                BuildProgress.Report("送信内容を確認中", .82f);
                 if (!EditorUtility.DisplayDialog(Title,
                     $"{action}\n{destination.Name}\n{destination.ID}\n公開範囲　{destination.ReleaseStatus}\n{bundle.Size / 1048576d:F2} MiB\n{verification}\n\n生成した .vrca をそのまま VRChat に送信しますか？",
                     action, "中止")) throw new OperationCanceledException();
                 sending = true;
-                Report("SDK で権利確認・送信中…");
-                var progress = new Progress<float>(value => { if (operation != null && operation.Token == token) Report($"送信中 {value:P0}"); });
+                BuildProgress.Report("SDK で権利確認・送信中…", .85f);
+                var progress = new System.Progress<float>(value =>
+                {
+                    if (operation != null && operation.Token == token)
+                        BuildProgress.Report($"送信中 {value:P0}", Mathf.Lerp(.85f, .99f, value));
+                });
                 await job.Send(bundle, (_, p) => ((IProgress<float>)progress).Report(p), token);
-                Report("SDK で Windows 版の更新を確認しました。");
-                Debug.Log("MofuRun: " + status, root);
+                status = "SDK で Windows 版の更新を確認しました。";
+                BuildProgress.Finish(status, Progress.Status.Succeeded);
             }
-            catch (OperationCanceledException) { Report("中止しました。" + (sending ? "再試行前に SDK で反映状況を確認してください。" : "")); }
+            catch (OperationCanceledException)
+            {
+                status = "中止しました。" + (sending ? "再試行前に SDK で反映状況を確認してください。" : "");
+                BuildProgress.Finish(status, Progress.Status.Canceled);
+            }
             catch (Exception e)
             {
-                Report(e.Message + (sending ? " 再試行前に SDK で反映状況を確認してください。" : ""));
-                Debug.LogError("MofuRun: " + status, root);
+                status = e.Message + (sending ? " 再試行前に SDK で反映状況を確認してください。" : "");
+                BuildProgress.Finish(status, Progress.Status.Failed);
             }
             finally
             {
@@ -172,7 +176,7 @@ namespace MofuRun.Unity.Editor
                 operation.Dispose();
                 operation = null;
                 try { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
-                catch (Exception e) { Debug.LogWarning($"MofuRun の一時ファイルを削除できませんでした。{e.Message}"); }
+                catch (Exception e) { BuildProgress.AddDiagnostics($"MofuRun の一時ファイルを削除できませんでした。{e.Message}"); }
             }
         }
     }
