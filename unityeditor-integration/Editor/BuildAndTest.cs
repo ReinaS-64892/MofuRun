@@ -30,30 +30,54 @@ namespace MofuRun.Unity.Editor
             StatusChanged?.Invoke();
         }
 
+        static GameObject lastAvatar;
+
         [InitializeOnLoadMethod]
-        static void Initialize() => EditorSceneManager.sceneSaved += OnSceneSaved;
+        static void Initialize()
+        {
+            EditorSceneManager.sceneSaved += OnSceneSaved;
+            Selection.selectionChanged += RememberSelection;
+            EditorApplication.delayCall += RememberSelection;
+        }
+
+        static GameObject FindAvatar(GameObject selected)
+        {
+            if (!selected || !selected.scene.IsValid()) return null;
+            for (var current = selected.transform; current; current = current.parent)
+                if (current.GetComponent("VRCAvatarDescriptor")) return current.gameObject;
+
+            // Without the SDK, retain the existing active Humanoid root check.
+            return selected.activeInHierarchy && selected.TryGetComponent<Animator>(out var animator) &&
+                animator.isHuman ? selected : null;
+        }
+
+        static void RememberSelection()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            var root = FindAvatar(Selection.activeGameObject);
+            if (root && !EditorSceneManager.IsPreviewScene(root.scene)) lastAvatar = root;
+        }
 
         internal static GameObject SelectedAvatar(Scene scene)
         {
-            if (!ValidateHierarchy()) return null;
-            var root = Selection.activeGameObject;
-            if (root.scene != scene || !root.activeInHierarchy) return null;
-            // Keep Local Test available without the optional VRChat SDK.
-            return root.GetComponent("VRCAvatarDescriptor") ||
-                (root.TryGetComponent<Animator>(out var animator) && animator.isHuman) ? root : null;
+            var root = FindAvatar(Selection.activeGameObject);
+            if (!root) root = FindAvatar(lastAvatar);
+            if (!root || root.scene != scene) return null;
+            lastAvatar = root;
+            return root;
         }
 
         static void OnSceneSaved(Scene scene)
         {
-            if (!MofuRunSettings.BuildOnSave || EditorApplication.isPlayingOrWillChangePlaymode ||
+            if (Running || !MofuRunSettings.BuildOnSave || EditorApplication.isPlayingOrWillChangePlaymode ||
                 EditorSceneManager.IsPreviewScene(scene)) return;
             var avatar = SelectedAvatar(scene);
             if (!avatar) return;
             // Wait until Unity has finished saving before importing the temporary prefab.
             EditorApplication.delayCall += () =>
             {
-                if (avatar && MofuRunSettings.BuildOnSave && !EditorApplication.isPlayingOrWillChangePlaymode &&
-                    SelectedAvatar(scene) == avatar) Build(avatar, true);
+                if (!Running && avatar && MofuRunSettings.BuildOnSave && !EditorApplication.isPlayingOrWillChangePlaymode &&
+                    SelectedAvatar(scene) == avatar) Build(avatar, true, onSave: true);
             };
         }
 
@@ -100,7 +124,7 @@ namespace MofuRun.Unity.Editor
             }
         }
 
-        static async void Build(GameObject avatar, bool fromScene)
+        static async void Build(GameObject avatar, bool fromScene, bool onSave = false)
         {
             if (!avatar) return;
             Running = true;
@@ -116,10 +140,9 @@ namespace MofuRun.Unity.Editor
                 }
                 var prefab = snapshot ?? Path.Combine(project, AssetDatabase.GetAssetPath(avatar));
                 var avatars = OutputDirectory();
-                var label = fromScene ? avatar.name : Path.GetFileNameWithoutExtension(prefab);
-                foreach (var invalid in Path.GetInvalidFileNameChars()) label = label.Replace(invalid, '_');
-                var name = label.Replace('\\', '_') + "-" + Guid.NewGuid().ToString("N");
-                var output = Path.Combine(avatars, name + ".vrca");
+                var file = onSave ? MofuRunSettings.SceneSaveFile() :
+                    ManualFile(fromScene ? avatar.name : Path.GetFileNameWithoutExtension(prefab));
+                var output = Path.Combine(avatars, file);
                 Debug.Log($"MofuRun starting Local Test build for {prefab}");
                 var stage = Path.Combine(avatars, ".mofurun-" + Guid.NewGuid().ToString("N"));
                 var bundle = Path.Combine(stage, "avatar.vrca");
@@ -146,6 +169,12 @@ namespace MofuRun.Unity.Editor
                 Running = false;
                 if (snapshot != null) File.Delete(snapshot);
             }
+        }
+
+        static string ManualFile(string label)
+        {
+            foreach (var invalid in Path.GetInvalidFileNameChars()) label = label.Replace(invalid, '_');
+            return label.Replace('\\', '_') + "-" + Guid.NewGuid().ToString("N") + ".vrca";
         }
 
         internal static string OutputDirectory()
@@ -217,12 +246,25 @@ namespace MofuRun.Unity.Editor
             return info;
         }
 
+        internal static void Publish(string bundle, string output)
+        {
+            const string notices = ".licenses.txt";
+            // Keep the previous Local Test available until the new bundle is complete.
+            if (File.Exists(output)) File.Replace(bundle, output, null);
+            else File.Move(bundle, output);
+            if (File.Exists(bundle + notices))
+            {
+                if (File.Exists(output + notices)) File.Replace(bundle + notices, output + notices, null);
+                else File.Move(bundle + notices, output + notices);
+            }
+            else File.Delete(output + notices);
+        }
+
         static int Run(ProcessStartInfo info, string bundle, string output)
         {
             // Keep incomplete bundles out of the client's avatar list.
             var stage = Path.GetDirectoryName(bundle);
             Directory.CreateDirectory(stage);
-            const string notices = ".licenses.txt";
             try
             {
                 using (var process = Process.Start(info))
@@ -230,8 +272,7 @@ namespace MofuRun.Unity.Editor
                     process.WaitForExit();
                     if (process.ExitCode != 0) return process.ExitCode;
                 }
-                if (File.Exists(bundle + notices)) File.Move(bundle + notices, output + notices);
-                File.Move(bundle, output);
+                Publish(bundle, output);
                 return 0;
             }
             finally { Directory.Delete(stage, true); }

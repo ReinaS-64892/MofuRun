@@ -57,12 +57,26 @@ public static class UploadSmoke
         Selection.activeGameObject = root;
         Assert(BuildAndTest.SelectedAvatar(root.scene) == root);
         Assert(!BuildAndTest.SelectedAvatar(default));
+        var child = root.transform.GetChild(0).gameObject;
         root.SetActive(false);
-        Assert(!BuildAndTest.SelectedAvatar(root.scene));
+        Selection.activeGameObject = child;
+        Assert(BuildAndTest.SelectedAvatar(root.scene) == root);
         root.SetActive(true);
-        Selection.objects = new UnityEngine.Object[] { root, root.transform.GetChild(0).gameObject };
-        Assert(!BuildAndTest.SelectedAvatar(root.scene));
-        Selection.objects = new UnityEngine.Object[] { root };
+        var other = new GameObject("Other");
+        Selection.activeGameObject = other;
+        Assert(BuildAndTest.SelectedAvatar(root.scene) == root);
+        other.AddComponent<VRCAvatarDescriptor>();
+        Assert(BuildAndTest.SelectedAvatar(root.scene) == other);
+        Selection.activeGameObject = child;
+        Selection.activeObject = null;
+        Assert(BuildAndTest.SelectedAvatar(root.scene) == root);
+        UnityEngine.Object.DestroyImmediate(other);
+
+        Assert(MofuRunSettings.SceneSaveFile() == "00-MFR-TestBuild.vrca");
+        MofuRunSettings.SceneSaveName = "Custom.vrca";
+        Assert(MofuRunSettings.SceneSaveFile() == "Custom.vrca");
+        Assert(!MofuRunSettings.ValidName("../escape"));
+        MofuRunSettings.SceneSaveName = "";
 
         var directory = Path.GetFullPath("Temp/LocalTest");
         Environment.SetEnvironmentVariable("MOFURUN_AVATARS", directory);
@@ -81,10 +95,14 @@ public static class UploadSmoke
             return;
         }
         Assert(BuildAndTest.OutputDirectory() == directory);
+        Directory.CreateDirectory(directory);
+        var output = Path.Combine(directory, "00-MFR-TestBuild.vrca");
+        File.WriteAllText(output, "old");
+        Selection.activeGameObject = child;
         Assert(EditorSceneManager.SaveScene(root.scene));
         for (int i = 0; i < 100 && BuildAndTest.Status == before; i++) await Task.Delay(50);
         while (BuildAndTest.Running) await Task.Delay(100);
-        Assert(Directory.GetFiles(directory, "*.vrca").Length == 1);
+        Assert(Directory.GetFiles(directory, "*.vrca").Length == 1 && new FileInfo(output).Length > 3);
         Debug.Log("MFR_SCENE_SAVE_OK");
     }
 

@@ -111,8 +111,15 @@ namespace MofuRun.Unity.Editor
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("プロジェクト設定", EditorStyles.boldLabel);
             bool enabled = MofuRunSettings.BuildOnSave;
-            if (EditorGUILayout.ToggleLeft("シーン保存時に選択中の Active なアバターを Build And Test", enabled) != enabled)
+            if (EditorGUILayout.ToggleLeft("シーン保存時に Build And Test", enabled) != enabled)
                 MofuRunSettings.BuildOnSave = !enabled;
+            var name = MofuRunSettings.SceneSaveName;
+            var editedName = EditorGUILayout.DelayedTextField("シーン保存時の出力名", name);
+            if (editedName != name) MofuRunSettings.SceneSaveName = editedName.Trim();
+            if (!MofuRunSettings.ValidName(MofuRunSettings.SceneSaveName))
+                EditorGUILayout.HelpBox("フォルダーを含まないファイル名を指定してください。", MessageType.Warning);
+            else
+                EditorGUILayout.HelpBox($"保存のたびに {MofuRunSettings.SceneSaveFile()} を上書きします。", MessageType.Info);
         }
     }
 }
