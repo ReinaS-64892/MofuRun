@@ -27,6 +27,9 @@ internal static class NdmfExecutionTests
     internal static void Verify(Action<bool, string> check)
     {
         ControllerChanges(check);
+        var previous = BuildAvatar();
+        // ObjectWatcher posts listener disposal to NDMF's main-thread queue.
+        // The following builds must service that queue even after a long build.
         foreach (var platform in new[] { GenericPlatform.Instance, nadena.dev.ndmf.vrchat.VRChatPlatform.Instance })
         {
             var scene = new SceneDocument();
@@ -34,6 +37,18 @@ internal static class NdmfExecutionTests
             new Build(scene).Run(platform.QualifiedName, trace: true);
             VerifyPasses(check, platform, false);
         }
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        check(!previous.IsAlive, "NDMF releases earlier avatar scenes between builds");
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static WeakReference BuildAvatar()
+    {
+        var build = new Build(HumanoidTests.Model().Scene);
+        build.Run(null, localTest: true);
+        return new WeakReference(build.Binding);
     }
 
     static void ControllerChanges(Action<bool,string> check)

@@ -53,7 +53,8 @@ internal class Build
             typeof(ShapeProcessors.BlendShapeSampleExpressionProcessor),typeof(ShapeProcessors.BlendShapeMergeExpressionProcessor),
             typeof(ShapeProcessors.BlendShapeFilterByAxisExpressionProcessor),typeof(ShapeProcessors.BlendShapeFilterByMaskExpressionProcessor),
             typeof(WeightProcessors.BoneWeightByVolumeProcessor),typeof(WeightProcessors.BoneWeightByMaskProcessor),
-            typeof(AsyncProfiler),
+            // Reset NDMF's task budget on each editor tick so queued listener disposals can run.
+            typeof(TaskThrottle),typeof(AsyncProfiler),
             typeof(UpdateLoopController),typeof(net.rs64.TexTransTool.TTTLog),typeof(HeuristicBoneMapper),typeof(MergeAnimatorProcessor),typeof(MergeBlendTreePass),typeof(ConstraintConverterPass),typeof(Anatawa12.AvatarOptimizer.APIInternal.ComponentInfoRegistry),
             typeof(Anatawa12.AvatarOptimizer.APIInternal.MeshRemovalProviderImpl),typeof(Anatawa12.AvatarOptimizer.APIInternal.UVUsageCompabilityAPIImpl)})
             foreach(var method in type.GetMethods(System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic))
