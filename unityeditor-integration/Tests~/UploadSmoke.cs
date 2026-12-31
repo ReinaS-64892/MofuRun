@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MofuRun.Unity.Editor;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using VRC.Core;
 using VRC.SDK3.Avatars.Components;
@@ -49,6 +50,44 @@ public static class UploadSmoke
         if (!success) throw new Exception("MofuRun upload assertion failed.");
     }
 
+    static async Task CheckSceneSave(GameObject root)
+    {
+        Assert(MofuRunWindow.CreateUpload?.Invoke() is UploadPanel);
+        Assert(MofuRunSettings.BuildOnSave);
+        Selection.activeGameObject = root;
+        Assert(BuildAndTest.SelectedAvatar(root.scene) == root);
+        Assert(!BuildAndTest.SelectedAvatar(default));
+        root.SetActive(false);
+        Assert(!BuildAndTest.SelectedAvatar(root.scene));
+        root.SetActive(true);
+        Selection.objects = new UnityEngine.Object[] { root, root.transform.GetChild(0).gameObject };
+        Assert(!BuildAndTest.SelectedAvatar(root.scene));
+        Selection.objects = new UnityEngine.Object[] { root };
+
+        var directory = Path.GetFullPath("Temp/LocalTest");
+        Environment.SetEnvironmentVariable("MOFURUN_AVATARS", directory);
+        Assert(BuildAndTest.DefaultDirectory() == directory);
+        MofuRunSettings.BuildOnSave = false;
+        Assert(!MofuRunSettings.BuildOnSave);
+        var before = BuildAndTest.Status;
+        Assert(EditorSceneManager.SaveScene(root.scene, "Assets/SaveTest.unity"));
+        await Task.Delay(200);
+        Assert(!BuildAndTest.Running && BuildAndTest.Status == before);
+        MofuRunSettings.BuildOnSave = true;
+        // Never write to an existing user override during a smoke test.
+        if (!string.IsNullOrEmpty(MofuRunSettings.AvatarPath))
+        {
+            Debug.LogWarning("Skipping automatic Local Test because an output override is configured.");
+            return;
+        }
+        Assert(BuildAndTest.OutputDirectory() == directory);
+        Assert(EditorSceneManager.SaveScene(root.scene));
+        for (int i = 0; i < 100 && BuildAndTest.Status == before; i++) await Task.Delay(50);
+        while (BuildAndTest.Running) await Task.Delay(100);
+        Assert(Directory.GetFiles(directory, "*.vrca").Length == 1);
+        Debug.Log("MFR_SCENE_SAVE_OK");
+    }
+
     // A domain reload during SDK initialization drops pending async continuations.
     const string Starting = "MofuRun.UploadSmoke.Starting";
 
@@ -79,6 +118,7 @@ public static class UploadSmoke
             var renderer = root.GetComponentInChildren<Renderer>();
             renderer.sharedMaterial = material;
             PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+            await CheckSceneSave(root);
             var sdk = new Fake();
             var token = CancellationToken.None;
             var first = await Publication.Prepare(sdk, root, "Test", "", token);

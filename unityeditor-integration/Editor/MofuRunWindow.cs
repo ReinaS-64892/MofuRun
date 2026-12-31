@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: MPL-2.0
+#if UNITY_EDITOR_LINUX || UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace MofuRun.Unity.Editor
+{
+    internal sealed class MofuRunWindow : EditorWindow
+    {
+        internal interface IUpload
+        {
+            void Draw();
+            void Cancel();
+        }
+
+        internal static Func<IUpload> CreateUpload;
+        enum Tab { Status, Upload, Settings }
+        static readonly string[] Tabs = { "Status", "Upload", "Settings" };
+        [SerializeField] Tab tab;
+        IUpload upload;
+        Vector2 scroll;
+
+        [MenuItem("Tools/MofuRun")]
+        static void Open() => ShowTab(Tab.Settings);
+
+        internal static void OpenUpload() => ShowTab(Tab.Upload);
+
+        static void ShowTab(Tab next)
+        {
+            var window = GetWindow<MofuRunWindow>("MofuRun");
+            window.tab = next;
+            window.scroll = Vector2.zero;
+            window.Repaint();
+        }
+
+        void OnEnable()
+        {
+            minSize = new Vector2(460, 380);
+            BuildAndTest.StatusChanged += Repaint;
+        }
+
+        void OnDisable()
+        {
+            BuildAndTest.StatusChanged -= Repaint;
+            upload?.Cancel();
+        }
+
+        void OnSelectionChange() => Repaint();
+
+        void OnGUI()
+        {
+            var next = (Tab)GUILayout.Toolbar((int)tab, Tabs, EditorStyles.toolbarButton);
+            if (next != tab)
+            {
+                GUI.FocusControl(null);
+                scroll = Vector2.zero;
+                tab = next;
+            }
+            using (var view = new EditorGUILayout.ScrollViewScope(scroll))
+            {
+                scroll = view.scrollPosition;
+                EditorGUILayout.Space();
+                switch (tab)
+                {
+                    case Tab.Status:
+                        EditorGUILayout.LabelField("ビルドとアップロード", EditorStyles.boldLabel);
+                        EditorGUILayout.LabelField(BuildAndTest.Status, EditorStyles.wordWrappedLabel);
+                        break;
+                    case Tab.Upload:
+                        upload ??= CreateUpload?.Invoke();
+                        if (upload != null) upload.Draw();
+                        else EditorGUILayout.HelpBox("アップロードには VRChat SDK Base と Avatars 3.11.0-beta.1 以降が必要です。", MessageType.Info);
+                        break;
+                    case Tab.Settings:
+                        DrawSettings();
+                        break;
+                }
+            }
+        }
+
+        static void DrawSettings()
+        {
+            EditorGUILayout.LabelField("ユーザー設定", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("VRChat Avatars 出力パス");
+            var path = MofuRunSettings.AvatarPath;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                var rect = EditorGUILayout.GetControlRect();
+                var edited = EditorGUI.TextField(rect, path);
+                if (edited != path) MofuRunSettings.AvatarPath = edited;
+                if (string.IsNullOrEmpty(edited) && Event.current.type == EventType.Repaint)
+                {
+                    var fallback = BuildAndTest.DefaultDirectory();
+                    var hint = string.IsNullOrEmpty(fallback) ? "絶対パスを指定してください" : fallback;
+                    EditorGUI.LabelField(rect, new GUIContent(hint, hint), EditorStyles.centeredGreyMiniLabel);
+                }
+                if (GUILayout.Button("参照…", GUILayout.Width(60)))
+                {
+                    var folder = EditorUtility.OpenFolderPanel("VRChat Avatars", path, "");
+                    if (!string.IsNullOrEmpty(folder))
+                    {
+                        GUI.FocusControl(null);
+                        MofuRunSettings.AvatarPath = folder;
+                    }
+                }
+            }
+            if (!string.IsNullOrEmpty(path) && !Path.IsPathFullyQualified(path))
+                EditorGUILayout.HelpBox("絶対パスを指定してください。空欄で既定値に戻ります。", MessageType.Warning);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("プロジェクト設定", EditorStyles.boldLabel);
+            bool enabled = MofuRunSettings.BuildOnSave;
+            if (EditorGUILayout.ToggleLeft("シーン保存時に選択中の Active なアバターを Build And Test", enabled) != enabled)
+                MofuRunSettings.BuildOnSave = !enabled;
+        }
+    }
+}
+#endif

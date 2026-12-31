@@ -5,6 +5,9 @@ set -euo pipefail
 umask 077
 cd "$(dirname "$0")/../.."
 mofu=$PWD
+# Hold the lock across both Editor invocations, including project import.
+exec 9<unityeditor-integration/Tests~/verify.sh
+flock -n 9 || { echo "MofuRun Unity verification is already running." >&2; exit 1; }
 : "${VRC_PACKAGES:?Specify the directory containing com.vrchat.base and com.vrchat.avatars}"
 test -f unityeditor-integration/Binary~/Linux-x86_64/MofuRun.dll
 work=$(mktemp -d "${TMPDIR:-/tmp}/mfr-verify.XXXXXXXX")
@@ -31,4 +34,5 @@ import_local_avatar_sdk || { tail -80 "$project/import.log"; exit 1; }
 export ULAC_BUILTIN_SHADERS="$work/missing-includes"
 run_local_avatar_editor -logFile "$project/smoke.log" -executeMethod UploadSmoke.Run ||
     { tail -80 "$project/smoke.log"; exit 1; }
+grep -E '^(MFR_SCENE_SAVE_OK|Skipping automatic Local Test)' "$project/smoke.log"
 grep '^MFR_UPLOAD_OFFLINE_OK' "$project/smoke.log"

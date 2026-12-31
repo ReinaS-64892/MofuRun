@@ -6,7 +6,9 @@ using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Debug = UnityEngine.Debug;
 
 [assembly: InternalsVisibleTo("MofuRun.Unity.Upload.Editor")]
@@ -19,6 +21,41 @@ namespace MofuRun.Unity.Editor
         const string ProjectMenu = "Assets/" + Menu;
         const string HierarchyMenu = "GameObject/" + Menu;
         internal static bool Running { get; set; }
+        internal static string Status { get; private set; } = "待機中";
+        internal static event Action StatusChanged;
+
+        internal static void Report(string message)
+        {
+            Status = message;
+            StatusChanged?.Invoke();
+        }
+
+        [InitializeOnLoadMethod]
+        static void Initialize() => EditorSceneManager.sceneSaved += OnSceneSaved;
+
+        internal static GameObject SelectedAvatar(Scene scene)
+        {
+            if (!ValidateHierarchy()) return null;
+            var root = Selection.activeGameObject;
+            if (root.scene != scene || !root.activeInHierarchy) return null;
+            // Keep Local Test available without the optional VRChat SDK.
+            return root.GetComponent("VRCAvatarDescriptor") ||
+                (root.TryGetComponent<Animator>(out var animator) && animator.isHuman) ? root : null;
+        }
+
+        static void OnSceneSaved(Scene scene)
+        {
+            if (!MofuRunSettings.BuildOnSave || EditorApplication.isPlayingOrWillChangePlaymode ||
+                EditorSceneManager.IsPreviewScene(scene)) return;
+            var avatar = SelectedAvatar(scene);
+            if (!avatar) return;
+            // Wait until Unity has finished saving before importing the temporary prefab.
+            EditorApplication.delayCall += () =>
+            {
+                if (avatar && MofuRunSettings.BuildOnSave && !EditorApplication.isPlayingOrWillChangePlaymode &&
+                    SelectedAvatar(scene) == avatar) Build(avatar, true);
+            };
+        }
 
         [MenuItem(ProjectMenu, true)]
         static bool ValidateProject() =>
@@ -67,6 +104,7 @@ namespace MofuRun.Unity.Editor
         {
             if (!avatar) return;
             Running = true;
+            Report($"Local Test ビルド中　{avatar.name}");
             string snapshot = null;
             try
             {
@@ -87,11 +125,20 @@ namespace MofuRun.Unity.Editor
                 var bundle = Path.Combine(stage, "avatar.vrca");
                 var info = Command(project, prefab, bundle, null);
                 int code = await Task.Run(() => Run(info, bundle, output));
-                if (code == 0) Debug.Log($"MofuRun exited with 0. Local Test file: {output}");
-                else Debug.LogError($"MofuRun exited with {code}. See Editor.log for details.");
+                if (code == 0)
+                {
+                    Report($"Local Test 完了　{output}");
+                    Debug.Log($"MofuRun exited with 0. Local Test file: {output}");
+                }
+                else
+                {
+                    Report($"Local Test 失敗（終了コード {code}）。Editor.log を確認してください。");
+                    Debug.LogError($"MofuRun exited with {code}. See Editor.log for details.");
+                }
             }
             catch (Exception error)
             {
+                Report($"Local Test 失敗　{error.Message}");
                 Debug.LogException(error);
             }
             finally
@@ -101,21 +148,26 @@ namespace MofuRun.Unity.Editor
             }
         }
 
-        static string OutputDirectory()
+        internal static string OutputDirectory()
+        {
+            var path = MofuRunSettings.AvatarPath;
+            if (string.IsNullOrWhiteSpace(path)) path = DefaultDirectory();
+            if (!Path.IsPathFullyQualified(path))
+                throw new ArgumentException("VRChat Avatars の絶対パスを指定してください。");
+            return path;
+        }
+
+        internal static string DefaultDirectory()
         {
             var custom = Environment.GetEnvironmentVariable("MOFURUN_AVATARS");
-            if (!string.IsNullOrWhiteSpace(custom))
-            {
-                if (!Path.IsPathRooted(custom)) throw new ArgumentException("MOFURUN_AVATARS must be absolute.");
-                return custom;
-            }
+            if (!string.IsNullOrWhiteSpace(custom)) return custom;
 
             var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             var wine = Environment.GetEnvironmentVariable("WINEPREFIX");
             const string suffix = "AppData/LocalLow/VRChat/VRChat/Avatars";
             if (Application.platform == RuntimePlatform.WindowsEditor) return Path.Combine(home, suffix);
             if (Application.platform == RuntimePlatform.OSXEditor && string.IsNullOrEmpty(wine))
-                throw new InvalidOperationException("Set MOFURUN_AVATARS to the VRChat Avatars directory.");
+                return "";
             if (!string.IsNullOrEmpty(wine))
             {
                 var path = Path.Combine(wine, "drive_c/users", Environment.UserName, suffix);

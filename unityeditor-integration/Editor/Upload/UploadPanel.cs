@@ -10,7 +10,7 @@ using VRC.SDK3.Avatars.Components;
 
 namespace MofuRun.Unity.Editor
 {
-    internal sealed class UploadWindow : EditorWindow
+    internal sealed class UploadPanel : MofuRunWindow.IUpload
     {
         const string Menu = "GameObject/MofuRun/Build And Upload...";
         const string Title = "MofuRun Upload";
@@ -23,22 +23,30 @@ namespace MofuRun.Unity.Editor
         static bool Available() => BuildAndTest.ValidateHierarchy() &&
             Selection.activeGameObject.GetComponent<VRCAvatarDescriptor>();
 
+        [InitializeOnLoadMethod]
+        static void Register() => MofuRunWindow.CreateUpload = () => new UploadPanel();
+
         [MenuItem(Menu, false, 11)]
         static void Open()
         {
-            if (!Available()) return;
-            var window = GetWindow<UploadWindow>(true, Title);
-            window.target = Selection.activeGameObject;
-            window.avatarName = window.target.name;
-            window.description = window.status = "";
-            window.verifyInEditor = false;
-            window.minSize = new Vector2(460, 340);
+            if (Available()) MofuRunWindow.OpenUpload();
         }
 
-        void OnDisable() => operation?.Cancel();
+        public void Cancel() => operation?.Cancel();
 
-        void OnGUI()
+        public void Draw()
         {
+            if (!BuildAndTest.Running)
+            {
+                var selected = Available() ? Selection.activeGameObject : null;
+                if (target != selected)
+                {
+                    target = selected;
+                    avatarName = target ? target.name : "";
+                    description = status = "";
+                    verifyInEditor = false;
+                }
+            }
             if (!target)
             {
                 EditorGUILayout.HelpBox("Hierarchy からアバターを選び直してください。", MessageType.Warning);
@@ -73,7 +81,7 @@ namespace MofuRun.Unity.Editor
         void Report(string text)
         {
             status = text;
-            if (this) Repaint();
+            BuildAndTest.Report(text);
         }
 
         static byte[] Thumbnail()
@@ -96,8 +104,8 @@ namespace MofuRun.Unity.Editor
             }
             finally
             {
-                DestroyImmediate(source);
-                DestroyImmediate(output);
+                UnityEngine.Object.DestroyImmediate(source);
+                UnityEngine.Object.DestroyImmediate(output);
             }
         }
 
