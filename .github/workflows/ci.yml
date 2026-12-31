@@ -4,7 +4,7 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ["v[0-9]*.[0-9]*.[0-9]*", "[0-9]*.[0-9]*.[0-9]*"]
+  workflow_call:
   pull_request:
   workflow_dispatch:
     inputs:
@@ -236,11 +236,11 @@ jobs:
           ./MofuRun/MofuRun.exe --help
           bash src/tests/vkd3d.sh "$PWD/MofuRun/mofurun-shader.exe"
 
-  release:
+  check-archives:
     needs: [build-and-test, windows-smoke]
+    # Tag pushes check the same archives in the publish job.
+    if: github.event_name != 'push' || github.ref_type != 'tag'
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -250,11 +250,4 @@ jobs:
           pattern: MofuRun-*
           merge-multiple: true
           path: artifacts
-      - name: Check release archives
-        if: github.event_name != 'push' || github.ref_type != 'tag'
-        run: bash .github/release.sh index
-      - name: Publish tested ZIPs and checksums
-        if: github.event_name == 'push' && github.ref_type == 'tag'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash .github/release.sh publish
+      - run: bash .github/release.sh index
