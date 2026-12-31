@@ -20,7 +20,7 @@ namespace MofuRun.Unity.Editor
             public float progress = 0;
         }
 
-        static int id = -1;
+        internal static int UnityId { get; private set; } = -1;
         internal static event Action Changed;
         internal static string Title { get; private set; }
         internal static string Status { get; private set; } = "待機中";
@@ -29,10 +29,11 @@ namespace MofuRun.Unity.Editor
 
         internal static void Begin(string title)
         {
+            EndUnityProgress(UnityProgress.Status.Canceled);
             Title = title;
             Diagnostics = "";
             Fraction = 0;
-            id = UnityProgress.Start("MofuRun / " + title);
+            UnityId = UnityProgress.Start("MofuRun / " + title);
             Report("準備中", 0);
         }
 
@@ -40,7 +41,13 @@ namespace MofuRun.Unity.Editor
         {
             Status = text;
             Fraction = Mathf.Clamp(fraction, Fraction, 1);
-            if (id >= 0) UnityProgress.Report(id, Fraction, text);
+            // Unity can remove the item while the CLI is still writing progress.
+            // Keep the Status tab live without touching the retired ID again.
+            if (UnityId >= 0)
+            {
+                if (UnityProgress.Exists(UnityId)) UnityProgress.Report(UnityId, Fraction, text);
+                else UnityId = -1;
+            }
             Changed?.Invoke();
         }
 
@@ -54,8 +61,14 @@ namespace MofuRun.Unity.Editor
         internal static void Finish(string text, UnityProgress.Status result)
         {
             Report(text, result == UnityProgress.Status.Succeeded ? 1 : Fraction);
-            if (id >= 0) UnityProgress.Finish(id, result);
-            id = -1;
+            EndUnityProgress(result);
+        }
+
+        static void EndUnityProgress(UnityProgress.Status result)
+        {
+            int id = UnityId;
+            UnityId = -1;
+            if (id >= 0 && UnityProgress.Exists(id)) UnityProgress.Finish(id, result);
         }
 
         internal static async Task Run(ProcessStartInfo info, float start, float end, CancellationToken token = default)

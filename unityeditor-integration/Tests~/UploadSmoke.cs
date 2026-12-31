@@ -68,7 +68,16 @@ public static class UploadSmoke
         Assert(BuildAndTest.SelectedAvatar(root.scene) == root);
         other.AddComponent<VRCAvatarDescriptor>();
         Assert(BuildAndTest.SelectedAvatar(root.scene) == other);
-        Selection.activeGameObject = child;
+        // Unity batches selection changes within one editor update.
+        var changed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Selected() => changed.TrySetResult(true);
+        Selection.selectionChanged += Selected;
+        try
+        {
+            Selection.activeGameObject = child;
+            Assert(await Task.WhenAny(changed.Task, Task.Delay(3000)) == changed.Task);
+        }
+        finally { Selection.selectionChanged -= Selected; }
         Selection.activeObject = null;
         Assert(BuildAndTest.TestBuildCandidate() == root);
         Assert(BuildAndTest.SelectedAvatar(root.scene) == root);
@@ -135,6 +144,8 @@ public static class UploadSmoke
             while (BuildAndTest.Running) await Task.Delay(100);
         }
         finally { BuildProgress.Changed -= Observe; }
+        if (BuildProgress.Fraction != 1)
+            throw new Exception(BuildProgress.Status + "\n" + BuildProgress.Diagnostics);
         Assert(stages.IsSupersetOf(new[] { "Import", "NDMF", "Materials", "Shaders", "Write" }));
         Assert(fractions[0] == 0 && BuildProgress.Fraction == 1);
         for (int i = 1; i < fractions.Count; i++) Assert(fractions[i] >= fractions[i - 1]);
@@ -172,6 +183,7 @@ public static class UploadSmoke
             var renderer = root.GetComponentInChildren<Renderer>();
             renderer.sharedMaterial = material;
             PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+            await ProgressSmoke.Verify();
             await CheckSceneSave(root);
             var sdk = new Fake();
             var token = CancellationToken.None;
