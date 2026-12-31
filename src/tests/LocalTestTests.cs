@@ -540,13 +540,17 @@ internal static class LocalTestTests
             SubShader {
                 CGPROGRAM
                 #pragma surface Paint Unlit vertex:Pulse keepalpha
+                #pragma multi_compile PULSE_A PULSE_B
+                #pragma skip_variants PULSE_A PULSE_B
                 struct Input { float2 uv_BaseMap; };
                 sampler2D _BaseMap;
                 float4 _BaseColor;
+                #if !defined(PULSE_A) && !defined(PULSE_B)
                 void Pulse(inout appdata_full v, out Input o) {
                     UNITY_INITIALIZE_OUTPUT(Input,o);
                     v.vertex.y += cos(_Time.y) * v.texcoord.x;
                 }
+                #endif
                 half4 LightingUnlit(SurfaceOutput s, half3 l, half a) { return 0; }
                 void Paint(Input i, inout SurfaceOutput s) {
                     float4 c = tex2D(_BaseMap, i.uv_BaseMap) * _BaseColor;
