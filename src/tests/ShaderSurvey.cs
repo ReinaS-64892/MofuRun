@@ -28,7 +28,10 @@ internal static class ShaderSurvey
             {
                 var scene=new SceneDocument();
                 scene.CreateGameObject("Probe");
-                var importer=new LilToon(scene,"",_=>file,_=>throw new InvalidDataException("Unexpected texture."),(folder,count)=>
+                string parent=Path.GetDirectoryName(file);
+                string package=File.Exists(Path.Combine(parent,"Includes","lil_pipeline_brp.hlsl")) &&
+                    File.Exists(Path.Combine(parent,"..","LICENSE")) ? parent : "";
+                var importer=new ShaderLabCompiler(scene,package,_=>file,_=>throw new InvalidDataException("Unexpected texture."),(folder,count)=>
                 {
                     variants=count;
                     MofuRun.NativeShaderCompiler.Compile(folder,count);

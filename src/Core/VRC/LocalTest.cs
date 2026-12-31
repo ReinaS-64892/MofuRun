@@ -72,7 +72,7 @@ internal sealed partial class SceneBinding
             return link.Guid!=null && resourceFiles.TryGetValue(link.Guid,out var file) &&
                 file.EndsWith(".renderTexture",StringComparison.OrdinalIgnoreCase)?ProjectRenderTarget(file,link):null;
         }
-        var lilToon=new LilToon(Scene,package,guid=>resourceFiles[guid],TextureId,Compile,RenderTargetId);
+        var shaderCompiler=new ShaderLabCompiler(Scene,package,guid=>resourceFiles[guid],TextureId,Compile,RenderTargetId);
         var snapshots=Scene.Nodes.SelectMany(n=>n.Snapshots.Values).ToArray();
         var particles=snapshots.Where(s=>s.TypeName=="ParticleSystemRenderer")
             .SelectMany(s=>s.Fields.Rows("m_Materials")).Select(f=>f.GetValue<string>()).ToHashSet();
@@ -105,7 +105,7 @@ internal sealed partial class SceneBinding
             }
             bool previewMaterial=localTest && previewShaders;
             var fields=data!=null ? LocalMaterialFields(data,guid,Resolve) :
-                material.External is { Guid:BuiltinExtra, FileId:10308 } ? LilToon.DefaultParticleMaterial() :
+                material.External is { Guid:BuiltinExtra, FileId:10308 } ? ShaderLabCompiler.DefaultParticleMaterial() :
                 material.External!=null ? MaterialFields(material.External,clearMissing:localTest,
                     previewWarning:previewMaterial?WarnMissing:null) : SurfaceFields(material,allowApproximation);
             if(Field(fields,"m_SavedProperties")==null)
@@ -120,35 +120,36 @@ internal sealed partial class SceneBinding
             if(data==null && Field(fields,"m_Shader") is {} original &&
                 new ResourceReference(original) is {FileId:4800000,Guid:{} shaderGuid})
                 guid=shaderGuid;
-            bool projectShader=resourceFiles.TryGetValue(guid,out var path) && Path.GetDirectoryName(path)==package;
+            resourceFiles.TryGetValue(guid,out var path);
+            bool packaged=shaderCompiler.IsLilToonShader(path);
             Scene.DetachMaterial(material);
             if(data!=null)root.RemoveSnapshot(data);
-            if(projectShader)
-            {
-                if(lilToon.Material(material.Id,fields))fur++;
-            }
             // Prefer the dedicated SDK mobile programs over generic project shaders.
-            else if(localTest && guid=="0b7113dea2069fc4e8943843eff19f70")
+            if(localTest && guid=="0b7113dea2069fc4e8943843eff19f70")
             {
-                lilToon.MobileStandardLite(material.Id,fields);
+                shaderCompiler.MobileStandardLite(material.Id,fields);
                 mobileLit++;
             }
             else if(localTest && guid=="9200bec112b65ec4fbbbd33fa89c20f4")
             {
-                lilToon.MobileAdditive(material.Id,fields);
+                shaderCompiler.MobileAdditive(material.Id,fields);
                 mobileAdd++;
             }
             else if((allowApproximation || surfaceShaders) && !particle && data==null && material.External==null && material.Smoothness.HasValue)
             {
-                lilToon.StandardMaterial(material,fields);
+                shaderCompiler.StandardMaterial(material,fields);
                 standard++;
             }
             else if((allowApproximation || surfaceShaders) && Field(fields,"m_Shader") is {} pointer &&
                 new ResourceReference(pointer) is { Guid:BuiltinExtra, FileId:211 } &&
-                lilToon.TryStandardParticles(material.Id,fields))
+                shaderCompiler.TryStandardParticles(material.Id,fields))
                 standardParticles++;
-            else if(surfaceShaders && path!=null && lilToon.TryAuthoredMaterial(material.Id,fields,guid))
-                authored++;
+            else if((surfaceShaders || packaged) && path!=null &&
+                shaderCompiler.TryAuthoredMaterial(material.Id,fields,guid,out bool geometry))
+            {
+                if(!packaged)authored++;
+                else if(geometry)fur++;
+            }
             else if(!previewShaders && (localTest || !surfaceShaders) && !(localTest && particle && material.External!=null))
                 throw new NotSupportedException($"Unsupported avatar shader on material {material.Id} (GUID {guid}). Use --preview-shaders for Local Test approximations or --surface-shaders for trusted avatar exports.");
             else if(!allowApproximation)
@@ -156,13 +157,13 @@ internal sealed partial class SceneBinding
             else if(particle)
             {
                 ReportPreview("particle");
-                lilToon.PreviewParticleMaterial(material.Id,fields);
+                shaderCompiler.PreviewParticleMaterial(material.Id,fields);
                 previews++;
             }
             else
             {
                 ReportPreview("surface");
-                lilToon.PreviewSurfaceMaterial(material.Id,fields);
+                shaderCompiler.PreviewSurfaceMaterial(material.Id,fields);
                 surfaces++;
             }
         }
@@ -180,7 +181,7 @@ internal sealed partial class SceneBinding
         if(previews!=0)Console.Error.WriteLine($"{mode} used an unlit particle preview for {previews} material(s). Custom shader effects are not included.");
         if(surfaces!=0)Console.Error.WriteLine($"{mode} used an unlit surface preview for {surfaces} material(s). Lighting and custom shader effects are not included.");
         if(fur!=0)Console.Error.WriteLine($"{mode} compiled geometry passes for {fur} Fur material(s).");
-        lilToon.Build();
+        shaderCompiler.Build();
         return licenses;
     }
 

@@ -324,6 +324,7 @@ Local Test のシェーダーは既定で圧縮探索を省き、LZ4 のリテ�
 
 Local Test での描画には次の制約があります。近似や代替を使った場合は標準エラーに件数を出します。
 
+- lilToon も他のプロジェクトシェーダーと同じ ShaderLab コンパイラで処理します。パスの種類と順序はソースから読み取ります。`--no-surface-shaders` でも lilToon パッケージの処理は有効です。
 - lilToon Multi はマテリアルに保存されたローカルキーワードをパスごとに選んでコンパイルします。第1発光の `_EMISSION` は宣言されたパスで実行時に切り替えられるように両方のプログラムを生成します。Gem と Refraction は GrabPass と各描画パスを定義順に出力します。Fur は表面と影に加えて、毛束用のジオメトリシェーダーも必要です。同梱の vkd3d では、ステレオ描画用の `SV_InstanceID` をジオメトリシェーダー経由で渡せます。
 - Local Test では、SDK の Mobile/Standard Lite を組み込みの Standard 相当の照明で、Mobile の加算パーティクルを頂点色と主テクスチャの加算合成で表示します。元のシェーダーとは見え方が異なる場合があります。通常の Standard マテリアルにも対応します。これらには lilToon のインストールや `--preview-shaders` は不要です。
 - 組み込みの `Particles/Standard Unlit` に BRP のシェーダーヘッダーを使い、保存済みキーワードに応じて透過、発光、色合成、カメラフェード、フリップブックを処理します。ソフトパーティクルの深度フェードと歪みは未対応です。歪みを使う場合やパーティクル専用の独自シェーダーをコンパイルしない場合は、主テクスチャや色を使う簡易的な Unlit 表示になります。無効かつグリッド方式に設定されたテクスチャシートでは、使用されない Sprite 参照を省きます。
@@ -646,7 +647,7 @@ dotnet run -c Release --project src/verification -- --noheader
 - `--bundle-corpus` は同じ 122 件に `--project-components` を適用し、再ビルド後に Unilacrum のバンドルライターを実行します。通常設定で 113 件、Trace and Optimize 追加時で 114 件が再ビルドに成功し、そのうち 108 件と 109 件がバンドル作成まで通ります。残る各 5 件はルート名、外部マテリアル、画像の欠落 のいずれかで書き出しが失敗することを確認します。
 - MA の重み付きカーブの組み合わせを追加で検査するには `dotnet run -c Release --project src/verification -p:CurveStress=true -- --test=nadena.dev.modular_avatar.test.Tests.BlendShapeSyncRemapCurveTest` を使います。
 - `dotnet run -c Release --project src/tests -- --vkd3d` でネイティブコンパイルとキャッシュの再利用、インクルード変更時の再ビルド、破損時の復旧を確認します。
-- 信頼できるシェーダーの互換性調査には `dotnet run -c Release --no-build --project src/tests -- --shader-survey /path/to/shaders > survey.jsonl` を使います。Release ビルド後に実行してください。ディレクトリ内の `.shader` ごとに空のマテリアルから独自シェーダーの取り込みと D3D11 プログラム生成を試し、相対パス、結果（`compiled`、`unsupported`、`failed`）、理由、ジョブ数（`variants`）、キャッシュを含む経過時間（`ms`）を記録します。コンパイラの詳細は標準エラー出力に出ます。個別の失敗後も続行するので、結果の判定には JSONL の `status` を使ってください。専用インポーターによる生成、実際のマテリアルの全設定、描画の確認は含みません。
+- 信頼できるシェーダーの互換性調査には `dotnet run -c Release --no-build --project src/tests -- --shader-survey /path/to/shaders > survey.jsonl` を使います。Release ビルド後に実行してください。ディレクトリ内の `.shader` ごとに空のマテリアルから独自シェーダーの取り込みと D3D11 プログラム生成を試し、相対パス、結果（`compiled`、`unsupported`、`failed`）、理由、ジョブ数（`variants`）、キャッシュを含む経過時間（`ms`）を記録します。コンパイラの詳細は標準エラー出力に出ます。個別の失敗後も続行するので、結果の判定には JSONL の `status` を使ってください。lilToon はパッケージの `Shader` ディレクトリを指定すると同梱のヘッダーも使用します。専用インポーターによるソース生成、実際のマテリアルの全設定、描画の確認は含みません。
 - Local Test の依存関係を用意した環境では `./with-lavapipe.sh dotnet run -c Release --project src/tests -- --local-test /path/to/jp.lilxyzw.liltoon` で合成 Humanoid に TTT と AAO を適用し、Multi・Fur・パーティクルを含むシェーダーコンパイル、簡易表示の明示指定、バンドルの新規作成、更新と失敗時の保護を検査できます。lilToon 2.4.1 で確認しています。
 - MA Native Facial Tracking の設定では、上流の Inspector から自動入力、Descriptor とのコピー、表情ごとの部分編集、Prefab の継承、取り消しとやり直しを検査します。テスト用の入力と選択、イベント処理をメモリ上で実行します。レイアウトや描画の再現は対象外です。
 - `src/verification` は上流のテストソースを選んで直接コンパイルし、NUnitLite で実行します。AAO のエンドツーエンドテストやプレハブの上書き、NDMF の Animator 再有効化や MA のリアクティブコンポーネントも含みます。[UpstreamTests.csproj](src/verification/UpstreamTests.csproj) に対象ファイルを列挙しています。作業ディレクトリには一時プロジェクトを使います。

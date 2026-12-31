@@ -185,7 +185,7 @@ internal static class LocalTestTests
         var scene=new SceneDocument();
         var root=scene.CreateGameObject("Preview");
         scene.AddTexture("pixel","Sample",1,1,[0,255,0,255]);
-        var importer=new Unilacrum.Prefabs.LilToon(scene,"",_=>throw new Exception("No source expected"),
+        var importer=new Unilacrum.Prefabs.ShaderLabCompiler(scene,"",_=>throw new Exception("No source expected"),
             _=>"pixel",(_,_)=>throw new Exception("No compile expected"));
         var slot=Mapping(("m_Texture",Reference(2800000,Texture,3)),
             ("m_Scale",Mapping(("x",Text("2")),("y",Text("1")))),
@@ -249,7 +249,7 @@ internal static class LocalTestTests
     {
         string shader=Path.Combine(package,"Shader");
         VerifyMulti(shader,check);
-        VerifyFur(shader,check);
+        VerifyPackagePasses(shader,check);
         var project=dir.CreateSubdirectory("Test Project");
         var assets=project.CreateSubdirectory("Assets");
         var target=project.CreateSubdirectory("Packages/jp.lilxyzw.liltoon");
@@ -663,11 +663,11 @@ internal static class LocalTestTests
             "Local Test keeps the inherited particle shader when a serialized override is unsupported");
     }
 
-    static void VerifyFur(string package,Action<bool,string> check)
+    static void VerifyPackagePasses(string package,Action<bool,string> check)
     {
         var scene=new SceneDocument();
         var root=scene.CreateGameObject("Avatar");
-        var importer=new Unilacrum.Prefabs.LilToon(scene,package,id=>Path.Combine(package,id+".shader"),
+        var importer=new Unilacrum.Prefabs.ShaderLabCompiler(scene,package,id=>Path.Combine(package,id+".shader"),
             _=>throw new Exception("No image expected"),(folder,count)=>
             {
                 for(int i=0;i<count;i++)
@@ -684,9 +684,16 @@ internal static class LocalTestTests
         string[] families=["lts_fur","lts_fur_cutout","lts_fur_two","ltsmulti_fur",
             "lts_furonly","lts_furonly_cutout","lts_furonly_two"];
         foreach(var id in families)
-            check(importer.Material(id,Mapping(("m_Shader",Mapping(("guid",Text(id)))),
-                ("m_SavedProperties",Mapping()))),"Fur shader includes geometry");
+            check(importer.TryAuthoredMaterial(id,Mapping(("m_SavedProperties",Mapping())),id,out bool hasGeometry)
+                && hasGeometry,"Fur shader includes geometry");
+        check(importer.TryAuthoredMaterial("blur",Mapping(("m_SavedProperties",Mapping())),"lts_ref_blur"),
+            "Read refraction passes from ShaderLab");
         importer.Build();
+        var blur=root.Snapshots[root.Snapshots["AvatarMaterial.blur"].Fields.TextOf("shader")]["passes"].Children;
+        check(blur.Select(p=>p.Children.Find("m_TextureName") is {} grab ? "Grab:"+grab.GetValue<string>()
+                : p["m_State"]["m_Name"].GetValue<string>()).SequenceEqual(
+                ["Grab:_lilBackgroundTexture","FORWARD_BLUR","Grab:","FORWARD","FORWARD_ADD","SHADOW_CASTER"]),
+            "Keep both refraction captures in source order around the blur pass");
         foreach(var id in families)
         {
             var shader=root.Snapshots["AvatarMaterial."+id].Fields.TextOf("shader");
@@ -703,16 +710,18 @@ internal static class LocalTestTests
     {
         var scene=new SceneDocument();
         var root=scene.CreateGameObject("Avatar");
-        var importer=new Unilacrum.Prefabs.LilToon(scene,package,_=>Path.Combine(package,"ltsmulti_o.shader"),
+        var importer=new Unilacrum.Prefabs.ShaderLabCompiler(scene,package,_=>Path.Combine(package,"ltsmulti_o.shader"),
             _=>throw new Exception("No image expected"),(_,_)=>throw new Exception("No compile expected"));
         string Variant(string id,params string[] keywords)
         {
-            importer.Material(id,Mapping(("m_Shader",Reference(4800000,"ed703b982e414bb3a6202cf36e8585dd",3)),
-                ("m_SavedProperties",Mapping()),("m_ValidKeywords",Sequence(keywords.Select(Text).ToArray()))));
+            check(importer.TryAuthoredMaterial(id,Mapping(("m_SavedProperties",Mapping()),
+                ("m_ValidKeywords",Sequence(keywords.Select(Text).ToArray()))),"ed703b982e414bb3a6202cf36e8585dd"),
+                "Import Multi through ShaderLab");
             return root.Snapshots["AvatarMaterial."+id].Fields.TextOf("shader");
         }
         string both=Variant("both","UNITY_UI_ALPHACLIP","_EMISSION");
         check(both==Variant("same","_EMISSION","UNKNOWN_FEATURE","UNITY_UI_ALPHACLIP") &&
+            both==Variant("emissionOff","UNITY_UI_ALPHACLIP") &&
             both!=Variant("different","_EMISSION") && Variant("default")==Variant("unknown","UNKNOWN_FEATURE"),
             "Multi shader specialization uses the set of declared local keywords");
     }
