@@ -121,12 +121,13 @@ namespace MofuRun.Unity.Editor
                 {
                     using (new EditorGUI.IndentLevelScope())
                     {
+                        int row = 0;
                         foreach (var section in result.Sections)
                         {
-                            Timing(section.name, section.ms);
+                            Timing(section.name, section.ms, row++);
                             if (section.name != "CLI") continue;
                             using (new EditorGUI.IndentLevelScope())
-                                foreach (var stage in result.Stages) Timing(stage.name, stage.ms);
+                                foreach (var stage in result.Stages) Timing(stage.name, stage.ms, row++);
                         }
                     }
                 }
@@ -135,9 +136,10 @@ namespace MofuRun.Unity.Editor
                     showTools = EditorGUILayout.Foldout(showTools, "NDMF ツール別のパス実行時間", true);
                     if (showTools)
                     {
+                        int row = 0;
                         using (new EditorGUI.IndentLevelScope())
                             foreach (var tool in result.Tools)
-                                Timing($"{tool.name}  ({tool.passes})", tool.milliseconds);
+                                Timing($"{tool.name}  ({tool.passes})", tool.milliseconds, row++);
                     }
                 }
                 DrawLog("CLI の診断", result.Diagnostics, ref showDiagnostics, ref diagnosticScroll);
@@ -145,14 +147,15 @@ namespace MofuRun.Unity.Editor
             }
         }
 
-        void Timing(string label, double milliseconds)
+        void Timing(string label, double milliseconds, int row = 0)
         {
             durationStyle ??= new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleRight };
-            using (new EditorGUILayout.HorizontalScope())
+            using (var line = new EditorGUILayout.HorizontalScope())
             {
+                if (row % 2 == 1 && Event.current.type == EventType.Repaint)
+                    EditorGUI.DrawRect(line.rect, new Color(1f, 1f, 1f, EditorGUIUtility.isProSkin ? .06f : .18f));
                 EditorGUILayout.LabelField(label);
-                GUILayout.Label(milliseconds >= 1000 ? $"{milliseconds / 1000:F2} s" : $"{milliseconds:F2} ms",
-                    durationStyle, GUILayout.Width(96));
+                GUILayout.Label(FormattableString.Invariant($"{milliseconds / 1000:F3} s"), durationStyle, GUILayout.Width(96));
             }
         }
 
