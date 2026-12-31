@@ -40,7 +40,7 @@ namespace MofuRun.Unity.Editor
         static readonly IComparer<string> Order = Comparer<string>.Create(Compare);
         static IEnumerable<Release> Versions => remote.Concat(local).GroupBy(r => r.version)
             .Select(g => g.First()).OrderByDescending(r => r.version, Order);
-        static string Latest(IEnumerable<Release> releases) => releases.Where(r => Preview || !(r.preview || r.version.Contains("-")))
+        static string Latest(IEnumerable<Release> releases) => releases.Where(r => Preview || !(r.preview || Prerelease(r.version)))
             .OrderByDescending(r => r.version, Order).FirstOrDefault()?.version ?? "";
         static string Selected => Pin != "" ? Pin : Session != "" ? Session : Latest(local);
         static string message = "", runtime = "";

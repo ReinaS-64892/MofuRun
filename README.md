@@ -10,7 +10,11 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 Unity 連携は全環境共通の `MofuRun-UnityIntegration-<version>.zip` を展開し、直下の `package.json` を Unity から開きます。本体は別途インストールします。[Unity 連携の説明](unityeditor-integration/README.md) を参照してください。
 
-[CI](.github/workflows/ci.yml) は main、プルリクエスト、手動実行でも ZIP を Artifacts に保存します。`v0.3.0` や `v0.4.0-beta.1` 形式のタグを push すると、テスト通過後に6環境の CLI と Unity 連携、SHA-256・サイズ・サービスのプロトコル番号を含む `manifest.json` を公開します。ハイフン付きはプレリリースです。Unity パッケージ自体のバージョンは `package.json` で独立に管理します。
+[CI](.github/workflows/ci.yml) は main、プルリクエスト、手動実行でも ZIP を Artifacts に保存します。GitHub Releases への公開は SemVer タグを push したときだけ行います。テスト通過後に [release.sh](.github/release.sh) が6環境の CLI と Unity 連携、SHA-256・サイズ・サービスのプロトコル番号を含む `manifest.json` を公開します。
+
+- `v0.3.0` は正式版、`v0.4.0-beta.1` はプレリリースになります。先頭の `v` は省略できます。同じバージョンにはどちらか一方のタグを使ってください。
+- `+build.7` などのビルド情報はバージョンの比較やプレリリース判定に影響しません。Unity のインストール先に使うため、先頭の `v` を除いて99文字までです。
+- Unity パッケージ自体のバージョンは `package.json` で独立に管理します。
 
 ## ビルドと実行
 

@@ -37,4 +37,4 @@ if [[ $MOFU_RID != win-* ]]; then
 fi
 
 cp -R unityeditor-integration/BuiltinShaders~ "$cli/"
-python3 .github/release.py "$MOFU_RID" "$cli"
+bash .github/release.sh "$MOFU_RID" "$cli"

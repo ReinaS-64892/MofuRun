@@ -17,7 +17,7 @@ namespace MofuRun.Unity.Editor
     internal static class RuntimeStore
     {
         const string Repo = "ReinaS-64892/MofuRun";
-        const string Releases = "https://github.com/" + Repo + "/releases/download/v";
+        const string Releases = "https://github.com/" + Repo + "/releases/download/";
         internal const int Protocol = 1;
         internal static readonly bool Windows = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
         internal static readonly bool Mac = RuntimeInformation.IsOSPlatform(OSPlatform.OSX);
@@ -53,7 +53,8 @@ namespace MofuRun.Unity.Editor
             public string version, commit, rid;
             public int schema, serviceProtocol;
             public Asset[] assets;
-            public bool preview;
+            public bool preview, unprefixedTag;
+            internal string Tag => unprefixedTag ? version : "v" + version;
             public long bytes;
             internal Asset Archive => assets?.FirstOrDefault(x => x.rid == Rid);
             internal bool Compatible => schema == 1 && serviceProtocol == Protocol && Valid(version) &&
@@ -64,23 +65,30 @@ namespace MofuRun.Unity.Editor
         [Serializable] class Catalog { public Release[] releases; }
 #pragma warning restore CS0649
 
+        const string Number = @"(0|[1-9][0-9]*)";
+        const string Pre = @"(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][a-zA-Z0-9-]*)";
         internal static bool Valid(string version) => version != null && version.Length < 100 &&
-            Regex.IsMatch(version, @"\A(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})(-[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*)?\z");
+            Regex.IsMatch(version, $@"\A{Number}\.{Number}\.{Number}(-{Pre}(\.{Pre})*)?(\+[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)*)?\z");
+
+        internal static bool Prerelease(string version) => version.Split('+')[0].Contains("-");
 
         internal static int Compare(string left, string right)
         {
-            var a = left.Split(new[] { '-' }, 2);
-            var b = right.Split(new[] { '-' }, 2);
-            int result = Version.Parse(a[0]).CompareTo(Version.Parse(b[0]));
+            var a = left.Split('+')[0].Split(new[] { '-' }, 2);
+            var b = right.Split('+')[0].Split(new[] { '-' }, 2);
+            int result = CompareIdentifiers(a[0].Split('.'), b[0].Split('.'));
             if (result != 0 || a.Length == 1 || b.Length == 1) return result != 0 ? result : b.Length.CompareTo(a.Length);
-            var x = a[1].Split('.');
-            var y = b[1].Split('.');
+            return CompareIdentifiers(a[1].Split('.'), b[1].Split('.'));
+        }
+
+        static int CompareIdentifiers(string[] x, string[] y)
+        {
             for (int i = 0; i < Math.Min(x.Length, y.Length); i++)
             {
                 bool xn = x[i].All(char.IsDigit), yn = y[i].All(char.IsDigit);
                 if (xn != yn) return xn ? -1 : 1;
                 if (xn && x[i].Length != y[i].Length) return x[i].Length.CompareTo(y[i].Length);
-                result = string.CompareOrdinal(x[i], y[i]);
+                int result = string.CompareOrdinal(x[i], y[i]);
                 if (result != 0) return result;
             }
             return x.Length.CompareTo(y.Length);
@@ -133,15 +141,16 @@ namespace MofuRun.Unity.Editor
                 var entries = JsonUtility.FromJson<Page>("{\"items\":" + json + "}").items;
                 foreach (var entry in entries)
                 {
-                    if (entry.draft || entry.tag_name?.StartsWith("v", StringComparison.Ordinal) != true ||
-                        entry.assets?.Any(x => x.name == "manifest.json") != true) continue;
-                    string version = entry.tag_name.Substring(1);
-                    if (!Valid(version)) continue;
-                    var r = cached.FirstOrDefault(x => x.version == version);
+                    var tag = entry.tag_name;
+                    if (entry.draft || tag == null || entry.assets?.Any(x => x.name == "manifest.json") != true) continue;
+                    string version = tag.StartsWith("v", StringComparison.Ordinal) ? tag.Substring(1) : tag;
+                    if (!Valid(version) || found.Any(x => x.version == version)) continue;
+                    var r = cached.FirstOrDefault(x => x.Tag == tag);
                     if (r == null || force)
-                        r = JsonUtility.FromJson<Release>(await Metadata.GetStringAsync(Releases + version + "/manifest.json"));
+                        r = JsonUtility.FromJson<Release>(await Metadata.GetStringAsync(Releases + Uri.EscapeDataString(tag) + "/manifest.json"));
                     if (r == null || !r.Compatible || r.version != version || r.Archive == null) continue;
-                    r.preview = entry.prerelease || version.Contains("-");
+                    r.unprefixedTag = tag == version;
+                    r.preview = entry.prerelease || Prerelease(version);
                     found.Add(r);
                 }
                 if (entries.Length < 100) break;
@@ -185,7 +194,7 @@ namespace MofuRun.Unity.Editor
             try
             {
                 using (var timeout = new System.Threading.CancellationTokenSource(Client.Timeout))
-                using (var response = await Client.GetAsync(Releases + v + "/" + asset.file, HttpCompletionOption.ResponseHeadersRead, timeout.Token))
+                using (var response = await Client.GetAsync(Releases + Uri.EscapeDataString(release.Tag) + "/" + Uri.EscapeDataString(asset.file), HttpCompletionOption.ResponseHeadersRead, timeout.Token))
                 {
                     response.EnsureSuccessStatusCode();
                     using var file = new FileStream(zip, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true);

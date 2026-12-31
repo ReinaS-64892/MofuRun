@@ -4,7 +4,7 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    tags: ["v[0-9]*.[0-9]*.[0-9]*", "[0-9]*.[0-9]*.[0-9]*"]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -20,9 +20,18 @@ permissions:
   contents: read
 
 jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash .github/release.sh version
+
   # Build on the target OS so Windows uses the native MSVC toolchain even
   # though the CLI's other Windows libraries are cross-compiled on Linux.
   ttce:
+    needs: version
     if: ${{ !inputs.without_ttce }}
     name: TTCE-Wgpu ${{ matrix.rid }}
     runs-on: ${{ matrix.runner }}
@@ -147,7 +156,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake libtool flex bison libjson-perl libvulkan-dev spirv-headers
+          sudo apt-get install -y libarchive-tools jq autoconf automake libtool flex bison libjson-perl libvulkan-dev spirv-headers
           if [[ '${{ matrix.rid }}' == win-x64 ]]; then
             sudo apt-get install -y gcc-mingw-w64-x86-64-posix
           elif [[ '${{ matrix.rid }}' == linux-arm64 ]]; then
@@ -167,7 +176,7 @@ jobs:
       - name: Install macOS build dependencies
         if: runner.os == 'macOS'
         run: |
-          brew install bash coreutils make autoconf automake libtool bison flex vulkan-headers spirv-headers cpanminus
+          brew install bash jq coreutils make autoconf automake libtool bison flex vulkan-headers spirv-headers cpanminus
           cpanm --local-lib-contained "$RUNNER_TEMP/perl" --notest JSON
           echo "PERL5LIB=$RUNNER_TEMP/perl/lib/perl5" >> "$GITHUB_ENV"
           echo "CPPFLAGS=-I$(brew --prefix)/include" >> "$GITHUB_ENV"
@@ -241,12 +250,11 @@ jobs:
           pattern: MofuRun-*
           merge-multiple: true
           path: artifacts
-      - run: python3 .github/release.py index
+      - name: Check release archives
+        if: github.event_name != 'push' || github.ref_type != 'tag'
+        run: bash .github/release.sh index
       - name: Publish tested ZIPs and checksums
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          flags=()
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes "${flags[@]}" artifacts/*.zip artifacts/manifest.json
+        run: bash .github/release.sh publish
