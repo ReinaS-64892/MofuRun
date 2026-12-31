@@ -26,7 +26,9 @@ internal static class NativeShaderTests
                 float4 vert(float4 pos : POSITION) : SV_Position { return pos; }
                 float4 frag() : SV_Target { return float4(RED,0,0,1); }
                 """);
-            string notices=NativeShaderCompiler.Compile(dir,1);
+            var counts=new System.Collections.Generic.List<int>();
+            string notices=NativeShaderCompiler.Compile(dir,1,counts.Add);
+            check(counts is [0,1] or [1],"Shader progress counts compiled and cached variants");
             check(notices.Contains("header notice") && notices.Contains("shader notice"),"shader notices");
             check(File.ReadAllText(Path.Combine(dir,"0.vert")).Contains("input POSITION 0"),"vertex reflection");
             return File.ReadAllBytes(Path.Combine(dir,"0.frag.dxbc"));

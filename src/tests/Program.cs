@@ -83,6 +83,8 @@ try
             MofuRun.CommandLine.Main(["in","out","--trace-settings","--dump-aao"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--aao-trace","TraceAndOptimizeDecision,noSuchArea"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--aao-trace","1"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--progress-jsonl","--dump-reactive"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--progress-jsonl","--dump-aao"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--dump-aao","--dump-reactive"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--dump-aao","--dump-aao"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--dump-reactive","--dump-reactive"])==2 &&
@@ -424,9 +426,25 @@ SceneDocument RunOptions(SceneDocument scene,bool success,params string[] option
     {
         if (!cliSmoke) return MofuRun.CommandLine.Main([input,output,..options]);
         using var p = Process.Start(new ProcessStartInfo("dotnet") {
-            ArgumentList = { typeof(MofuRun.CommandLine).Assembly.Location,input,output }
+            ArgumentList = { typeof(MofuRun.CommandLine).Assembly.Location,input,output,"--progress-jsonl" },
+            RedirectStandardOutput = true
         });
+        float previous=-1;
+        var stages=new System.Collections.Generic.List<string>();
+        while (p.StandardOutput.ReadLine() is {} line)
+        {
+            using var record=System.Text.Json.JsonDocument.Parse(line);
+            var item=record.RootElement;
+            float value=item.GetProperty("progress").GetSingle();
+            Check(value>=previous && value is >=0 and <=1 && item.GetProperty("detail").GetString().Length>0,
+                "Monotonic CLI progress");
+            previous=value;
+            stages.Add(item.GetProperty("stage").GetString());
+        }
         p.WaitForExit();
+        Check(stages.First()=="Import" && stages.Count(s=>s=="NDMF")>1 && stages.Contains("Write") &&
+            (p.ExitCode==0 ? stages.Last()=="Complete" && previous==1 : stages.Last()=="Failed" && previous<1),
+            "CLI progress covers passes and terminates with build result");
         return p.ExitCode;
     }
     Check(Execute() == (success ? 0 : 1) && File.Exists(output) == success,"CLI status");

@@ -25,11 +25,14 @@ internal sealed class NdmfBuildSteps(SceneBinding binding, BuildContext context,
 {
     bool syncApplied = false;
 
-    internal void Run(bool includeTexTransTool, ObjectSnapshot syncFrom)
+    internal void Run(bool includeTexTransTool, ObjectSnapshot syncFrom, Action<string,string,float> progress)
     {
         var resolver = new PluginResolver(BuildPackages.Plugins(binding.Root, includeTexTransTool), context.PlatformProvider);
-        foreach (var step in new BuildStepPlan(resolver).Steps)
+        var steps = new BuildStepPlan(resolver).Steps;
+        int index = 0;
+        foreach (var step in steps)
         {
+            float fraction = .2f + .4f * index++ / steps.Count;
             switch (step.Kind)
             {
                 case BuildStepKind.ActivateExtension:
@@ -39,9 +42,12 @@ internal sealed class NdmfBuildSteps(SceneBinding binding, BuildContext context,
                     Deactivate(step);
                     break;
                 case BuildStepKind.ExecutePass:
-                    if (!step.IsSkipped) RunPass(step, syncFrom);
+                    if (step.IsSkipped) break;
+                    progress?.Invoke("NDMF", $"{step.PhaseName} / {step.Pass.Description}", fraction);
+                    RunPass(step, syncFrom);
                     break;
                 case BuildStepKind.Complete:
+                    progress?.Invoke("NDMF", "Finish passes", fraction);
                     context.Finish();
                     diagnostics.Check();
                     if (syncFrom != null && !syncApplied)

@@ -36,7 +36,7 @@ internal sealed partial class SceneBinding
     // Normal .ulac builds never invoke a shader compiler.
     // Use Unilacrum's material importer with the values AFTER the NDMF passes,
     // including texture IDs that have no corresponding source file.
-    internal string CompileAvatarMaterials(bool previewShaders,bool localTest,bool surfaceShaders)
+    internal string CompileAvatarMaterials(bool previewShaders,bool localTest,bool surfaceShaders,Action<string,string,float> progress=null)
     {
         var root=Root.Node;
         bool allowApproximation=localTest || previewShaders;
@@ -51,8 +51,9 @@ internal sealed partial class SceneBinding
         string licenses=null;
         void Compile(string folder,int count)
         {
+            void Report(int done)=>progress("Shaders",$"D3D11 variants {done}/{count}",.75f+.14f*done/count);
             Console.Error.WriteLine($"Compiling {count} D3D11 variants.");
-            licenses=NativeShaderCompiler.Compile(folder,count);
+            licenses=NativeShaderCompiler.Compile(folder,count,progress==null?null:Report);
         }
         // Unilacrum also uses the display name as a binding file name. A
         // generated TTT texture can have a label containing a path separator.
@@ -80,8 +81,12 @@ internal sealed partial class SceneBinding
         particles.ExceptWith(snapshots.Where(s=>s.TypeName!="ParticleSystemRenderer")
             .SelectMany(s=>s.Fields.Rows("m_Materials")).Select(f=>f.GetValue<string>()));
         int stale=0,previews=0,surfaces=0,fur=0,missing=0,cubemaps=0,authored=0,standardParticles=0,standard=0,mobileLit=0,mobileAdd=0;
-        foreach(var material in Scene.Materials.Values.ToArray())
+        var materials=Scene.Materials.Values.ToArray();
+        int index=0;
+        foreach(var material in materials)
         {
+            progress?.Invoke("Materials",$"{index+1}/{materials.Length} / {material.Id}",.68f+.06f*index/materials.Length);
+            index++;
             root.Snapshots.TryGetValue("AvatarMaterial."+material.Id,out var data);
             string guid=data!=null && root.Snapshots.TryGetValue(data.Fields.TextOf("shader"),out var shader)
                 ? shader.Fields.TextOf("guid") : "";
@@ -181,6 +186,7 @@ internal sealed partial class SceneBinding
         if(previews!=0)Console.Error.WriteLine($"{mode} used an unlit particle preview for {previews} material(s). Custom shader effects are not included.");
         if(surfaces!=0)Console.Error.WriteLine($"{mode} used an unlit surface preview for {surfaces} material(s). Lighting and custom shader effects are not included.");
         if(fur!=0)Console.Error.WriteLine($"{mode} compiled geometry passes for {fur} Fur material(s).");
+        progress?.Invoke("Shaders","Build shader programs",.74f);
         shaderCompiler.Build();
         return licenses;
     }

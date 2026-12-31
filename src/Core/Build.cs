@@ -71,7 +71,7 @@ internal class Build
                 or ModularAvatarNativeFT or ModularAvatarGlobalCollider or ModularAvatarConvertConstraints
                 or ModularAvatarWorldFixedObject or ModularAvatarWorldScaleObject);
     internal void Run(string platform,bool projectComponents=false,bool trace=false,ObjectSnapshot syncFrom=null,bool localTest=false,
-        bool avatarBundle=false,bool preview=false)
+        bool avatarBundle=false,bool preview=false,Action<string,string,float> progress=null)
     {
         if(localTest || avatarBundle)
         {
@@ -98,7 +98,7 @@ internal class Build
             using var textureWork=new TextureWork();
             binding.Enter();
             if(ttt)TexTrans.BeginBuild();
-            Execute(provider,projectComponents,syncFrom,ttt,localTest || preview);
+            Execute(provider,projectComponents,syncFrom,ttt,localTest || preview,progress);
         }
         finally
         {
@@ -106,19 +106,21 @@ internal class Build
             finally { binding.Exit(); }
         }
     }
-    private void Execute(INDMFPlatformProvider platform,bool projectComponents,ObjectSnapshot syncFrom,bool ttt,bool allowPreview)
+    private void Execute(INDMFPlatformProvider platform,bool projectComponents,ObjectSnapshot syncFrom,bool ttt,bool allowPreview,Action<string,string,float> progress)
     {
         binding.PrepareShapeChannels();
         var ctx = new BuildContext(binding.Root, "Assets/MofuRun", platform, isClone: false);
         using var diagnostics = new BuildDiagnostics(ctx.ErrorReport);
-        new NdmfBuildSteps(binding, ctx, diagnostics).Run(ttt, syncFrom);
+        new NdmfBuildSteps(binding, ctx, diagnostics).Run(ttt, syncFrom, progress);
 
+        progress?.Invoke("Projection", "Commit meshes and skeletons", .6f);
         binding.CommitMeshes();
         foreach(var animator in ctx.GetComponents<Animator>()) animator.WriteSkeleton(binding.RigSources.TryGetValue(animator.gameObject.Node.Id,out var model)?model:null);
         foreach (var c in ctx.GetComponents<Anatawa12.AvatarOptimizer.AvatarTagComponent>())
             UnityEngine.Object.DestroyImmediate(c);
         foreach(var c in ctx.GetComponents<Component>().Where(c=>c is INDMFEditorOnly or VRC.SDKBase.IEditorOnly).ToArray())
             UnityEngine.Object.DestroyImmediate(c);
+        progress?.Invoke("Projection", "Remap animations and components", .65f);
         binding.FlushSdkFields();
         binding.RemapBindings();
         binding.RemapLegacyBindings();

@@ -29,7 +29,7 @@ internal static class NativeShaderCompiler
         return path;
     }
 
-    internal static string Compile(string folder,int count)
+    internal static string Compile(string folder,int count,Action<int> progress=null)
     {
         if(count is <1 or >1024)throw new InvalidDataException("Expected 1 to 1024 shader jobs.");
         var root=SceneBinding.RepositoryDirectory(AppContext.BaseDirectory);
@@ -77,6 +77,9 @@ internal static class NativeShaderCompiler
             missing.Add((id,entry,files));
         }
         Console.Error.WriteLine($"Native vkd3d: {count-missing.Count}/{count} cache hits, {missing.Count} to compile.");
+        int completed=count-missing.Count;
+        progress?.Invoke(completed);
+        var progressLock=new object();
         int failed=-1;
         Parallel.ForEach(missing,new ParallelOptions{MaxDegreeOfParallelism=workers},(job,loop)=>
         {
@@ -92,6 +95,9 @@ internal static class NativeShaderCompiler
                 loop.Stop();
                 return;
             }
+            // Serialize completion counts and callbacks from parallel compiler jobs.
+            if(progress!=null)
+                lock(progressLock)progress(++completed);
             if(job.Entry==null)return;
             using var output=new MemoryStream();
             using var writer=new BinaryWriter(output);

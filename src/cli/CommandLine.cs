@@ -29,6 +29,7 @@ internal static class CommandLine
         --trace-and-optimize    Add AAO Trace and Optimize if absent on the root
         --trace-settings FILE   Add or override Trace and Optimize settings using JSON
         --print-trace-settings  Print AAO component defaults as editable JSON
+        --progress-jsonl        Stream stage, detail and estimated progress (0..1) on stdout
         --timings FILE          Write stage start times in milliseconds to a new file
         --local-test-root ID    Select a scanned avatar in a project prefab or .unity scene
         --local-test            Build a Win64 Humanoid .vrca or .ulac for Local Test (requires --project)
@@ -90,7 +91,7 @@ internal static class CommandLine
             catch(Exception ex) { Console.Error.WriteLine(ex); return 1; }
         }
         string localRoot=null,timings=null;
-        bool trace=false,projection=false,dump=false,dumpAao=false,project=false,localTest=false,previewShaders=false;
+        bool progress=false,trace=false,projection=false,dump=false,dumpAao=false,project=false,localTest=false,previewShaders=false;
         bool? surfaceShaders=null;
         bool? check=null;
         string areas=null;
@@ -102,6 +103,7 @@ internal static class CommandLine
             switch(args[i])
             {
                 case "--trace-and-optimize" when !trace:trace=true;break;
+                case "--progress-jsonl" when !progress:progress=true;break;
                 case "--timings" when timings==null && i+1<args.Length:timings=args[++i];break;
                 case "--local-test-root" when localRoot==null && i+1<args.Length:localRoot=args[++i];break;
                 case "--local-test" when !localTest:localTest=true;break;
@@ -149,6 +151,7 @@ internal static class CommandLine
             }
         }
         if(paths.Count is <2 or >3 || surfaceShaders==false && !localTest)return InvalidArguments();
+        if(progress && (dump || dumpAao))return InvalidArguments();
         AvatarBundleOptions avatar=null;
         try
         {
@@ -189,8 +192,22 @@ internal static class CommandLine
             return 2;
         }
 
+        var stdout=Console.Out;
+        float last=0;
+        void Report(string stage,string detail,float progress)
+        {
+            last=progress;
+            stdout.WriteLine(System.Text.Json.JsonSerializer.Serialize(new {stage,detail,progress}));
+            stdout.Flush();
+        }
         try
         {
+            if(progress)
+            {
+                // Reserve stdout for the event stream even when a plugin writes to Console.
+                Console.SetOut(Console.Error);
+                options=options with { Progress=Report };
+            }
             using var output=timings==null ? null : new System.IO.StreamWriter(
                 System.IO.File.Open(timings,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write)) { AutoFlush=true };
             var timer=System.Diagnostics.Stopwatch.StartNew();
@@ -204,8 +221,10 @@ internal static class CommandLine
         }
         catch (Exception ex)
         {
+            if(progress)Report("Failed",ex.Message,last);
             Console.Error.WriteLine(Environment.GetEnvironmentVariable("MOFURUN_DEBUG") == "1" ? ex.ToString() : ex.Message);
             return 1;
         }
+        finally { if(progress)Console.SetOut(stdout); }
     }
 }
