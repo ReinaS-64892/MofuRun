@@ -430,6 +430,8 @@ SceneDocument RunOptions(SceneDocument scene,bool success,params string[] option
             RedirectStandardOutput = true
         });
         float previous=-1;
+        double elapsed=0;
+        var tools=new System.Collections.Generic.List<string>();
         var stages=new System.Collections.Generic.List<string>();
         while (p.StandardOutput.ReadLine() is {} line)
         {
@@ -439,7 +441,19 @@ SceneDocument RunOptions(SceneDocument scene,bool success,params string[] option
             Check(value>=previous && value is >=0 and <=1 && item.GetProperty("detail").GetString().Length>0,
                 "Monotonic CLI progress");
             previous=value;
-            stages.Add(item.GetProperty("stage").GetString());
+            Check(item.GetProperty("elapsedMs").GetDouble()>=elapsed,"Monotonic CLI timing");
+            elapsed=item.GetProperty("elapsedMs").GetDouble();
+            string stage=item.GetProperty("stage").GetString();
+            stages.Add(stage);
+            if(stage=="NDMF" && item.GetProperty("detail").GetString().Split(" / ",2) is [var tool,_])
+                tools.Add(tool);
+            if(stage is "Complete" or "Failed")
+            {
+                var rows=item.GetProperty("tools").EnumerateArray().ToArray();
+                Check(tools.Count>0 && rows.Length==tools.Distinct().Count() &&
+                    rows.All(row=>row.GetProperty("passes").GetInt32()==tools.Count(t=>t==row.GetProperty("name").GetString()) &&
+                        row.GetProperty("milliseconds").GetDouble()>=0),"NDMF timing matches reported plugins");
+            }
         }
         p.WaitForExit();
         Check(stages.First()=="Import" && stages.Count(s=>s=="NDMF")>1 && stages.Contains("Write") &&

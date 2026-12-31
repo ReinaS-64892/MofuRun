@@ -9,6 +9,8 @@ namespace MofuRun;
 
 internal static class CommandLine
 {
+    sealed record ToolTiming(string name, int passes, double milliseconds);
+
     const string Usage="""
         MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [OPTIONS]
         MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --local-test [OPTIONS]
@@ -193,11 +195,22 @@ internal static class CommandLine
         }
 
         var stdout=Console.Out;
+        var elapsed=System.Diagnostics.Stopwatch.StartNew();
+        var tools=new Dictionary<string,ToolTiming>();
+        void RecordPass(string name,double milliseconds)
+        {
+            var prior=tools.GetValueOrDefault(name);
+            tools[name]=new ToolTiming(name,(prior?.passes??0)+1,(prior?.milliseconds??0)+milliseconds);
+        }
+
         float last=0;
         void Report(string stage,string detail,float progress)
         {
             last=progress;
-            stdout.WriteLine(System.Text.Json.JsonSerializer.Serialize(new {stage,detail,progress}));
+            double elapsedMs=elapsed.Elapsed.TotalMilliseconds;
+            stdout.WriteLine(stage is "Complete" or "Failed"
+                ? System.Text.Json.JsonSerializer.Serialize(new {stage,detail,progress,elapsedMs,tools=tools.Values})
+                : System.Text.Json.JsonSerializer.Serialize(new {stage,detail,progress,elapsedMs}));
             stdout.Flush();
         }
         try
@@ -206,7 +219,7 @@ internal static class CommandLine
             {
                 // Reserve stdout for the event stream even when a plugin writes to Console.
                 Console.SetOut(Console.Error);
-                options=options with { Progress=Report };
+                options=options with { Progress=Report, NdmfPassCompleted=RecordPass };
             }
             using var output=timings==null ? null : new System.IO.StreamWriter(
                 System.IO.File.Open(timings,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write)) { AutoFlush=true };

@@ -29,6 +29,7 @@ internal class Build
 
     readonly SceneBinding binding;
     internal SceneBinding Binding => binding;
+    internal Action<string,double> NdmfPassCompleted { get; init; }
     static Build()
     {
         EditorPackages.Current = new BuildPackages();
@@ -111,7 +112,7 @@ internal class Build
         binding.PrepareShapeChannels();
         var ctx = new BuildContext(binding.Root, "Assets/MofuRun", platform, isClone: false);
         using var diagnostics = new BuildDiagnostics(ctx.ErrorReport);
-        new NdmfBuildSteps(binding, ctx, diagnostics).Run(ttt, syncFrom, progress);
+        new NdmfBuildSteps(binding, ctx, diagnostics, NdmfPassCompleted).Run(ttt, syncFrom, progress);
 
         progress?.Invoke("Projection", "Commit meshes and skeletons", .6f);
         binding.CommitMeshes();

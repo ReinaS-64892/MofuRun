@@ -573,10 +573,12 @@ MofuRun --help
 単体ビルドで `--progress-jsonl` を指定すると、標準出力に進捗を 1 行 1 JSON で逐次出力します。診断は標準エラーに出ます。`--timings` と併用できます。標準出力を使う `--dump-aao`、`--dump-reactive` とは併用できません。
 
 ```json
-{"stage":"Import","detail":"Read input","progress":0}
+{"stage":"NDMF","detail":"Modular Avatar / ResolveObjectReferences","progress":0.21,"elapsedMs":535.2}
 ```
 
 `stage` は Import、NDMF、Projection、Materials、Shaders、Write のうち実行する工程です。`detail` にパス名やマテリアルの処理件数などが入ります。`progress` は工程ごとの重みと処理順から求めた全体の進捗の目安です。成功時は Complete で 1 に達し、ビルド失敗時は Failed で直前の値を保持します。引数エラーなどで進捗が出ない場合もあるため、成否は終了コードで判定してください。
+
+`elapsedMs` は CLI の計測開始からの経過時間（ミリ秒）です。NDMF のパス実行時は `detail` にツール名とパス名を出します。Complete と Failed の `tools` 配列には、NDMF のツール表示名（`name`）ごとに実行したパス数（`passes`）と NDMF が計測したパス実行時間の合計（`milliseconds`）を記録します。プラグイン解決や拡張機能の初期化などは NDMF 工程の時間に含み、パスの合計には含みません。
 
 - アバターのルートは 1 つです。出力先は新規ファイルに限ります。入力や既存の出力は上書きしません。入力の隣に Unilacrum のシェーダー表記ファイル `入力名.ulac.licenses.txt` がある場合は `出力名.ulac.licenses.txt` にもコピーします。このファイルが既にある場合も書き出しを中止します。
 - プラットフォームは入力コンポーネントから自動選択します。明示する場合は第 3 引数に `nadena.dev.ndmf.generic` または `nadena.dev.ndmf.vrchat.avatar3` を指定します。

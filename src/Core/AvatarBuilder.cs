@@ -30,6 +30,8 @@ public sealed record AvatarBuildOptions
     /// <summary>Stage, current operation and estimated fraction of the whole build (0 to 1).
     /// Callbacks are serialized and may run on shader compiler workers.</summary>
     public Action<string, string, float>? Progress { get; init; }
+    /// <summary>Plugin display name and pass execution time in milliseconds as measured by NDMF.</summary>
+    public Action<string, double>? NdmfPassCompleted { get; init; }
     public string? LocalTestRoot { get; init; }
     public bool LocalTest { get; init; }
     public AvatarBundleOptions? AvatarBundle { get; init; }
@@ -126,7 +128,10 @@ public static class AvatarBuilder
         bool export = options.AvatarBundle != null;
         progress?.Invoke("Import", "Resolve assets and bind components", .05f);
         var build = new Build(scene, options.ProjectDirectory ?? options.AssetDirectory, project,
-            captureCubemapReferences: captureCubemaps, localTestRoot: options.LocalTestRoot, tolerateMissing: options.LocalTest);
+            captureCubemapReferences: captureCubemaps, localTestRoot: options.LocalTestRoot, tolerateMissing: options.LocalTest)
+        {
+            NdmfPassCompleted = options.NdmfPassCompleted
+        };
         if (options.OptimizerSettings != null) build.Binding.ReadOptimizerSettings(options.OptimizerSettings);
         if (options.TraceSettings != null) build.Binding.ReadTraceSettings(options.TraceSettings);
         options.StageStarted?.Invoke("ndmf");
