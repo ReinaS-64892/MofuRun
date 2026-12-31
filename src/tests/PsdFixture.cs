@@ -10,9 +10,9 @@ internal static class PsdFixture
     internal const long Canvas=8802416989729333600;
     internal const long Transform=-381648685241522585;
 
-    // Two identically named RGB layers with opaque alpha. The flattened
+    // Two identically named RGB layers with opaque or absent alpha. The flattened
     // image is black to catch accidental use of the PSD composite.
-    internal static byte[] Layers(bool packed,bool mask=false,bool psb=false,bool gradient=false)
+    internal static byte[] Layers(bool packed,bool mask=false,bool psb=false,bool gradient=false,bool omitAlpha=false)
     {
         using var stream=new MemoryStream();
         void U16(int value)
@@ -43,7 +43,7 @@ internal static class PsdFixture
         });
         Block(()=>
         {
-            int[] Channels(int layer)=>mask && layer==1?[0,1,2,-1,-2]:[0,1,2,-1];
+            int[] Channels(int layer)=>omitAlpha?[0,1,2]:mask && layer==1?[0,1,2,-1,-2]:[0,1,2,-1];
             Block(()=>
             {
                 U16(2);

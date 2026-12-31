@@ -228,6 +228,10 @@ internal sealed partial class SceneBinding
         {
             asset.Imported=true;
             Object value=asset;
+            // Unity deserializes an absent inline channel as an empty object.
+            // TTT tests its byte length to select opaque alpha for RGB layers.
+            if(asset is PSDImportedRasterImage { RasterImageData: {} raster })
+                raster.A ??= new();
             if(asset is PSDImportedRasterMaskImage mask &&
                 mask.CanvasDescription is PSDImportedCanvasDescription { BitDepth:8, IsPSB:false } &&
                 mask.MaskImageData.MaskImage.Compression!=net.rs64.PSDParser.ChannelImageDataParser.ChannelImageData.CompressionEnum.RLECompressed)

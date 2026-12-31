@@ -12,12 +12,14 @@ internal static class PsdTests
     internal static void Verify(DirectoryInfo dir,Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
         var importers=new PrefabImporters(new MofuRun.TexTransToolPsdImporter());
-        foreach(var (packed,mask,psb) in new[]{(false,false,false),(true,false,false),(false,true,false),(true,true,false),(true,true,true)})
+        foreach(var (packed,mask,psb,omitAlpha) in new[]{
+            (false,false,false,false),(true,false,false,false),(false,true,false,false),
+            (true,true,false,false),(true,true,true,false),(false,false,false,true),(true,false,false,true)})
         {
-            var assets=dir.CreateSubdirectory($"Art-{packed}-{mask}-{psb}");
+            var assets=dir.CreateSubdirectory($"Art-{packed}-{mask}-{psb}-{omitAlpha}");
             string file=Path.Combine(assets.FullName,psb?"Paint.psb":"Paint.psd");
             File.WriteAllText(file+".meta",CanvasMeta);
-            var bytes=Layers(packed,mask,psb);
+            var bytes=Layers(packed,mask,psb,omitAlpha:omitAlpha);
             File.WriteAllBytes(file,bytes);
             var canvas=importers.Import(file,Source).Roots.Single();
             var top=canvas.Children.First();
@@ -39,7 +41,7 @@ internal static class PsdTests
             byte[] green=[0,255,0,255],blue=[0,0,255,255];
             check(surface.Rgba32[..4].SequenceEqual(hidden||mask?blue:green) &&
                 surface.Rgba32[^4..].SequenceEqual(hidden?blue:green) &&
-                File.ReadAllBytes(file).SequenceEqual(bytes),$"PSD pixels and source preservation, RLE={packed}, mask={mask}, PSB={psb}");
+                File.ReadAllBytes(file).SequenceEqual(bytes),$"PSD pixels and source preservation, RLE={packed}, mask={mask}, PSB={psb}, RGB-only={omitAlpha}");
             if(packed && mask)
             {
                 // A host can flatten the canvas into a .ulac before starting
