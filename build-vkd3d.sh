@@ -49,8 +49,15 @@ fi
 if [[ ${MOFU_DEPS_CHECKED:-} != 1 ]]; then
     bash ./check-build-deps.sh vkd3d --quiet || true
 fi
-work=$(mktemp -d "$out/build.XXXXXXXX")
-trap 'rm -rf -- "$work"' EXIT
+# Stage the executable on the cache filesystem for an atomic rename.
+stage=$(mktemp -d "$out/build.XXXXXXXX")
+work=$stage
+trap 'rm -rf -- "$work" "$stage"' EXIT
+# Libtool splits absolute .la paths at whitespace, including in physical paths.
+if [[ $stage == *[[:space:]]* || $(cd "$stage" && pwd -P) == *[[:space:]]* ]]; then
+    if [[ ${TMPDIR:-} != /* || $TMPDIR == *[[:space:]]* ]]; then export TMPDIR=/tmp; fi
+    work=$(mktemp -d "$TMPDIR/mofurun-vkd3d.XXXXXXXX")
+fi
 {
     # vkd3d needs an IDL generator at build time. Without a system widl,
     # build only the host tool, without installing Wine or a cross compiler.
@@ -90,8 +97,8 @@ compiler-libs: $(BUILT_SOURCES)
 MAKE
     compiler_cmd=("${CC:-cc}")
     if [[ -n ${ULAC_MACOS_ARCH:-} ]]; then compiler_cmd+=(-arch "$ULAC_MACOS_ARCH"); fi
-    "${compiler_cmd[@]}" -std=c11 -O2 -Iinclude "$driver" -o mofurun-shader \
+    "${compiler_cmd[@]}" -std=c11 -O2 -Iinclude "$driver" -o "$stage/mofurun-shader$suffix" \
         -L.libs -lvkd3d-utils -lvkd3d -lvkd3d-shader -lvkd3d-common "${libs[@]}"
-    mv "mofurun-shader$suffix" "$compiler"
+    mv "$stage/mofurun-shader$suffix" "$compiler"
 } >&2
 printf '%s\n' "$compiler"
