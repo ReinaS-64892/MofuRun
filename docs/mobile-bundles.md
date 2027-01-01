@@ -61,12 +61,21 @@ Naga 30.0.2 で MSL 2.1 を出力し、頂点属性と色出力、定数バッ�
 
 ### Unilacrum の実装と検証
 
-Toon Lit と Diffuse は [独自の MSL](../Unilacrum/src/Unilacrum.AssetBundle/Mobile.metal) を
-アセンブリに埋め込む。ビルド時に glslang や Naga を使う必要はない。
+[Unilacrum の変換処理](../Unilacrum/src/Unilacrum.Prefabs/ShaderLabCompiler.Metal.cs) は
+プロジェクトの VRCSDK の CGPROGRAM を glslangValidator で SPIR-V に変換する。
+spirv-opt で未使用のメンバーを除き、SPIRV-Cross で iOS 向け MSL 2.1 と
+リフレクション情報を生成する。頂点属性や定数バッファの配置は変換結果から取得する。
+Toon Lit は SDK の vert と frag を使う。Diffuse の Surface Shader は入口を補い、
+SDK の surf、LightingLambertVRC_GI、LightingLambertVRC を呼び出す。
+ビルトインのヘッダーは PC と同じ `ULAC_BUILTIN_SHADERS` の設定を使う。
+変換に失敗したときはビルドを停止する。
+
 各 Shader の ForwardBase 1 Pass に頂点とフラグメントのプログラムを 1 組書き、
-3 つのハードウェアティアで共有する。フォールバックにも Diffuse 相当の処理を使う。
+3 つのハードウェアティアで共有する。組み込みのフォールバック 2 件は変換済みの Mobile/Diffuse を共有する。
 SDK の全バリアント、影、追加ライトは未対応。ほかの Mobile 材質はエラーとする。
 VQT の Material Swap で Toon Lit に変換した場合も .vrca の出力を確認した。
+再検証には `MOFURUN_TEST_MOBILE_SHADERS` に SDK の Mobile シェーダーディレクトリを
+指定し、`dotnet run -c Release --project src/tests` を実行する。
 
 Linux 版 Unity 6000.0.67f1 で自作 Prefab に SDK の Toon Lit と Diffuse を設定し、
 MofuRun の `--avatar-check --build-target ios` で出力した。

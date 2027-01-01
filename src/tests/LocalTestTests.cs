@@ -156,8 +156,10 @@ internal static class LocalTestTests
             MofuRun.AvatarBuilder.Build(input,output,options);
             check(new FileInfo(output).Length>0 && !File.Exists(output+".licenses.txt"),"Android bundle without D3D compilation");
             string ios=Path.Combine(project.FullName,"ios.vrca");
-            MofuRun.AvatarBuilder.Build(input,ios,options with {Target=MofuRun.AvatarBuildTarget.IOS});
-            check(new FileInfo(ios).Length>0 && !File.Exists(ios+".licenses.txt"),"iOS Toon Lit avatar bundle");
+            var iosOptions=options with {Target=MofuRun.AvatarBuildTarget.IOS};
+            try { MofuRun.AvatarBuilder.Build(input,ios,iosOptions);check(false,"iOS needs source programs"); }
+            catch(InvalidDataException e) when(e.Message.Contains("CGPROGRAM")) {}
+            check(!File.Exists(ios),"No fabricated iOS shader for metadata-only materials");
             var local=options with {LocalTest=true,AvatarBundle=null};
             string preview=Path.Combine(project.FullName,"Preview");
             try { MofuRun.AvatarBuilder.Build(input,preview+".vrca",local);check(false,"Android Local Test needs platform suffix"); }
@@ -186,9 +188,14 @@ internal static class LocalTestTests
             var swapped=Path.Combine(project.FullName,"swapped.vrca");
             MofuRun.AvatarBuilder.Build(input,swapped,options);
             check(new FileInfo(swapped).Length>0,"VQT Material Swap produces an Android avatar bundle");
-            var swappedIOS=Path.Combine(project.FullName,"swapped-ios.vrca");
-            MofuRun.AvatarBuilder.Build(input,swappedIOS,options with {Target=MofuRun.AvatarBuildTarget.IOS});
-            check(new FileInfo(swappedIOS).Length>0,"VQT Material Swap produces an iOS Toon Lit avatar bundle");
+            if(Environment.GetEnvironmentVariable("MOFURUN_TEST_MOBILE_SHADERS") is {Length:>0} sdk)
+            {
+                foreach(var file in new[]{"VRChat-Mobile-ToonLit.shader","VRChat-Mobile-Diffuse.shader","VRChat.cginc"})
+                    File.Copy(Path.Combine(sdk,file),Path.Combine(folder.FullName,file),true);
+                MofuRun.AvatarBuilder.Build(input,ios,iosOptions);
+                check(new FileInfo(ios).Length>0 && File.Exists(ios+".licenses.txt"),
+                    "VQT Material Swap compiles SDK Toon Lit and Diffuse for iOS");
+            }
         }
         finally {project.Delete(true);}
     }

@@ -326,7 +326,12 @@ Android の .vrca は `--local-test`、`--avatar-check`、`--avatar-build` で�
 Android と iOS の両方で、単一ルートの Transform、Animator（Avatar 未設定）、
 VRCAvatarDescriptor、PipelineManager の最小構成を .vrca にできます。匿名確認時は PipelineManager を補います。
 iOS の `--avatar-check` と `--avatar-build` は `VRChat/Mobile/Toon Lit` と `VRChat/Mobile/Diffuse` のメッシュにも対応します。
-独自の Metal 実装で前方描画の 1 Pass を出力します。影と追加ライトは未対応で、実機表示と SDK 版との描画一致は未検証です。
+プロジェクトの SDK ソースから Metal 用の ForwardBase を 1 Pass 生成します。
+材質付き iOS ビルドには `glslangValidator`、`spirv-opt`、`spirv-cross` を PATH に用意してください。
+Arch Linux では `sudo pacman -S --needed glslang spirv-tools spirv-cross`、
+Ubuntu では `sudo apt install glslang-tools spirv-tools spirv-cross` で導入できます。
+Diffuse の `VRChat.cginc` とビルトインシェーダーのヘッダーも使います。
+影と追加ライトは未対応で、実機表示と SDK 版との描画一致は未検証です。
 iOS の Local Test は未対応です。簡易シェーダー、Surface Shader は PC のみ対応します。
 Unity 連携からの送信は対象外です。[SDK 出力の比較と残る作業](docs/mobile-bundles.md)も参照してください。
 

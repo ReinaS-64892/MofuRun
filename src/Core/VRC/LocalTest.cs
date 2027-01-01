@@ -36,7 +36,8 @@ internal sealed partial class SceneBinding
     // Normal .ulac builds never invoke a shader compiler.
     // Use Unilacrum's material importer with the values AFTER the NDMF passes,
     // including texture IDs that have no corresponding source file.
-    internal string CompileAvatarMaterials(bool previewShaders,bool localTest,bool surfaceShaders,Action<string,string,float> progress=null,bool mobile=false)
+    internal string CompileAvatarMaterials(bool previewShaders,bool localTest,bool surfaceShaders,Action<string,string,float> progress=null,bool mobile=false,
+        Unilacrum.AssetBundle.AvatarProfile ios=null)
     {
         var root=Root.Node;
         bool allowApproximation=localTest || previewShaders;
@@ -197,6 +198,13 @@ internal sealed partial class SceneBinding
         if(previews!=0)Console.Error.WriteLine($"{mode} used an unlit particle preview for {previews} material(s). Custom shader effects are not included.");
         if(surfaces!=0)Console.Error.WriteLine($"{mode} used an unlit surface preview for {surfaces} material(s). Lighting and custom shader effects are not included.");
         if(fur!=0)Console.Error.WriteLine($"{mode} compiled geometry passes for {fur} Fur material(s).");
+        if(ios!=null)
+        {
+            progress?.Invoke("Shaders","Compile SDK shaders for Metal",.75f);
+            var headers=NativeShaderCompiler.BuiltinShaders(RepositoryDirectory(AppContext.BaseDirectory));
+            shaderCompiler.CompileMetal(ios,assetRoot,headers);
+            return File.ReadAllText(Path.Combine(headers,"license.txt"));
+        }
         if(mobile)return null;
         progress?.Invoke("Shaders","Build shader programs",.74f);
         shaderCompiler.Build(invalidVariants,message=>Console.Error.WriteLine("Warning: "+message));

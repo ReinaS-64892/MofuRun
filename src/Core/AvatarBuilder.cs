@@ -151,7 +151,8 @@ public static class AvatarBuilder
         bool mobileMaterials = bundleTarget.IsMobile() &&
             (options.LocalTest || (bundle && build.Output.Materials.Count != 0));
         string licenses = options.LocalTest || (export && !bundleTarget.IsMobile()) || mobileMaterials
-            ? build.Binding.CompileAvatarMaterials(options.PreviewShaders, options.LocalTest, options.SurfaceShaders, progress, mobileMaterials) : null;
+            ? build.Binding.CompileAvatarMaterials(options.PreviewShaders, options.LocalTest, options.SurfaceShaders, progress,
+                mobileMaterials, bundleTarget == BundleTarget.iOS ? profile : null) : null;
         scene = build.Output;
         // Reindex wire edits made by the projection without serializing the
         // scene. Unilacrum validates it in PrefabPlan or ScenePackage.Write.
