@@ -105,7 +105,9 @@ CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 
 MofuRun が上流の NDMF パスを選んで登録し、単独の Material Swap は上流のマテリアル置換とクリップ変換を組み合わせて実行します。Avatar Converter Settings や Material Conversion Settings による自動変換とメニューアイコンの縮小には未対応です。未対応の VQT コンポーネントを含む場合はビルドを停止します。
 
-[CPU 版 Graphics.Blit](src/Compatibility/QuestToolsBaking.cs) は VQT 3.0.4 の `Standard`、`lilToon`、`lilToon/Emission`、`Multiply`、`Swizzle`、`MetallicSmoothnes` を実装しています。[画素比較テスト](src/tests/QuestToolsBakingTests.cs) では Unity 6000.0.67f1（Linear、Vulkan）で元のシェーダーを実行した結果を使います。CPU 版では異方性フィルタリングを再現しないため、縮小時などに画素値が異なる場合があります。VQT の自動変換からの呼び出しと、ComputeShader を使う法線マップの縮小は未実装です。
+[CPU 版 Graphics.Blit](src/Compatibility/QuestToolsBaking.cs) は VQT 3.0.4 の `Standard`、`lilToon`、`lilToon/Emission`、`Multiply`、`Swizzle`、`MetallicSmoothnes` を実装しています。[画素比較テスト](src/tests/QuestToolsBakingTests.cs) では Unity 6000.0.67f1（Linear、Vulkan）で元のシェーダーを実行した結果を使います。CPU 版では異方性フィルタリングを再現しないため、縮小時などに画素値が異なる場合があります。
+
+lilToon の `Hidden/ltsother_baker` は[第2・第3レイヤーの合成](src/Compatibility/LilToonLayers.cs)に対応します。アニメーションは先頭フレームを使用し、デカールの境界と MSDF の微分は隣接画素から近似します。[法線マップ縮小](src/Compatibility/NormalMapDownsample.cs)は VQT の `NormalMapDownsample.compute` 専用で、RGB または DXT5nm の入力から線形 RGB を生成します。これらを呼び出す VQT の自動変換パスは未接続です。
 
 入力はビルドするアバターを直接指定します。VRChat SDK の [プラットフォーム別アップロード設定](https://creators.vrchat.com/avatars/per-platform-avatar-overrides/) はビルド後にエディター専用コンポーネントとして除去します。
 

@@ -18,11 +18,6 @@ namespace UnityEngine
     {
         public ColorUsageAttribute(bool showAlpha) { }
     }
-    public sealed class ComputeShader : UnityEngine.Object
-    {
-        public void SetTexture(int kernel, string name, Texture texture) => throw new NotSupportedException();
-        public void Dispatch(int kernel, int x, int y, int z) => throw new NotSupportedException();
-    }
 }
 
 namespace UnityEditor

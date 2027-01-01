@@ -130,6 +130,8 @@ internal sealed class BuildPackages : EditorPackages
 
     internal override Object LoadAsset(Type type, string path, string guid)
     {
+        if (type == typeof(ComputeShader) && guid == "dfdb9399f59780a47b40e0be254b49af")
+            return new ComputeShader { name = "NormalMapDownsample" };
         if (type == typeof(Texture2D) && guid == "9892cfb7b24bda2bf927eeaf5c79939f")
         {
             using var source = OpenResource("LNU.NormalMapDefault.png");
