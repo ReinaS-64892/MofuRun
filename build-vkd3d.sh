@@ -10,6 +10,7 @@ if [[ ! -f $source_dir/libs/vkd3d-utils/reflection.c ]]; then
 fi
 revision=$(git -C "$source_dir" rev-parse HEAD)
 host=()
+cflags="-O2 -g0"
 libs=(-lm -ldl -pthread)
 suffix=
 out="$PWD/obj/vkd3d/$revision"
@@ -24,6 +25,13 @@ if [[ ${MOFU_RID:-} == win-* ]]; then
     suffix=.exe
     out="$out/$MOFU_RID"
 elif [[ $OSTYPE == darwin* ]]; then
+    if [[ -n ${ULAC_MACOS_ARCH:-} ]]; then
+        out="$out/$ULAC_MACOS_ARCH"
+        cflags+=" -arch $ULAC_MACOS_ARCH"
+        if [[ $ULAC_MACOS_ARCH != "$(uname -m)" ]]; then
+            host=(--build="$(uname -m)-apple-darwin" --host="$ULAC_MACOS_ARCH-apple-darwin")
+        fi
+    fi
     libs=(-lm -pthread -framework Foundation -framework Metal -framework QuartzCore)
 fi
 mkdir -p "$out"
@@ -68,14 +76,18 @@ trap 'rm -rf -- "$work"' EXIT
         export SONAME_LIBVULKAN=vulkan-1.dll
         export CC="$triplet-gcc"
     fi
+    # widl must run on the host. Only the libraries and driver target Intel.
+    if [[ -n ${ULAC_MACOS_ARCH:-} ]]; then export CC=clang; fi
     ./autogen.sh
     CROSSCC32=no CROSSCC64=no ./configure "${host[@]}" --disable-tests --disable-demos \
-        --disable-shared --enable-static CFLAGS="-O2 -g0"
+        --disable-shared --enable-static CFLAGS="$cflags"
     make -j"${JOBS:-$(nproc)}" -f Makefile -f - compiler-libs <<'MAKE'
 compiler-libs: $(BUILT_SOURCES)
 	$(MAKE) libvkd3d-utils.la
 MAKE
-    "${CC:-cc}" -std=c11 -O2 -Iinclude "$driver" -o mofurun-shader \
+    compiler_cmd=("${CC:-cc}")
+    if [[ -n ${ULAC_MACOS_ARCH:-} ]]; then compiler_cmd+=(-arch "$ULAC_MACOS_ARCH"); fi
+    "${compiler_cmd[@]}" -std=c11 -O2 -Iinclude "$driver" -o mofurun-shader \
         -L.libs -lvkd3d-utils -lvkd3d -lvkd3d-shader -lvkd3d-common "${libs[@]}"
     mv "mofurun-shader$suffix" "$compiler"
 } >&2

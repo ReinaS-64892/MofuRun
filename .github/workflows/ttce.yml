@@ -58,6 +58,8 @@ jobs:
           if [[ "$MOFU_RID" == win-arm64 ]]; then
             rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal
             export RUSTUP_TOOLCHAIN=stable-aarch64-pc-windows-msvc
+          elif [[ "$MOFU_RID" == osx-x64 ]]; then
+            rustup target add x86_64-apple-darwin
           fi
           bash build-ttce.sh --prepared --core-only
       - name: Prepare DXC
@@ -72,6 +74,15 @@ jobs:
           fi
           mkdir -p obj/ttt/bin
           python3 src/ttce/dxc.py "$MOFU_RID" "$PWD/obj/ttt"
+      - name: Verify macOS library architectures
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          cpu=arm64
+          if [[ "$MOFU_RID" == osx-x64 ]]; then cpu=x86_64; fi
+          for lib in obj/ttt/bin/lib{ttce_wgpu_rust_core,dxcompiler}.dylib; do
+            lipo "$lib" -verify_arch "$cpu"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: ttce-${{ inputs.rid }}

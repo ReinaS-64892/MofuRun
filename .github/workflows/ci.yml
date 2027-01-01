@@ -62,7 +62,7 @@ jobs:
           - { runner: ubuntu-24.04-arm, rid: linux-arm64 }
           - { runner: windows-2025, rid: win-x64 }
           - { runner: windows-11-arm, rid: win-arm64 }
-          - { runner: macos-15-intel, rid: osx-x64 }
+          - { runner: macos-15, rid: osx-x64 }
           - { runner: macos-15, rid: osx-arm64 }
     uses: ./.github/workflows/ttce.yml
     with:
@@ -126,7 +126,7 @@ jobs:
           # Build the Windows native libraries and shader compiler with MinGW.
           - { runner: ubuntu-24.04, rid: win-x64, target: Win-x86_64 }
           - { runner: ubuntu-24.04, rid: win-arm64, target: Win-Arm64 }
-          - { runner: macos-15-intel, rid: osx-x64, target: Mac-x86_64 }
+          - { runner: macos-15, rid: osx-x64, target: Mac-x86_64 }
           - { runner: macos-15, rid: osx-arm64, target: Mac-Arm64 }
     steps:
       - uses: actions/checkout@v4
@@ -203,6 +203,21 @@ jobs:
         with:
           name: ttce-${{ matrix.rid }}
           path: obj/ttt/bin
+      - name: Set up x64 runtime for the Rosetta smoke test
+        if: matrix.rid == 'osx-x64'
+        run: |
+          /usr/bin/arch -x86_64 /usr/bin/true
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/11.0/releases.json -o releases.json
+          read -r url hash < <(jq -r '."latest-runtime" as $version |
+            .releases[] | select(.runtime.version == $version) | .runtime.files[] |
+            select(.rid == "osx-x64" and (.url | endswith("-osx-x64.tar.gz")) and (.url | contains("/dotnet-runtime-"))) |
+            [.url, .hash] | @tsv' releases.json)
+          curl -fsSL --retry 3 "$url" -o runtime.tar.gz
+          echo "$hash  runtime.tar.gz" | shasum -a 512 -c -
+          mkdir dotnet-x64
+          tar -xzf runtime.tar.gz -C dotnet-x64
+          echo "DOTNET_ROOT_X64=$RUNNER_TEMP/dotnet-x64" >> "$GITHUB_ENV"
       - name: Build release packages
         env:
           MOFU_NATIVE_CACHED: ${{ steps.native.outputs.cache-hit }}

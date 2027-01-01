@@ -9,6 +9,10 @@ stage=$(mktemp -d "$PWD/obj/package.XXXXXXXX")
 cli="$stage/MofuRun"
 native="$PWD/obj/ufbx/$MOFU_RID/bin"
 suffix=
+case "$MOFU_RID" in
+    osx-x64) export ULAC_MACOS_ARCH=x86_64 ;;
+    osx-arm64) export ULAC_MACOS_ARCH=arm64 ;;
+esac
 if [[ $MOFU_RID == win-* ]]; then suffix=.exe; fi
 compiler="$native/mofurun-shader$suffix"
 if [[ ${MOFU_NATIVE_CACHED:-} != true ]]; then
@@ -36,6 +40,11 @@ cp "$Uni/native/vkd3d"/{LICENSE,AUTHORS} "$cli/licenses/vkd3d/"
 git -C "$Uni/native/vkd3d" rev-parse HEAD > "$cli/licenses/vkd3d/revision"
 test -s "$cli/MofuRun$suffix"
 grep -q '"System.GC.Server": true' "$cli/MofuRun.runtimeconfig.json"
+if [[ $MOFU_RID == osx-* ]]; then
+    for binary in "$cli"/{MofuRun,mofurun-shader,libmofurun_ufbx.dylib,libunilacrum_ufbx.dylib}; do
+        lipo "$binary" -verify_arch "$ULAC_MACOS_ARCH"
+    done
+fi
 if [[ $MOFU_RID != win-* ]]; then
     "$cli/MofuRun" --help
     bash src/tests/vkd3d.sh "$cli/mofurun-shader"

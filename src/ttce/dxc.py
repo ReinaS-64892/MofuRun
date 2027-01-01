@@ -53,10 +53,13 @@ else:
     if subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip() != commit:
         sys.exit(f"Expected DXC {commit} at {source}")
     subprocess.run(["git", "submodule", "update", "--init", "--depth=1"], cwd=source, check=True)
+    target = []
+    if rid == "osx-x64":
+        target = ["-DCMAKE_OSX_ARCHITECTURES=x86_64", "-DLLVM_HOST_TRIPLE=x86_64-apple-darwin"]
     subprocess.run(["cmake", "-S", source, "-B", build, "-G", "Ninja",
                     "-C", source / "cmake/caches/PredefinedParams.cmake", "-DCMAKE_BUILD_TYPE=Release",
                     "-DHLSL_INCLUDE_TESTS=OFF", "-DSPIRV_BUILD_TESTS=OFF",
-                    "-DCMAKE_POLICY_VERSION_MINIMUM=3.5"], check=True)
+                    "-DCMAKE_POLICY_VERSION_MINIMUM=3.5", *target], check=True)
     subprocess.run(["cmake", "--build", build, "--target", "dxcompiler", "--parallel", "3"], check=True)
     library = "libdxcompiler.dylib" if rid.startswith("osx-") else "libdxcompiler.so"
     shutil.copyfile(build / "lib" / library, dest / library)

@@ -17,6 +17,8 @@ bash "$build_dir/build.sh"
 (
     source_file="$PWD/src/unilacrum/ufbx_texture.c"
     cd "$build_dir"
-    "${CC:-cc}" -std=c11 -O2 -fPIC -fvisibility=hidden -shared \
+    compiler=("${CC:-cc}")
+    if [[ -n ${ULAC_MACOS_ARCH:-} ]]; then compiler+=(-arch "$ULAC_MACOS_ARCH"); fi
+    "${compiler[@]}" -std=c11 -O2 -fPIC -fvisibility=hidden -shared \
         -I"${UFBX_SOURCE:-obj/29903ab594e6c569e41ec1bf683aff23a5356116}" "$source_file" -o bin/libmofurun_ufbx.so
 )

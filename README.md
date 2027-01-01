@@ -20,6 +20,8 @@ main、プルリクエスト、手動実行では両方の ZIP を Artifacts に
 
 CI は環境ごとに [TTCE-Wgpu の Rust コアと DXC](.github/workflows/ttce.yml) を別々にキャッシュし、配布用の FBX ライブラリとシェーダーコンパイラも再利用します。固定したソースやビルドスクリプトが変わると該当分を作り直します。Linux x64 のテストは他の環境の DXC ビルドを待たずに開始します。
 
+macOS 版はどちらも Apple Silicon ランナーでビルドします。Intel 版はクロスコンパイルし、Rosetta で CLI とシェーダーコンパイラをテストします。テスト用の x64 .NET ランタイムは配布物に含めません。
+
 ## ビルドと実行
 
 Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl、Python 3.11 以降、Rust と Cargo を用意します。Linux Arm64 の DXC ビルドには CMake と Ninja も必要です。通常の `git clone` 後、リポジトリのルートで目的に合うコマンドを **どちらか一つ** 実行します。

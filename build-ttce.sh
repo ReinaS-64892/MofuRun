@@ -14,7 +14,11 @@ case "$host" in
     aarch64-pc-windows-msvc) rid=win-arm64 ;;
     *) echo "Unsupported TTCE host: $host" >&2; exit 1 ;;
 esac
-if [[ ${MOFU_RID:-$rid} != "$rid" ]]; then
+platform=$host
+if [[ $rid == osx-arm64 && ${MOFU_RID:-} == osx-x64 ]]; then
+    rid=osx-x64
+    platform=x86_64-apple-darwin
+elif [[ ${MOFU_RID:-$rid} != "$rid" ]]; then
     echo "Expected native Rust toolchain for $MOFU_RID, found $host" >&2
     exit 1
 fi
@@ -31,11 +35,16 @@ mkdir -p "$out"/{TTCE-Wgpu,bin} "$crate"
 cp -R upstream/TTCE-Wgpu/ttce-wgpu-rust-core/{src,build.rs,Cargo.toml} "$crate/"
 cp src/ttce/Cargo.lock "$crate/"
 target=${CARGO_TARGET_DIR:-$crate/target}
-cargo build --manifest-path "$crate/Cargo.toml" --target-dir "$target" --release --locked
+build=(cargo build --manifest-path "$crate/Cargo.toml" --target-dir "$target" --release --locked)
+if [[ $platform != "$host" ]]; then
+    build+=(--target "$platform")
+    target="$target/$platform"
+fi
+"${build[@]}"
 python3 src/ttce/bindings/generate.py
 cmp "$out/TTCE-Wgpu/TTCEWgpuRustCore.g.cs" "$out/bindings/TTCE-Wgpu/TTCEWgpuRustCore.g.cs"
 cargo metadata --manifest-path "$crate/Cargo.toml" --offline --locked --format-version 1 \
-    --filter-platform "$host" | python3 -X utf8 src/ttce/notices.py > "$out/bin/TTCE-Rust.txt"
+    --filter-platform "$platform" | python3 -X utf8 src/ttce/notices.py > "$out/bin/TTCE-Rust.txt"
 cp "$target/release/$core" "$out/bin/"
 
 # CI caches DXC independently of the Rust core.
