@@ -23,6 +23,22 @@ internal static class ProgressSmoke
             !RuntimeStore.Valid("0.3.0-beta.10") || RuntimeStore.Compare("0.3.0-beta.9", "0.3.0-beta.10") >= 0 ||
             RuntimeStore.Compare("0.3.0", "0.3.0-rc.1") <= 0 || RuntimeStore.Compare("0.10.0", "0.9.0") <= 0)
             throw new Exception("Release ordering or path validation");
+        const string channel = "net.rs64.mofurun.Channel";
+        var saved = EditorUserSettings.GetConfigValue(channel);
+        try
+        {
+            if (RuntimeManager.IsPreviewPackage(null) || RuntimeManager.IsPreviewPackage("1.0.0+build-1") ||
+                !RuntimeManager.IsPreviewPackage("1.0.0-rc.1") || !RuntimeManager.IsPreviewPackage("0.0.0-dev"))
+                throw new Exception("Unity Integration channel detection");
+            var version = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(RuntimeManager).Assembly).version;
+            foreach (var choice in new[] { "", "Stable", "Preview", "Auto" })
+            {
+                EditorUserSettings.SetConfigValue(channel, choice);
+                bool expected = choice == "Preview" || (choice != "Stable" && RuntimeStore.Prerelease(version));
+                if (RuntimeManager.Preview != expected) throw new Exception("Unexpected CLI channel for " + choice);
+            }
+        }
+        finally { EditorUserSettings.SetConfigValue(channel, saved ?? ""); }
         var dir = Directory.CreateDirectory("Temp/MofuRun-Zip-" + Guid.NewGuid().ToString("N")).FullName;
         try
         {

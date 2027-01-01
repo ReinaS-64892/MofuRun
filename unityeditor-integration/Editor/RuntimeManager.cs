@@ -17,8 +17,9 @@ namespace MofuRun.Unity.Editor
     {
         const string Prefix = "net.rs64.mofurun.";
         const string Download = "https://dotnet.microsoft.com/download/dotnet/11.0";
-        internal static string BundledFolder => Path.Combine(UnityEditor.PackageManager.PackageInfo
-            .FindForAssembly(typeof(RuntimeManager).Assembly).resolvedPath, "Binary~", Target);
+        static UnityEditor.PackageManager.PackageInfo Package => UnityEditor.PackageManager.PackageInfo
+            .FindForAssembly(typeof(RuntimeManager).Assembly);
+        internal static string BundledFolder => Path.Combine(Package.resolvedPath, "Binary~", Target);
         static bool HasBundle => File.Exists(Executable(BundledFolder));
         static bool Bundled => HasBundle && Get("Bundled") != "false";
         static string Get(string name) => EditorUserSettings.GetConfigValue(Prefix + name) ?? "";
@@ -30,11 +31,26 @@ namespace MofuRun.Unity.Editor
         }
         static string Session
         {
-            get => SessionState.GetString(Prefix + "Active", "");
-            set => SessionState.SetString(Prefix + "Active", value);
+            // A package update can change the automatic channel across a domain reload.
+            get => SessionState.GetBool(Prefix + "ActivePreview", false) == Preview
+                ? SessionState.GetString(Prefix + "Active", "") : "";
+            set
+            {
+                SessionState.SetBool(Prefix + "ActivePreview", Preview);
+                SessionState.SetString(Prefix + "Active", value);
+            }
         }
         static string Pin => Get("Pinned");
-        static bool Preview => Get("Channel") == "Preview";
+        static readonly string[] Channels = { "Auto", "Stable", "Preview" };
+        static bool? packagePreview;
+        static bool PackagePreview => packagePreview ??= IsPreviewPackage(Package?.version);
+        internal static bool IsPreviewPackage(string version) => Valid(version) && Prerelease(version);
+        internal static bool Preview => Get("Channel") switch
+        {
+            "Stable" => false,
+            "Preview" => true,
+            _ => PackagePreview
+        };
         internal static bool UseService => Get("Service") != "false";
         static Release[] remote = Cached(), local = Local().ToArray();
         static readonly IComparer<string> Order = Comparer<string>.Create(Compare);
@@ -275,8 +291,10 @@ namespace MofuRun.Unity.Editor
             EditorGUILayout.LabelField("使用バージョン", Bundled ? "開発版" : current == "" ? "未インストール" : current);
             if (!Bundled)
             {
-                int channel = EditorGUILayout.Popup("チャンネル", Preview ? 1 : 0, new[] { "Stable", "Preview" });
-                if ((channel == 1) != Preview) Set("Channel", channel == 1 ? "Preview" : "Stable");
+                int channel = Math.Max(0, Array.IndexOf(Channels, Get("Channel")));
+                var automatic = PackagePreview ? "自動（Preview）" : "自動（Stable）";
+                int chosenChannel = EditorGUILayout.Popup("チャンネル", channel, new[] { automatic, "Stable", "Preview" });
+                if (chosenChannel != channel) Set("Channel", Channels[chosenChannel]);
                 using (new EditorGUI.DisabledScope(current == "" && !Versions.Any()))
                     if (EditorGUILayout.ToggleLeft("最新バージョンを自動で使用", Pin == "") != (Pin == ""))
                         Set("Pinned", Pin == "" ? (current == "" ? Versions.First().version : current) : "");
