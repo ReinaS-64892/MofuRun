@@ -55,7 +55,13 @@ internal sealed partial class SceneBinding
             ("m_SavedProperties",V.Mapping(("m_Colors",V.Sequence(V.Mapping(("_Color",error)))))));
     }
 
-    V MaterialFields(ResourceReference link,bool clearMissing=false,Action<string> previewWarning=null)
+    // Bits observed by saving one override at a time in Unity 6000.0.67f1.
+    // Unmodified fields are serialized too, often with default values.
+    static readonly (long Bit,string Key)[] VariantSettings=[
+        (2,"m_LightmapFlags"),(4,"m_EnableInstancingVariants"),(8,"m_DoubleSidedGI"),(16,"m_CustomRenderQueue")
+    ];
+
+    V MaterialFields(ResourceReference link,bool clearMissing=false,bool preview=false,Action<string> diagnostic=null)
     {
         var visited=new HashSet<(string,long)>();
         var layers=new Stack<V>();
@@ -71,7 +77,7 @@ internal sealed partial class SceneBinding
                 }
                 string reason=resourceFiles.TryGetValue(link.Guid,out var file)
                     ? "unsupported source "+Path.GetExtension(file) : "source outside the asset index";
-                previewWarning?.Invoke($"{(layers.Count==0?"Material":"Parent material")} {link.Guid}:{link.FileId}, {reason}.");
+                diagnostic?.Invoke($"{(layers.Count==0?"Material":"Parent material")} {link.Guid}:{link.FileId}, {reason}.");
                 return null;
             }
             string path=resourceFiles[link.Guid];
@@ -80,7 +86,11 @@ internal sealed partial class SceneBinding
             var fields=MaterialDocument(path,link.FileId);
             if(fields==null && layers.Count!=0)
             {
-                if(!tolerateMissing)return null;
+                if(!tolerateMissing)
+                {
+                    diagnostic?.Invoke($"Parent material {link.Guid}:{link.FileId} is absent from its source file.");
+                    return null;
+                }
                 orphan=true;
                 break;
             }
@@ -101,22 +111,40 @@ internal sealed partial class SceneBinding
             var shader=Field(basis,"m_Shader") is {} pointer ? new ResourceReference(pointer) : null;
             if(shader==null || shader.IsNull || MissingProjectAsset(shader.Guid))
             {
-                if(previewWarning==null)return null;
-                previewWarning("Missing variant shader. Approximating Unity's InternalErrorShader with magenta.");
+                if(!preview)
+                {
+                    diagnostic?.Invoke("Missing variant shader and parent material.");
+                    return null;
+                }
+                diagnostic?.Invoke("Missing variant shader. Approximating Unity's InternalErrorShader with magenta.");
                 return ErrorMaterialFields(basis);
             }
         }
-        // Only layers with a surviving parent need the serialized override mask.
-        if(layers.Any(layer=>Number(layer,"m_ModifiedSerializedProperties")!=0))
-        {
-            if(previewWarning==null)return null;
-            previewWarning("Material variant uses unsupported serialized overrides. Inheriting parent render settings.");
-        }
         if(layers.Count==0)return basis;
-        if(Field(basis,"m_Shader")==null || Field(basis,"m_SavedProperties")==null)return null;
+        if(Field(basis,"m_Shader")==null || Field(basis,"m_SavedProperties")==null)
+        {
+            diagnostic?.Invoke($"Base material '{Field(basis,"m_Name")?.Scalar}' lacks a shader or saved properties.");
+            return null;
+        }
+        var merged=basis.Entries.ToDictionary(e=>e.Key.Scalar,e=>e.Value);
+        foreach(var layer in layers)
+        {
+            long mask=long.Parse(Field(layer,"m_ModifiedSerializedProperties")?.Scalar??"0",Invariant);
+            long remaining=mask;
+            foreach(var (bit,key) in VariantSettings)
+            {
+                if((mask&bit)==0 || Field(layer,key) is not {} value)continue;
+                merged[key]=value;
+                remaining&=~bit;
+            }
+            if(remaining==0)continue;
+            string reason=$"Material variant '{Field(layer,"m_Name")?.Scalar}' has unsupported or incomplete serialized overrides "+
+                $"(m_ModifiedSerializedProperties={mask}, unresolved bits 0x{remaining:X}).";
+            diagnostic?.Invoke(preview?reason+" Inheriting parent render settings for those bits.":reason);
+            if(!preview)return null;
+        }
         // Overrides are per shader property. A texture environment includes
         // its scale and offset, and an explicit null texture is an override.
-        var merged=basis.Entries.ToDictionary(e=>e.Key.Scalar,e=>e.Value);
         var values=new Dictionary<string,(string Group,V Value)>(StringComparer.Ordinal);
         string[] groups=["m_TexEnvs","m_Floats","m_Ints","m_Colors"];
         foreach(var layer in layers.Prepend(basis))

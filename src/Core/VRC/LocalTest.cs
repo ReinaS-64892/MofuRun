@@ -109,14 +109,16 @@ internal sealed partial class SceneBinding
                 return "";
             }
             bool previewMaterial=localTest && previewShaders;
+            string materialError=null;
             var fields=data!=null ? LocalMaterialFields(data,guid,Resolve) :
                 material.External is { Guid:BuiltinExtra, FileId:10308 } ? ShaderLabCompiler.DefaultParticleMaterial() :
                 material.External!=null ? MaterialFields(material.External,clearMissing:localTest,
-                    previewWarning:previewMaterial?WarnMissing:null) : SurfaceFields(material,allowApproximation);
+                    preview:previewMaterial,diagnostic:previewMaterial?WarnMissing:message=>materialError=message) : SurfaceFields(material,allowApproximation);
             if(Field(fields,"m_SavedProperties")==null)
             {
                 if(!previewMaterial)
-                    throw new NotSupportedException($"Unsupported avatar shader on material {material.Id}. Missing project material properties.");
+                    throw new NotSupportedException($"Unsupported avatar shader on material {material.Id}. "+
+                        (materialError??"Missing project material properties."));
                 WarnMissing($"Missing project material properties for {material.Id}. Using an untextured white preview.");
                 fields=V.Mapping(("m_Name",V.Text(material.Id)),("m_SavedProperties",V.Mapping()));
             }

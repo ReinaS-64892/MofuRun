@@ -147,8 +147,39 @@ static class ReactiveTests
                 !inherited.Textures.ContainsKey(MaskId) && inherited.Textures.ContainsKey(emission),
                 "Material variant inherits grandparent textures and overrides two controls");
             run(inherited,true,[]);
+            // The intermediate variant sets all four render settings. The leaf
+            // explicitly resets two, and serializes defaults for the other two.
+            string settings=sourceVariant.Replace("  m_Name: Child","""
+                  m_Name: Child
+                  m_ModifiedSerializedProperties: 30
+                  m_LightmapFlags: 2
+                  m_EnableInstancingVariants: 1
+                  m_DoubleSidedGI: 1
+                  m_CustomRenderQueue: 2601
+                """).Replace("  m_ModifiedSerializedProperties: 0","""
+                  m_ModifiedSerializedProperties: 20
+                  m_LightmapFlags: 4
+                  m_EnableInstancingVariants: 0
+                  m_DoubleSidedGI: 0
+                  m_CustomRenderQueue: -1
+                """);
+            foreach(bool optimize in new[]{false,true})
+            foreach(bool reset in new[]{false,true})
+            {
+                File.WriteAllText(child,reset?settings:settings.Replace("Properties: 20","Properties: 0"));
+                var built=run(outfit.Scene,true,optimize?args:["--assets",dir.FullName]);
+                var result=run(built,true,[]);
+                var fields=result.Roots.Single().Snapshots["AvatarMaterial.variant"].Fields;
+                check(fields.IntOf("m_LightmapFlags")==2 && fields.FlagOf("m_DoubleSidedGI") &&
+                    fields.FlagOf("m_EnableInstancingVariants")==!reset && fields.IntOf("queue")== (reset?-1:2601) &&
+                    result.Materials["variant"].External.Guid==variant && result.Textures.ContainsKey(emission) &&
+                    (!optimize || !result.Textures.ContainsKey(MaskId)),
+                    $"Inherit and reset material variant render settings (optimize={optimize}, reset={reset})");
+            }
             foreach(var unsupported in new[]{
                 sourceVariant.Replace(material,"33333333333333333333333333333333"),
+                sourceVariant.Replace("Properties: 0","Properties: 16"),
+                settings.Replace("Properties: 20","Properties: 21"),
                 sourceVariant.Replace("Properties: 0","Properties: 1")})
             {
                 File.WriteAllText(child,unsupported);

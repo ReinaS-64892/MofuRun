@@ -548,7 +548,7 @@ Texture2D の `.asset` は画像の向き、ミップマップ、サンプラー
 
 画像の [TextureImporter 設定](https://docs.unity3d.com/2022.3/Documentation/Manual/texture-type-default.html) から、2 のべき乗への変換、最大サイズ、アルファの生成、法線マップの緑チャンネル反転、[チャンネルの入れ替え](https://docs.unity3d.com/ja/2022.3/ScriptReference/TextureImporterSwizzle.html) を読み取ります。`--build-target` に対応する `Standalone`、`Android`、`iPhone` のサイズ上書きが有効な場合はその値を使います。拡大縮小は面積平均による近似で、端末用の圧縮データは生成しません。
 
-[マテリアルバリアント](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Material-parent.html) は `.mat` の親子関係をたどり、保存されたシェーダープロパティーの上書きを反映します。親が見つからない場合や `m_ModifiedSerializedProperties` が 0 以外の場合は外部参照として残します。循環参照はエラーにします。
+[マテリアルバリアント](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Material-parent.html) は `.mat` の親子関係をたどり、保存されたシェーダープロパティーの上書きを反映します。`m_ModifiedSerializedProperties` に従い、ライトマップ設定（2）、GPU インスタンシング（4）、両面 GI（8）、描画キュー（16）を個別に継承・上書きします。未知のビットや指定値の欠落がある場合、通常ビルドでは外部参照を保持し、厳密なアバター出力では原因を報告します。Local Test の `--preview-shaders` では警告を出し、未解決の項目だけ親の設定を使います。循環参照はエラーにします。
 
 Renderer が FBX のメッシュだけを参照するときは、Unilacrum の `ImportMeshSource` でサブメッシュと変形を取り込み、マテリアルは Renderer のスロットから解決します。FBX そのものの PrefabInstance やマテリアル参照は別に読み込みます。最適化がリグ用の補助ノードを取り除いた場合、元の FBX 階層で編集後の Humanoid の記述を照合し、アバターに補助ノードを追加せずに `Animator.avatar` を保存します。
 

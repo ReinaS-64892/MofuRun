@@ -313,6 +313,25 @@ internal static class LocalTestTests
         MofuRun.AvatarBuilder.Build(strictInput,strictOutput,new MofuRun.AvatarBuildOptions{
             ProjectDirectory=project.FullName,AvatarBundle=MofuRun.AvatarBundleOptions.Assigned(assigned)});
         check(new FileInfo(strictOutput).Length>0,"matching assigned ID with a supported shader");
+        string baseMaterial=File.ReadAllText(mat);
+        string variantSource=baseMaterial.Replace("  m_SavedProperties:",
+            "  m_Parent: {fileID: -21}\n  m_ModifiedSerializedProperties: 16\n  m_CustomRenderQueue: 2601\n  m_SavedProperties:")+
+            "\n"+baseMaterial[baseMaterial.IndexOf("--- !u!",StringComparison.Ordinal)..].Replace("&2100000","&-21");
+        var assignedOptions=new MofuRun.AvatarBuildOptions{
+            ProjectDirectory=project.FullName,AvatarBundle=MofuRun.AvatarBundleOptions.Assigned(assigned)};
+        File.WriteAllText(mat,variantSource);
+        string variantOutput=Path.Combine(offline.FullName,"variant.vrca");
+        MofuRun.AvatarBuilder.Build(strictInput,variantOutput,assignedOptions);
+        check(new FileInfo(variantOutput).Length>0,"Export a lilToon material variant with an overridden render queue");
+        File.WriteAllText(mat,variantSource.Replace("Properties: 16","Properties: 17"));
+        try
+        {
+            MofuRun.AvatarBuilder.Build(strictInput,Path.Combine(offline.FullName,"unsupported.vrca"),assignedOptions);
+            throw new Exception("Unsupported material variant flags were silently ignored");
+        }
+        catch(NotSupportedException e) when(e.Message.Contains("m_ModifiedSerializedProperties=17") &&
+            e.Message.Contains("unresolved bits 0x1")) {}
+        File.WriteAllText(mat,baseMaterial);
         if(!OperatingSystem.IsWindows())
         {
             string external=Path.Combine(dir.FullName,"External shaders");
