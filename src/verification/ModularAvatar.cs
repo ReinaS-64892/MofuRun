@@ -128,7 +128,8 @@ internal sealed class ModularAvatarSupport:ITestSupport
                     controller[Get<AnimationClip>(row["m_OriginalClip"])]=Get<AnimationClip>(row["m_OverrideClip"]);
             return controller;
         }
-        return scene.MainAsset(file) ?? throw new InvalidDataException(file);
+        // Imported masks use an Assets/ path even when the fixture was opened by absolute path.
+        return scene.MainAsset(library.AssetPath(guid) ?? file) ?? throw new InvalidDataException(file);
     }
 
     public void ProcessAvatar(GameObject avatar)=>
