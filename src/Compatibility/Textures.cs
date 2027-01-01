@@ -293,7 +293,12 @@ namespace UnityEditor
 }
 namespace UnityEngine
 {
-    public partial class Texture2D { public Hash128 imageContentsHash=>new(GetInstanceID()); }
+    public partial class Texture
+    {
+        public Hash128 imageContentsHash=>new(GetInstanceID());
+        internal bool importedNormalMap;
+        internal (int MaxTextureSize,TextureFormat Format)? mobileOverride;
+    }
     public partial class RenderTexture
     {
         public bool sRGB => isDataSRGB;

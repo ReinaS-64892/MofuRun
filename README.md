@@ -102,12 +102,19 @@ CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 | Platform Component Remover | 指定したコンポーネントを削除。残る PhysBone の Collider 参照と Network ID を整理 |
 | Mesh Flipper | ポリゴン削減前後の反転と両面化 |
 | Material Swap | モバイル向けの明示的な置換を Renderer とアニメーションクリップに適用。置換先には Android 出力に対応する SDK シェーダーを使用 |
+| Avatar Converter Settings | アバターのルートに配置。Android 向けのマテリアル変換、余分なスロットと頂点色の除去、MA の制約変換、非対応コンポーネントの除去、旧形式の Dynamics 保持リスト、メニューアイコンの処理 |
+| Material Conversion Settings | ルートの既定設定とマテリアル別の指定。Avatar Converter Settings がルートにある場合はそちらを既定設定に使用 |
+| Menu Icon Resizer | サブメニューを含むアイコンの縮小・削除とモバイル向けの圧縮形式の指定 |
 
-MofuRun が上流の NDMF パスを選んで登録し、単独の Material Swap は上流のマテリアル置換とクリップ変換を組み合わせて実行します。Avatar Converter Settings や Material Conversion Settings による自動変換とメニューアイコンの縮小には未対応です。未対応の VQT コンポーネントを含む場合はビルドを停止します。
+自動変換では Standard と lilToon を入力に、VQT のマテリアル生成コードを実行します。既定は **VRChat/Mobile/Toon Standard** です。Toon Lit、MatCap Lit、既存マテリアルへの置換も選択できます。個別の指定は Material Conversion Settings、Material Swap、Avatar Converter Settings の順で優先します。NDMF の実行段階は Auto で Optimizing になり、Transforming も明示できます。PC 向けの自動変換は行いません。
+
+MofuRun がビルド用のパスを登録し、VQT のマテリアル生成・置換、クリップ変換、頂点色除去、アイコン縮小の各処理を組み合わせます。プレビューと Unity のエディターキャッシュは使用しません。Network ID の維持と採番には MofuRun の既存処理を使います。Poiyomi 固有の変換、パーティクル専用の変換、VirtualLens2 と Final IK の個別処理は未対応です。
+
+Android のバンドル作成には、プロジェクトの VRCSDK に対応するシェーダーが必要です。SDK の Toon Standard を使った自作アバターの出力検査は `dotnet run -c Release --project src/tests -- --vqt-android /path/to/UnityProject` で実行できます。プロジェクトのアバターやシーンは使用しません。
 
 [CPU 版 Graphics.Blit](src/Compatibility/QuestToolsBaking.cs) は VQT 3.0.4 の `Standard`、`lilToon`、`lilToon/Emission`、`Multiply`、`Swizzle`、`MetallicSmoothnes` を実装しています。[画素比較テスト](src/tests/QuestToolsBakingTests.cs) では Unity 6000.0.67f1（Linear、Vulkan）で元のシェーダーを実行した結果を使います。CPU 版では異方性フィルタリングを再現しないため、縮小時などに画素値が異なる場合があります。
 
-lilToon の `Hidden/ltsother_baker` は[第2・第3レイヤーの合成](src/Compatibility/LilToonLayers.cs)に対応します。アニメーションは先頭フレームを使用し、デカールの境界と MSDF の微分は隣接画素から近似します。[法線マップ縮小](src/Compatibility/NormalMapDownsample.cs)は VQT の `NormalMapDownsample.compute` 専用で、RGB または DXT5nm の入力から線形 RGB を生成します。これらを呼び出す VQT の自動変換パスは未接続です。
+lilToon の `Hidden/ltsother_baker` は[第2・第3レイヤーの合成](src/Compatibility/LilToonLayers.cs)に対応します。アニメーションは先頭フレームを使用し、デカールの境界と MSDF の微分は隣接画素から近似します。[法線マップ縮小](src/Compatibility/NormalMapDownsample.cs)は VQT の `NormalMapDownsample.compute` 専用で、RGB または DXT5nm の入力から線形 RGB を生成します。影ランプは CPU 版の `Hidden/ltsother_bakeramp` で生成します。影を使用せず SDK の Flat ランプも利用できない場合は白いテクスチャを使用します。
 
 入力はビルドするアバターを直接指定します。VRChat SDK の [プラットフォーム別アップロード設定](https://creators.vrchat.com/avatars/per-platform-avatar-overrides/) はビルド後にエディター専用コンポーネントとして除去します。
 

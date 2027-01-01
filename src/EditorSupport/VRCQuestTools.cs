@@ -7,13 +7,17 @@ namespace KRT.VRCQuestTools.Utils
     // Only the in-memory clip utility is used. VQT must never persist editor assets here.
     public static class AssetUtility
     {
+        public static bool CanLilToonBakeShadowRamp() => true;
+        public static Shader GetLilToon2Ramp() => Shader.Find("Hidden/ltsother_bakeramp");
+        public static T LoadAssetByGUID<T>(string guid) where T:Object =>
+            UnityEditor.AssetDatabase.LoadAssetAtPath<T>(UnityEditor.AssetDatabase.GUIDToAssetPath(guid));
         public static T CreateAsset<T>(T asset,string path,System.Action<T> initialize=null) where T:Object =>
             throw new System.NotSupportedException("VQT editor asset creation is unavailable.");
         public static Object[] GetAllObjectReferences(Object asset) =>
             throw new System.NotSupportedException("VQT editor asset enumeration is unavailable.");
     }
 
-    public static class VRCSDKUtility
+    public static partial class VRCSDKUtility
     {
         public static bool IsExampleAsset(Object asset)
         {

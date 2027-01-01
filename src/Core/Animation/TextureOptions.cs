@@ -100,6 +100,16 @@ internal sealed partial class SceneBinding
                 _=>"Standalone"
             };
             var rows=entries.OfType<YamlMappingNode>();
+            // VQT considers explicit overrides for both mobile platforms together.
+            foreach (var row in rows.Where(r=>Scalar(r,"buildTarget") is "Android" or "iPhone" && Scalar(r,"overridden")=="1"))
+            {
+                if (!int.TryParse(Scalar(row,"textureFormat"),out int format)) continue;
+                if (format is >=66 and <=71) format-=18; // ASTC HDR to matching LDR block size
+                if (format is <48 or >53) continue;
+                options["mobileAstcFormat"]=Math.Min(format,options.GetValueOrDefault("mobileAstcFormat",53));
+                if (int.TryParse(Scalar(row,"maxTextureSize"),out int limit))
+                    options["mobileAstcLimit"]=Math.Max(limit,options.GetValueOrDefault("mobileAstcLimit"));
+            }
             var selected=rows.FirstOrDefault(row=>Scalar(row,"buildTarget")==target && Scalar(row,"overridden")=="1")
                 ??rows.FirstOrDefault(row=>Scalar(row,"buildTarget")=="DefaultTexturePlatform");
             if(int.TryParse(Scalar(selected,"maxTextureSize"),NumberStyles.Integer,Invariant,out int max) && max>0)

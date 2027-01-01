@@ -18,6 +18,27 @@ bool cliSmoke = true;
 var dir = Directory.CreateTempSubdirectory();
 try
 {
+    if (args is ["--vqt-android",var project])
+    {
+        var input = Path.Combine(dir.FullName,"fixture.ulac");
+        using (var f=File.Create(input)) ScenePackage.Write(f,QuestToolsTests.LilToonAvatar());
+        var output = Path.Combine(dir.FullName,"fixture.android.vrca");
+        MofuRun.AvatarBuilder.Build(input,output,new MofuRun.AvatarBuildOptions {
+            ProjectDirectory=project,Target=MofuRun.AvatarBuildTarget.Android,AvatarBundle=MofuRun.AvatarBundleOptions.Check() });
+        Check(new FileInfo(output).Length>0,"VQT Android bundle with SDK Toon Standard");
+        var projection = Path.Combine(dir.FullName,"projected.ulac");
+        MofuRun.AvatarBuilder.Build(input,projection,new MofuRun.AvatarBuildOptions {
+            ProjectDirectory=project,Target=MofuRun.AvatarBuildTarget.Android,LocalTest=true });
+        using var file = File.OpenRead(projection);
+        var snapshots = ScenePackage.Read(file).Roots.Single().Snapshots;
+        var shader = snapshots["AvatarShader.Android.e765db0afa7ecfc44ade2e4e2491f65a"];
+        var material = snapshots.Values.Single(s=>s.TypeName=="Material" && s["shader"].GetValue<string>()==shader.Key);
+        Check(shader["m_PropInfo"]["m_Props"].Children.Count==79 &&
+            material["m_ValidKeywords"].Children.Any(k=>k.GetValue<string>()=="USE_NORMAL_MAPS"),
+            "VQT Android projection retains the SDK schema and normal map feature");
+        Console.WriteLine("PASS VQT Android");
+        return;
+    }
     if (args is ["--batch-local-test"])
     {
         InventoryTests.Verify(Check);

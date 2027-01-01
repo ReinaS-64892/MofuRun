@@ -12,6 +12,7 @@ using UnityEngine.Serialization;
 using Control=VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu.Control;
 using Object = UnityEngine.Object;
 using Kind = Unilacrum.Yaml.Wire.Node.KindOneofCase;
+using Quest=KRT.VRCQuestTools.Models;
 using Shapes=net.nekobako.BlendShapeModifier.Runtime;
 using Bones=net.nekobako.BoneWeightModifier.Runtime;
 
@@ -62,6 +63,19 @@ internal sealed partial class SceneBinding
     ];
     static Type ManagedSetting(Type contract,ComponentValue tag)
     {
+        if (contract==typeof(Quest.IMaterialConvertSettings))
+        {
+            if (Field(tag,"asm")?.Scalar=="VRCQuestTools" && Field(tag,"ns")?.Scalar==contract.Namespace)
+                return Field(tag,"class")?.Scalar switch
+                {
+                    nameof(Quest.ToonLitConvertSettings) => typeof(Quest.ToonLitConvertSettings),
+                    nameof(Quest.MatCapLitConvertSettings) => typeof(Quest.MatCapLitConvertSettings),
+                    nameof(Quest.MaterialReplaceSettings) => typeof(Quest.MaterialReplaceSettings),
+                    nameof(Quest.ToonStandardConvertSettings) => typeof(Quest.ToonStandardConvertSettings),
+                    _ => throw new InvalidDataException("Unsupported VQT material setting "+Field(tag,"class")?.Scalar)
+                };
+            throw new InvalidDataException("Unexpected VQT material setting namespace or assembly.");
+        }
         if(contract!=typeof(Shapes.IBlendShapeExpression) && contract!=typeof(Bones.IBoneWeight))
             return TexTransSetting(contract,tag);
         return modifierSettings.FirstOrDefault(t=>t.Name==Field(tag,"class")?.Scalar &&
@@ -106,7 +120,11 @@ internal sealed partial class SceneBinding
         if(long.TryParse(id.Scalar,NumberStyles.None,Invariant,out var rid))
             ManagedReferenceUtility.SetManagedReferenceIdForObject(null,obj,rid);
         if(expression)pendingExpressions.Add(id.Scalar);
-        try { Populate(obj,entry["data"]); }
+        try
+        {
+            Populate(obj,entry["data"]);
+            if (obj is Quest.ToonStandardConvertSettings settings) settings.OnAfterDeserialize();
+        }
         finally { if(expression)pendingExpressions.Remove(id.Scalar); }
         return obj;
     }

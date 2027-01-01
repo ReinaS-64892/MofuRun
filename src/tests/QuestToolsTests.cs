@@ -37,7 +37,7 @@ internal static class QuestToolsTests
                 passes.Contains(typeof(RemoveVRCQuestToolsComponentsPass).FullName),"VQT runs upstream NDMF passes");
         }
 
-        foreach (var target in new[]{"pc","android"})
+        foreach (var (target,automatic) in new[]{("pc",false),("android",false),("android",true)})
         {
             var scene = TexTransTests.Avatar(4,4);
             var root = scene.Roots.Single();
@@ -47,7 +47,14 @@ internal static class QuestToolsTests
             scene.AddExternalMaterial(mobile,mobile,2100000);
             root.AddSnapshot(new("ShaderProperties."+shader,"Shader",[S("name","VRChat/Mobile/Toon Lit"),S("guid",shader)]));
             root.AddSnapshot(new("AvatarMaterial."+mobile,"Material",[Link("shader","Shader","ShaderProperties."+shader)]));
-            root.CreateChild("Settings").AddMonoBehaviour(Script<MaterialSwap>(),("materialMappings",Sequence(Mapping(
+            if (automatic)
+                root.AddMonoBehaviour(Script<AvatarConverterSettings>(),
+                    ("additionalMaterialConvertSettings",Sequence(Mapping(("targetMaterial",Reference(2100000,original)),
+                        ("materialConvertSettings",Mapping(("rid",Text("1"))))))),
+                    ("references",Mapping(("version",Text("2")),("RefIds",Sequence(Mapping(("rid",Text("1")),
+                        ("type",Mapping(("class",Text("MaterialReplaceSettings")),("ns",Text("KRT.VRCQuestTools.Models")),("asm",Text("VRCQuestTools")))),
+                        ("data",Mapping(("material",Reference(2100000,mobile))))))))));
+            else root.CreateChild("Settings").AddMonoBehaviour(Script<MaterialSwap>(),("materialMappings",Sequence(Mapping(
                 ("originalMaterial",Reference(2100000,original)),("replacementMaterial",Reference(2100000,mobile))))));
             root.AddSnapshot(new("AvatarClip.0","AnimationClip",[S("name","Swap"),N("rate",60),N("stop",1),
                 Vec("materialCurves","MaterialCurve",[Row("MaterialCurve",S("path","Surface"),S("property","m_Materials.Array.data[0]"),
@@ -68,9 +75,60 @@ internal static class QuestToolsTests
             ("enabledOnAndroid",Text("1")),("useMask",Text("1")));
         run(masked,false,["--build-target","android"]);
 
-        // Unimplemented converters must not be silently stripped as editor tags.
+        foreach (var (target,phase,kind) in new[]{("pc",2,"ToonStandard"),("android",2,"ToonStandard"),
+            ("android",0,"ToonLit"),("android",1,"MatCapLit")})
+        {
+            var scene = TexTransTests.Avatar(4,4);
+            var root = scene.Roots.Single();
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242);
+            root.AddMonoBehaviour(Script<AvatarConverterSettings>(),("ndmfPhase",Text(phase.ToString())),
+                ("defaultMaterialConvertSettings",Mapping(("rid",Text("91")))),
+                ("references",Mapping(("version",Text("2")),("RefIds",Sequence(Mapping(("rid",Text("91")),
+                    ("type",Mapping(("class",Text(kind+"ConvertSettings")),("ns",Text("KRT.VRCQuestTools.Models")),("asm",Text("VRCQuestTools")))),
+                    ("data",Mapping(("mainTextureBrightness",Text("0.5")),("generateShadowFromNormalMap",Text("0"))))))))));
+            var result = run(scene,true,["--build-target",target]);
+            var output = result.Roots.Single();
+            var id = output.Find("Surface").MaterialId;
+            if (target=="pc") check(id==root.Find("Surface").MaterialId,"VQT preserves PC materials");
+            else
+            {
+                var mat = output.Snapshots["AvatarMaterial."+id];
+                var shader = output.Snapshots[mat.Fields.TextOf("shader")];
+                check(shader.Fields.TextOf("name")=="VRChat/Mobile/"+(kind=="ToonStandard" ? "Toon Standard" :
+                    kind=="MatCapLit" ? "MatCap Lit" : "Toon Lit"),"VQT generated shader "+kind);
+                var texture = mat.Fields.Rows("textureSlots").Single(t=>t.Children.TextOf("property")=="_MainTex");
+                var image = result.Textures[texture.Children.TextOf("texture")];
+                check(image.Width==4 && image.Height==4 && image.Rgba32[0]>0,"VQT baked main texture "+kind);
+            }
+        }
+
+        var lil = LilToonAvatar();
+        var converted = run(lil,true,["--build-target","android"]);
+        VerifyToonStandard(converted,check);
+
+        var menuScene = new SceneDocument();
+        var menuRoot = menuScene.CreateGameObject("Avatar");
+        menuScene.AddTexture("icon","Icon",256,32,new byte[256*32*4]);
+        menuRoot.AddSnapshot(new("AvatarPlayback","PlayableLayers",[
+            B("customExpressions",true),B("customizeAnimationLayers",false),Link("controller","RuntimeAnimatorController",""),
+            Link("expressionsMenu","$VRCExpressionsMenu","AvatarExpressions.Menu"),
+            Link("expressionParameters","$VRCExpressionParameters","")]));
+        menuRoot.AddSnapshot(new("AvatarExpressions.Menu","VRCExpressionsMenu",[
+            S("m_Name","Menu"),Vec("controls","Control",[
+                Row("Control",S("name","Nested"),I("type",103),Link("icon","Texture2D","icon"),
+                    Link("subMenu","$VRCExpressionsMenu","AvatarExpressions.Menu"))])]));
+        menuRoot.AddMonoBehaviour(Script<AvatarConverterSettings>());
+        var resized = run(menuScene,true,["--project-components","--build-target","android"]);
+        var snapshotsAfter = resized.Roots.Single().Snapshots;
+        var menu = snapshotsAfter[snapshotsAfter["AvatarDescriptor"].Fields.TextOf("expressionsMenu")];
+        var control = menu.Fields.Rows("controls").Single().Children;
+        var icon = resized.Textures[control.TextOf("icon")];
+        check(icon.Width==128 && icon.Height==32 && control.TextOf("subMenu")==menu.Key,
+            "VQT resizes icons and preserves cyclic expression menus");
+
+        // A converter outside an avatar descriptor must not be silently stripped.
         var unsupported = new SceneDocument();
-        unsupported.CreateGameObject("Avatar").AddMonoBehaviour("04745580e9f923e4594936c3c4bca9c1");
+        unsupported.CreateGameObject("Avatar").CreateChild("Child").AddMonoBehaviour(Script<AvatarConverterSettings>());
         run(unsupported,false,["--build-target","android"]);
 
         const string physics = "2a2c05204084d904aa4945ccff20d8e5";
@@ -94,5 +152,40 @@ internal static class QuestToolsTests
             remaining["colliders"].Children.All(c=>c.GetValue<string>()=="") &&
             projected.Roots.Single().Snapshots["AvatarDescriptor"]["networkIDs"].Children.Single()["ID"].GetValue<long>()==42,
             "VQT removes components, clears collider references and preserves surviving network IDs");
+    }
+
+    internal static SceneDocument LilToonAvatar()
+    {
+        var root = HumanoidTests.Model();
+        root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,("ViewPosition",Mapping(("y",Text("1.5")))));
+        root.AddMonoBehaviour(Script<AvatarConverterSettings>());
+        var scene = root.Scene;
+        scene.AddMesh("triangle",[System.Numerics.Vector3.Zero,System.Numerics.Vector3.UnitX,System.Numerics.Vector3.UnitY],[0,1,2]);
+        var surface = root.CreateChild("Surface");
+        surface.MeshId = "triangle";
+        surface.MaterialId = "cloth";
+        var pixels = Enumerable.Range(0,64).SelectMany(_=>new byte[]{128,64,0,255}).ToArray();
+        scene.AddTexture("base","Base",8,8,pixels);
+        scene.AddTexture("normal","Normal",8,8,Enumerable.Range(0,64).SelectMany(_=>new byte[]{128,128,255,255}).ToArray(),linear:true);
+        scene.AddMaterial("cloth",System.Numerics.Vector3.One,[
+            new("base","_MainTex","","",System.Numerics.Matrix3x2.Identity,embedded:true),
+            new("normal","_BumpMap","","",System.Numerics.Matrix3x2.Identity,embedded:true)]);
+        root.AddSnapshot(new("ShaderProperties.lil","Shader",[S("name","lilToon"),B("mofuRunSavedPropertiesOnly",true)]));
+        root.AddSnapshot(new("AvatarMaterial.cloth","Material",[Link("shader","Shader","ShaderProperties.lil"),
+            Vec("m_Floats","pair",new[]{"_UseShadow","_UseBumpMap","_BumpScale"}.Select(k=>Row("pair",S("first",k),N("second",1))))]));
+        return scene;
+    }
+
+    internal static void VerifyToonStandard(SceneDocument scene,Action<bool,string> check)
+    {
+        var root = scene.Roots.Single();
+        var mat = root.Snapshots["AvatarMaterial."+root.Find("Surface").MaterialId];
+        check(root.Snapshots[mat.Fields.TextOf("shader")].Fields.TextOf("name")=="VRChat/Mobile/Toon Standard",
+            "Default VQT output is Toon Standard");
+        var slots = mat.Fields.Rows("textureSlots").ToDictionary(t=>t.Children.TextOf("property"),t=>t.Children.TextOf("texture"));
+        check(scene.Textures[slots["_Ramp"]].Width==128 && scene.Textures[slots["_BumpMap"]].Linear &&
+            mat.Fields.Rows("m_ValidKeywords").Any(k=>k.GetValue<string>()=="USE_NORMAL_MAPS"),"VQT ramp and normal map");
+        var image = scene.Textures[slots["_MainTex"]];
+        check(image.Width==8 && Math.Abs(image.Rgba32[0]-128)<=1,"lilToon albedo retained");
     }
 }

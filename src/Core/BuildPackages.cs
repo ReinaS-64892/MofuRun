@@ -32,6 +32,7 @@ internal sealed class BuildPackages : EditorPackages
     [
         typeof(VQT.PlatformTargetSettings), typeof(VQT.PlatformGameObjectRemover),
         typeof(VQT.PlatformComponentRemover), typeof(VQT.MeshFlipper), typeof(VQT.MaterialSwap),
+        typeof(VQT.AvatarConverterSettings), typeof(VQT.MaterialConversionSettings), typeof(VQT.MenuIconResizer),
         typeof(Numeira.ShaderFallbackSettings),
         typeof(net.puk06.TextureReplacer.PukoTextureReplacer),
         typeof(Nekobako.BlinkSuppressor.Runtime.BlinkSuppressor),

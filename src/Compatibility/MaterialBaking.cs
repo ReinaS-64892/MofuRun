@@ -11,6 +11,9 @@ public static partial class Graphics
         Func<float, float, Color> pixel;
         switch (material.shader.name)
         {
+            case "Hidden/ltsother_bakeramp":
+                pixel = ShadowRamp(material);
+                break;
             case "Hidden/ltsother_baker":
                 pixel = MainBaker(source, material, target);
                 break;
@@ -54,7 +57,7 @@ public static partial class Graphics
 
     static Color LinearTint(Material material) => LinearTint(material.GetColor("_Color"));
 
-    static Color LinearTint(Color tint)
+    internal static Color LinearTint(Color tint)
     {
         static float Linear(float v) => v <= .04045f ? v / 12.92f : MathF.Pow((v + .055f) / 1.055f, 2.4f);
         return new(Linear(tint.r), Linear(tint.g), Linear(tint.b), tint.a);

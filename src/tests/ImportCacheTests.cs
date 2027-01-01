@@ -38,12 +38,14 @@ internal static class ImportCacheTests
             try
             {
                 var meta=file+".meta";
-                File.WriteAllText(meta,"TextureImporter:\n  mipmapLimitGroupName: test\n  textureSettings: {mipBias: 0.5}\n  maxTextureSize: 64\n  platformSettings:\n  - {buildTarget: Android, overridden: 1, maxTextureSize: 32, textureFormat: 50, textureCompression: 1}\n");
+                File.WriteAllText(meta,"TextureImporter:\n  mipmapLimitGroupName: test\n  textureSettings: {mipBias: 0.5}\n  maxTextureSize: 64\n  platformSettings:\n  - {buildTarget: Android, overridden: 1, maxTextureSize: 32, textureFormat: 50, textureCompression: 1}\n  - {buildTarget: iPhone, overridden: 1, maxTextureSize: 128, textureFormat: 67}\n");
                 EditorUserBuildSettings.activeBuildTarget=BuildTarget.Android;
                 SceneBinding.TextureOptions(meta,out _,out _).Clear();
                 check(SceneBinding.TextureOptions(meta,out var bias,out var group)["maxTextureSize"]==32 &&
                     SceneBinding.TextureOptions(meta,out _,out _)["textureFormat"]==50 &&
                     bias==0.5f && group=="test","independent cached texture settings");
+                var mobile=SceneBinding.TextureOptions(meta,out _,out _);
+                check(mobile["mobileAstcFormat"]==49 && mobile["mobileAstcLimit"]==128,"VQT selects the finer mobile ASTC format and largest limit");
                 EditorUserBuildSettings.activeBuildTarget=BuildTarget.StandaloneWindows64;
                 check(SceneBinding.TextureOptions(meta,out _,out _)["maxTextureSize"]==64 &&
                     !SceneBinding.TextureOptions(meta,out _,out _).ContainsKey("textureFormat"),"platform-specific sidecar");
