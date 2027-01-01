@@ -43,12 +43,13 @@ MofuRun の目的は **NDMF と OSS の NDMF ツールによるアバタービ�
 
 ## コミット
 
+- コミットメッセージは既存の例にならい、原則として英語で書く。
 - 作業開始時とコミット前に `git status --short` を確認する。自分の変更だけをファイルまたは差分単位でステージし、`git diff --cached` と `git diff --cached --check` で確認する。既存の作業や生成物を巻き込まない。
 - 実装と関連するテスト・文書を意味のある単位にまとめ、検証できた区切りごとにローカルでコミットする。変更内容が分かる件名を付け、次の著者・コミッター情報を使う。
 
   ```sh
   git -c user.name='OpenAI Codex' -c user.email='codex@openai.com' -c commit.gpgSign=false \
-    commit --author='OpenAI Codex <codex@openai.com>' -m '変更内容を表す件名'
+    commit --author='OpenAI Codex <codex@openai.com>' -m 'Describe the change'
   ```
 
 - `git fetch` と `git pull` は必要に応じて行ってよい。`git push` など外部への送信はユーザーに委ねる。GitHub や `gh` でユーザー本人の認証情報を使わない。
