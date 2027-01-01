@@ -57,6 +57,33 @@ namespace MofuRun.Unity.Editor
         }
     }
 
+    // The SDK derives the upload platform from Unity. Pin the same choice from
+    // the initial reservation through the package comparison after delivery.
+    internal sealed class UploadTarget
+    {
+        internal static readonly UploadTarget Windows = new UploadTarget(
+            BuildTarget.StandaloneWindows64, "standalonewindows", "Windows x64");
+        internal static readonly UploadTarget Android = new UploadTarget(
+            BuildTarget.Android, "android", "Android");
+
+        internal readonly BuildTarget Build;
+        internal readonly string Platform, Label;
+        internal bool Active => EditorUserBuildSettings.activeBuildTarget == Build && VRC.Tools.Platform == Platform;
+
+        UploadTarget(BuildTarget build, string platform, string label)
+        {
+            Build = build;
+            Platform = platform;
+            Label = label;
+        }
+
+        internal void RequireActive()
+        {
+            if (!Active || Application.unityVersion != "6000.0.67f1")
+                throw new InvalidOperationException($"Unity 6000.0.67f1 で Unity と SDK のターゲットを {Label} に合わせてください。");
+        }
+    }
+
     internal sealed class Publication
     {
         readonly IPublisher sdk;
@@ -64,18 +91,19 @@ namespace MofuRun.Unity.Editor
         readonly string account;
         readonly HashSet<(string, int)> packages;
         internal readonly VRCAvatar Destination;
+        internal readonly UploadTarget Target;
 
-        static HashSet<(string, int)> Windows(VRCAvatar avatar)
+        HashSet<(string, int)> Packages(VRCAvatar avatar)
         {
             var result = new HashSet<(string, int)>();
             if (avatar.UnityPackages != null)
                 foreach (var item in avatar.UnityPackages)
-                    if (item.Platform == "standalonewindows" && !string.IsNullOrEmpty(item.AssetUrl))
+                    if (item.Platform == Target.Platform && !string.IsNullOrEmpty(item.AssetUrl))
                         result.Add((item.AssetUrl, item.AssetVersion));
             return result;
         }
 
-        internal static void RequireScene(GameObject root)
+        internal static void RequireScene(GameObject root, UploadTarget target)
         {
             if (!root || !root.scene.IsValid() || !root.scene.isLoaded || !root.activeInHierarchy ||
                 EditorUtility.IsPersistent(root) || EditorApplication.isPlayingOrWillChangePlaymode ||
@@ -84,9 +112,7 @@ namespace MofuRun.Unity.Editor
                 root.GetComponents<PipelineManager>().Length > 1 ||
                 (PrefabUtility.IsPartOfPrefabInstance(root) && !PrefabUtility.IsAnyPrefabInstanceRoot(root)))
                 throw new InvalidOperationException("シーンの有効な Humanoid アバターのルートを選択してください。");
-            if (EditorUserBuildSettings.activeBuildTarget != BuildTarget.StandaloneWindows64 ||
-                Application.unityVersion != "6000.0.67f1")
-                throw new InvalidOperationException("Unity 6000.0.67f1 で Windows x64 に切り替えてください。");
+            target.RequireActive();
         }
 
         static void CheckId(string id)
@@ -96,19 +122,20 @@ namespace MofuRun.Unity.Editor
                 throw new InvalidOperationException("Blueprint ID が不正です。");
         }
 
-        Publication(IPublisher sdk, PipelineManager manager, string owner, VRCAvatar avatar)
+        Publication(IPublisher sdk, PipelineManager manager, string owner, VRCAvatar avatar, UploadTarget target)
         {
             this.sdk = sdk;
             this.manager = manager;
             account = owner;
             Destination = avatar;
-            packages = Windows(avatar);
+            Target = target;
+            packages = Packages(avatar);
         }
 
-        internal static async Task<Publication> Prepare(IPublisher sdk, GameObject root, string name,
+        internal static async Task<Publication> Prepare(IPublisher sdk, GameObject root, UploadTarget target, string name,
             string description, CancellationToken token)
         {
-            RequireScene(root);
+            RequireScene(root, target);
             token.ThrowIfCancellationRequested();
             var owner = sdk.Account;
             var manager = root.GetComponent<PipelineManager>();
@@ -120,7 +147,7 @@ namespace MofuRun.Unity.Editor
             token.ThrowIfCancellationRequested();
             var avatar = await sdk.Read(id, token);
             token.ThrowIfCancellationRequested();
-            RequireScene(root);
+            RequireScene(root, target);
             if (root.GetComponent<PipelineManager>() != manager || (manager && manager.blueprintId != initial) ||
                 sdk.Account != owner || avatar.ID != id || avatar.AuthorId != owner ||
                 string.IsNullOrEmpty(avatar.ReleaseStatus) || (create && !avatar.PendingUpload) ||
@@ -135,7 +162,7 @@ namespace MofuRun.Unity.Editor
                     PrefabUtility.RecordPrefabInstancePropertyModifications(manager);
                 UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.scene);
             }
-            return new Publication(sdk, manager, owner, avatar);
+            return new Publication(sdk, manager, owner, avatar, target);
         }
 
         internal void Check(CancellationToken token)
@@ -143,28 +170,28 @@ namespace MofuRun.Unity.Editor
             token.ThrowIfCancellationRequested();
             if (!manager || manager.blueprintId != Destination.ID || sdk.Account != account)
                 throw new InvalidOperationException("アカウントまたは送信先が変わりました。");
-            RequireScene(manager.gameObject);
+            RequireScene(manager.gameObject, Target);
         }
 
         internal async Task Send(UploadBundle bundle, Action<string, float> progress, CancellationToken token)
         {
             Check(token);
-            bundle.Check(Destination);
+            bundle.Check(Destination, Target);
             await sdk.Consent(manager, Destination);
             Check(token);
             var current = await sdk.Read(Destination.ID, token);
             Check(token);
             if (current.ID != Destination.ID || current.AuthorId != account ||
                 current.ReleaseStatus != Destination.ReleaseStatus || current.Version != Destination.Version ||
-                current.PendingUpload != Destination.PendingUpload || !packages.SetEquals(Windows(current)))
+                current.PendingUpload != Destination.PendingUpload || !packages.SetEquals(Packages(current)))
                 throw new InvalidOperationException("ビルド中に送信先が変更されました。再ビルドしてください。");
-            bundle.Check(current);
+            bundle.Check(current, Target);
             var reply = await sdk.Upload(current, bundle.Path, bundle.Image, progress, token);
             bool Accepted(VRCAvatar result) => result.ID == Destination.ID && result.AuthorId == account &&
                 result.ReleaseStatus == Destination.ReleaseStatus && !result.PendingUpload &&
-                Windows(result).Any(package => !packages.Contains(package));
+                Packages(result).Any(package => !packages.Contains(package));
             if (!Accepted(reply) && !Accepted(await sdk.Read(Destination.ID, token)))
-                throw new InvalidOperationException("Windows 版の更新を確認できません。再試行前に SDK で確認してください。");
+                throw new InvalidOperationException($"{Target.Label} 版の更新を確認できません。再試行前に SDK で確認してください。");
         }
     }
 }

@@ -19,6 +19,7 @@ public static class UploadSmoke
     {
         public string Account => "owner";
         internal VRCAvatar row;
+        internal string platform;
         internal int reservations, uploads, consents;
         public Task<string> Reserve(string name, string description, CancellationToken token)
         {
@@ -40,7 +41,7 @@ public static class UploadSmoke
             row.Version++;
             row.PendingUpload = false;
             row.UnityPackages = new List<VRCUnityPackage> { new VRCUnityPackage {
-                Platform = "standalonewindows", AssetVersion = uploads, AssetUrl = "offline-" + uploads } };
+                Platform = platform, AssetVersion = uploads, AssetUrl = "offline-" + uploads } };
             return Task.FromResult(new VRCAvatar { ID = row.ID }); // force confirmation by re-read
         }
     }
@@ -226,42 +227,56 @@ public static class UploadSmoke
             AssetDatabase.CreateAsset(rig, "Assets/Rig.asset");
             animator.avatar = rig;
             PrefabUtility.RecordPrefabInstancePropertyModifications(animator);
-            var material = new Material(Shader.Find("Standard"));
+            bool android = EditorUserBuildSettings.activeBuildTarget == BuildTarget.Android;
+            var platform = android ? UploadTarget.Android : UploadTarget.Windows;
+            var other = android ? UploadTarget.Windows : UploadTarget.Android;
+            Assert(platform.Active && !other.Active);
+            var material = new Material(Shader.Find(android ? "VRChat/Mobile/Toon Lit" : "Standard"));
             AssetDatabase.CreateAsset(material, "Assets/Test.mat");
             var renderer = root.GetComponentInChildren<Renderer>();
             renderer.sharedMaterial = material;
             PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
             await ProgressSmoke.Verify();
-            await CheckSceneSave(root);
-            var sdk = new Fake();
+            if (!android) await CheckSceneSave(root);
+            var sdk = new Fake { platform = android ? "android" : "standalonewindows" };
             var token = CancellationToken.None;
-            var first = await Publication.Prepare(sdk, root, "Test", "", token);
+            try { await Publication.Prepare(sdk, root, other, "Wrong", "", token); Assert(false); }
+            catch (InvalidOperationException) { }
+            Assert(sdk.reservations == 0);
+            var first = await Publication.Prepare(sdk, root, platform, "Test", "", token);
             var manager = root.GetComponent<PipelineManager>();
             Assert(manager.blueprintId == sdk.row.ID && sdk.row.PendingUpload);
             var dir = Directory.CreateDirectory("Temp/" + Guid.NewGuid().ToString("N")).FullName;
             var bundle = await UploadBundle.Build(root, dir, first, new byte[] { 1 }, token);
             await first.Send(bundle, null, token);
-            var update = await Publication.Prepare(sdk, root, "", "", token);
+            var update = await Publication.Prepare(sdk, root, platform, "", "", token);
             Assert(!update.Destination.PendingUpload && sdk.reservations == 1);
-            var next = new UploadBundle(bundle.Path, sdk.row.ID, null);
+            var next = new UploadBundle(bundle.Path, sdk.row.ID, null, platform);
             next.VerifyInEditor();
+            var wrong = new UploadBundle(bundle.Path, sdk.row.ID, null, other);
+            try { await update.Send(wrong, null, token); Assert(false); }
+            catch (InvalidDataException) { }
+            Assert(sdk.consents == 1 && sdk.uploads == 1);
             sdk.row.Version++;
             try { await update.Send(next, null, token); Assert(false); }
             catch (InvalidOperationException) { }
             sdk.row.Version--;
             await update.Send(next, null, token);
             Assert(sdk.uploads == 2);
-            var retry = await Publication.Prepare(sdk, root, "", "", token);
+            var retry = await Publication.Prepare(sdk, root, platform, "", "", token);
             File.AppendAllText(next.Path, "changed");
             try { await retry.Send(next, null, token); Assert(false); }
             catch (InvalidDataException) { }
             sdk.row.AuthorId = "other";
-            try { await Publication.Prepare(sdk, root, "", "", token); Assert(false); }
+            try { await Publication.Prepare(sdk, root, platform, "", "", token); Assert(false); }
             catch (InvalidOperationException) { }
             Assert(sdk.uploads == 2 && sdk.reservations == 1);
-            Assert(await RuntimeManager.ServerStatus() == "MofuRun Server : 起動中 : 同梱版");
-            await ServiceClient.Stop(RuntimeManager.BundledFolder);
-            Debug.Log("MFR_UPLOAD_OFFLINE_OK");
+            if (!android)
+            {
+                Assert(await RuntimeManager.ServerStatus() == "MofuRun Server : 起動中 : 同梱版");
+                await ServiceClient.Stop(RuntimeManager.BundledFolder);
+            }
+            Debug.Log("MFR_UPLOAD_OFFLINE_OK " + platform.Platform);
             EditorApplication.Exit(0);
         }
         catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
