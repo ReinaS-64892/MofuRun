@@ -329,7 +329,7 @@ internal static class PrefabTests
             }
             finally { Console.SetError(stderr); }
             check(warnings.ToString().Contains("Skipped 2 prefab property overrides") &&
-                warnings.ToString().Contains(guid+":-87654321"),"Diagnose orphaned override targets");
+                warnings.ToString().Contains(guid+":-87654321, property m_Mesh (missing source object)"),"Diagnose orphaned override targets");
             foreach(var edit in new[]{meshEdit,Change(-87654321,"m_LocalPosition.x","5")})
             {
                 var invalid=new SceneDocument();

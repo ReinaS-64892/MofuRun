@@ -373,7 +373,7 @@ internal sealed partial class SceneBinding
         // Unity keeps property edits after deleting their owner, even when
         // the edit is the only reference to an asset (e.g. MeshFilter.m_Mesh).
         // The assigned object is not evidence that the target still exists.
-        ResourceReference firstMissing=default;
+        string firstMissing=null;
         int stale=0;
         var rotations=new HashSet<SceneNode>();
         // A managed reference can be declared after its property edits.
@@ -387,7 +387,11 @@ internal sealed partial class SceneBinding
             if((identified || tolerateMissing) && Missing(link) ||
                 tolerateMissing && !link.IsNull && !link.IsLocal && !SameSource(link))
             {
-                if(stale==0)firstMissing=link;
+                if(stale==0)
+                {
+                    string reason=SameSource(link)?"missing source object":$"expected prefab {instance.SourceGuid}";
+                    firstMissing=$"{link.Guid}:{link.FileId}, property {mod["propertyPath"].Scalar} ({reason})";
+                }
                 stale++;
                 continue;
             }
@@ -419,7 +423,8 @@ internal sealed partial class SceneBinding
             if(!float.IsFinite(length))throw new InvalidDataException("Non-finite prefab rotation");
             tr.LocalRotation=length==0 ? Quaternion.Identity : Quaternion.Normalize(q);
         }
-        if(stale!=0)Console.Error.WriteLine($"Warning: Skipped {stale} prefab property overrides whose source objects no longer exist or belong to another prefab. First target {firstMissing.Guid}:{firstMissing.FileId}, instance {instance.FileId}.");
+        if(stale!=0)Console.Error.WriteLine($"Warning: Skipped {stale} prefab property overrides whose source objects "+
+            $"no longer exist or belong to another prefab. First target {firstMissing}, instance {instance.FileId}.");
         long rootTransform=ids[rootIds.Transform];
         root.Data.PrefabParentFileId=instance.ParentFileId;
         if(instance.SiblingIndex is {} sibling)order[rootTransform]=checked((int)sibling);
