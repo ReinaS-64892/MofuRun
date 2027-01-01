@@ -41,6 +41,36 @@ namespace MofuRun.Unity.Editor
             }
         }
         static string Pin => Get("Pinned");
+        // Existing pinned projects opted out of updates before these switches existed.
+        static bool EnabledUnlessPinned(string key) => Get(key) switch
+        {
+            "true" => true,
+            "false" => false,
+            _ => Pin == ""
+        };
+        internal static bool SuggestUpdates => EnabledUnlessPinned("SuggestUpdates");
+        internal static bool UseLatestInstalled => EnabledUnlessPinned("UseLatestInstalled");
+        internal static bool AutoUpdate => Get("AutoUpdate") == "true";
+        static bool CheckUpdates => AutoUpdate || SuggestUpdates;
+
+        internal static void SetUpdates(bool suggest, bool automatic, bool latestInstalled, string current)
+        {
+            EditorUserSettings.SetConfigValue(Prefix + "SuggestUpdates", suggest ? "true" : "false");
+            EditorUserSettings.SetConfigValue(Prefix + "AutoUpdate", automatic ? "true" : "false");
+            EditorUserSettings.SetConfigValue(Prefix + "UseLatestInstalled", latestInstalled ? "true" : "false");
+            EditorUserSettings.SetConfigValue(Prefix + "LastVersion", current);
+            Set("Pinned", suggest || automatic || latestInstalled ? "" : current);
+        }
+
+        static void UseVersion(string version)
+        {
+            Session = version;
+            if (Get("LastVersion") != version)
+                EditorUserSettings.SetConfigValue(Prefix + "LastVersion", version);
+            if (!CheckUpdates && !UseLatestInstalled && Pin == "")
+                EditorUserSettings.SetConfigValue(Prefix + "Pinned", version);
+        }
+
         static readonly string[] Channels = { "Auto", "Stable", "Preview" };
         static bool? packagePreview;
         static bool PackagePreview => packagePreview ??= IsPreviewPackage(Package?.version);
@@ -56,9 +86,17 @@ namespace MofuRun.Unity.Editor
         static readonly IComparer<string> Order = Comparer<string>.Create(Compare);
         static IEnumerable<Release> Versions => remote.Concat(local).GroupBy(r => r.version)
             .Select(g => g.First()).OrderByDescending(r => r.version, Order);
-        static string Latest(IEnumerable<Release> releases) => releases.Where(r => Preview || !(r.preview || Prerelease(r.version)))
+        static bool InChannel(Release r) => Preview || !(r.preview || Prerelease(r.version));
+        static string Latest(IEnumerable<Release> releases) => releases.Where(InChannel)
             .OrderByDescending(r => r.version, Order).FirstOrDefault()?.version ?? "";
-        static string Selected => Pin != "" ? Pin : Session != "" ? Session : Latest(local);
+        internal static string LocalVersion(IEnumerable<Release> installed)
+        {
+            // Other projects can install a newer CLI into the same user directory.
+            if (UseLatestInstalled) return Latest(installed);
+            var previous = Get("LastVersion");
+            return installed.Any(r => r.version == previous && InChannel(r)) ? previous : Latest(installed);
+        }
+        static string Selected => Pin != "" ? Pin : LocalVersion(local);
         static string message = "", runtime = "";
         static bool busy, setup;
         static Task<Release[]> refresh;
@@ -88,7 +126,7 @@ namespace MofuRun.Unity.Editor
         {
             EditorApplication.delayCall += () =>
             {
-                if (Application.isBatchMode || Bundled || Pin != "" || Session != "" || local.Length == 0) return;
+                if (Application.isBatchMode || Bundled || !CheckUpdates || Pin != "" || Session != "" || local.Length == 0) return;
                 _ = CheckAtStartup();
             };
         }
@@ -218,7 +256,7 @@ namespace MofuRun.Unity.Editor
                     $"MofuRun 本体をダウンロードしますか？\n\n{v}  ({(release.preview ? "Preview" : "Stable")})  {Rid}\n{release.Archive.size / 1048576.0:F1} MiB",
                     "ダウンロード", "あとで")) return;
                 await DownloadRelease(release);
-                Session = v;
+                UseVersion(v);
             }
             setup = false;
             message = "セットアップ完了";
@@ -232,6 +270,9 @@ namespace MofuRun.Unity.Editor
             message = $"MofuRun {r.version} をインストールしました。";
             Reload();
         }
+
+        internal static bool AcceptUpdate(string current, string latest, Func<bool> confirm) =>
+            latest != "" && Compare(latest, current) > 0 && (AutoUpdate || (SuggestUpdates && confirm()));
 
         internal static async Task<string> Resolve()
         {
@@ -250,20 +291,25 @@ namespace MofuRun.Unity.Editor
                     if (setup) throw new OperationCanceledException(message);
                 }
                 if (Bundled) return BundledFolder;
-                if (Session == "" && Pin == "")
+                var version = Selected;
+                if (Session == "" && Pin == "" && CheckUpdates && (AutoUpdate || !Application.isBatchMode))
                 {
                     try
                     {
                         await Refresh(false);
                         var latest = Latest(Versions);
-                        if (latest != "" && Installed(latest) == null)
-                            await DownloadRelease(remote.First(x => x.version == latest));
+                        if (AcceptUpdate(version, latest, () => EditorUtility.DisplayDialog("MofuRun の更新",
+                            $"MofuRun 本体を {version} から {latest} に更新しますか？", "更新する", "今回は見送る")))
+                        {
+                            if (Installed(latest) == null)
+                                await DownloadRelease(remote.First(x => x.version == latest));
+                            version = latest;
+                        }
                     }
                     catch (Exception e) { message = "更新できないためインストール済みの版を使います。 " + e.Message; }
                 }
-                var version = Selected;
                 if (version == "" || Installed(version) == null) throw new IOException("固定バージョンをインストールしてください。");
-                Session = version;
+                UseVersion(version);
                 return Folder(version);
             }
             catch (Exception ex) { message = ex.Message; throw; }
@@ -295,14 +341,22 @@ namespace MofuRun.Unity.Editor
                 var automatic = PackagePreview ? "自動（Preview）" : "自動（Stable）";
                 int chosenChannel = EditorGUILayout.Popup("チャンネル", channel, new[] { automatic, "Stable", "Preview" });
                 if (chosenChannel != channel) Set("Channel", Channels[chosenChannel]);
-                using (new EditorGUI.DisabledScope(current == "" && !Versions.Any()))
-                    if (EditorGUILayout.ToggleLeft("最新バージョンを自動で使用", Pin == "") != (Pin == ""))
-                        Set("Pinned", Pin == "" ? (current == "" ? Versions.First().version : current) : "");
-                if (Pin != "")
+                bool suggest = SuggestUpdates;
+                using (new EditorGUI.DisabledScope(AutoUpdate))
                 {
-                    var options = Versions.Select(r => r.version).Append(Pin).Distinct().ToArray();
-                    var chosen = options[EditorGUILayout.Popup("固定バージョン", Array.IndexOf(options, Pin), options)];
-                    if (chosen != Pin) Set("Pinned", chosen);
+                    bool offer = EditorGUILayout.ToggleLeft("最新バージョンへの更新を自動で提案", !AutoUpdate && suggest);
+                    if (!AutoUpdate) suggest = offer;
+                }
+                bool update = EditorGUILayout.ToggleLeft("最新バージョンへの更新を自動で行う", AutoUpdate);
+                bool latestInstalled = EditorGUILayout.ToggleLeft(
+                    "最新バージョンが既にインストールされているなら最新版を自動で使用する", UseLatestInstalled);
+                if (suggest != SuggestUpdates || update != AutoUpdate || latestInstalled != UseLatestInstalled)
+                    SetUpdates(suggest, update, latestInstalled, current);
+                if (!CheckUpdates && !UseLatestInstalled)
+                {
+                    var options = Versions.Select(r => r.version).Append(current).Distinct().ToArray();
+                    var chosen = options[EditorGUILayout.Popup("固定バージョン", Array.IndexOf(options, current), options)];
+                    if (chosen != current) Set("Pinned", chosen);
                 }
             }
             if (EditorGUILayout.ToggleLeft("常駐サービスを使用", UseService) != UseService)

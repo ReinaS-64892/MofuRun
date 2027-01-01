@@ -9,6 +9,58 @@ using UnityEditor;
 
 internal static class ProgressSmoke
 {
+    static void VerifyUpdateSettings()
+    {
+        const string prefix = "net.rs64.mofurun.";
+        const string current = "1.0.0", newer = "1.1.0";
+        var keys = new[] { "Pinned", "SuggestUpdates", "AutoUpdate", "UseLatestInstalled", "LastVersion", "Channel" };
+        try
+        {
+            var installed = new[] { new RuntimeStore.Release { version = current }, new RuntimeStore.Release { version = newer } };
+            EditorUserSettings.SetConfigValue(prefix + "LastVersion", current);
+            if (!RuntimeManager.UseLatestInstalled || RuntimeManager.LocalVersion(installed) != newer)
+                throw new Exception("Expected the latest installed CLI by default");
+            if (!RuntimeManager.SuggestUpdates || RuntimeManager.AutoUpdate ||
+                RuntimeManager.AcceptUpdate(current, newer, () => false) ||
+                !RuntimeManager.AcceptUpdate(current, newer, () => true))
+                throw new Exception("Updates must require confirmation by default");
+
+            bool Unexpected() => throw new Exception("Unexpected update prompt");
+            EditorUserSettings.SetConfigValue(prefix + "Pinned", current);
+            if (RuntimeManager.UseLatestInstalled || RuntimeManager.AcceptUpdate(current, newer, Unexpected))
+                throw new Exception("Legacy pinned version was not preserved");
+
+            RuntimeManager.SetUpdates(false, false, true, current);
+            if (RuntimeManager.LocalVersion(installed) != newer || RuntimeManager.AcceptUpdate(current, newer, Unexpected))
+                throw new Exception("Local selection must not require online updates");
+            var preview = new RuntimeStore.Release { version = "2.0.0-beta.1" };
+            var mixed = new[] { preview, installed[1] };
+            EditorUserSettings.SetConfigValue(prefix + "Channel", "Stable");
+            if (RuntimeManager.LocalVersion(mixed) != newer) throw new Exception("Stable selected a preview");
+            EditorUserSettings.SetConfigValue(prefix + "Channel", "Preview");
+            if (RuntimeManager.LocalVersion(mixed) != preview.version) throw new Exception("Preview ignored a newer beta");
+
+            RuntimeManager.SetUpdates(true, false, false, current);
+            if (!string.IsNullOrEmpty(EditorUserSettings.GetConfigValue(prefix + "Pinned")) ||
+                RuntimeManager.LocalVersion(installed) != current ||
+                RuntimeManager.AcceptUpdate(current, current, Unexpected) ||
+                RuntimeManager.AcceptUpdate(newer, current, Unexpected))
+                throw new Exception("Unexpected change to the project version");
+
+            RuntimeManager.SetUpdates(true, true, false, current);
+            if (!RuntimeManager.AcceptUpdate(current, newer, Unexpected))
+                throw new Exception("Automatic update was not applied");
+            RuntimeManager.SetUpdates(false, false, false, current);
+            if (RuntimeManager.AcceptUpdate(current, newer, Unexpected) ||
+                EditorUserSettings.GetConfigValue(prefix + "Pinned") != current)
+                throw new Exception("Disabling updates did not pin the project version");
+        }
+        finally
+        {
+            foreach (var key in keys) EditorUserSettings.SetConfigValue(prefix + key, "");
+        }
+    }
+
     static void VerifyRelease()
     {
         if (RuntimeStore.Valid("../0.3.0") || RuntimeStore.Valid("0.3.0/../../") ||
@@ -66,6 +118,7 @@ internal static class ProgressSmoke
     internal static async Task Verify()
     {
         VerifyRelease();
+        VerifyUpdateSettings();
         foreach (var result in new[] { Progress.Status.Succeeded, Progress.Status.Failed, Progress.Status.Canceled })
         {
             BuildProgress.Begin("Local Test", "Progress test");
