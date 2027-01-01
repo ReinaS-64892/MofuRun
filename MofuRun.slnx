@@ -33,6 +33,8 @@
     <Project Path="src/AAO/PrefabSafeSet/PrefabSafeSet.csproj" />
     <Project Path="src/TTT/MofuRun.TexTransTool.csproj" />
     <Project Path="src/VQT/MofuRun.VRCQuestTools.csproj" />
+    <Project Path="src/VQTSupport/MofuRun.VQTSupport.csproj" />
+    <Project Path="src/VQTPlugin/MofuRun.VQTPlugin.csproj" />
     <Project Path="src/TTT/Runtime/MofuRun.TexTransTool.Runtime.csproj" />
     <Project Path="src/LilAnythingReplacer/MofuRun.LilAnythingReplacer.csproj" />
     <Project Path="src/LilOutlineSmoother/MofuRun.LilOutlineSmoother.csproj" />

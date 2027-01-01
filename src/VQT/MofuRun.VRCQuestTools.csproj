@@ -9,6 +9,9 @@
     <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
     <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
     <InternalsVisibleTo Include="MofuRun.Core" />
+    <InternalsVisibleTo Include="MofuRun.VQTPlugin" />
+    <InternalsVisibleTo Include="MofuRun.VQTSupport" />
+    <Compile Include="$(PackageDir)/Editor/Utils/ComponentUtility.cs" />
     <None Include="$(PackageDir)/LICENSE.txt" Link="licenses/VRCQuestTools.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(PackageDir)/NOTICE.txt" Link="licenses/VRCQuestTools-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="$(PackageDir)/Runtime/Components/*.cs.meta" Link="Runtime/Components/%(Filename)%(Extension)" WithCulture="false" />
@@ -20,10 +23,7 @@
     <Compile Include="$(PackageDir)/Runtime/Models/TextureSizeLimit.cs" />
     <Compile Include="$(PackageDir)/Runtime/Components/AvatarConverterSettings.cs" />
     <Compile Include="$(PackageDir)/Runtime/Components/MaterialConversionSettings.cs" />
-    <Compile Include="$(PackageDir)/Editor/NDMF/Passes/RemoveVertexColorPass.cs" />
     <Compile Include="$(PackageDir)/Editor/Models/ComponentRemover.cs" />
-    <Compile Include="$(PackageDir)/Editor/NDMF/Passes/MenuIconResizerPass.cs" />
-    <Compile Include="$(PackageDir)/Editor/NDMF/Passes/AssignNetworkIDsPass.cs" />
     <Compile Include="$(PackageDir)/Editor/Models/Unity/MaterialBase.cs;$(PackageDir)/Editor/Models/Unity/StandardMaterial.cs;$(PackageDir)/Editor/Models/Unity/LilToonMaterial.cs;$(PackageDir)/Editor/Models/Unity/IToonStandardConvertable.cs;$(PackageDir)/Editor/Models/Unity/ToonStandardMaterialWrapper.cs" />
     <Compile Include="$(PackageDir)/Editor/Models/MaterialGenerators/*.cs" Exclude="$(PackageDir)/Editor/Models/MaterialGenerators/MaterialGeneratorUtility.cs;$(PackageDir)/Editor/Models/MaterialGenerators/PoiyomiToonStandardGenerator.cs;$(PackageDir)/Editor/Models/MaterialGenerators/ParticleGenerator.cs" />
     <Compile Include="$(PackageDir)/Editor/Utils/DisposableObject*.cs;$(PackageDir)/Editor/Utils/CompositeDisposable.cs" />
@@ -45,11 +45,6 @@
     <Compile Include="$(PackageDir)/Editor/Utils/NdmfSessionState.cs" />
     <Compile Include="$(PackageDir)/Editor/NDMF/NdmfHelper.cs" />
     <Compile Include="$(PackageDir)/Editor/NDMF/Common/NdmfObjectRegistry.cs" />
-    <Compile Include="$(PackageDir)/Editor/NDMF/PassUtils/MeshFlipperPassUtility.cs" />
-    <Compile Include="$(PackageDir)/Editor/NDMF/Passes/BuildTargetConfigurationPass.cs" />
-    <Compile Include="$(PackageDir)/Editor/NDMF/Passes/Platform*Pass.cs" />
-    <Compile Include="$(PackageDir)/Editor/NDMF/Passes/MeshFlipper*Pass.cs" />
-    <Compile Include="$(PackageDir)/Editor/NDMF/Passes/RemoveVRCQuestToolsComponentsPass.cs" />
   </ItemGroup>
   <Import Project="../Upstream.targets" />
 </Project>

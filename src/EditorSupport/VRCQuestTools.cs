@@ -76,20 +76,3 @@ namespace KRT.VRCQuestTools.Utils
         public static void StripeUnusedNetworkIds(VRC.SDKBase.VRC_AvatarDescriptor descriptor) {}
     }
 }
-
-namespace KRT.VRCQuestTools.Ndmf
-{
-    // Keep the two upstream mask failures fatal without loading inspector localization.
-    public sealed record MeshFlipperMaskMissingError(Component Flipper);
-    public sealed record MeshFlipperMaskNotReadableError(Component Flipper,object Texture);
-    public sealed record MissingNetworkIDAssignerWarning;
-    public static class NdmfErrorReport
-    {
-        public static void ReportError(MissingNetworkIDAssignerWarning warning) =>
-            Debug.LogWarning("VQT found PhysBones without network IDs. Enable Assign Network IDs for consistent IDs across platforms.");
-        public static void ReportError(MeshFlipperMaskMissingError error) =>
-            throw new InvalidDataException($"VQT Mesh Flipper on {error.Flipper.name} needs a mask texture.");
-        public static void ReportError(MeshFlipperMaskNotReadableError error) =>
-            throw new InvalidDataException($"VQT Mesh Flipper on {error.Flipper.name} needs a readable mask texture.");
-    }
-}

@@ -12,6 +12,8 @@
     <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" />
     <ProjectReference Include="../AAO/MofuRun.AvatarOptimizer.csproj" />
     <ProjectReference Include="../VQT/MofuRun.VRCQuestTools.csproj" />
+    <ProjectReference Include="../VQTSupport/MofuRun.VQTSupport.csproj" />
+    <ProjectReference Include="../VQTPlugin/MofuRun.VQTPlugin.csproj" />
     <ProjectReference Include="../TTT/MofuRun.TexTransTool.csproj" />
     <ProjectReference Include="../LilAnythingReplacer/MofuRun.LilAnythingReplacer.csproj" />
     <ProjectReference Include="../LilOutlineSmoother/MofuRun.LilOutlineSmoother.csproj" />

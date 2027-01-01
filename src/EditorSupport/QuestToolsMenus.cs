@@ -17,7 +17,7 @@ public static partial class VRCSDKUtility
     {
         var visited = new HashSet<Menu>();
         var pending = new Stack<Menu>();
-        pending.Push(root);
+        if (root) pending.Push(root);
         while (pending.TryPop(out var menu))
         {
             if (!visited.Add(menu)) continue;

@@ -27,6 +27,8 @@ namespace MofuRun;
 // Only the compiled build tools participate in editor and resource discovery.
 internal sealed class BuildPackages : EditorPackages
 {
+    static BuildPackages() => KRT.VRCQuestTools.VRCQuestTools.AvatarConverter = new QuestAvatarConverter();
+
     // These plugins run only for avatars with one of the listed components.
     internal static readonly Type[] VRChatScripts =
     [
@@ -79,6 +81,7 @@ internal sealed class BuildPackages : EditorPackages
         typeof(TraceAndOptimize).Assembly,
         typeof(net.rs64.TexTransTool.ITexTransToolTag).Assembly,
         typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin).Assembly,
+        typeof(KRT.VRCQuestTools.Ndmf.VRCQuestToolsNdmfPlugin).Assembly,
         ..OptionalScripts.Select(t => t.Assembly).Distinct()
     ];
     internal override IReadOnlyList<Assembly> Assemblies => Tools;
@@ -92,8 +95,9 @@ internal sealed class BuildPackages : EditorPackages
         foreach (var package in OptionalScripts.GroupBy(t => t.Assembly))
             if (!package.Any(components.Contains)) active.Remove(package.Key);
         if (!includeTexTransTool) active.Remove(typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin).Assembly);
-        var plugins = nadena.dev.ndmf.PluginResolver.FindPluginTypes().Where(type => active.Contains(type.Assembly));
-        return active.Contains(typeof(VQT.PlatformTargetSettings).Assembly) ? plugins.Append(typeof(QuestToolsPlugin)) : plugins;
+        if (!active.Contains(typeof(VQT.PlatformTargetSettings).Assembly))
+            active.Remove(typeof(KRT.VRCQuestTools.Ndmf.VRCQuestToolsNdmfPlugin).Assembly);
+        return nadena.dev.ndmf.PluginResolver.FindPluginTypes().Where(type => active.Contains(type.Assembly));
     }
 
     const string FaceTuneLocale = "a9a14ed168f25bc4dabf54f2e630fd78";

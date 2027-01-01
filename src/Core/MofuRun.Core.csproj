@@ -11,6 +11,8 @@
     <ProjectReference Include="../AAO/MofuRun.AvatarOptimizer.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../AAO/PrefabSafeSet/PrefabSafeSet.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../VQT/MofuRun.VRCQuestTools.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../VQTSupport/MofuRun.VQTSupport.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../VQTPlugin/MofuRun.VQTPlugin.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../TTT/MofuRun.TexTransTool.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../TTT/Runtime/MofuRun.TexTransTool.Runtime.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../LilAnythingReplacer/MofuRun.LilAnythingReplacer.csproj" PrivateAssets="compile" />

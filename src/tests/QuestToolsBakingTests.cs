@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System;
 using UnityEditor;
+using Formats = KRT.VRCQuestTools.Utils.TextureUtility;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 
@@ -16,6 +17,12 @@ internal static class QuestToolsBakingTests
 
     internal static void Verify(Action<bool,string> check)
     {
+        check(Formats.IsSupportedTextureFormat(TextureFormat.ASTC_6x6,BuildTarget.Android) &&
+            !Formats.IsSupportedTextureFormat(TextureFormat.BC7,BuildTarget.Android) &&
+            Formats.IsSupportedTextureFormat(TextureFormat.BC7,BuildTarget.StandaloneWindows64) &&
+            Formats.IsSupportedTextureFormat(TextureFormat.PVRTC_RGBA4,BuildTarget.iOS) &&
+            !Formats.IsSupportedTextureFormat(TextureFormat.PVRTC_RGBA4,BuildTarget.Android) &&
+            !Formats.IsKnownTextureFormat((TextureFormat)999),"VQT platform texture formats");
         Material Pass(string name) => new(Shader.Find("Hidden/VRCQuestTools/"+name));
         var output = new RenderTexture(1,1,0,GraphicsFormat.R8G8B8A8_UNorm);
         // Unity 6000.0.67f1, Linear, Vulkan, VRCQuestTools 3.0.4 and lilToon 2.4.1. Allow one byte step for rounding.

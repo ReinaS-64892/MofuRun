@@ -112,7 +112,9 @@ CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 
 自動変換では Standard と lilToon を入力に、VQT のマテリアル生成コードを実行します。既定は **VRChat/Mobile/Toon Standard** です。Toon Lit、MatCap Lit、既存マテリアルへの置換も選択できます。個別の指定は Material Conversion Settings、Material Swap、Avatar Converter Settings の順で優先します。NDMF の実行段階は Auto で Optimizing になり、Transforming も明示できます。PC 向けの自動変換は行いません。
 
-MofuRun がビルド用のパスを登録し、VQT のマテリアル生成・置換、クリップ変換、頂点色除去、アイコン縮小の各処理を組み合わせます。プレビューと Unity のエディターキャッシュは使用しません。Network ID は出力時に削除済みの PhysBone を整理し、未採番の所有オブジェクトには通常の連番を割り当てます。
+[上流のプラグイン定義](upstream/VRCQuestTools/Packages/com.github.kurotu.vrc-quest-tools/Editor/NDMF/VRCQuestToolsNdmfPlugin.cs) と全 14 パスを無改変でコンパイルし、VQT コンポーネントがある場合に NDMF が実行順を決定します。AAO 後のテクスチャ形式チェックでは非対応・未知の形式を警告します。PC では上流の既定設定に従いチェックを省略します。
+
+[ビルド用互換層](src/VQTSupport) と [ScenePackage への変換処理](src/Core/NDMF/QuestAvatarConverter.cs) が、Unity のアセット管理に依存する AvatarConverter の処理を補います。プレビューと Unity のエディターキャッシュは使用しません。Network ID は出力時に削除済みの PhysBone を整理し、未採番の所有オブジェクトには通常の連番を割り当てます。
 
 今後の変換対象には VQT が専用の変換処理を持つ UTS2、Arktoon、Sunao、Poiyomi、VirtualLens2、パーティクル系も含めます。これらの専用処理と Final IK の個別処理は未対応です。
 

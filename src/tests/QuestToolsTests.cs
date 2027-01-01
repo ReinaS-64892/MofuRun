@@ -24,7 +24,14 @@ internal static class QuestToolsTests
             var pc = root.CreateChild("PC");
             pc.Active = false;
             pc.AddMonoBehaviour(Script<PlatformGameObjectRemover>(),("removeOnAndroid",Text("1")));
-            root.CreateChild("Mobile").AddMonoBehaviour(Script<PlatformGameObjectRemover>(),("removeOnPC",Text("1")));
+            // MA can collect empty transforms after upstream VQT removes its markers.
+            var phone = root.CreateChild("Mobile");
+            foreach (var node in new[]{pc,phone})
+            {
+                node.MeshId = root.Find("Surface").MeshId;
+                node.MaterialId = root.Find("Surface").MaterialId;
+            }
+            phone.AddMonoBehaviour(Script<PlatformGameObjectRemover>(),("removeOnPC",Text("1")));
             root.Find("Surface").AddMonoBehaviour(Script<MeshFlipper>(),("direction",Text("1")),
                 ("enabledOnAndroid",Text("1")),("processingPhase",Text(target=="ios"?"0":"1")));
             var result = run(scene,true,["--build-target",target]);
@@ -34,9 +41,20 @@ internal static class QuestToolsTests
             var mesh=result.Meshes[avatar.Find("Surface").MeshId];
             check(mesh.Triangles.SequenceEqual(mobile ? new[]{0,1,2,2,1,0} : new[]{0,1,2}),"VQT both sides "+target);
             check(!result.Nodes.SelectMany(n=>n.Components).Any(),"VQT cleans editor components");
+            NdmfExecutionTests.VerifyPasses(check,nadena.dev.ndmf.vrchat.VRChatPlatform.Instance,false,
+                typeof(PlatformGameObjectRemover),typeof(MeshFlipper));
             var passes=BuildEvent.LastBuildEvents.OfType<BuildEvent.PassExecuted>().Select(p=>p.QualifiedName).ToArray();
-            check(passes.Contains(typeof(PlatformGameObjectRemoverPass).FullName) &&
-                passes.Contains(typeof(RemoveVRCQuestToolsComponentsPass).FullName),"VQT runs upstream NDMF passes");
+            Type[] expectedPasses = [typeof(BuildTargetConfigurationPass),typeof(PlatformGameObjectRemoverPass),
+                typeof(PlatformComponentRemoverPass),typeof(AvatarConverterResolvingPass),typeof(AssignNetworkIDsPass),
+                typeof(AvatarConverterTransformingPass),typeof(MeshFlipperPass),typeof(RemoveVertexColorPass),
+                typeof(AvatarConverterOptimizingPass),typeof(MeshFlipperAfterPolygonReductionPass),
+                typeof(RemoveUnsupportedComponentsPass),typeof(MenuIconResizerPass),
+                typeof(RemoveVRCQuestToolsComponentsPass),typeof(CheckTextureFormatPass)];
+            foreach (var type in expectedPasses)
+                check(passes.Count(name=>name==type.FullName)==1,"VQT upstream pass runs once: "+type.Name);
+            int aao = Array.IndexOf(passes,typeof(Anatawa12.AvatarOptimizer.Processors.OptimizationMetrics.LogOptimizationMetricsAfter).FullName);
+            check(aao>=0 && Array.IndexOf(passes,typeof(CheckTextureFormatPass).FullName)>aao,
+                "VQT checks texture formats after AAO");
         }
 
         foreach (var (target,automatic) in new[]{("pc",false),("android",false),("android",true)})
@@ -158,15 +176,15 @@ internal static class QuestToolsTests
 
         foreach (var (target,hasMarker) in new[]{("pc",true),("android",true),("android",false)})
         {
-            var scene = new SceneDocument();
-            var root = scene.CreateGameObject("Avatar");
-            var child = root.CreateChild("Hidden");
+            var scene = TexTransTests.Avatar(4,4);
+            var root = scene.Roots.Single();
+            var child = root.Find("Surface");
             child.Active = false;
             child.AddBoxCollider(Vector3.One);
             if (hasMarker) root.AddMonoBehaviour(Script<ConvertedAvatar>());
             else root.AddMonoBehaviour(Script<FallbackAvatar>());
             var avatar = run(scene,true,["--build-target",target]).Roots.Single();
-            check((avatar.Find("Hidden").GetComponent("BoxCollider")==null)==hasMarker && !avatar.Components.Any(),
+            check((avatar.Find("Surface").GetComponent("BoxCollider")==null)==hasMarker && !avatar.Components.Any(),
                 "VQT converted and fallback markers "+target);
         }
 

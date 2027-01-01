@@ -38,7 +38,26 @@ public static class MaterialGeneratorUtility
 
 public static class TextureUtility
 {
-    public static bool IsUncompressedFormat(TextureFormat format) => format is TextureFormat.RGBA32 or TextureFormat.RGB24 or TextureFormat.ARGB32 or TextureFormat.BGRA32;
+    public static bool IsUncompressedFormat(TextureFormat format) => format is
+        TextureFormat.Alpha8 or TextureFormat.ARGB32 or TextureFormat.ARGB4444 or TextureFormat.BGRA32 or
+        TextureFormat.R16 or TextureFormat.R8 or TextureFormat.RFloat or TextureFormat.RG16 or TextureFormat.RG32 or
+        TextureFormat.RGB24 or TextureFormat.RGB48 or TextureFormat.RGB565 or TextureFormat.RGB9e5Float or
+        TextureFormat.RGBA32 or TextureFormat.RGBA4444 or TextureFormat.RGBA64 or TextureFormat.RGBAFloat or
+        TextureFormat.RGBAHalf or TextureFormat.RGFloat or TextureFormat.RGHalf or TextureFormat.RHalf or TextureFormat.YUY2;
+    static bool Desktop(TextureFormat f) => f is TextureFormat.DXT1 or TextureFormat.DXT5 or
+        >= TextureFormat.BC6H and <= TextureFormat.DXT5Crunched;
+    static bool Mobile(TextureFormat f) => f is TextureFormat.ETC_RGB4 or
+        >= TextureFormat.EAC_R and <= TextureFormat.ASTC_12x12 or
+        >= TextureFormat.ETC_RGB4Crunched and <= TextureFormat.ASTC_HDR_12x12;
+    static bool Pvrtc(TextureFormat f) => f is >= TextureFormat.PVRTC_RGB2 and <= TextureFormat.PVRTC_RGBA4;
+    public static bool IsKnownTextureFormat(TextureFormat f) => IsUncompressedFormat(f) || Desktop(f) || Mobile(f) || Pvrtc(f);
+    public static bool IsSupportedTextureFormat(TextureFormat f,UnityEditor.BuildTarget target) => target switch
+    {
+        UnityEditor.BuildTarget.StandaloneWindows or UnityEditor.BuildTarget.StandaloneWindows64 => IsUncompressedFormat(f) || Desktop(f),
+        UnityEditor.BuildTarget.Android => IsUncompressedFormat(f) || Mobile(f),
+        UnityEditor.BuildTarget.iOS => IsUncompressedFormat(f) || Mobile(f) || Pvrtc(f),
+        _ => throw new NotSupportedException($"Unsupported build target: {target}")
+    };
     public static TextureFormat GetCompressionFormat(System.Enum format) => System.Convert.ToInt32(format) is 0 ? TextureFormat.ASTC_6x6 : (TextureFormat)System.Convert.ToInt32(format);
     public static Texture2D CompressTextureForBuildTarget(Texture2D texture,UnityEditor.BuildTarget target,TextureFormat format)
     {

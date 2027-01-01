@@ -6,88 +6,53 @@ using KRT.VRCQuestTools.Components;
 using KRT.VRCQuestTools.Ndmf;
 using KRT.VRCQuestTools.Models;
 using KRT.VRCQuestTools.Models.Unity;
+using KRT.VRCQuestTools.Models.VRChat;
 using nadena.dev.modular_avatar.core;
 using Unilacrum.AssetBundle;
 using KRT.VRCQuestTools.Utils;
 using UnityEditor;
 using UnityEngine;
 using VRC.SDK3.Avatars.Components;
-using nadena.dev.ndmf;
 
 namespace MofuRun;
 
-// VRCQuestToolsNdmfPlugin also registers Unity preview filters and the avatar
-// converter. Register only the upstream passes whose components we can bind.
-internal sealed class QuestToolsPlugin : Plugin<QuestToolsPlugin>
+// Build-local asset operations called by the upstream avatar converter passes.
+internal sealed class QuestAvatarConverter : AvatarConverter
 {
-    public override string DisplayName => "VRCQuestTools";
-    public override string QualifiedName => "com.github.kurotu.vrc-quest-tools";
-
-    protected override void Configure()
+    // Unity normally runs these through SDK callbacks and ExecuteInEditMode.
+    internal static void ApplyEditorComponents(GameObject root)
     {
-        InPhase(BuildPhase.Resolving)
-            .BeforePlugin("nadena.dev.modular-avatar")
-            .Run("Check VQT Fallback Avatar", ctx =>
-            {
-                if (ctx.AvatarRootObject.GetComponentInChildren<FallbackAvatar>(true))
-                    Debug.LogWarning("VQT Fallback Avatar detected. MofuRun does not update the fallback tag after upload.");
-            })
-            .Then.Run("Apply VQT Vertex Color Removers", ctx =>
-            {
-                foreach (var remover in ctx.AvatarRootObject.GetComponentsInChildren<VertexColorRemover>(true))
-                    remover.RemoveVertexColor();
-            })
-            .Then.Run(BuildTargetConfigurationPass.Instance)
-            .Then.Run(PlatformGameObjectRemoverPass.Instance)
-            .Then.Run(PlatformComponentRemoverPass.Instance)
-            .Then.Run("Prepare VQT avatar conversion", ctx =>
-            {
-                var root = ctx.AvatarRootObject;
-                if (!Mobile(root)) return;
-                var settings = root.GetComponentsInChildren<AvatarConverterSettings>(true);
-                if (settings.Length==0) return;
-                if (settings.Length!=1 || settings[0].gameObject!=root || !root.GetComponent<VRCAvatarDescriptor>())
-                    throw new InvalidDataException("VQT Avatar Converter Settings requires one instance on the avatar descriptor root.");
-                if (!root.GetComponent<ModularAvatarConvertConstraints>()) root.AddComponent<ModularAvatarConvertConstraints>();
-            });
-        InPhase(BuildPhase.Generating)
-            .Run(AssignNetworkIDsPass.Instance);
-        InPhase(BuildPhase.Transforming)
-            .AfterPlugin("net.rs64.tex-trans-tool")
-            .AfterPlugin("nadena.dev.modular-avatar")
-            .Run("Convert VQT materials (Transforming)", ctx => Convert(ctx.AvatarRootObject, AvatarConverterNdmfPhase.Transforming))
-            .Then.Run(RemoveVertexColorPass.Instance);
-        InPhase(BuildPhase.Transforming)
-            .BeforePlugin("MantisLODEditor.ndmf")
-            .Run(MeshFlipperPass.Instance);
-        InPhase(BuildPhase.Optimizing)
-            .AfterPlugin("net.rs64.tex-trans-tool")
-            .BeforePlugin("com.anatawa12.avatar-optimizer")
-            .Run("Convert VQT materials (Optimizing)", ctx => Convert(ctx.AvatarRootObject, AvatarConverterNdmfPhase.Optimizing))
-            .Then.Run(MeshFlipperAfterPolygonReductionPass.Instance)
-            .Then.Run("Remove unsupported components from VQT Converted Avatar", ctx =>
-            {
-                var root = ctx.AvatarRootObject;
-                if (!root.GetComponent<ConvertedAvatar>()) return;
-                var remover = new ComponentRemover();
-                foreach (var component in remover.GetUnsupportedComponentsInChildren(root,true))
-                    Debug.LogWarning($"VQT Converted Avatar removes unsupported {component.GetType().Name} on {component.gameObject.name}.");
-                remover.RemoveUnsupportedComponentsInChildren(root,true);
-            })
-            .Then.Run(MenuIconResizerPass.Instance)
-            .Then.Run(RemoveVRCQuestToolsComponentsPass.Instance);
+        if (root.GetComponentInChildren<FallbackAvatar>(true))
+            Debug.LogWarning("VQT Fallback Avatar detected. MofuRun does not update the fallback tag after upload.");
+        foreach (var remover in root.GetComponentsInChildren<VertexColorRemover>(true))
+            remover.RemoveVertexColor();
     }
 
-    static bool Mobile(GameObject root) => NdmfHelper.ResolveBuildTarget(root)==KRT.VRCQuestTools.Models.BuildTarget.Android;
-
-    static void Convert(GameObject root, AvatarConverterNdmfPhase phase)
+    internal static void ValidateSettings(GameObject root)
     {
-        if (!Mobile(root)) return;
-        var primary = root.GetComponents<IMaterialConversionComponent>().FirstOrDefault(c => c.IsPrimaryRoot);
-        if ((primary?.NdmfPhase ?? AvatarConverterNdmfPhase.Auto).Resolve(root)!=phase) return;
+        if (NdmfHelper.ResolveBuildTarget(root)!=KRT.VRCQuestTools.Models.BuildTarget.Android) return;
+        var settings = root.GetComponentsInChildren<AvatarConverterSettings>(true);
+        if (settings.Length>0 && (settings.Length!=1 || settings[0].gameObject!=root || !root.GetComponent<VRCAvatarDescriptor>()))
+            throw new InvalidDataException("VQT Avatar Converter Settings requires one instance on the avatar descriptor root.");
+    }
+
+    // VirtualLens2 preparation is unavailable in the headless build.
+    internal override void PrepareConvertForQuestInPlace(VRChatAvatar avatar) {}
+
+    internal override void PrepareModularAvatarComponentsInPlace(VRChatAvatar avatar)
+    {
+        if (!avatar.Root.GetComponent<ModularAvatarConvertConstraints>())
+            avatar.Root.AddComponent<ModularAvatarConvertConstraints>();
+    }
+
+    internal override void ConvertForQuestInPlace(VRChatAvatar input, ComponentRemover remover,
+        bool saveAssets, string path, ProgressCallback progress)
+    {
+        if (saveAssets) throw new System.NotSupportedException("VQT requires in-memory build mode.");
+        var root = input.Root;
+        var primary = ComponentUtility.GetPrimaryMaterialConversionComponent(root);
         var swaps = root.GetComponentsInChildren<MaterialSwap>(true);
         var overrides = root.GetComponentsInChildren<MaterialConversionSettings>(true);
-        if (primary==null && swaps.Length==0 && overrides.Length==0) return;
         if (primary?.RemoveExtraMaterialSlots==true)
         {
             foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
@@ -117,37 +82,25 @@ internal sealed class QuestToolsPlugin : Plugin<QuestToolsPlugin>
         if (avatar)
         {
             foreach (var item in avatar.additionalMaterialConvertSettings) Add(item.targetMaterial,item.materialConvertSettings);
-            new ComponentRemover().RemoveUnsupportedComponentsInChildren(root,true);
+            remover.RemoveUnsupportedComponentsInChildren(root,true);
             if (avatar.removeAvatarDynamics && avatar.HasLegacyAvatarDynamicsSettings) RemoveLegacyDynamics(root,avatar);
-            if (avatar.resizeExpressionsMenuIcons || avatar.compressExpressionsMenuIcons || root.GetComponentInChildren<MenuIconResizer>(true))
-            {
-                var icons = root.GetComponentInChildren<MenuIconResizer>(true) ?? root.AddComponent<MenuIconResizer>();
-                icons.resizeModeAndroid = avatar.resizeExpressionsMenuIcons ? avatar.expressionsMenuIconResizeMode : MenuIconResizer.TextureResizeMode.DoNotResize;
-                icons.compressTextures = avatar.compressExpressionsMenuIcons;
-                icons.mobileTextureFormat = avatar.expressionsMenuIconMobileTextureFormat;
-            }
         }
         var replacements = new Dictionary<Material,Material>();
-        var descriptor = root.GetComponent<VRCAvatarDescriptor>();
-        var controllers = root.GetComponentsInChildren<Animator>(true).Select(a => a.runtimeAnimatorController);
-        if (descriptor)
-            controllers = controllers.Concat(descriptor.baseAnimationLayers.Concat(descriptor.specialAnimationLayers)
-                .Where(l => !l.isDefault).Select(l => l.animatorController));
-        var clips = controllers.Where(c => c).SelectMany(c => c.animationClips)
-            .Where(c => c && !VRCSDKUtility.IsExampleAsset(c)).Distinct().ToArray();
-        var materials = root.GetComponentsInChildren<Renderer>(true).SelectMany(r => r.sharedMaterials)
-            .Concat(clips.SelectMany(c => UnityAnimationUtility.GetMaterials(c)));
         var black = new Texture2D(4,4,TextureFormat.RGBA32,false) { name="VQT Black" };
         System.Array.Fill(black.pixels,(Color32)Color.black);
-        foreach (var material in materials.Where(m => m).Distinct())
+        var materials = input.Materials;
+        foreach (var material in materials)
         {
-            var original = ObjectRegistry.GetReference(material).Object as Material ?? material;
-            var choice = choices.GetValueOrDefault(material) ?? choices.GetValueOrDefault(original) ?? primary?.DefaultMaterialConvertSettings;
+            var choice = choices.GetValueOrDefault(material) ?? primary?.DefaultMaterialConvertSettings;
             if (choice==null && primary!=null)
                 throw new InvalidDataException($"Missing VQT default material setting for {material.name}.");
             if (choice is MaterialReplaceSettings replace) replacements.Add(material,replace.material);
             else if (choice!=null && !Supported(material))
-                replacements.Add(material,Generate(material,choice,black));
+            {
+                var generated = Generate(material,choice,black);
+                replacements.Add(material,generated);
+                progress.onTextureProgress?.Invoke(replacements.Count,materials.Length,material,generated);
+            }
         }
         if (replacements.Count==0) return;
         var combined = root.GetComponent<MaterialSwap>() ?? root.AddComponent<MaterialSwap>();
@@ -157,7 +110,7 @@ internal sealed class QuestToolsPlugin : Plugin<QuestToolsPlugin>
 
         // Controllers already belong to this isolated scene. Copy VQT's updated
         // object curves back into the bound clips to retain blend trees and layer links.
-        foreach (var clip in clips)
+        foreach (var clip in input.Clips)
         {
             if (!UnityAnimationUtility.GetMaterials(clip).Any(replacements.ContainsKey)) continue;
             var converted = UnityAnimationUtility.ReplaceAnimationClipMaterials(clip, replacements);

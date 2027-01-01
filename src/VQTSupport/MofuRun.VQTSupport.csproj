@@ -1,0 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+    <ProjectReference Include="../VQT/MofuRun.VRCQuestTools.csproj" />
+    <InternalsVisibleTo Include="MofuRun.VQTPlugin" />
+  </ItemGroup>
+</Project>

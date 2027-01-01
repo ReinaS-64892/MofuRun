@@ -102,7 +102,11 @@ internal static class NdmfExecutionTests
         // Compare the actual execution events to NDMF's ordered passes. This
         // also detects duplicate, missing and accidentally enabled passes.
         using var scope = new AmbientPlatform.Scope(platform);
+        var vqt = typeof(KRT.VRCQuestTools.Ndmf.VRCQuestToolsNdmfPlugin);
+        check(plugins.Contains(vqt), "Discover VQT's upstream editor plugin");
+        bool withVqt = components.Any(c => c.Assembly == typeof(KRT.VRCQuestTools.Components.PlatformTargetSettings).Assembly);
         var allowed = plugins.Where(t => BuildPackages.Tools.Contains(t.Assembly) &&
+            (withVqt || t.Assembly != vqt.Assembly) &&
             (withTTT || t.Assembly != typeof(NDMFPlugin).Assembly) &&
             (!BuildPackages.OptionalScripts.Any(s => s.Assembly == t.Assembly) ||
                 components.Any(c => c.Assembly == t.Assembly)));
