@@ -9,7 +9,7 @@
 
 CLI とビルドサービスから Android / iOS のターゲットを Writer に渡せる。
 最小構成の .vrca と、通常の Prefab の ASTC 圧縮に対応した。
-Android の .vrca は VRChat/Mobile の Toon Lit、Diffuse、MatCap Lit、Bumped Diffuse、Standard Lite に対応する。
+Android の .vrca は VRChat/Mobile の Toon Standard、Toon Lit、Diffuse、MatCap Lit、Bumped Diffuse、Standard Lite に対応する。
 [使用例](../README.md)と [Writer の仕様](../Unilacrum/src/Unilacrum.AssetBundle/README.md)を参照。
 
 ## Android の材質変換
@@ -34,8 +34,37 @@ PC の Local Test 用シェーダーや D3D11 のキャッシュは使わない�
 Standard Lite の自作アバターを SDK 版と MofuRun の試作版で読み込めた。
 Google Play 版での手動転送は `adb push` だけで一覧に反映された。
 
+## iOS の Metal 出力
+
+Linux 版 Unity 6000.0.67f1 の iOS Build Support で
+`BuildPipeline.IsBuildTargetSupported` は true、描画 API は Metal だった。
+`-batchmode -nographics -buildTarget iOS` で、自作の単一 Pass を BuildPipeline から、
+各 Mobile シェーダーを材質 1 個に割り当てた自作アバターを SDK の Build から出力した。
+
+| 入力 | Shader 数 | Pass 数 | プログラム参照数 | 頂点 | フラグメント |
+|---|---:|---:|---:|---:|---:|
+| 自作の単色描画 | 1 | 1 | 6 | 1 | 1 |
+| Toon Lit | 4 | 8 | 486 | 94 | 67 |
+| Standard Lite | 4 | 8 | 564 | 106 | 81 |
+| Toon Standard | 4 | 10 | 738 | 123 | 102 |
+
+依存先を含む。頂点とフラグメントの列は、Shader ごとに同じ `m_BlobIndex` の重複を除いた合計。
+LZ4 展開後、参照された全プログラムに Metal 標準ライブラリと各ステージの MSL 宣言を確認した。
+今回のデータでは `MTLB` マーカーは検出されなかった。自作例では頂点とフラグメントの
+パラメーターがそれぞれプログラムとは別のレコードを参照していた。
+
+Linux 上で自作の単色描画とテクスチャ描画の HLSL を glslangValidator の
+`-D -V` でステージ別に SPIR-V に変換し、spirv-val を通した。
+Naga 30.0.2 で MSL 2.1 を出力し、頂点属性と色出力、定数バッファ、
+テクスチャ、サンプラーの割り当てを確認した。リソースの割り当ては明示し、
+`fake_missing_bindings` を無効にした。Apple のコンパイラと実機では未検証。
+
+次は Unilacrum で自作の単一 Pass を出力し、Unity 版と頂点入力、パラメーター、
+プログラム参照を照合する。SDK シェーダーへの適用には、キーワード別の
+バリアントと依存先の処理も必要になる。
+
 ## 残る確認
 
-- Toon Standard、パーティクルなどは未対応。追加時は SDK 出力で依存と宣言を確認する。
+- パーティクルなどは未対応。追加時は SDK 出力で依存と宣言を確認する。
 - 法線と MatCap の画像を割り当てた材質の実機描画、アップロード時の受理は未確認。
 - iOS の SDK 出力には Metal プログラムが残る。材質付きアバターは .ulac まで対応する。
