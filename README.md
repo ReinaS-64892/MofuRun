@@ -75,6 +75,7 @@ CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 | [nekobako の各ツール](src/Nekobako/) | メッシュ、ウェイト、まばたき、ジェスチャーを処理する個別アセンブリ |
 | [LilAnythingReplacer](src/LilAnythingReplacer/)・[LilOutlineSmoother](src/LilOutlineSmoother/) | 参照の置換と輪郭線用の頂点カラー |
 | [ShaderFallbackOverwriter](src/ShaderFallbackOverwriter/)・[TextureReplacer](src/TextureReplacer/) | VRChat 用のフォールバック設定とテクスチャの置換 |
+| [MofuRun.TexStackEditor](src/TSE/MofuRun.TexStackEditor.csproj) | TexStackEditor のレイヤー合成、テクスチャの置換、ビルド用コンポーネントの除去 |
 | [MofuRun.TTCE](src/ttce/MofuRun.TTCE.csproj) | TexTransCore、TTCE-Wgpu、Rust ビルドで生成される C# バインディング |
 | [MofuRun.TexTrans.RuntimeSupport](src/TexTransSupport/Runtime/MofuRun.TexTrans.RuntimeSupport.csproj) | 互換 API と TexTransCore の間の型・テクスチャ変換 |
 | [MofuRun.TexTrans.EditorSupport](src/TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj) | TTT のプレビュー代替、TTCE-Wgpu の初期化・解放、テクスチャ入出力 |
@@ -125,6 +126,7 @@ Blend Shape Modifier と Blink Suppressor の設定をアニメーションす�
 | [lilOutlineSmoother](https://github.com/lilxyzw/lilOutlineSmoother) | 1.1.0 | Zlib | 近接頂点の法線を使った輪郭線の平滑化、マスクからの幅設定 |
 | [Shader Fallback Overwriter](https://github.com/Rerigferl/shader-fallback-overwriter) | 1.0.0-beta.1 | MIT | シェーダー情報を持つマテリアルへの `VRCFallback` タグの設定 |
 | [Texture Replacer](https://github.com/puk06/Texture-Replacer) | 2.0.9 | MIT | `ReplacementDefinitions` に従い Renderer のマテリアルを複製してテクスチャを置換 |
+| [TexStackEditor](https://github.com/puk06/TexStackEditor/tree/2cfcabace569ccec2f6c61bd0263ebbfb67fad3f) | 1.6.0（`tse-ttce`） | MIT | TTCE-Wgpu でフォルダー内のレイヤーを合成し、Renderer のマテリアルに反映 |
 
 ### NDMF の実行と Core の役割
 
@@ -179,6 +181,14 @@ dotnet build MofuRun.slnx -c Release
 小画像と行のバイト数が 256 の倍数でない画像は、読み戻し時だけ領域を広げてから元の範囲を切り出します。グラデーションは色と透明度を別々に評価し、[Fixed](https://docs.unity3d.com/ja/6000.0/ScriptReference/GradientMode.Fixed.html) と [PerceptualBlend](https://docs.unity3d.com/ja/2023.1/ScriptReference/GradientMode.PerceptualBlend.html) にも対応します。
 
 TTT の Inspector、プレビュー、Unity 用の描画バックエンド、旧セーブデータの移行は対象外です。Unity 専用の [ExternalToolAsLayer](https://github.com/ReinaS-64892/TexTransTool/blob/v1.1.0-beta.9/Runtime/MultiLayerImage/SpecialLayer/ExternalToolAsLayer.cs) は、上流の処理に従って Wgpu では警告を出し、空のレイヤーになります。`--list-components` は GUID から識別できる型の一覧です。各コンポーネントで使える設定と検証範囲は異なります。
+
+### TexStackEditor（TSE）
+
+`TSELayerStack` の `TargetTexture` に置換対象を指定し、子階層に `TSETextureLayer` と `TSELayerFolder` を配置します。TTT のコンポーネントがなくても TSE は上記の TTCE-Wgpu を使います。上流の Transforming パスで MA・TTT の後に合成し、Optimizing パスで AAO より前にコンポーネントを除去します。
+
+合成結果の幅と高さは有効なレイヤーの各辺の最大値です。TSE の Wgpu 読み戻しには縦横とも 64 ピクセル以上、かつ RGBA8 の行境界に合わせて幅が 64 の倍数である必要があります。条件を満たさない場合はビルドを停止します。Unity 内蔵の描画処理と `TSEExternalToolLayer` 用の外部プロバイダーは同梱しません。
+
+`--ttt` の[往復テスト](src/tests/MaterialToolTests.cs)では、フォルダーの不透明度を指定した合成結果とコンポーネントの除去を Trace and Optimize の有無の両方で確認します。
 
 ### TTT の PSD インポーター
 

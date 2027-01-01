@@ -50,12 +50,7 @@ public static partial class Graphics
         return true;
     }
 
-    static Color LinearTint(Material material)
-    {
-        static float Linear(float v) => v <= .04045f ? v / 12.92f : MathF.Pow((v + .055f) / 1.055f, 2.4f);
-        var tint = material.GetColor("_Color");
-        return new(Linear(tint.r), Linear(tint.g), Linear(tint.b), tint.a);
-    }
+    static Color LinearTint(Material material) => material.GetColor("_Color").linear;
 
     static Color Multiply(Color a, Color b) => new(a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a);
 

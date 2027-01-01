@@ -15,6 +15,7 @@
     <ProjectReference Include="../LilAnythingReplacer/MofuRun.LilAnythingReplacer.csproj" />
     <ProjectReference Include="../LilOutlineSmoother/MofuRun.LilOutlineSmoother.csproj" />
     <ProjectReference Include="../ShaderFallbackOverwriter/MofuRun.ShaderFallbackOverwriter.csproj" />
+    <ProjectReference Include="../TSE/MofuRun.TexStackEditor.csproj" />
     <ProjectReference Include="../TextureReplacer/MofuRun.TextureReplacer.csproj" />
     <ProjectReference Include="../Nekobako/BlendShapeModifier/MofuRun.BlendShapeModifier.csproj" />
     <ProjectReference Include="../Nekobako/BoneWeightModifier/MofuRun.BoneWeightModifier.csproj" />

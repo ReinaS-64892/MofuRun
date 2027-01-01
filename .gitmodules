@@ -105,3 +105,8 @@
 	path = upstream/TTT-ReinaSAdditionalBlending
 	url = https://github.com/ReinaS-64892/TTT-ReinaSAdditionalBlending.git
 	shallow = true
+[submodule "upstream/TexStackEditor"]
+	path = upstream/TexStackEditor
+	url = https://github.com/puk06/TexStackEditor.git
+	branch = tse-ttce
+	shallow = true

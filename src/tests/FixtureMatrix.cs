@@ -17,7 +17,7 @@ internal static class FixtureMatrix
     static readonly Dictionary<string,string> Missing=new()
     {
         ["RIS-Test"]="41bb6b2c6d143428e9d37199e4eb0e72",
-        ["TempAvatar"]="mask: External object reference",
+        ["TempAvatar"]="mask: Unresolved AvatarMask f615fb6d94ca74d7d89f87f3fd0bac5e:-5654438992066795260",
         ["WithAnimatedObject"]="f81e8172c337a714894d6fdbd0900d8d"
     };
 
