@@ -43,10 +43,64 @@ internal static class LocalTestTests
         try {upload.Prepare(projected);check(false,"an anonymous check cannot be reassigned by export");}
         catch(InvalidDataException) {}
         check(MofuRun.SceneBinding.BindingName("TTT:Image/1\\A")=="TTT_Image_1_A","generated texture label");
+        MobileTargets(check);
         MissingController(check);
         VerifyUnilacrumDirectory(check);
         VerifyGridSprites(run,check);
         VerifySurface(check);
+    }
+
+    static void MobileTargets(Action<bool,string> check)
+    {
+        var project=Directory.CreateTempSubdirectory();
+        try
+        {
+            project.CreateSubdirectory("Assets");
+            var root=new SceneDocument().CreateGameObject("Mobile");
+            root.AddComponent(95,"Animator");
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,("ViewPosition",Mapping(("y",Text("1.5")))));
+            string id="avtr_"+Guid.NewGuid().ToString("D");
+            root.AddMonoBehaviour("4ecd63eff847044b68db9453ce219299",-1427037861,("blueprintId",Text(id)));
+            var input=Path.Combine(project.FullName,"input.ulac");
+            using(var stream=File.Create(input))ScenePackage.Write(stream,root.Scene);
+            foreach(string target in new[]{"android","ios"})
+            {
+                var output=Path.Combine(project.FullName,target);
+                int Run(string extension)=>MofuRun.CommandLine.Main([input,output+extension,"--project",project.FullName,
+                    "--avatar-check","--build-target",target]);
+                check(Run(".ulac")==0,"Mobile projection "+target);
+                using var stream=File.OpenRead(output+".ulac");
+                var projected=ScenePackage.Read(stream).Roots.Single();
+                check(projected.Snapshots.ContainsKey("AvatarDescriptor") &&
+                    projected.Snapshots.ContainsKey("Animator.settings") &&
+                    projected.Snapshots["PipelineManager"].Fields.TextOf("blueprintId")=="","Mobile snapshots "+target);
+                check(Run(".vrca")==0 && new FileInfo(output+".vrca").Length>0,"Mobile bundle "+target);
+            }
+            var options=new MofuRun.AvatarBuildOptions {ProjectDirectory=project.FullName,
+                Target=MofuRun.AvatarBuildTarget.IOS,AvatarBundle=MofuRun.AvatarBundleOptions.Assigned(id)};
+            var assigned=Path.Combine(project.FullName,"assigned.vrca");
+            MofuRun.AvatarBuilder.Build(input,assigned,options);
+            check(new FileInfo(assigned).Length>0,"Assigned iOS export");
+
+            var body=root.CreateChild("Body");
+            body.MeshId=root.Scene.AddMesh("mesh",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]).Id;
+            body.MaterialId=root.Scene.AddMaterial("paint",Vector3.One).Id;
+            var source=Path.Combine(project.FullName,"mesh.ulac");
+            using(var stream=File.Create(source))ScenePackage.Write(stream,root.Scene);
+            var outputScene=Path.Combine(project.FullName,"mesh-output.ulac");
+            MofuRun.AvatarBuilder.Build(source,outputScene,options);
+            using(var stream=File.OpenRead(outputScene))
+            {
+                var result=ScenePackage.Read(stream);
+                check(result.Materials.ContainsKey(result.Nodes.Single(n=>n.Name=="Body").MaterialId),
+                    "Mobile projection retains the material");
+            }
+            var unsupported=Path.Combine(project.FullName,"mesh.vrca");
+            try { MofuRun.AvatarBuilder.Build(source,unsupported,options);check(false,"Expected mobile shader diagnostic"); }
+            catch(NotSupportedException e) when(e.Message.Contains("Mobile avatar shaders")) {}
+            check(!File.Exists(unsupported),"No partial mobile bundle");
+        }
+        finally {project.Delete(true);}
     }
 
     static void MissingController(Action<bool,string> check)

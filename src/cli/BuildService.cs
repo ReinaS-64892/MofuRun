@@ -15,7 +15,7 @@ namespace MofuRun;
 internal sealed class BuildService
 {
     const int Protocol = 1;
-    sealed record Request(int protocol, string type, string id, string project, string input, string output, string mode, string blueprint);
+    sealed record Request(int protocol, string type, string id, string project, string input, string output, string mode, string blueprint, string target = null);
     sealed record Job(Request Request, StreamWriter Writer, TaskCompletionSource Done);
     readonly BlockingCollection<Job> jobs = new(64);
     readonly CancellationTokenSource stopping = new();
@@ -143,9 +143,11 @@ internal sealed class BuildService
             if (!Path.IsPathFullyQualified(r.input) || !Path.IsPathFullyQualified(r.output) ||
                 !Path.IsPathFullyQualified(r.project) || !Directory.Exists(r.project))
                 throw new ArgumentException("Expected absolute input, output and project paths.");
+            var target = CommandLine.ParseTarget(r.target ?? "pc") ?? throw new ArgumentException("Unknown build target.");
             var options = new AvatarBuildOptions
             {
                 ProjectDirectory = r.project,
+                Target = target,
                 LocalTest = r.mode == "local-test",
                 AvatarBundle = r.mode switch
                 {
@@ -153,7 +155,7 @@ internal sealed class BuildService
                     "avatar-build" => AvatarBundleOptions.Assigned(r.blueprint),
                     _ => throw new ArgumentException("Unknown build mode")
                 },
-                SurfaceShaders = r.mode != "build"
+                SurfaceShaders = target == AvatarBuildTarget.PC && r.mode != "build"
             };
             Console.SetError(log);
             code = CommandLine.Execute(r.input, r.output, options, true, null, writer);

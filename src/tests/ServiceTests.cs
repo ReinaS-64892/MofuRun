@@ -53,13 +53,14 @@ static class ServiceTests
             var root = HumanoidTests.Model();
             root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242);
             using (var file = File.Create(input)) ScenePackage.Write(file, root.Scene);
-            Task<JsonElement> Build(string id, string mode) => Send(new {
-                protocol=1, type="build", id, mode, input, output=Path.Combine(temp.FullName,id+".ulac"),
+            Task<JsonElement> Build(string id, string mode, string target = null) => Send(new {
+                protocol=1, type="build", id, mode, target, input, output=Path.Combine(temp.FullName,id+".ulac"),
                 project=temp.CreateSubdirectory(Path.Combine(id,"Assets")).Parent.FullName
             });
             check(Build("invalid","avatar-build").Result.GetProperty("code").GetInt32()!=0,"Reject missing upload ID");
-            var a = Build("first","build");
-            var b = Build("second","build");
+            check(Build("unknown","build","other").Result.GetProperty("code").GetInt32()!=0,"Reject unknown target");
+            var a = Build("first","build","android");
+            var b = Build("second","build","ios");
             check(Send(ping).Result.GetProperty("pid").GetInt32()==service.Id,"Heartbeat during build");
             foreach (var result in Task.WhenAll(a,b).Result)
             {

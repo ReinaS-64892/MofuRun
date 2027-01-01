@@ -6,6 +6,7 @@ using System.Linq;
 using Anatawa12.AvatarOptimizer;
 using nadena.dev.ndmf;
 using Unilacrum;
+using Unilacrum.AssetBundle;
 using BuildTarget = UnityEditor.BuildTarget;
 
 namespace MofuRun;
@@ -65,9 +66,11 @@ public sealed record AvatarBuildOptions
             throw new ArgumentException("Preview shaders require Local Test or an anonymous check.");
         if (SurfaceShaders && !LocalTest && AvatarBundle == null)
             throw new ArgumentException("Surface shaders require Local Test or an avatar export.");
-        if ((LocalTest || AvatarBundle != null) && (ProjectDirectory == null || Target != AvatarBuildTarget.PC ||
+        if ((LocalTest || AvatarBundle != null) && (ProjectDirectory == null ||
             Platform != null && Platform != WellKnownPlatforms.VRChatAvatar30))
-            throw new ArgumentException("Avatar export requires a project directory and the PC VRChat avatar platform.");
+            throw new ArgumentException("Avatar export requires a project directory and the VRChat avatar platform.");
+        if (Target != AvatarBuildTarget.PC && (LocalTest || PreviewShaders || SurfaceShaders))
+            throw new ArgumentException("Local Test, preview shaders and surface shaders require the PC target.");
         _ = Tracing;
     }
 }
@@ -92,11 +95,11 @@ public static class AvatarBuilder
         bool bundle = output.EndsWith(".vrca", StringComparison.OrdinalIgnoreCase);
         if (bundle && !options.LocalTest && options.AvatarBundle == null)
             throw new ArgumentException("A .vrca destination requires an explicit avatar export mode.");
-        var target = options.Target switch
+        var (target, bundleTarget) = options.Target switch
         {
-            AvatarBuildTarget.PC => BuildTarget.StandaloneWindows64,
-            AvatarBuildTarget.Android => BuildTarget.Android,
-            AvatarBuildTarget.IOS => BuildTarget.iOS,
+            AvatarBuildTarget.PC => (BuildTarget.StandaloneWindows64, BundleTarget.StandaloneWindows64),
+            AvatarBuildTarget.Android => (BuildTarget.Android, BundleTarget.Android),
+            AvatarBuildTarget.IOS => (BuildTarget.iOS, BundleTarget.iOS),
             _ => throw new ArgumentOutOfRangeException(nameof(options.Target))
         };
         var progress = options.Progress;
@@ -140,7 +143,9 @@ public static class AvatarBuilder
             avatarBundle: export, preview: options.PreviewShaders, progress: progress);
         var profile = options.AvatarBundle?.Prepare(build.Output.Roots.Single());
         options.StageStarted?.Invoke("materials");
-        string licenses = options.LocalTest || export
+        if (bundle && bundleTarget.IsMobile() && build.Output.Materials.Count != 0)
+            throw new NotSupportedException($"Mobile avatar shaders are not supported for {target}. Use .ulac output to retain material references.");
+        string licenses = options.LocalTest || (export && !bundleTarget.IsMobile())
             ? build.Binding.CompileAvatarMaterials(options.PreviewShaders, options.LocalTest, options.SurfaceShaders, progress) : null;
         scene = build.Output;
         // Reindex wire edits made by the projection without serializing the
@@ -152,8 +157,15 @@ public static class AvatarBuilder
         progress?.Invoke("Write", bundle ? "Write AssetBundle" : "Write ScenePackage", .94f);
         if (bundle && profile != null)
         {
+            if (bundleTarget.IsMobile() && !TextureBlockEncoder.NativeAvailable)
+            {
+                // The CLI already has a managed ASTC encoder for importer and AAO requests.
+                profile.EncodeTexture = (image, format, _) => TexturePixels.Encode(image.Width, image.Height,
+                    image.MipCount, (UnityEngine.TextureFormat)format,
+                    System.Runtime.InteropServices.MemoryMarshal.Cast<byte, UnityEngine.Color32>(image.Rgba32), !image.Linear);
+            }
             WriteOutput(input, output, stream =>
-                Unilacrum.AssetBundle.AvatarBundleWriter.Write(stream, projected, profile), licenses);
+                AvatarBundleWriter.Write(stream, projected, profile, bundleTarget), licenses);
         }
         else if (bundle)
         {

@@ -76,7 +76,7 @@ try
             MofuRun.CommandLine.Main(["in","out","--project",".","--avatar-check","--local-test"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--project",".","--avatar-check","--avatar-build"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--project",".","--avatar-build","--preview-shaders"])==2 &&
-            MofuRun.CommandLine.Main(["in","out","--project",".","--avatar-check","--build-target","ios"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--project",".","--avatar-check","--build-target","ios","--surface-shaders"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--preview-shaders"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--project",".","--local-test","--surface-shaders","--no-surface-shaders"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--no-surface-shaders"])==2 &&

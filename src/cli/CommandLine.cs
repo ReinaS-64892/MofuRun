@@ -24,6 +24,7 @@ internal static class CommandLine
         Input and output use Unilacrum ScenePackages by default. OUTPUT must be a new file.
         The avatar selects the platform by default. Common platform IDs are
         nadena.dev.ndmf.generic and nadena.dev.ndmf.vrchat.avatar3.
+        Mobile .vrca export currently supports minimal avatars without materials only.
 
         --project DIRECTORY     Resolve .meta GUIDs in Assets and Packages, also accepts INPUT.prefab
         --assets DIRECTORY      Resolve dependencies using .meta GUIDs below DIRECTORY
@@ -125,13 +126,7 @@ internal static class CommandLine
                 case "--dump-aao" when !dump && !dumpAao:dumpAao=true;break;
                 case "--dump-reactive" when !dump && !dumpAao:dump=true;break;
                 case "--build-target" when target==null && i+1<args.Length:
-                    target=args[++i].ToLowerInvariant() switch
-                    {
-                        "pc"=>AvatarBuildTarget.PC,
-                        "android"=>AvatarBuildTarget.Android,
-                        "ios"=>AvatarBuildTarget.IOS,
-                        _=>null
-                    };
+                    target=ParseTarget(args[++i]);
                     if(target==null)return InvalidArguments();
                     break;
                 case "--sync-from" when syncFile==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
@@ -203,6 +198,14 @@ internal static class CommandLine
 
         return Execute(paths[0],paths[1],options,progress,timings,Console.Out);
     }
+
+    internal static AvatarBuildTarget? ParseTarget(string value) => value.ToLowerInvariant() switch
+    {
+        "pc"=>AvatarBuildTarget.PC,
+        "android"=>AvatarBuildTarget.Android,
+        "ios"=>AvatarBuildTarget.IOS,
+        _=>null
+    };
 
     internal static int Execute(string input,string destination,AvatarBuildOptions options,bool progress,
         string timings,System.IO.TextWriter stdout)

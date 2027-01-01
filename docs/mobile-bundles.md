@@ -5,7 +5,14 @@
 対象は VRChat アバターの出力。Unity 6000.0.67f1 と SDK 3.11.0-beta.3 での
 [ターゲット別の実測](../Unilacrum/checks/MobileBundle/README.md)を参照。
 
-## 既存の対応範囲
+## 実装済みの範囲
+
+CLI とビルドサービスから Android / iOS のターゲットを Writer に渡せる。
+最小構成の .vrca と、通常の Prefab の ASTC 圧縮に対応した。
+材質付きアバターは .ulac まで対応し、.vrca 用の SDK シェーダー処理は未実装。
+[使用例](../README.md)と [Writer の仕様](../Unilacrum/src/Unilacrum.AssetBundle/README.md)を参照。
+
+## 調査時点の対応範囲
 
 - [CLI](../src/cli/CommandLine.cs) の `--build-target android` と `--build-target ios` は
   [AvatarBuilder](../src/Core/AvatarBuilder.cs) から NDMF 実行時の activeBuildTarget に反映される。

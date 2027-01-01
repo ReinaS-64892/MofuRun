@@ -268,6 +268,23 @@ dotnet publish src/cli/MofuRun.csproj -c Release -r linux-x64 --no-self-containe
 インポーターの依存ライブラリやキャッシュバージョンが変わると再生成されるため、同じ入力で各構成を一度実行してから計測してください。
 Server GC はピークメモリが増える場合があります。ReadyToRun は発行時間とディスク使用量が増えます。
 
+### Android / iOS 向けにビルドする（実験版）
+
+```sh
+dotnet run -c Release --project src/cli -- Input.prefab android.ulac --project /path/to/project --build-target android
+dotnet run -c Release --project src/cli -- Minimal.prefab check.vrca --project /path/to/project --avatar-check --build-target ios
+```
+
+`--build-target` は NDMF、画像のインポート、Unilacrum の出力先に反映されます。
+ビルドサービスでも省略可能な `target` に `pc`（既定）、`android`、`ios` を指定できます。
+通常のアバターには .ulac を使ってください。モバイルでは `--avatar-check` と `--avatar-build` でも
+D3D11 シェーダーのコンパイルを行わず、.ulac に材質参照を保持します。
+
+モバイルの .vrca は単一ルートの Transform、Animator（Avatar 未設定）、
+VRCAvatarDescriptor、PipelineManager の最小構成が対象です。匿名確認時は PipelineManager を補います。
+材質付きの .vrca、Local Test、簡易シェーダー、Surface Shader は PC のみ対応します。
+Unity 連携からの送信は対象外です。[SDK 出力の比較と残る作業](docs/mobile-bundles.md)も参照してください。
+
 ### PC アバターのパッケージをオフラインで確認する
 
 `--avatar-check` は最適化後にコンポーネントとシェーダーを変換し、
@@ -513,7 +530,7 @@ PNG、JPEG、TGA、BMP に加え、PSD / PSB の合成画像を扱えます。�
 
 Texture2D の `.asset` は画像の向き、ミップマップ、サンプラー設定を保持します。非圧縮の [TextureFormat](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/TextureFormat.html) のうち対応する形式は [TexturePixels.cs](src/Compatibility/TexturePixels.cs) を参照してください。DXT1・3・5、BC4〜7、ASTC の LDR、ETC、ETC2、EAC、ATC、PVRTC は [AssetRipper.TextureDecoder](https://github.com/AssetRipper/AssetRipper.TextureDecoder/tree/2.6.3) で展開します。独立したブロックで圧縮されている画像はビルド中に元データも保持し、Trace and Optimize のアトラス化と Max Texture Size のミップ抽出で AAO がブロック単位のコピーを使えます。PVRTC は隣接ブロックにも依存するため展開して処理します。MA や AAO が作成したテクスチャの圧縮データを別の処理が要求すると、Unilacrum の DirectXTex と astcenc を利用できます。サブモジュールを使用する場合は .NET のビルド前に `bash Unilacrum/native/texture/build.sh` を実行します。BC6H、ASTC HDR およびネイティブライブラリがない環境では [BCnEncoder.Net](https://github.com/Nominom/BCnEncoder.NET) または [AstcSharp](https://github.com/Erik-White/AstcSharp/tree/v3.1.0) で各ミップを個別にエンコードします。`.ulac` の画像は RGBA32 で、高精度画像の各成分は 0〜1 に制限し、8 ビットに変換します。ASTC HDR の 6 形式は AstcSharp で展開します。Crunch は未対応です。
 
-画像の [TextureImporter 設定](https://docs.unity3d.com/2022.3/Documentation/Manual/texture-type-default.html) から、2 のべき乗への変換、最大サイズ、アルファの生成、法線マップの緑チャンネル反転、[チャンネルの入れ替え](https://docs.unity3d.com/ja/2022.3/ScriptReference/TextureImporterSwizzle.html) を読み取ります。`--build-target` に対応する `Standalone`、`Android`、`iPhone` のサイズ上書きが有効な場合はその値を使います。拡大縮小は面積平均による近似で、端末用の圧縮データは生成しません。
+画像の [TextureImporter 設定](https://docs.unity3d.com/2022.3/Documentation/Manual/texture-type-default.html) から、2 のべき乗への変換、最大サイズ、アルファの生成、法線マップの緑チャンネル反転、[チャンネルの入れ替え](https://docs.unity3d.com/ja/2022.3/ScriptReference/TextureImporterSwizzle.html) を読み取ります。`--build-target` に対応する `Standalone`、`Android`、`iPhone` のサイズ上書きが有効な場合はその値を使います。拡大縮小は面積平均による近似です。.ulac は RGBA32 を保持し、モバイル向けバンドルの出力時に Unilacrum が自動設定の画像を ASTC 6×6 に圧縮します。
 
 [マテリアルバリアント](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Material-parent.html) は `.mat` の親子関係をたどり、保存されたシェーダープロパティーの上書きを反映します。親が見つからない場合や `m_ModifiedSerializedProperties` が 0 以外の場合は外部参照として残します。循環参照はエラーにします。
 
@@ -612,7 +629,7 @@ MofuRun --help
 
 - アバターのルートは 1 つです。出力先は新規ファイルに限ります。入力や既存の出力は上書きしません。入力の隣に Unilacrum のシェーダー表記ファイル `入力名.ulac.licenses.txt` がある場合は `出力名.ulac.licenses.txt` にもコピーします。このファイルが既にある場合も書き出しを中止します。
 - プラットフォームは入力コンポーネントから自動選択します。明示する場合は第 3 引数に `nadena.dev.ndmf.generic` または `nadena.dev.ndmf.vrchat.avatar3` を指定します。
-- `--build-target` でビルド時の SDK 向け処理に渡す端末を指定します。`pc` が既定で、`android` と `ios` も選べます。出力は端末にかかわらず ScenePackage です。
+- `--build-target` でビルド時の SDK 向け処理に渡す端末を指定します。`pc` が既定で、`android` と `ios` も選べます。通常の出力は ScenePackage です。
 - 既定では元のコンポーネント形式を維持し、ビルド済みのアニメーション等は Unilacrum のスナップショットとして保存します。`--project-components` は対応する残存コンポーネントも Unilacrum のプレイヤー向けスキーマに変換します。スキーマにない型や解決できない参照がある場合は失敗します。出力形式はどちらも `.ulac` です。
 - メニューのアイコン画像がない場合、通常出力では警告を出し、アイコンの参照に `MofuRun.MenuIcon.<GUID>:<fileID>:<type>` を保持します。画像と `.meta` を後から `--assets` に渡すと再解決します。`--project-components` を指定した場合は未解決のアイコンが残ると失敗します。
 - VRChat のアバタールートで MA Merge Animator が元の Animator を削除した場合は、AAO が統合済みレイヤーを解析できるよう同じリグの Animator を補います。元のコントローラーは再追加しません。
