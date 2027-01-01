@@ -31,7 +31,7 @@ namespace MofuRun.Unity.Editor
         internal static string SceneSaveFile()
         {
             var name = SceneSaveName.Trim();
-            if (!ValidName(name)) throw new ArgumentException("シーン保存時の出力名にはファイル名だけを指定してください。");
+            if (!ValidName(name)) throw new ArgumentException("シーンの出力名にはファイル名だけを指定してください。");
             return name.EndsWith(".vrca", StringComparison.OrdinalIgnoreCase) ? name : name + ".vrca";
         }
 

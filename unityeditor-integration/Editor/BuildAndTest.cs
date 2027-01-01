@@ -19,7 +19,7 @@ namespace MofuRun.Unity.Editor
         const string ProjectMenu = "Assets/" + Menu;
         const string HierarchyMenu = "GameObject/" + Menu;
         static bool running;
-        static (Scene scene, GameObject avatar) pendingSave;
+        static (Scene scene, GameObject avatar, bool automatic) pendingSceneBuild;
 
         internal static bool Running
         {
@@ -27,7 +27,7 @@ namespace MofuRun.Unity.Editor
             set
             {
                 running = value;
-                if (!running && pendingSave.avatar) SchedulePendingSave();
+                if (!running && pendingSceneBuild.avatar) SchedulePendingSceneBuild();
             }
         }
 
@@ -74,34 +74,39 @@ namespace MofuRun.Unity.Editor
             return root;
         }
 
-        static bool CanBuildOnSave(Scene scene) =>
-            MofuRunSettings.BuildOnSave && !EditorApplication.isPlayingOrWillChangePlaymode &&
+        static bool CanBuildScene(Scene scene) =>
+            !EditorApplication.isPlayingOrWillChangePlaymode &&
             scene.IsValid() && !EditorSceneManager.IsPreviewScene(scene);
 
         static void OnSceneSaved(Scene scene)
         {
-            if (!CanBuildOnSave(scene)) return;
+            if (!MofuRunSettings.BuildOnSave || !CanBuildScene(scene)) return;
             var avatar = SelectedAvatar(scene);
-            if (!avatar) return;
-            // Only another eligible save can replace the target, not a selection change.
-            pendingSave = (scene, avatar);
-            if (!Running) SchedulePendingSave();
+            if (avatar) QueueSceneBuild(avatar, automatic: true);
         }
 
-        static void SchedulePendingSave()
+        static void QueueSceneBuild(GameObject avatar, bool automatic)
+        {
+            // Saves and Hierarchy requests share one slot. Selection changes leave it alone.
+            pendingSceneBuild = (avatar.scene, avatar, automatic);
+            if (!Running) SchedulePendingSceneBuild();
+        }
+
+        static void SchedulePendingSceneBuild()
         {
             // Import the temporary prefab only after Unity finishes saving the scene.
-            EditorApplication.delayCall -= StartPendingSave;
-            EditorApplication.delayCall += StartPendingSave;
+            EditorApplication.delayCall -= StartPendingSceneBuild;
+            EditorApplication.delayCall += StartPendingSceneBuild;
         }
 
-        static void StartPendingSave()
+        static void StartPendingSceneBuild()
         {
             if (Running) return;
-            var (scene, avatar) = pendingSave;
-            pendingSave = default;
-            if (avatar && avatar.scene == scene && CanBuildOnSave(scene) && FindAvatar(avatar) == avatar)
-                Build(avatar, true, onSave: true);
+            var (scene, avatar, automatic) = pendingSceneBuild;
+            pendingSceneBuild = default;
+            if (automatic && !MofuRunSettings.BuildOnSave) return;
+            if (avatar && avatar.scene == scene && CanBuildScene(scene) && FindAvatar(avatar) == avatar)
+                Build(avatar, fromScene: true);
         }
 
         [MenuItem(ProjectMenu, true)]
@@ -115,18 +120,21 @@ namespace MofuRun.Unity.Editor
             if (ValidateProject()) Build((GameObject)Selection.activeObject, false);
         }
 
-        [MenuItem(HierarchyMenu, true)]
-        internal static bool ValidateHierarchy()
+        static GameObject HierarchyAvatar()
         {
-            var avatar = Selection.activeGameObject;
-            return !Running && Selection.objects.Length == 1 && avatar && avatar.scene.IsValid() &&
-                (!PrefabUtility.IsPartOfPrefabInstance(avatar) || PrefabUtility.IsAnyPrefabInstanceRoot(avatar));
+            if (Selection.objects.Length != 1) return null;
+            var avatar = FindAvatar(Selection.activeGameObject);
+            return avatar && CanBuildScene(avatar.scene) ? avatar : null;
         }
+
+        [MenuItem(HierarchyMenu, true)]
+        static bool ValidateHierarchy() => HierarchyAvatar();
 
         [MenuItem(HierarchyMenu, false, 10)]
         static void BuildHierarchy()
         {
-            if (ValidateHierarchy()) Build(Selection.activeGameObject, true);
+            var avatar = HierarchyAvatar();
+            if (avatar) QueueSceneBuild(avatar, automatic: false);
         }
 
         // Save without connecting the scene object. Remove the imported asset before
@@ -147,7 +155,7 @@ namespace MofuRun.Unity.Editor
             }
         }
 
-        static async void Build(GameObject avatar, bool fromScene, bool onSave = false)
+        static async void Build(GameObject avatar, bool fromScene)
         {
             if (!avatar) return;
             Running = true;
@@ -164,8 +172,8 @@ namespace MofuRun.Unity.Editor
                 }
                 var prefab = snapshot ?? Path.Combine(project, AssetDatabase.GetAssetPath(avatar));
                 var avatars = OutputDirectory();
-                var file = onSave ? MofuRunSettings.SceneSaveFile() :
-                    ManualFile(fromScene ? avatar.name : Path.GetFileNameWithoutExtension(prefab));
+                var file = fromScene ? MofuRunSettings.SceneSaveFile() :
+                    ProjectFile(Path.GetFileNameWithoutExtension(prefab));
                 var output = Path.Combine(avatars, file);
                 var stage = Path.Combine(avatars, ".mofurun-" + Guid.NewGuid().ToString("N"));
                 var bundle = Path.Combine(stage, "avatar.vrca");
@@ -196,7 +204,7 @@ namespace MofuRun.Unity.Editor
             }
         }
 
-        static string ManualFile(string label)
+        static string ProjectFile(string label)
         {
             foreach (var invalid in Path.GetInvalidFileNameChars()) label = label.Replace(invalid, '_');
             return label.Replace('\\', '_') + "-" + Guid.NewGuid().ToString("N") + ".vrca";

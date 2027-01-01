@@ -235,12 +235,12 @@ namespace MofuRun.Unity.Editor
             if (EditorGUILayout.ToggleLeft("シーン保存時に Build And Test", enabled) != enabled)
                 MofuRunSettings.BuildOnSave = !enabled;
             var name = MofuRunSettings.SceneSaveName;
-            var editedName = EditorGUILayout.DelayedTextField("シーン保存時の出力名", name);
+            var editedName = EditorGUILayout.DelayedTextField("シーンの出力名", name);
             if (editedName != name) MofuRunSettings.SceneSaveName = editedName.Trim();
             if (!MofuRunSettings.ValidName(MofuRunSettings.SceneSaveName))
                 EditorGUILayout.HelpBox("フォルダーを含まないファイル名を指定してください。", MessageType.Warning);
             else
-                EditorGUILayout.HelpBox($"保存のたびに {MofuRunSettings.SceneSaveFile()} を上書きします。", MessageType.Info);
+                EditorGUILayout.HelpBox($"シーン保存時と Hierarchy からのビルド時に {MofuRunSettings.SceneSaveFile()} を上書きします。", MessageType.Info);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("実験的機能", EditorStyles.boldLabel);
             using (new EditorGUI.DisabledScope(upload?.IsUploading == true))

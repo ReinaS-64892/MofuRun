@@ -18,8 +18,13 @@ namespace MofuRun.Unity.Editor
         bool verifyInEditor;
         CancellationTokenSource operation;
 
-        static bool Available() => BuildAndTest.ValidateHierarchy() &&
-            Selection.activeGameObject.GetComponent<VRCAvatarDescriptor>();
+        static bool Available()
+        {
+            var avatar = Selection.activeGameObject;
+            return !BuildAndTest.Running && Selection.objects.Length == 1 && avatar && avatar.scene.IsValid() &&
+                (!PrefabUtility.IsPartOfPrefabInstance(avatar) || PrefabUtility.IsAnyPrefabInstanceRoot(avatar)) &&
+                avatar.GetComponent<VRCAvatarDescriptor>();
+        }
 
         [InitializeOnLoadMethod]
         static void Register() => MofuRunWindow.CreateUpload = () => new UploadPanel();

@@ -159,7 +159,38 @@ public static class UploadSmoke
         Assert(result.Stages.Exists(stage => stage.name == "NDMF" && stage.ms > 0));
         Assert(result.Tools.Length > 0 && result.Tools[0].milliseconds > 0);
         Assert(result.Log.Contains("NDMF / " + result.Tools[0].name + " / "));
+        // A manual scene request replaces a queued save and still runs with auto-build off.
+        Selection.activeGameObject = root;
+        BuildAndTest.Running = true;
+        try
+        {
+            Assert(EditorSceneManager.SaveScene(root.scene));
+            MofuRunSettings.BuildOnSave = false;
+            File.WriteAllText(output, "old");
+            Selection.activeGameObject = child;
+            Assert(EditorApplication.ExecuteMenuItem("GameObject/MofuRun/Build And Test"));
+            Selection.activeObject = null;
+        }
+        finally { BuildAndTest.Running = false; }
+        await WaitForBuild(result);
+        Assert(Directory.GetFiles(directory, "*.vrca").Length == 1 && new FileInfo(output).Length > 3);
+
+        var prefab = PrefabUtility.SaveAsPrefabAsset(root, "Assets/ProjectTest.prefab");
+        Selection.activeObject = prefab;
+        result = BuildProgress.LastResult;
+        Assert(EditorApplication.ExecuteMenuItem("Assets/MofuRun/Build And Test"));
+        await WaitForBuild(result);
+        Assert(Directory.GetFiles(directory, "ProjectTest-*.vrca").Length == 1 && File.Exists(output));
         Debug.Log("MFR_SCENE_SAVE_OK");
+
+        async Task WaitForBuild(BuildResult previous)
+        {
+            for (int i = 0; i < 100 && !BuildAndTest.Running && BuildProgress.LastResult == previous; i++)
+                await Task.Delay(50);
+            while (BuildAndTest.Running) await Task.Delay(100);
+            if (BuildProgress.LastResult == previous || BuildProgress.LastResult?.Outcome != "Success")
+                throw new Exception(BuildProgress.Status + "\n" + BuildProgress.LastResult?.Diagnostics);
+        }
     }
 
     // A domain reload during SDK initialization drops pending async continuations.
