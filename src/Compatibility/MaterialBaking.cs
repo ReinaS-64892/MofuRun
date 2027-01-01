@@ -5,9 +5,8 @@ namespace UnityEngine;
 
 public static partial class Graphics
 {
-    // Only the full-screen passes used by LNU's material normalizer. LNU
-    // chooses the inputs, material properties to reset and texture sizes.
-    static bool BlitNormalizer(Texture source, RenderTexture target, Material material)
+    // The caller chooses inputs and target size. Work in linear light, encoding once on output.
+    static bool BlitBaker(Texture source, RenderTexture target, Material material)
     {
         Func<float, float, Color> pixel;
         switch (material.shader.name)
@@ -42,18 +41,22 @@ public static partial class Graphics
                 break;
             }
             default:
-                return false;
+                pixel = QuestToolsBaking.Pass(source, material);
+                if (pixel == null) return false;
+                break;
         }
+        var output = target.pixels;
         for (int y = 0; y < target.height; y++)
         for (int x = 0; x < target.width; x++)
-            target.pixels[y * target.width + x] = target.Encode(pixel((x + .5f) / target.width, (y + .5f) / target.height));
+            output[y * target.width + x] = target.Encode(pixel((x + .5f) / target.width, (y + .5f) / target.height));
         return true;
     }
 
-    static Color LinearTint(Material material)
+    static Color LinearTint(Material material) => LinearTint(material.GetColor("_Color"));
+
+    static Color LinearTint(Color tint)
     {
         static float Linear(float v) => v <= .04045f ? v / 12.92f : MathF.Pow((v + .055f) / 1.055f, 2.4f);
-        var tint = material.GetColor("_Color");
         return new(Linear(tint.r), Linear(tint.g), Linear(tint.b), tint.a);
     }
 

@@ -42,6 +42,7 @@ internal static class TextureSamplingTests
                 "update one mip without regeneration");
         }
 
+        QuestToolsBakingTests.Verify(check);
         VerifyMenuIcon(check);
         foreach(var (width,height) in new[]{(1,5),(5,1),(3,3),(7,5)})
         {
