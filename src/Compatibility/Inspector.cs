@@ -65,6 +65,7 @@ namespace UnityEngine
         [ThreadStatic] internal static string ProjectDirectory;
         public static string dataPath=>System.IO.Path.GetFullPath("Assets",ProjectDirectory??Environment.CurrentDirectory);
         public static bool isBatchMode=>true;
+        public static bool isPlaying => false;
         public static void OpenURL(string url)=>throw new NotSupportedException("Inspector UI");
     }
 }

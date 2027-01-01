@@ -19,6 +19,7 @@ internal static class AssemblyTests
         var ma = typeof(nadena.dev.modular_avatar.core.ModularAvatarMoveTo).Assembly;
         var aao = typeof(Anatawa12.AvatarOptimizer.TraceAndOptimize).Assembly;
         var sets = typeof(Anatawa12.AvatarOptimizer.PrefabSafeSet.PrefabSafeSet<>).Assembly;
+        var tse = typeof(net.puk06.TexStackEditor.TSELayerStack).Assembly;
         var tttRuntime = typeof(net.rs64.TexTransTool.ITexTransToolTag).Assembly;
         var ttt = typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin).Assembly;
         var pasu = typeof(net.rs64.PAngelsStealersUtility.MirroringTransform).Assembly;
@@ -47,7 +48,7 @@ internal static class AssemblyTests
         var ttce = typeof(net.rs64.TexTransCore.ITTRenderTexture).Assembly;
         var scene = typeof(Unilacrum.SceneDocument).Assembly;
 
-        Assembly[] assemblies = [cli, core, api, editor, ndmf, ma, aao, sets, tttRuntime, ttt, textureSupport, wgpuSupport, ttce, scene, pasu, faceEmo, faceTune, lnu, lilToon, ..ndmfOnly];
+        Assembly[] assemblies = [cli, core, api, editor, ndmf, ma, aao, sets, tttRuntime, ttt, tse, textureSupport, wgpuSupport, ttce, scene, pasu, faceEmo, faceTune, lnu, lilToon, ..ndmfOnly];
         check(assemblies.Distinct().Count() == assemblies.Length,
             "Build, compatibility and tool assemblies must be separate");
         check(api == typeof(UnityEngine.GameObject).Assembly &&
@@ -64,7 +65,7 @@ internal static class AssemblyTests
             "AAO resolves its prefab editor by assembly name without an AssemblyResolve handler");
         check(typeof(nadena.dev.ndmf.BuildContext).GetMethod("GetComponents") == null,
             "BuildContext must not shadow Avatar Optimizer's GetComponents extension");
-        check(BuildPackages.Tools.ToHashSet().SetEquals([ndmf, ma, aao, tttRuntime, ttt, pasu, faceEmo, faceTune, lnu, ..ndmfOnly]), "Bundled tool discovery");
+        check(BuildPackages.Tools.ToHashSet().SetEquals([ndmf, ma, aao, tttRuntime, ttt, tse, pasu, faceEmo, faceTune, lnu, ..ndmfOnly]), "Bundled tool discovery");
         var friends = api.GetCustomAttributes<InternalsVisibleToAttribute>().Select(a => a.AssemblyName);
         check(!BuildPackages.Tools.Append(sets).Any(tool => friends.Contains(tool.GetName().Name)),
             "Upstream code must compile against the public compatibility API");
@@ -82,7 +83,7 @@ internal static class AssemblyTests
                 $"Unexpected dependencies of {owner.GetName().Name} ({string.Join(", ", names)})");
         }
         Dependencies(cli, core);
-        Dependencies(core, [api, editor, scene, ndmf, ma, aao, sets, tttRuntime, ttt, ttce, wgpuSupport, pasu, faceEmo, faceTune, lnu, ..ndmfOnly]);
+        Dependencies(core, [api, editor, scene, ndmf, ma, aao, sets, tttRuntime, ttt, tse, ttce, wgpuSupport, pasu, faceEmo, faceTune, lnu, ..ndmfOnly]);
         foreach (var tool in ndmfOnly) Dependencies(tool, api, ndmf);
         Dependencies(lnu, api, ndmf, lilToon);
         Dependencies(lilToon, api, editor);
@@ -98,6 +99,7 @@ internal static class AssemblyTests
         Dependencies(textureSupport, api, ttce);
         Dependencies(tttRuntime, api, ttce, textureSupport);
         Dependencies(wgpuSupport, api, ttce, ndmf, tttRuntime);
+        Dependencies(tse, api, ndmf, ttce, tttRuntime);
         Dependencies(ttt, api, ndmf, ma, aao, ttce, tttRuntime, textureSupport, wgpuSupport);
         Dependencies(ttce);
         Dependencies(scene);

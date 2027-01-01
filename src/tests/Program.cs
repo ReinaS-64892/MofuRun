@@ -40,9 +40,10 @@ try
     if (args is ["--ttt"])
     {
         cliSmoke=false;
+        MaterialToolTests.VerifyTexStack(RunOptions,Check);
         TexTransTests.Verify(RunOptions,Check);
         PsdTests.Verify(dir,RunOptions,Check);
-        Console.WriteLine("PASS TexTransTool");
+        Console.WriteLine("PASS TexTransTool and TexStackEditor");
         return;
     }
     if (args is ["--service"])

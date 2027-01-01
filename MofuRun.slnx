@@ -36,6 +36,7 @@
     <Project Path="src/LilAnythingReplacer/MofuRun.LilAnythingReplacer.csproj" />
     <Project Path="src/LilOutlineSmoother/MofuRun.LilOutlineSmoother.csproj" />
     <Project Path="src/ShaderFallbackOverwriter/MofuRun.ShaderFallbackOverwriter.csproj" />
+    <Project Path="src/TSE/MofuRun.TexStackEditor.csproj" />
     <Project Path="src/TextureReplacer/MofuRun.TextureReplacer.csproj" />
     <Project Path="src/LNU/MofuRun.LilToonUtility.csproj" />
     <Project Path="src/LilToon/MofuRun.LilToon.csproj" />

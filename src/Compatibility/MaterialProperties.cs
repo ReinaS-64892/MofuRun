@@ -4,6 +4,10 @@ namespace UnityEngine;
 
 public partial record struct Color
 {
+    static float Linear(float v) => v <= .04045f ? v / 12.92f : System.MathF.Pow((v + .055f) / 1.055f, 2.4f);
+    public Color linear => new(Linear(r), Linear(g), Linear(b), a);
+    // The generated record formatter would recursively print linear.
+    public override readonly string ToString() => $"RGBA({r}, {g}, {b}, {a})";
     public static Color black => new(0, 0, 0);
     public static Color gray => new(.5f, .5f, .5f);
 }

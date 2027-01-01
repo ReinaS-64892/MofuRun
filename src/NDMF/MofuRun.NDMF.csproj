@@ -78,6 +78,7 @@
     <Compile Include="$(PackageDir)/Editor/ProfilerScope.cs" />
     <Compile Include="$(PackageDir)/Editor/API/AnimatorServices/**/*.cs" />
     <Compile Include="$(PackageDir)/Editor/API/Util/GlobalTransformations.cs" />
+    <Compile Include="$(PackageDir)/Editor/API/Util/MiscHelpers.cs" />
     <Compile Include="$(PackageDir)/Editor/API/Util/VisitAssets.cs" />
     <Compile Include="$(PackageDir)/Editor/VRChat/ParameterIntrospection/**/*.cs" />
     <Compile Include="$(PackageDir)/Editor/EnhancerDatabase.cs" />

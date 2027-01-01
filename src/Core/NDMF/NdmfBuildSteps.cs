@@ -108,6 +108,7 @@ internal sealed class NdmfBuildSteps(SceneBinding binding, BuildContext context,
         var pass = step.Pass;
         var instance = pass.InstantiatedPass;
         if (Debug.Verbose) Debug.Log($"{step.PhaseName} / {pass.Description}");
+        if (instance is net.puk06.TexStackEditor.Editor.Ndmf.BuildTextures) TexStack.Prepare(binding.Root);
         if (instance is LoadTraceAndOptimizeConfiguration) binding.RemapLegacyBindings();
         if (instance is RemoveLayerPass) binding.CheckLayerMerges();
         if (instance is EditSkinnedMeshComponentProcessor) binding.TrackShapeRenames(context);

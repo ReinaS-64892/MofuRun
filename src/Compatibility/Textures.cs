@@ -244,6 +244,9 @@ namespace UnityEngine
     public partial class RenderTexture:Texture
     {
         public static RenderTexture active;
+        public bool enableRandomWrite;
+        public void DiscardContents() { }
+        public void Release() => Allocate(width, height, mipmapCount, defer: true);
         internal bool temporary;
         public RenderTexture(int w,int h,int depth,GraphicsFormat format)
         {

@@ -7,6 +7,7 @@ using jp.lilxyzw.outlinesmoother.runtime;
 using MofuRun;
 using nadena.dev.ndmf.platform;
 using nadena.dev.ndmf.vrchat;
+using net.puk06.TexStackEditor;
 using net.puk06.TextureReplacer;
 using Numeira;
 using Unilacrum;
@@ -19,6 +20,46 @@ internal static class MaterialToolTests
     const string Destination = "ff2b70dce4444e46a96889970dcf9f57";
     static ComponentValue From => Reference(2800000, TexTransTests.Target, 3);
     static ComponentValue To => Reference(2800000, Destination, 3);
+
+    internal static void VerifyTexStack(Func<SceneDocument, bool, string[], SceneDocument> run, Action<bool, string> check)
+    {
+        foreach (bool trace in new[] { false, true })
+        {
+            var scene = TexTransTests.Avatar(64, 64);
+            if (trace)
+            {
+                var modifier = scene.Roots.Single().CreateChild("Inactive TTT");
+                modifier.AddMonoBehaviour(Script<net.rs64.TexTransTool.TextureBlender>());
+                modifier.Active = false;
+            }
+            var stack = scene.Roots.Single().CreateChild("Stack");
+            stack.AddMonoBehaviour(Script<TSELayerStack>(), ("TargetTexture", From));
+            var folder = stack.CreateChild("Folder");
+            folder.AddMonoBehaviour(Script<TSELayerFolder>(),
+                ("LayerNodeConfiguration", Mapping(("Opacity", Text("0.5")))));
+            stack.CreateChild("Base").AddMonoBehaviour(Script<TSETextureLayer>(), ("LayerTexture", From));
+            var pixels = Enumerable.Repeat(new byte[] { 0, 255, 0, 255 }, 64 * 64).SelectMany(p => p).ToArray();
+            scene.AddTexture(Destination, "Green", 64, 64, pixels);
+            folder.CreateChild("Green").AddMonoBehaviour(Script<TSETextureLayer>(), ("LayerTexture", To));
+            var output = run(scene, true, trace ? ["--trace-and-optimize"] : []);
+            NdmfExecutionTests.VerifyPasses(check, VRChatPlatform.Instance, trace, typeof(TSELayerStack));
+            var texture = TexTransTests.Surface(run(output, true, []));
+            // Half green over sRGB red (128) in linear light, with RGBA8 rounding.
+            check(texture.Width == 64 && texture.Height == 64 &&
+                texture.Rgba32.ToArray().Chunk(4).All(p => p is [>= 91 and <= 94, >= 187 and <= 188, 0, 255]) &&
+                !output.Nodes.SelectMany(n => n.Components).Any(ScriptCatalog.IsBuildScript),
+                $"TexStackEditor bakes nested layers and removes the stack (trace={trace})");
+        }
+
+        foreach (int width in new[] { 32, 95 })
+        {
+            var scene = TexTransTests.Avatar(width, 64);
+            var stack = scene.Roots.Single().CreateChild("Unsupported");
+            stack.AddMonoBehaviour(Script<TSELayerStack>(), ("TargetTexture", From));
+            stack.CreateChild("Layer").AddMonoBehaviour(Script<TSETextureLayer>(), ("LayerTexture", From));
+            run(scene, false, []);
+        }
+    }
 
     internal static void Verify(Func<SceneDocument, bool, string[], SceneDocument> run, Action<bool, string> check)
     {

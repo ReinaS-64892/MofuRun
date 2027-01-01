@@ -20,6 +20,12 @@ namespace UnityEngine
     }
     public sealed class ComputeShader : UnityEngine.Object
     {
+        public int FindKernel(string name) => throw new NotSupportedException();
+        public void SetBool(string name, bool value) => throw new NotSupportedException();
+        public void SetInt(string name, int value) => throw new NotSupportedException();
+        public void SetInts(string name, params int[] values) => throw new NotSupportedException();
+        public void SetFloat(string name, float value) => throw new NotSupportedException();
+        public void SetVector(string name, Vector4 value) => throw new NotSupportedException();
         public void SetTexture(int kernel, string name, Texture texture) => throw new NotSupportedException();
         public void Dispatch(int kernel, int x, int y, int z) => throw new NotSupportedException();
     }

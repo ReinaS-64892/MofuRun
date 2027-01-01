@@ -25,7 +25,7 @@ public static class WgpuRuntime
                 string dxc = Path.Combine(folder, Library("dxcompiler"));
                 if (!File.Exists(Path.Combine(AppContext.BaseDirectory, Library("ttce_wgpu_rust_core"))) ||
                     !File.Exists(dxc))
-                    throw new InvalidOperationException("TexTransTool requires TTCE-Wgpu. Install a full MofuRun build or run ./build-ttce.sh and rebuild.");
+                    throw new InvalidOperationException("TexTransTool requires TTCE-Wgpu, as does TexStackEditor. Install a full MofuRun build or run ./build-ttce.sh and rebuild.");
                 if (!File.Exists(Path.Combine(folder, "ColorFill.ttcomp")))
                     throw new FileNotFoundException("Missing TexTransCore shaders", folder);
                 // Windows and macOS can use DX12 and Metal without a Vulkan loader.
