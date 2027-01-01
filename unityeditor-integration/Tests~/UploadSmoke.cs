@@ -177,10 +177,16 @@ public static class UploadSmoke
 
         var prefab = PrefabUtility.SaveAsPrefabAsset(root, "Assets/ProjectTest.prefab");
         Selection.activeObject = prefab;
-        result = BuildProgress.LastResult;
-        Assert(EditorApplication.ExecuteMenuItem("Assets/MofuRun/Build And Test"));
-        await WaitForBuild(result);
-        Assert(Directory.GetFiles(directory, "ProjectTest-*.vrca").Length == 1 && File.Exists(output));
+        var projectOutput = Path.Combine(directory, "ProjectTest.vrca");
+        for (int i = 0; i < 2; i++)
+        {
+            if (i == 1) File.WriteAllText(projectOutput, "old");
+            result = BuildProgress.LastResult;
+            Assert(EditorApplication.ExecuteMenuItem("Assets/MofuRun/Build And Test"));
+            await WaitForBuild(result);
+            Assert(new FileInfo(projectOutput).Length > 3);
+            Assert(Directory.GetFiles(directory, "*.vrca").Length == 2 && File.Exists(output));
+        }
         Debug.Log("MFR_SCENE_SAVE_OK");
 
         async Task WaitForBuild(BuildResult previous)

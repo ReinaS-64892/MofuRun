@@ -54,7 +54,7 @@ Windows ではユーザーフォルダーの `AppData/LocalLow/VRChat/VRChat/Ava
 
 手動でビルドする場合は対象を一つ選び、右クリックから **MofuRun / Build And Test** を選択します。
 
-- Project では保存済みの .prefab を使い、毎回別名で .vrca を追加します。
+- Project では保存済みの Prefab をビルドし、`Prefab名.vrca` に出力します。出力先が同じ場合は、別のフォルダーにある同名の Prefab でも同じファイルを上書きします。
 - Hierarchy では選択したアバターをビルドし、シーン保存時と同じ .vrca を上書きします。自動ビルドがオフでも実行できます。子を選ぶと親の VRCAvatarDescriptor を探します。過去の選択は使いません。シーン上の変更を一時 Prefab に保存してビルドします。選択範囲外のシーンオブジェクトへの参照は保持できません。
 
 付属の .licenses.txt があれば一緒に置きます。不要になったファイルは手動で削除してください。クライアント起動とアップロードは行いません。

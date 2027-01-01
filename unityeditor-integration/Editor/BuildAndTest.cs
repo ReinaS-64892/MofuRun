@@ -207,7 +207,7 @@ namespace MofuRun.Unity.Editor
         static string ProjectFile(string label)
         {
             foreach (var invalid in Path.GetInvalidFileNameChars()) label = label.Replace(invalid, '_');
-            return label.Replace('\\', '_') + "-" + Guid.NewGuid().ToString("N") + ".vrca";
+            return label.Replace('\\', '_') + ".vrca";
         }
 
         internal static string OutputDirectory()
