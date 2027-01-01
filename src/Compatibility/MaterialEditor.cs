@@ -41,11 +41,12 @@ namespace UnityEngine
     public class Cubemap : Texture { }
     public partial class Texture2D
     {
-        public static Texture2D whiteTexture { get; } = SolidWhite();
-        static Texture2D SolidWhite()
+        public static Texture2D whiteTexture { get; } = Solid(Color.white);
+        public static Texture2D blackTexture { get; } = Solid(Color.black);
+        static Texture2D Solid(Color color)
         {
             var t = new Texture2D(2,2,TextureFormat.RGBA32,false);
-            System.Array.Fill(t.pixels,(Color32)Color.white);
+            System.Array.Fill(t.pixels,(Color32)color);
             return t;
         }
     }

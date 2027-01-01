@@ -13,6 +13,14 @@ using static Unilacrum.ComponentValue;
 
 internal static class QuestToolsTests
 {
+    static void AddSwapClip(SceneNode root,string original)
+    {
+        root.AddSnapshot(new("AvatarClip.0","AnimationClip",[S("name","Swap"),N("rate",60),N("stop",1),
+            Vec("materialCurves","MaterialCurve",[Row("MaterialCurve",S("path","Surface"),S("property","m_Materials.Array.data[0]"),
+                SnapshotField.Group("target","Property",[I("class",23)]),
+                Vec("frames","MaterialKey",[Row("MaterialKey",N("time",0),Link("material","Material",original))]))])]));
+    }
+
     internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> run, Action<bool,string> check)
     {
         foreach (var (target,setting,mobile) in new[]{
@@ -57,7 +65,8 @@ internal static class QuestToolsTests
                 "VQT checks texture formats after AAO");
         }
 
-        foreach (var (target,automatic) in new[]{("pc",false),("android",false),("android",true)})
+        foreach (var (target,automatic,tree) in new[]{("pc",false,false),("android",false,false),
+            ("android",true,false),("android",true,true)})
         {
             var scene = TexTransTests.Avatar(4,4);
             var root = scene.Roots.Single();
@@ -76,15 +85,44 @@ internal static class QuestToolsTests
                         ("data",Mapping(("material",Reference(2100000,mobile))))))))));
             else root.CreateChild("Settings").AddMonoBehaviour(Script<MaterialSwap>(),("materialMappings",Sequence(Mapping(
                 ("originalMaterial",Reference(2100000,original)),("replacementMaterial",Reference(2100000,mobile))))));
-            root.AddSnapshot(new("AvatarClip.0","AnimationClip",[S("name","Swap"),N("rate",60),N("stop",1),
-                Vec("materialCurves","MaterialCurve",[Row("MaterialCurve",S("path","Surface"),S("property","m_Materials.Array.data[0]"),
-                    SnapshotField.Group("target","Property",[I("class",23)]),
-                    Vec("frames","MaterialKey",[Row("MaterialKey",N("time",0),Link("material","Material",original))]))])]));
-            root.AddSnapshot(PlaybackTests.Controller());
+            AddSwapClip(root,original);
+            const string preferred = "c7ebdf8a79b747da9520e793517fac85";
+            if (tree)
+            {
+                // Explicit Material Swap takes priority over Avatar Converter Settings.
+                scene.AddExternalMaterial(preferred,preferred,2100000);
+                root.AddSnapshot(new("AvatarMaterial."+preferred,"Material",[Link("shader","Shader","ShaderProperties."+shader)]));
+                root.AddMonoBehaviour(Script<MaterialSwap>(),("materialMappings",Sequence(Mapping(
+                    ("originalMaterial",Reference(2100000,original)),("replacementMaterial",Reference(2100000,preferred))))));
+                root.AddSnapshot(new("AvatarController.1","AnimatorController",[
+                    S("name","Swap controller"),Vec("parameters","Parameter",[Row("Parameter",S("name","Ratio"),I("type",1))]),
+                    Vec("layers","Layer",[Row("Layer",S("name","Swap layer"),N("weight",1),
+                        Vec("machines","Machine",[Row("Machine",I("parent",-1),I("default",0),S("path","Swap layer"))]),
+                        Vec("states","State",[Row("State",S("name","Blend"),I("machine",0),
+                            Vec("motions","Motion",[
+                                Row("Motion",I("type",0),S("x","Ratio"),S("name","Swap tree"),
+                                    Vec("children","Child",[Row("Child",I("index",1),N("threshold",0)),
+                                        Row("Child",I("index",2),N("threshold",1))])),
+                                Row("Motion",I("type",-1),N("speed",1),Link("clip","AnimationClip","AvatarClip.0")),
+                                Row("Motion",I("type",-1),N("speed",1.5f),Link("clip","AnimationClip","AvatarClip.0"))]))]))])
+                ]));
+            }
+            else root.AddSnapshot(PlaybackTests.Controller());
             root.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
             var output = run(scene,true,["--build-target",target]).Roots.Single();
-            var expected = target=="pc" ? original : mobile;
+            var expected = target=="pc" ? original : tree ? preferred : mobile;
             check(output.Find("Surface").MaterialId==expected,"VQT swaps renderer materials on "+target);
+            if (tree)
+            {
+                var fx = output.Snapshots["AvatarDescriptor"].Fields.Rows("baseAnimationLayers").Single(l=>l.Children.IntOf("type")==5);
+                var controller = output.Snapshots[fx.Children.TextOf("animatorController")];
+                var motions = controller.Fields.Rows("layers").SelectMany(l=>l.Children.Rows("states"))
+                    .Single(state=>state.Children.TextOf("name")=="Blend").Children.Rows("motions");
+                check(motions.Count==3 && motions[0].Children.TextOf("x")=="Ratio" &&
+                    motions[2].Children.FloatOf("speed")==1.5f &&
+                    motions.Skip(1).All(m=>output.Snapshots[m.Children.TextOf("clip")].Fields.Rows("materialCurves").Count==1),
+                    "VQT cloned FX controller retains the BlendTree and material clips");
+            }
             var frames=output.Snapshots.Values.Where(s=>s.TypeName=="AnimationClip").SelectMany(s=>s.Fields.Rows("materialCurves"))
                 .SelectMany(c=>c.Children.Rows("frames")).Select(f=>f.Children.TextOf("material")).ToArray();
             check(frames.Length>0 && frames.All(id=>id==expected),"VQT swaps animated materials on "+target);
@@ -106,6 +144,11 @@ internal static class QuestToolsTests
                 ("references",Mapping(("version",Text("2")),("RefIds",Sequence(Mapping(("rid",Text("91")),
                     ("type",Mapping(("class",Text(kind+"ConvertSettings")),("ns",Text("KRT.VRCQuestTools.Models")),("asm",Text("VRCQuestTools")))),
                     ("data",Mapping(("mainTextureBrightness",Text("0.5")),("generateShadowFromNormalMap",Text("0"))))))))));
+            // This second material is reachable only through an animation.
+            scene.AddMaterial("animated",Vector3.One);
+            AddSwapClip(root,"animated");
+            root.AddSnapshot(PlaybackTests.Controller());
+            root.AddMonoBehaviour("1bb122659f724ebf85fe095ac02dc339",("animator",Mapping(("$snapshot",Text("AvatarController.1")))));
             var result = run(scene,true,["--build-target",target]);
             var output = result.Roots.Single();
             var id = output.Find("Surface").MaterialId;
@@ -116,6 +159,11 @@ internal static class QuestToolsTests
                 var shader = output.Snapshots[mat.Fields.TextOf("shader")];
                 check(shader.Fields.TextOf("name")=="VRChat/Mobile/"+(kind=="ToonStandard" ? "Toon Standard" :
                     kind=="MatCapLit" ? "MatCap Lit" : "Toon Lit"),"VQT generated shader "+kind);
+                var animated = output.Snapshots.Values.Where(s=>s.TypeName=="AnimationClip")
+                    .SelectMany(s=>s.Fields.Rows("materialCurves")).SelectMany(c=>c.Children.Rows("frames"))
+                    .Select(f=>f.Children.TextOf("material")).Distinct().Single();
+                check(animated!=id && output.Snapshots["AvatarMaterial."+animated].Fields.TextOf("shader")==shader.Key,
+                    "VQT exports the generated material referenced only by an animation "+kind);
                 var texture = mat.Fields.Rows("textureSlots").Single(t=>t.Children.TextOf("property")=="_MainTex");
                 var image = result.Textures[texture.Children.TextOf("texture")];
                 check(image.Width==4 && image.Height==4 && image.Rgba32[0]>0,"VQT baked main texture "+kind);
@@ -226,26 +274,30 @@ internal static class QuestToolsTests
                 "VQT typed descriptor uses SDK root and child paths");
         }
 
-        var source = new SceneDocument();
-        var owner = source.CreateGameObject("Avatar");
-        var hair = owner.CreateChild("Hair");
-        var other = owner.CreateChild("Other");
-        var collider = owner.CreateChild("Guard").AddMonoBehaviour(physics,-1631200402,("radius",Text(".2")));
-        hair.AddMonoBehaviour(physics,1661641543,("colliders",Sequence(collider.Reference)));
-        var bone = other.AddMonoBehaviour(physics,1661641543);
-        owner.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,("networkIDs",Sequence(
-            Mapping(("gameObject",hair.GameObjectReference),("ID",Text("42"))),
-            Mapping(("gameObject",other.GameObjectReference),("ID",Text("43"))))));
-        owner.AddMonoBehaviour(Script<PlatformComponentRemover>(),("componentSettings",Sequence(
-            Mapping(("component",collider.Reference),("removeOnAndroid",Text("1"))),
-            Mapping(("component",bone.Reference),("removeOnAndroid",Text("1"))))));
-        var projected=run(source,true,["--project-components","--build-target","android"]);
-        var snapshots=projected.Nodes.SelectMany(n=>n.Snapshots.Values).ToArray();
-        var remaining=snapshots.Single(s=>s.TypeName=="VRCPhysBone");
-        check(!snapshots.Any(s=>s.TypeName=="VRCPhysBoneCollider") &&
-            remaining["colliders"].Children.All(c=>c.GetValue<string>()=="") &&
-            projected.Roots.Single().Snapshots["AvatarDescriptor"]["networkIDs"].Children.Single()["ID"].GetValue<long>()==42,
-            "VQT removes components, clears collider references and preserves surviving network IDs");
+        foreach (bool legacy in new[]{false,true})
+        {
+            var source = new SceneDocument();
+            var owner = source.CreateGameObject("Avatar");
+            var hair = owner.CreateChild("Hair");
+            var other = owner.CreateChild("Other");
+            var collider = owner.CreateChild("Guard").AddMonoBehaviour(physics,-1631200402,("radius",Text(".2")));
+            var kept = hair.AddMonoBehaviour(physics,1661641543,("colliders",Sequence(collider.Reference)));
+            var bone = other.AddMonoBehaviour(physics,1661641543);
+            owner.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,("networkIDs",Sequence(
+                Mapping(("gameObject",hair.GameObjectReference),("ID",Text("42"))),
+                Mapping(("gameObject",other.GameObjectReference),("ID",Text("43"))))));
+            if (legacy) owner.AddMonoBehaviour(Script<AvatarConverterSettings>(),("physBonesToKeep",Sequence(kept.Reference)));
+            else owner.AddMonoBehaviour(Script<PlatformComponentRemover>(),("componentSettings",Sequence(
+                Mapping(("component",collider.Reference),("removeOnAndroid",Text("1"))),
+                Mapping(("component",bone.Reference),("removeOnAndroid",Text("1"))))));
+            var projected=run(source,true,["--project-components","--build-target","android"]);
+            var snapshots=projected.Nodes.SelectMany(n=>n.Snapshots.Values).ToArray();
+            var remaining=snapshots.Single(s=>s.TypeName=="VRCPhysBone");
+            check(!snapshots.Any(s=>s.TypeName=="VRCPhysBoneCollider") &&
+                remaining["colliders"].Children.All(c=>c.GetValue<string>()=="") &&
+                projected.Roots.Single().Snapshots["AvatarDescriptor"]["networkIDs"].Children.Single()["ID"].GetValue<long>()==42,
+                "VQT removes components, clears collider references and preserves surviving network IDs");
+        }
     }
 
     internal static SceneDocument LilToonAvatar()

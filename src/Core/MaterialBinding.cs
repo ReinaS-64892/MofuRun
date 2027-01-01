@@ -151,6 +151,10 @@ internal sealed partial class SceneBinding
     internal void BindMobileMaterial(Material material)
     {
         var shader = Unilacrum.AssetBundle.AndroidShader.ForName(material.shader.name);
+        // VQT keeps the SDK Flat ramp in a static Lazy. Resolve it for this project's SDK.
+        if (shader.Name=="VRChat/Mobile/Toon Standard" &&
+            material.GetTexture("_Ramp")==KRT.VRCQuestTools.Models.Unity.ToonStandardMaterialWrapper.RampTexture.Flat)
+            material.SetTexture("_Ramp",QuestFlatRamp());
         var schema = ShaderSchema(new ResourceReference(ComponentValue.Reference(4800000,shader.Guid,3)));
         if (schema==null || schema.Fields.TextOf("name")=="")
             schema=new("ShaderProperties."+shader.Guid,"Shader",[S("name",shader.Name),S("guid",shader.Guid)]);
@@ -163,7 +167,7 @@ internal sealed partial class SceneBinding
             B("m_DoubleSidedGI",material.doubleSidedGI)]);
     }
 
-    internal Texture2D QuestFlatRamp() =>
+    Texture2D QuestFlatRamp() =>
         resourceFiles.ContainsKey("8ed41581528c4fa4fa11970aca4edb8d") ? LoadTexture("8ed41581528c4fa4fa11970aca4edb8d") : Texture2D.whiteTexture;
 
     string ExportMaterial(Material material)

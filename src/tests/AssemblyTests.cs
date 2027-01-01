@@ -22,8 +22,12 @@ internal static class AssemblyTests
         var tttRuntime = typeof(net.rs64.TexTransTool.ITexTransToolTag).Assembly;
         var ttt = typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin).Assembly;
         var vqtPlugin = typeof(KRT.VRCQuestTools.Ndmf.VRCQuestToolsNdmfPlugin).Assembly;
-        var vqtSupport = typeof(KRT.VRCQuestTools.Models.VRChat.AvatarConverter).Assembly;
+        var vqtSupport = typeof(KRT.VRCQuestTools.VRCQuestTools).Assembly;
         var vqt = typeof(KRT.VRCQuestTools.Components.PlatformTargetSettings).Assembly;
+        check(vqt == typeof(KRT.VRCQuestTools.Models.VRChat.AvatarConverter).Assembly &&
+            vqt == typeof(KRT.VRCQuestTools.Models.VRChat.VRChatAvatar).Assembly &&
+            vqt == typeof(KRT.VRCQuestTools.Models.Unity.MaterialWrapperBuilder).Assembly,
+            "Use the pinned VQT converter, avatar and material classification sources");
         var pasu = typeof(net.rs64.PAngelsStealersUtility.MirroringTransform).Assembly;
         var faceEmo = typeof(Suzuryg.FaceEmo.NDMF.BlinkDisabler).Assembly;
         var faceTune = typeof(Aoyon.FaceTune.ExpressionComponent).Assembly;
@@ -85,10 +89,10 @@ internal static class AssemblyTests
                 $"Unexpected dependencies of {owner.GetName().Name} ({string.Join(", ", names)})");
         }
         Dependencies(cli, core);
-        Dependencies(core, [api, editor, scene, ndmf, ma, aao, sets, tttRuntime, ttt, ttce, wgpuSupport, pasu, faceEmo, faceTune, lnu, vqt, vqtPlugin, vqtSupport, ..ndmfOnly]);
+        Dependencies(core, [api, editor, scene, ndmf, ma, aao, sets, tttRuntime, ttt, ttce, wgpuSupport, pasu, faceEmo, faceTune, lnu, vqt, vqtPlugin, ..ndmfOnly]);
         foreach (var tool in ndmfOnly) Dependencies(tool, api, ndmf);
-        Dependencies(vqt, api, editor, ndmf);
-        Dependencies(vqtSupport, api, ndmf, vqt, editor);
+        Dependencies(vqt, api, editor, ndmf, ma);
+        Dependencies(vqtSupport, api, ndmf, vqt);
         Dependencies(vqtPlugin, api, editor, ndmf, vqt, vqtSupport);
         Dependencies(lnu, api, ndmf, lilToon);
         Dependencies(lilToon, api, editor);

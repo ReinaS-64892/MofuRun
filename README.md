@@ -114,9 +114,9 @@ CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 
 [上流のプラグイン定義](upstream/VRCQuestTools/Packages/com.github.kurotu.vrc-quest-tools/Editor/NDMF/VRCQuestToolsNdmfPlugin.cs) と全 14 パスを無改変でコンパイルし、VQT コンポーネントがある場合に NDMF が実行順を決定します。AAO 後のテクスチャ形式チェックでは非対応・未知の形式を警告します。PC では上流の既定設定に従いチェックを省略します。
 
-[ビルド用互換層](src/VQTSupport) と [ScenePackage への変換処理](src/Core/NDMF/QuestAvatarConverter.cs) が、Unity のアセット管理に依存する AvatarConverter の処理を補います。プレビューと Unity のエディターキャッシュは使用しません。Network ID は出力時に削除済みの PhysBone を整理し、未採番の所有オブジェクトには通常の連番を割り当てます。
+[AvatarConverter](upstream/VRCQuestTools/Packages/com.github.kurotu.vrc-quest-tools/Editor/Models/VRChat/AvatarConverter.cs)、[VRChatAvatar](upstream/VRCQuestTools/Packages/com.github.kurotu.vrc-quest-tools/Editor/Models/VRChat/VRChatAvatar.cs)、MaterialWrapperBuilder も上流ソースを直接使用します。シェーダーの分類、変換設定の優先順位、余分なスロットの整理、AnimationClip・BlendTree・Controller の複製と差し替えは VQT が処理します。MofuRun は [SDK 互換処理](src/EditorSupport/QuestToolsConversion.cs) と [生成マテリアルの出力](src/Core/MaterialBinding.cs) を担当します。Network ID は出力時に削除済みの PhysBone を整理し、未採番の所有オブジェクトには通常の連番を割り当てます。
 
-今後の変換対象には VQT が専用の変換処理を持つ UTS2、Arktoon、Sunao、Poiyomi、VirtualLens2、パーティクル系も含めます。これらの専用処理と Final IK の個別処理は未対応です。
+対象は NDMF のメモリ上での変換です。手動変換による Unity アセット保存、プレビュー、SDK の Performance Rank 事前評価は対象外です。UTS2、Arktoon、Sunao、Poiyomi、VirtualLens2、パーティクル系の変換クラスもコンパイルしますが、専用シェーダーの CPU ベイクや出力先シェーダーには未対応のものがあります。VirtualLens2 と Final IK 本体は実行しません。
 
 Android のバンドル作成には、プロジェクトの VRCSDK に対応するシェーダーが必要です。SDK の Toon Standard を使った自作アバターの出力検査は `dotnet run -c Release --project src/tests -- --vqt-android /path/to/UnityProject` で実行できます。プロジェクトのアバターやシーンは使用しません。
 

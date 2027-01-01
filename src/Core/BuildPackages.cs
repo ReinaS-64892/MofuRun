@@ -27,7 +27,16 @@ namespace MofuRun;
 // Only the compiled build tools participate in editor and resource discovery.
 internal sealed class BuildPackages : EditorPackages
 {
-    static BuildPackages() => KRT.VRCQuestTools.VRCQuestTools.AvatarConverter = new QuestAvatarConverter();
+    static BuildPackages()
+    {
+        KRT.VRCQuestTools.Utils.VRCSDKUtility.MobileMaterial = material =>
+            material.shader.name.StartsWith("VRChat/Mobile/",StringComparison.Ordinal) &&
+            Unilacrum.AssetBundle.AndroidShader.ForMaterial(material.shader.Guid).Name==material.shader.name;
+        KRT.VRCQuestTools.Utils.MaterialGeneratorUtility.MobileFormat = settings =>
+            settings is KRT.VRCQuestTools.Models.IMaterialConvertSettings choice &&
+            choice.MobileTextureFormat!=KRT.VRCQuestTools.Models.MobileTextureFormat.NoOverride
+                ? (TextureFormat)choice.MobileTextureFormat : null;
+    }
 
     // These plugins run only for avatars with one of the listed components.
     internal static readonly Type[] VRChatScripts =

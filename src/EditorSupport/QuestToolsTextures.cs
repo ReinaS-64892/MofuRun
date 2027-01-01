@@ -9,6 +9,10 @@ public class AsyncCallbackRequest
 {
     public void WaitForCompletion() { }
 }
+public sealed class ResultRequest : AsyncCallbackRequest
+{
+    public ResultRequest(Action completion) => completion?.Invoke();
+}
 public sealed class ResultRequest<T> : AsyncCallbackRequest
 {
     public ResultRequest(T value, Action<T> completion) => completion?.Invoke(value);
@@ -16,6 +20,7 @@ public sealed class ResultRequest<T> : AsyncCallbackRequest
 
 public static class MaterialGeneratorUtility
 {
+    internal static Func<object,TextureFormat?> MobileFormat;
     public static AsyncCallbackRequest GenerateTexture(Material source, object settings, string slot, bool save,
         string path, Func<Action<Texture2D>,AsyncCallbackRequest> generate, Action<Texture2D> complete,
         (int MaxTextureSize,TextureFormat Format)? platform, bool preview)
@@ -25,7 +30,7 @@ public static class MaterialGeneratorUtility
         {
             t.name = source.name+"_"+slot;
             t.streamingMipmaps = t.mipmapCount>1;
-            if (platform.HasValue) t.AttachEncoding(platform.Value.Format,null);
+            if ((platform?.Format ?? MobileFormat(settings)) is {} format) t.AttachEncoding(format,null);
             complete(t);
         });
     }
@@ -83,6 +88,16 @@ public static class TextureUtility
         return max<=0 || size<=max ? (w,h) : (Math.Max(1,w*max/size),Math.Max(1,h*max/size));
     }
     public static bool IsNormalMapAsset(Texture texture) => texture && texture.importedNormalMap;
+    public static Texture2D CreateColorTexture(Color color,int width,int height)
+    {
+        var texture = new Texture2D(width,height,TextureFormat.RGBA32,true);
+        Array.Fill(texture.pixels,(Color32)color);
+        texture.Apply();
+        return texture;
+    }
+    public static void SetStreamingMipMaps(Texture2D texture,bool enabled) => texture.streamingMipmaps=enabled;
+    public static Texture2D SaveUncompressedTexture(string path,Texture2D texture,TextureFormat format) =>
+        throw new NotSupportedException("VQT requires in-memory build mode.");
     public static Texture2D CreateMinimumEmptyTexture() => new(4,4,TextureFormat.RGBA32,false);
     public static Texture2D LoadUncompressedTexture(Texture source)
     {
@@ -100,11 +115,14 @@ public static class TextureUtility
         return new ResultRequest<Texture2D>(t,completion);
     }
     public static void DownscaleBlit(Texture input,bool srgb,RenderTexture output) => Graphics.Blit(input,output);
-    public static AsyncCallbackRequest BakeTexture(Texture source,bool srgb,int width,int height,bool mip,Material baker,Action<Texture2D> complete)
+    public static AsyncCallbackRequest BakeTexture(Texture source,bool srgb,int width,int height,bool mip,Material baker,Action<Texture2D> complete) =>
+        BakeTexture(source,srgb,width,height,mip,baker,false,complete);
+    public static AsyncCallbackRequest BakeTexture(Texture source,bool srgb,int width,int height,bool mip,Material baker,bool clearRenderTarget,Action<Texture2D> complete)
     {
         var rt = RenderTexture.GetTemporary(width,height,0,RenderTextureFormat.ARGB32,srgb ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear);
         try
         {
+            if (clearRenderTarget) rt.pixels.AsSpan().Clear();
             Graphics.Blit(source,rt,baker);
             return RequestReadbackRenderTexture(rt,mip,!srgb,complete);
         }

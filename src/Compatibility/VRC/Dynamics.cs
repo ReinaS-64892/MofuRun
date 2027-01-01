@@ -151,6 +151,7 @@ namespace VRC.Dynamics
         public Quaternion rotation = Quaternion.identity;
         public List<string> collisionTags = new();
         public bool localOnly;
+        public bool IsLocalOnly => localOnly;
     }
     public class ContactSender : ContactBase { }
     public partial class ContactReceiver : ContactBase

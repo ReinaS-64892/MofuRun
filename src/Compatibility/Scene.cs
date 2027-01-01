@@ -111,6 +111,8 @@ namespace UnityEngine
             transform = new Transform { gameObject = this };
             Components.Add(transform);
         }
+        public Component GetComponentInChildren(Type type,bool includeInactive=false) =>
+            GetComponentsInChildren<Component>(includeInactive).FirstOrDefault(type.IsInstanceOfType);
         public Component[] GetComponentsInChildren(Type type,bool includeInactive=false) =>
             GetComponentsInChildren<Component>(includeInactive).Where(type.IsInstanceOfType).ToArray();
         public T[] GetComponentsInChildren<T>(bool includeInactive = false)

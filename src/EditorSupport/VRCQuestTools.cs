@@ -13,6 +13,9 @@ namespace KRT.VRCQuestTools.Utils
     // Only the in-memory clip utility is used. VQT must never persist editor assets here.
     public static class AssetUtility
     {
+        public static System.Type DynamicBoneType => SystemUtility.GetTypeByName("DynamicBone");
+        public static System.Type DynamicBoneColliderType => SystemUtility.GetTypeByName("DynamicBoneCollider");
+        public static bool IsDynamicBoneImported() => DynamicBoneType!=null;
         public static bool CanLilToonBakeShadowRamp() => true;
         public static Shader GetLilToon2Ramp() => Shader.Find("Hidden/ltsother_bakeramp");
         public static T LoadAssetByGUID<T>(string guid) where T:Object =>

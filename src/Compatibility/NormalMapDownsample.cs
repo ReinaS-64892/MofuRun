@@ -7,6 +7,8 @@ namespace UnityEngine;
 
 public struct RenderTextureDescriptor(int width, int height, RenderTextureFormat colorFormat)
 {
+    public RenderTextureDescriptor(int width,int height,RenderTextureFormat colorFormat,int depthBufferBits)
+        : this(width,height,colorFormat) => this.depthBufferBits = depthBufferBits;
     public int width = width, height = height, depthBufferBits;
     public RenderTextureFormat colorFormat = colorFormat;
     public bool sRGB = true, useMipMap, enableRandomWrite;

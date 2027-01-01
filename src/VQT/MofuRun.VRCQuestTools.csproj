@@ -2,11 +2,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageDir>../../upstream/VRCQuestTools/Packages/com.github.kurotu.vrc-quest-tools</PackageDir>
-    <DefineConstants>$(DefineConstants);VQT_LILTOON;VQT_HAS_NDMF;VQT_NDMF_HAS_TRY_REGISTER_REPLACED_OBJECT</DefineConstants>
+    <DefineConstants>$(DefineConstants);VQT_MODULAR_AVATAR;VQT_LILTOON;VQT_HAS_NDMF;VQT_NDMF_HAS_TRY_REGISTER_REPLACED_OBJECT</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
     <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
+    <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" />
     <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
     <InternalsVisibleTo Include="MofuRun.Core" />
     <InternalsVisibleTo Include="MofuRun.VQTPlugin" />
@@ -24,8 +25,12 @@
     <Compile Include="$(PackageDir)/Runtime/Components/AvatarConverterSettings.cs" />
     <Compile Include="$(PackageDir)/Runtime/Components/MaterialConversionSettings.cs" />
     <Compile Include="$(PackageDir)/Editor/Models/ComponentRemover.cs" />
-    <Compile Include="$(PackageDir)/Editor/Models/Unity/MaterialBase.cs;$(PackageDir)/Editor/Models/Unity/StandardMaterial.cs;$(PackageDir)/Editor/Models/Unity/LilToonMaterial.cs;$(PackageDir)/Editor/Models/Unity/IToonStandardConvertable.cs;$(PackageDir)/Editor/Models/Unity/ToonStandardMaterialWrapper.cs" />
-    <Compile Include="$(PackageDir)/Editor/Models/MaterialGenerators/*.cs" Exclude="$(PackageDir)/Editor/Models/MaterialGenerators/MaterialGeneratorUtility.cs;$(PackageDir)/Editor/Models/MaterialGenerators/PoiyomiToonStandardGenerator.cs;$(PackageDir)/Editor/Models/MaterialGenerators/ParticleGenerator.cs" />
+    <Compile Include="$(PackageDir)/Editor/Models/Unity/*.cs" Exclude="$(PackageDir)/Editor/Models/Unity/UnitySettings.cs" />
+    <Compile Include="$(PackageDir)/Editor/Models/MaterialGenerators/*.cs" Exclude="$(PackageDir)/Editor/Models/MaterialGenerators/MaterialGeneratorUtility.cs" />
+    <Compile Include="$(PackageDir)/Editor/Models/VRChat/AvatarConverter.cs;$(PackageDir)/Editor/Models/VRChat/VRChatAvatar.cs" />
+    <Compile Include="$(PackageDir)/Editor/Models/VRChat/AvatarDynamics.cs;$(PackageDir)/Editor/Models/VRChat/VRCPhysBoneProvider*.cs;$(PackageDir)/Editor/Models/VRChat/IVRCAvatarDynamicsProvider.cs" />
+    <Compile Include="$(PackageDir)/Editor/Models/Exceptions.cs;$(PackageDir)/Editor/Utils/PackageCompatibilityException.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/RendererUtility.cs;$(PackageDir)/Editor/Utils/ModularAvatarUtility.cs;$(PackageDir)/Editor/Utils/VirtualLensUtility.cs" />
     <Compile Include="$(PackageDir)/Editor/Utils/DisposableObject*.cs;$(PackageDir)/Editor/Utils/CompositeDisposable.cs" />
     <Compile Include="$(PackageDir)/Editor/Utils/ColorUtility.cs" />
     <Compile Include="$(PackageDir)/Runtime/Components/MenuIconResizer.cs" />

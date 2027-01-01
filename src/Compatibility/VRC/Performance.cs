@@ -186,6 +186,8 @@ namespace VRC.SDKBase.Validation.Performance.Stats
     public class AvatarPerformanceStats
     {
         public AvatarPerformanceStats(bool mobile) {}
+        public void CalculateAllPerformanceRatings(bool mobile) =>
+            throw new NotSupportedException("VRChat SDK performance ratings are unavailable in headless builds.");
         public int? downloadSizeBytes,uncompressedSizeBytes,polyCount,meshCount,skinnedMeshCount,materialCount,contactCount,
             animatorCount,boneCount,lightCount,particleSystemCount,particleTotalCount,particleMaxMeshPolyCount,
             trailRendererCount,lineRendererCount,clothCount,clothMaxVertices,physicsColliderCount,physicsRigidbodyCount,
