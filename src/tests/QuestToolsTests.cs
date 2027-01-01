@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System;
 using System.Linq;
+using System.Numerics;
 using KRT.VRCQuestTools.Components;
 using KRT.VRCQuestTools.Ndmf;
 using nadena.dev.ndmf.reporting;
 using Unilacrum;
+using Unilacrum.AssetBundle;
 using static PackageTests;
 using static MofuRun.PlaybackFields;
 using static Unilacrum.ComponentValue;
@@ -131,7 +133,81 @@ internal static class QuestToolsTests
         unsupported.CreateGameObject("Avatar").CreateChild("Child").AddMonoBehaviour(Script<AvatarConverterSettings>());
         run(unsupported,false,["--build-target","android"]);
 
+        foreach (var (target,children,enabled) in new[]{("pc",false,true),("android",true,true),("ios",true,false)})
+        {
+            var scene = new SceneDocument();
+            scene.AddMaterial("white",Vector3.One);
+            var root = scene.CreateGameObject("Avatar");
+            var parent = root.CreateChild("Parent");
+            var child = parent.CreateChild("Child");
+            child.Active = false;
+            foreach (var node in new[]{parent,child})
+            {
+                scene.AddMesh(node.Name,[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2],null,
+                    colors:[Vector4.One,Vector4.One,Vector4.One]);
+                node.MeshId = node.Name;
+                node.MaterialId = "white";
+            }
+            parent.AddMonoBehaviour(Script<VertexColorRemover>(),("includeChildren",Text(children?"1":"0")))
+                .SetField("m_Enabled",Text(enabled?"1":"0"));
+            var result = run(scene,true,["--build-target",target]);
+            bool Cleared(string path) => result.Meshes[result.Roots.Single().Find(path).MeshId].Colors.Count==0;
+            check(Cleared("Parent")==enabled && Cleared("Parent/Child")==(children && enabled) &&
+                !result.Nodes.SelectMany(n=>n.Components).Any(),"VQT standalone vertex colors "+target);
+        }
+
+        foreach (var (target,hasMarker) in new[]{("pc",true),("android",true),("android",false)})
+        {
+            var scene = new SceneDocument();
+            var root = scene.CreateGameObject("Avatar");
+            var child = root.CreateChild("Hidden");
+            child.Active = false;
+            child.AddBoxCollider(Vector3.One);
+            if (hasMarker) root.AddMonoBehaviour(Script<ConvertedAvatar>());
+            else root.AddMonoBehaviour(Script<FallbackAvatar>());
+            var avatar = run(scene,true,["--build-target",target]).Roots.Single();
+            check((avatar.Find("Hidden").GetComponent("BoxCollider")==null)==hasMarker && !avatar.Components.Any(),
+                "VQT converted and fallback markers "+target);
+        }
+
         const string physics = "2a2c05204084d904aa4945ccff20d8e5";
+        foreach (var (target,mode) in new[]{("pc","assigner"),("android","assigner"),("pc","auto"),("pc","off")})
+        {
+            var scene = new SceneDocument();
+            var root = scene.CreateGameObject("Avatar");
+            var a = root.CreateChild("A");
+            var b = a.CreateChild("B");
+            b.Active = false;
+            a.AddMonoBehaviour(physics,1661641543);
+            b.AddMonoBehaviour(physics,1661641543);
+            // The SDK returns "A/B" for this inactive child. Its VQT candidate is already taken.
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,("networkIDs",Sequence(
+                Mapping(("gameObject",a.GameObjectReference),("ID",Text("58324"))))));
+            if (mode=="assigner") root.AddMonoBehaviour(Script<NetworkIDAssigner>());
+            else root.AddMonoBehaviour(Script<AvatarConverterSettings>(),("assignNetworkIds",Text(mode=="off"?"0":"1")));
+            var avatar = run(scene,true,["--project-components","--build-target",target]).Roots.Single();
+            var ids = avatar.Snapshots["AvatarDescriptor"]["networkIDs"].Children.ToDictionary(
+                p=>p["gameObject"].GetValue<string>(),p=>p["ID"].GetValue<long>());
+            check(ids.Count==2 && ids[avatar.Find("A").Id]==58324 && ids[avatar.Find("A/B").Id]==(mode=="off"?10:58325),
+                $"VQT network ID collision and existing ID on {target} with {mode}");
+        }
+
+        {
+            var scene = new SceneDocument();
+            var root = scene.CreateGameObject("root");
+            var child = root.CreateChild("A");
+            root.AddSnapshot(new("AvatarDescriptor","VRCAvatarDescriptor",[]));
+            root.AddMonoBehaviour(Script<NetworkIDAssigner>());
+            foreach (var node in new[]{root,child})
+                node.AddSnapshot(AvatarScriptBuilder.Build("AvatarComponent."+node.Name,"VRCPhysBone",
+                    Mapping(("rootTransform",Reference(1))),(_,_)=>node.Id));
+            var avatar = run(scene,true,["--build-target","ios"]).Roots.Single();
+            var ids = avatar.Snapshots["AvatarDescriptor"]["networkIDs"].Children.ToDictionary(
+                p=>p["gameObject"].GetValue<string>(),p=>p["ID"].GetValue<long>());
+            check(ids[avatar.Id]==19023 && ids[avatar.Find("A").Id]==48940,
+                "VQT typed descriptor uses SDK root and child paths");
+        }
+
         var source = new SceneDocument();
         var owner = source.CreateGameObject("Avatar");
         var hair = owner.CreateChild("Hair");

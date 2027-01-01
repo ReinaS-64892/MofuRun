@@ -100,6 +100,10 @@ CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 | Platform Target Settings | Auto は `--build-target pc` で PC、`android` と `ios` で Android を選択。明示指定は VQT の処理にのみ適用 |
 | Platform GameObject Remover | MA の処理前にプラットフォーム別に削除。非アクティブな子も対象 |
 | Platform Component Remover | 指定したコンポーネントを削除。残る PhysBone の Collider 参照と Network ID を整理 |
+| Network ID Assigner | 全ターゲットの Generating で PhysBone の所有オブジェクトに階層パスから採番。既存 ID を維持し、衝突時は次の空き番号を使用。Avatar Converter Settings の Assign Network IDs でも有効 |
+| Vertex Color Remover | 全ターゲットで有効なコンポーネントの共有メッシュから頂点色を削除。Include Children で非アクティブな子も対象 |
+| Converted Avatar | ルートにある場合、PC を含む全ターゲットの Optimizing で非対応コンポーネントを警告して削除。マテリアルの再変換は行わない |
+| Fallback Avatar | 検出時の警告のみ。アップロード後のフォールバックタグ更新は未対応 |
 | Mesh Flipper | ポリゴン削減前後の反転と両面化 |
 | Material Swap | モバイル向けの明示的な置換を Renderer とアニメーションクリップに適用。置換先には Android 出力に対応する SDK シェーダーを使用 |
 | Avatar Converter Settings | アバターのルートに配置。Android 向けのマテリアル変換、余分なスロットと頂点色の除去、MA の制約変換、非対応コンポーネントの除去、旧形式の Dynamics 保持リスト、メニューアイコンの処理 |
@@ -108,7 +112,9 @@ CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 
 自動変換では Standard と lilToon を入力に、VQT のマテリアル生成コードを実行します。既定は **VRChat/Mobile/Toon Standard** です。Toon Lit、MatCap Lit、既存マテリアルへの置換も選択できます。個別の指定は Material Conversion Settings、Material Swap、Avatar Converter Settings の順で優先します。NDMF の実行段階は Auto で Optimizing になり、Transforming も明示できます。PC 向けの自動変換は行いません。
 
-MofuRun がビルド用のパスを登録し、VQT のマテリアル生成・置換、クリップ変換、頂点色除去、アイコン縮小の各処理を組み合わせます。プレビューと Unity のエディターキャッシュは使用しません。Network ID の維持と採番には MofuRun の既存処理を使います。Poiyomi 固有の変換、パーティクル専用の変換、VirtualLens2 と Final IK の個別処理は未対応です。
+MofuRun がビルド用のパスを登録し、VQT のマテリアル生成・置換、クリップ変換、頂点色除去、アイコン縮小の各処理を組み合わせます。プレビューと Unity のエディターキャッシュは使用しません。Network ID は出力時に削除済みの PhysBone を整理し、未採番の所有オブジェクトには通常の連番を割り当てます。
+
+今後の変換対象には VQT が専用の変換処理を持つ UTS2、Arktoon、Sunao、Poiyomi、VirtualLens2、パーティクル系も含めます。これらの専用処理と Final IK の個別処理は未対応です。
 
 Android のバンドル作成には、プロジェクトの VRCSDK に対応するシェーダーが必要です。SDK の Toon Standard を使った自作アバターの出力検査は `dotnet run -c Release --project src/tests -- --vqt-android /path/to/UnityProject` で実行できます。プロジェクトのアバターやシーンは使用しません。
 

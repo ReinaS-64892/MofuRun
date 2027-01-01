@@ -27,7 +27,17 @@ internal sealed class QuestToolsPlugin : Plugin<QuestToolsPlugin>
     {
         InPhase(BuildPhase.Resolving)
             .BeforePlugin("nadena.dev.modular-avatar")
-            .Run(BuildTargetConfigurationPass.Instance)
+            .Run("Check VQT Fallback Avatar", ctx =>
+            {
+                if (ctx.AvatarRootObject.GetComponentInChildren<FallbackAvatar>(true))
+                    Debug.LogWarning("VQT Fallback Avatar detected. MofuRun does not update the fallback tag after upload.");
+            })
+            .Then.Run("Apply VQT Vertex Color Removers", ctx =>
+            {
+                foreach (var remover in ctx.AvatarRootObject.GetComponentsInChildren<VertexColorRemover>(true))
+                    remover.RemoveVertexColor();
+            })
+            .Then.Run(BuildTargetConfigurationPass.Instance)
             .Then.Run(PlatformGameObjectRemoverPass.Instance)
             .Then.Run(PlatformComponentRemoverPass.Instance)
             .Then.Run("Prepare VQT avatar conversion", ctx =>
@@ -40,6 +50,8 @@ internal sealed class QuestToolsPlugin : Plugin<QuestToolsPlugin>
                     throw new InvalidDataException("VQT Avatar Converter Settings requires one instance on the avatar descriptor root.");
                 if (!root.GetComponent<ModularAvatarConvertConstraints>()) root.AddComponent<ModularAvatarConvertConstraints>();
             });
+        InPhase(BuildPhase.Generating)
+            .Run(AssignNetworkIDsPass.Instance);
         InPhase(BuildPhase.Transforming)
             .AfterPlugin("net.rs64.tex-trans-tool")
             .AfterPlugin("nadena.dev.modular-avatar")
@@ -53,6 +65,15 @@ internal sealed class QuestToolsPlugin : Plugin<QuestToolsPlugin>
             .BeforePlugin("com.anatawa12.avatar-optimizer")
             .Run("Convert VQT materials (Optimizing)", ctx => Convert(ctx.AvatarRootObject, AvatarConverterNdmfPhase.Optimizing))
             .Then.Run(MeshFlipperAfterPolygonReductionPass.Instance)
+            .Then.Run("Remove unsupported components from VQT Converted Avatar", ctx =>
+            {
+                var root = ctx.AvatarRootObject;
+                if (!root.GetComponent<ConvertedAvatar>()) return;
+                var remover = new ComponentRemover();
+                foreach (var component in remover.GetUnsupportedComponentsInChildren(root,true))
+                    Debug.LogWarning($"VQT Converted Avatar removes unsupported {component.GetType().Name} on {component.gameObject.name}.");
+                remover.RemoveUnsupportedComponentsInChildren(root,true);
+            })
             .Then.Run(MenuIconResizerPass.Instance)
             .Then.Run(RemoveVRCQuestToolsComponentsPass.Instance);
     }

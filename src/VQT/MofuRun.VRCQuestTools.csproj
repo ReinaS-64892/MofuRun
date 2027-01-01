@@ -23,11 +23,16 @@
     <Compile Include="$(PackageDir)/Editor/NDMF/Passes/RemoveVertexColorPass.cs" />
     <Compile Include="$(PackageDir)/Editor/Models/ComponentRemover.cs" />
     <Compile Include="$(PackageDir)/Editor/NDMF/Passes/MenuIconResizerPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/Passes/AssignNetworkIDsPass.cs" />
     <Compile Include="$(PackageDir)/Editor/Models/Unity/MaterialBase.cs;$(PackageDir)/Editor/Models/Unity/StandardMaterial.cs;$(PackageDir)/Editor/Models/Unity/LilToonMaterial.cs;$(PackageDir)/Editor/Models/Unity/IToonStandardConvertable.cs;$(PackageDir)/Editor/Models/Unity/ToonStandardMaterialWrapper.cs" />
     <Compile Include="$(PackageDir)/Editor/Models/MaterialGenerators/*.cs" Exclude="$(PackageDir)/Editor/Models/MaterialGenerators/MaterialGeneratorUtility.cs;$(PackageDir)/Editor/Models/MaterialGenerators/PoiyomiToonStandardGenerator.cs;$(PackageDir)/Editor/Models/MaterialGenerators/ParticleGenerator.cs" />
     <Compile Include="$(PackageDir)/Editor/Utils/DisposableObject*.cs;$(PackageDir)/Editor/Utils/CompositeDisposable.cs" />
     <Compile Include="$(PackageDir)/Editor/Utils/ColorUtility.cs" />
     <Compile Include="$(PackageDir)/Runtime/Components/MenuIconResizer.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/ConvertedAvatar.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/FallbackAvatar.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/NetworkIDAssigner.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/VertexColorRemover.cs" />
     <Compile Include="$(PackageDir)/Runtime/Models/PlatformComponentRemoverItem.cs" />
     <Compile Include="$(PackageDir)/Runtime/Components/Interfaces/*.cs" />
     <Compile Include="$(PackageDir)/Runtime/Components/VRCQuestToolsEditorOnly.cs" />

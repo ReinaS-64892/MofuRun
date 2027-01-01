@@ -205,7 +205,10 @@ internal sealed partial class SceneBinding
             WriteRendererSettings(node,renderer);
             // NDMF can persist a generated mesh as a build-local subasset.
             // It still needs exporting, including the UVs assigned by AtlasTexture.
-            if (!mesh.Temporary && !localAssets.Contains(AssetPath(mesh)))
+            // Vertex Color Remover clears the imported shared mesh in place.
+            bool colorsRemoved=mesh.colors.Length==0 && mesh.Id!=null &&
+                Scene.Meshes.TryGetValue(mesh.Id,out var original) && original.Colors.Count!=0;
+            if (!mesh.Temporary && !colorsRemoved && !localAssets.Contains(AssetPath(mesh)))
             {
                 if(renderer is SkinnedMeshRenderer skin && SkinChanged(node,skin,mesh)) ExportSkin(node,skin,mesh);
                 continue;

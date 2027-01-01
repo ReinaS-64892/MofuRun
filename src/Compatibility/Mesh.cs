@@ -22,7 +22,7 @@ namespace UnityEngine
         public Color32[] colors32
         {
             get => Array.ConvertAll(vertexColors,c => (Color32)c);
-            set => vertexColors = Array.ConvertAll(value,c => (Color)c);
+            set => vertexColors = value == null ? [] : Array.ConvertAll(value,c => (Color)c);
         }
         public int vertexCount => vertices.Length;
         internal Array[] channels = Enumerable.Repeat<Array>(Array.Empty<Vector2>(),8).ToArray();

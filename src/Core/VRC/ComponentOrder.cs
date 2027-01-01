@@ -20,6 +20,27 @@ internal sealed partial class SceneBinding
         foreach(var bone in Root.GetComponentsInChildren<VRCPhysBone>(true))originalOwners.Add(bone.gameObject);
     }
 
+    internal override IEnumerable<(GameObject Owner,int Id)> SourceNetworkIds()
+    {
+        var raw=Root.GetComponent<VRCAvatarDescriptor>().Source;
+        if(raw!=null)
+        {
+            foreach(var pair in Items(Field(raw.Properties,"networkIDs")))
+                yield return ReadNetworkId(pair);
+        }
+        else if(Root.Node.Snapshots.TryGetValue("AvatarDescriptor",out var snapshot))
+        {
+            foreach(var pair in snapshot.Fields.SingleOrDefault(f=>f.Name=="networkIDs")?.Children ?? [])
+                yield return ReadNetworkId(pair);
+        }
+    }
+
+    (GameObject Owner,int Id) ReadNetworkId(V pair) =>
+        (Local.GetValueOrDefault(LocalId(pair["gameObject"])) as GameObject,int.Parse(pair["ID"].Scalar,Invariant));
+
+    (GameObject Owner,int Id) ReadNetworkId(F pair) =>
+        (Objects.GetValueOrDefault(pair["gameObject"].GetValue<string>()),checked((int)pair["ID"].GetValue<long>()));
+
     // One ID per PhysBone owner. Follow Unilacrum's assignment order when
     // creating IDs and preserve existing IDs, type lists and unknown fields.
     void UpdateNetworkIds()
@@ -49,8 +70,8 @@ internal sealed partial class SceneBinding
             if(values==null && owners.Count==0)return;
             foreach(var pair in Items(values))
             {
-                var go=Local.GetValueOrDefault(LocalId(pair["gameObject"])) as GameObject;
-                if(Keep(go,int.Parse(pair["ID"].Scalar,Invariant)))rawPairs.Add(pair);
+                var (go,id)=ReadNetworkId(pair);
+                if(Keep(go,id))rawPairs.Add(pair);
             }
         }
         else if(typed)
@@ -59,24 +80,30 @@ internal sealed partial class SceneBinding
             if(existing==null && owners.Count==0)return;
             foreach(var pair in existing?.Children ?? [])
             {
-                var go=Objects.GetValueOrDefault(pair["gameObject"].GetValue<string>());
-                if(Keep(go,checked((int)pair["ID"].GetValue<long>())))pairs.Add(pair);
+                var (go,id)=ReadNetworkId(pair);
+                if(Keep(go,id))pairs.Add(pair);
             }
         }
+        void Append(GameObject owner,int id)
+        {
+            if(raw!=null)
+                rawPairs.Add(V.Mapping(("gameObject",owner.Node.GameObjectReference),("ID",V.Text(id.ToString(Invariant))),
+                    ("SerializedTypeNames",V.Sequence())));
+            else
+                pairs.Add(F.Group("data","NetworkIDPair",[
+                    F.Reference("gameObject","PPtr<$GameObject>",owner.Node.Id),F.Scalar("ID","int",id),
+                    F.Group("SerializedTypeNames","vector",[],"string")]));
+        }
+        // Preserve assignments made in Generating through renames and optimization.
+        foreach(var (owner,id) in GeneratedNetworkIds)
+            if(owners.Contains(owner) && Keep(owner,id))Append(owner,id);
         int next=10;
         foreach(var owner in Unilacrum.Prefabs.AvatarPlayback.OrderNetworkOwners(
             bones.Select(c=>c.gameObject).Distinct().Where(go=>!assigned.Contains(go)),
             go=>Anatawa12.AvatarOptimizer.Utils.RelativePath(Root.transform,go.transform)))
         {
             while(!used.Add(next))next++;
-            if(raw!=null)
-                rawPairs.Add(V.Mapping(("gameObject",owner.Node.GameObjectReference),("ID",V.Text(next.ToString(Invariant))),
-                    ("SerializedTypeNames",V.Sequence())));
-            else
-                pairs.Add(F.Group("data","NetworkIDPair",[
-                    F.Reference("gameObject","PPtr<$GameObject>",owner.Node.Id),F.Scalar("ID","int",next),
-                    F.Group("SerializedTypeNames","vector",[],"string")]));
-            next++;
+            Append(owner,next++);
         }
         if(raw!=null)raw.SetField("networkIDs",V.Sequence(rawPairs.ToArray()));
         else
