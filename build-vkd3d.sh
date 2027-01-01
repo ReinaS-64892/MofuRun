@@ -46,6 +46,9 @@ if [[ -x $compiler && $compiler -nt $0 && $compiler -nt $driver ]]; then
     exit 0
 fi
 
+if [[ ${MOFU_DEPS_CHECKED:-} != 1 ]]; then
+    bash ./check-build-deps.sh vkd3d --quiet || true
+fi
 work=$(mktemp -d "$out/build.XXXXXXXX")
 trap 'rm -rf -- "$work"' EXIT
 {

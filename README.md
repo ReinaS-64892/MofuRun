@@ -31,6 +31,13 @@ Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl、Python 3.11 以�
 | CLI | `./build-cli.sh` | `src/cli` で `dotnet run -c Release --no-build -- --help` |
 | [Unity 連携](unityeditor-integration/README.md#ソースからの準備) | `./build-unity-integration.sh` | 表示されたリンクまたはコピーの例で Unity プロジェクトの `Packages/` に配置 |
 
+Linux ではビルド開始時にコマンドやヘッダーなどを確認し、不足分を表示します。Arch Linux では不足分に対応する `sudo pacman -S --needed ...` も表示します。自動インストールは行いません。キャッシュを利用できる場合もあるため、通常のビルドは警告後も続行します。次のコマンドは確認だけを行い、不足があれば終了コード 1 を返します。
+
+```sh
+./build-cli.sh --check-deps
+./build-unity-integration.sh --check-deps  # vkd3d の依存関係も確認
+```
+
 Unity 連携には [vkd3d のビルド環境](#vrchat-の-local-test-で確認する) も必要です。どちらのコマンドも [TTCE-Wgpu](#textranstooltextranscore-と-ttce-wgpu) を標準でビルドします。第1引数に `--without-ttce` を指定するとネイティブの Rust コアと DXC を省けます。C# バインディングの生成にはこの場合も Rust、Cargo、Python 3.11 以降が必要です。従来の `--with-ttce` も引き続き使えます。
 
 両方のスクリプトが `./fetch.sh` で Unilacrum と `upstream/` の各サブモジュールを固定コミットに揃え、`./build-ufbx.sh` で FBX・OBJ インポーターをビルドします。Unilacrum のみ再帰的に取得します。別の Unilacrum を使う場合は環境変数 `Uni` に絶対パスを指定します。`dotnet msbuild src/cli/MofuRun.csproj -getProperty:Uni` で参照先を確認できます。
@@ -303,7 +310,17 @@ Windows 向けアバターの D3D11 シェーダーは Linux 上で直接コン�
 
 [build-vkd3d.sh](build-vkd3d.sh) は `Unilacrum/native/vkd3d` の固定コミットを使い、`SV_InstanceID` 修正済みの Linux 実行ファイルを `obj/vkd3d/<コミット>/mofurun-shader` に生成します。`./build-unity-integration.sh` はこれをパッケージに同梱します。リポジトリ内の CLI はシェーダーが必要になったときに自動ビルドします。通常の `.ulac` 変換には不要です。
 
-ビルドには Autoconf、Automake、Libtool、GNU Make、Flex、Bison、Perl の JSON モジュール、Vulkan のローダーとヘッダー、SPIR-V ヘッダー、`flock`、`tar`、`sha256sum` を使います。Arch Linux での追加パッケージ例は `base-devel perl-json vulkan-headers vulkan-icd-loader spirv-headers` です。IDL ヘッダー生成用の `widl` がない場合は mingw-w64 v13.0.0 のソースアーカイブを取得して SHA-256 を検証し、Linux 用の `widl` だけを一時ビルドします。
+ビルドには Autoconf、Automake、Libtool、GNU Make、Flex、Bison、Perl の JSON モジュール、Vulkan のローダーとヘッダー、SPIR-V ヘッダー、`flock`、`tar`、`sha256sum` を使います。IDL ヘッダー生成用の `widl` がない場合は mingw-w64 v13.0.0 のソースアーカイブを取得して SHA-256 を検証し、Linux 用の `widl` だけを一時ビルドします。
+
+vkd3d 用の追加パッケージをまとめてインストールする例です。
+
+```sh
+# Arch Linux
+sudo pacman -S --needed base-devel perl-json vulkan-headers vulkan-icd-loader spirv-headers
+
+# Debian / Ubuntu
+sudo apt-get install build-essential pkg-config autoconf automake libtool flex bison libjson-perl libvulkan-dev spirv-headers
+```
 
 CLI のビルトインシェーダーは `unityeditor-integration/BuiltinShaders~` を使用します。別のヘッダーを使う場合は `ULAC_BUILTIN_SHADERS` に `Shaders/CGIncludes` と `license.txt` の親ディレクトリを指定します。
 
