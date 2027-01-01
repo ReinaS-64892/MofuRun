@@ -1,0 +1,17 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/VRC-Blend-Shape-Clamper</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(PackageDir)/LICENSE" Link="licenses/BlendShapeClamper.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/**/*.cs.meta" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/BlendShapeClamper.cs" />
+    <Compile Include="$(PackageDir)/Editor/Plugin/*.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

@@ -594,11 +594,11 @@ static class PlaybackTests
         return node;
     }
 
-    internal static ObjectSnapshot Clip(string path)=>new("AvatarClip.0","AnimationClip",[
+    internal static ObjectSnapshot Clip(string path, float startWeight = 0)=>new("AvatarClip.0","AnimationClip",[
         S("name","Smile"),N("rate",60),N("stop",1),Vec("curves","Curve",[
             Row("Curve",S("path",path),S("property","blendShape.Smile"),
                 F.Group("target","Property",[I("class",137),I("attribute",UnityEngine.Animator.StringToHash("Smile")),I("custom",20),S("script","")]),
-                F.Scalar("keys","float4[]",MemoryMarshal.AsBytes(new float[]{0,0,0,0,1,100,0,0}.AsSpan()).ToArray()))
+                F.Scalar("keys","float4[]",MemoryMarshal.AsBytes(new float[]{0,startWeight,0,0,1,100,0,0}.AsSpan()).ToArray()))
         ])
     ]);
     internal static ObjectSnapshot Controller()=>new("AvatarController.1","AnimatorController",[

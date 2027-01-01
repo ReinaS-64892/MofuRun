@@ -17,6 +17,8 @@
     <ProjectReference Include="../ShaderFallbackOverwriter/MofuRun.ShaderFallbackOverwriter.csproj" />
     <ProjectReference Include="../TSE/MofuRun.TexStackEditor.csproj" />
     <ProjectReference Include="../TextureReplacer/MofuRun.TextureReplacer.csproj" />
+    <ProjectReference Include="../BlendShapeClamper/MofuRun.BlendShapeClamper.csproj" />
+    <ProjectReference Include="../HideOnUpload/MofuRun.HideOnUpload.csproj" />
     <ProjectReference Include="../Nekobako/BlendShapeModifier/MofuRun.BlendShapeModifier.csproj" />
     <ProjectReference Include="../Nekobako/BoneWeightModifier/MofuRun.BoneWeightModifier.csproj" />
     <ProjectReference Include="../Nekobako/BlinkSuppressor/MofuRun.BlinkSuppressor.csproj" />

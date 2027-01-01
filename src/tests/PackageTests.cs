@@ -2,11 +2,14 @@
 using System;
 using System.Linq;
 using System.Numerics;
+using LuiStudio.Utilities.BlendShapeClamper;
+using Meatwo310.HideOnUpload;
 using MofuRun;
 using nadena.dev.ndmf.vrchat;
 using net.rs64.PAngelsStealersUtility;
 using Suzuryg.FaceEmo.NDMF;
 using Unilacrum;
+using AnimationUtility = UnityEditor.AnimationUtility;
 using FT = Aoyon.FaceTune;
 using static MofuRun.PlaybackFields;
 using static Unilacrum.ComponentValue;
@@ -64,10 +67,56 @@ internal static class PackageTests
             check(!output.Nodes.SelectMany(n => n.Components).Any(ScriptCatalog.IsBuildScript), "PASU purge");
         }
 
+        VerifyHideAndClamp(run, check);
         VerifyAfk(run, check);
         VerifyFaceEmo(run, check);
         VerifyFaceTune(run, check);
         LilToonUtilityTests.Verify(run, check);
+    }
+
+    static void VerifyHideAndClamp(Func<SceneDocument, bool, string[], SceneDocument> run, Action<bool, string> check)
+    {
+        var curve = new UnityEngine.AnimationCurve(new UnityEngine.Keyframe(0, 1, 2, 3) { tangentMode = 1 });
+        AnimationUtility.SetKeyLeftTangentMode(curve, 0, AnimationUtility.TangentMode.Linear);
+        AnimationUtility.SetKeyRightTangentMode(curve, 0, AnimationUtility.TangentMode.Constant);
+        check(AnimationUtility.GetKeyLeftTangentMode(curve, 0) == AnimationUtility.TangentMode.Linear &&
+            curve[0].tangentMode == (1 | (2 << 1) | (3 << 9)) && curve[0].inTangent == 2 && curve[0].outTangent == 3,
+            "Editor tangent modes preserve independent slopes and the broken flag");
+
+        var scene = TexTransTests.Avatar(2, 2);
+        var root = scene.Roots.Single();
+        var guide = root.CreateChild("Guide");
+        guide.MeshId = "triangle";
+        guide.MaterialId = root.Find("Surface").MaterialId;
+        guide.AddMonoBehaviour(Script<HideOnUpload>());
+        var face = root.Find("Surface");
+        face.SetDeformation([new(root.Id, Matrix4x4.Identity)],
+            [new(0, 0, 1), new(1, 0, 1), new(2, 0, 1)],
+            [new("Smile", 100, [Vector3.Zero, Vector3.UnitY, Vector3.Zero], weight: 75),
+             new("Blink", 100, [Vector3.UnitX, Vector3.Zero, Vector3.Zero], weight: 10)], root.Id);
+        face.AddMonoBehaviour(Script<BlendShapeClamper>(), ("ClampItems", Sequence(
+            Mapping(("BlendShape", Text("Smile")), ("ClampTo", Text("50"))))));
+        root.AddSnapshot(PlaybackTests.Clip("Surface", startWeight: 25));
+        root.AddSnapshot(PlaybackTests.Controller());
+        root.AddMonoBehaviour(BuiltinComponents.Avatars, 542108242,
+            ("customizeAnimationLayers", Text("1")), ("baseAnimationLayers", Sequence(
+                Mapping(("type", Text("5")), ("isDefault", Text("0")),
+                    ("animatorController", Mapping(("$snapshot", Text("AvatarController.1"))))))));
+
+        var output = run(scene, true, ["--project-components"]);
+        NdmfExecutionTests.VerifyPasses(check, VRChatPlatform.Instance, false, typeof(HideOnUpload), typeof(BlendShapeClamper));
+        root = output.Roots.Single();
+        check(root.Find("Guide")?.Active == false && root.Find("Surface").Active, "Hide On Upload disables only the marked object");
+        check(!output.Nodes.SelectMany(n => n.Components).Any(ScriptCatalog.IsBuildScript), "Hide and clamp components removed");
+        var frames = root.Find("Surface").Deformation.Frames;
+        check(frames[0].Weight == 100 && frames[0].DeltaVertices[1] == Vector3.UnitY * .5f &&
+            frames[1].Weight == 10 && frames[1].DeltaVertices[0] == Vector3.UnitX, "Clamp only the selected shape");
+        var smile = root.Snapshots.Values.Where(s => s.TypeName == "AnimationClip")
+            .SelectMany(s => s.Fields.Rows("curves")).Single(c => c.Children.TextOf("path") == "Surface" &&
+                c.Children.TextOf("property") == "blendShape.Smile");
+        var keys = smile["keys"].GetValue<ReadOnlyMemory<byte>>().Span;
+        check(BitConverter.ToSingle(keys[4..]) == 50 && BitConverter.ToSingle(keys[20..]) == 100,
+            "Blend Shape Clamper rescales and caps FX keys");
     }
 
     static void VerifyFaceTune(Func<SceneDocument, bool, string[], SceneDocument> run, Action<bool, string> check)

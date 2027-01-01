@@ -30,6 +30,8 @@ internal static class AssemblyTests
         Assembly[] ndmfOnly = [
             typeof(Numeira.ShaderFallbackSettings).Assembly,
             typeof(net.puk06.TextureReplacer.PukoTextureReplacer).Assembly,
+            typeof(LuiStudio.Utilities.BlendShapeClamper.BlendShapeClamper).Assembly,
+            typeof(Meatwo310.HideOnUpload.HideOnUpload).Assembly,
             typeof(jp.lilxyzw.anythingreplacer.runtime.AnythingReplacer).Assembly,
             typeof(jp.lilxyzw.outlinesmoother.runtime.OutlineSmoother).Assembly,
             typeof(Nekobako.BlendShapeModifier.Runtime.BlendShapeModifier).Assembly,

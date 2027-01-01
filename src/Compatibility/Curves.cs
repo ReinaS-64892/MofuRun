@@ -56,6 +56,12 @@ namespace UnityEngine
         }
         public void RemoveKey(int index) { Array.Copy(points,index+1,points,index,points.Length-index-1); Array.Resize(ref points,points.Length-1); }
         internal ReadOnlySpan<Keyframe> Points=>points;
+        // Unilacrum packs the two editor modes after the broken-tangent bit.
+        internal void SetTangentMode(int index,int shift,AnimationUtility.TangentMode mode)
+        {
+            ref int flags=ref points[index].tangentMode;
+            flags=(flags & ~(255<<shift)) | ((int)mode<<shift);
+        }
         internal AnimationCurve Copy()
         {
             // A stored curve is already ordered. Avoid sorting all keys whenever
@@ -107,13 +113,17 @@ namespace UnityEditor
         public static AnimationCurve GetEditorCurve(AnimationClip clip,EditorCurveBinding binding) =>
             clip.curves.TryGetValue(binding,out var curve) ? curve.Copy() : null;
         // Keys are held as independent numerical tangents throughout the build.
-        public enum TangentMode {Free,Linear}
+        public enum TangentMode {Free,Auto,Linear,Constant,ClampedAuto}
         public static void SetKeyBroken(AnimationCurve curve,int index,bool broken)
         {
             if(!broken) throw new NotSupportedException("Linked tangents");
         }
-        public static void SetKeyLeftTangentMode(AnimationCurve curve,int index,TangentMode mode) {}
-        public static void SetKeyRightTangentMode(AnimationCurve curve,int index,TangentMode mode) {}
+        public static TangentMode GetKeyLeftTangentMode(AnimationCurve curve,int index)=>
+            (TangentMode)((curve[index].tangentMode>>1)&255);
+        public static void SetKeyLeftTangentMode(AnimationCurve curve,int index,TangentMode mode)=>
+            curve.SetTangentMode(index,1,mode);
+        public static void SetKeyRightTangentMode(AnimationCurve curve,int index,TangentMode mode)=>
+            curve.SetTangentMode(index,9,mode);
     }
 }
 namespace UnityEngine

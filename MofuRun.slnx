@@ -38,6 +38,8 @@
     <Project Path="src/ShaderFallbackOverwriter/MofuRun.ShaderFallbackOverwriter.csproj" />
     <Project Path="src/TSE/MofuRun.TexStackEditor.csproj" />
     <Project Path="src/TextureReplacer/MofuRun.TextureReplacer.csproj" />
+    <Project Path="src/BlendShapeClamper/MofuRun.BlendShapeClamper.csproj" />
+    <Project Path="src/HideOnUpload/MofuRun.HideOnUpload.csproj" />
     <Project Path="src/LNU/MofuRun.LilToonUtility.csproj" />
     <Project Path="src/LilToon/MofuRun.LilToon.csproj" />
     <Project Path="src/FaceTune/MofuRun.FaceTune.csproj" />

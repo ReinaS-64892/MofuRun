@@ -110,3 +110,11 @@
 	url = https://github.com/puk06/TexStackEditor.git
 	branch = tse-ttce
 	shallow = true
+[submodule "upstream/hide-on-upload"]
+	path = upstream/hide-on-upload
+	url = https://github.com/Meatwo310/hide-on-upload.git
+	shallow = true
+[submodule "upstream/VRC-Blend-Shape-Clamper"]
+	path = upstream/VRC-Blend-Shape-Clamper
+	url = https://github.com/LuiStudio/VRC-Blend-Shape-Clamper.git
+	shallow = true

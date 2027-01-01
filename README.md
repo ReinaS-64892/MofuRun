@@ -87,6 +87,8 @@ CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 
 [VPM の調査先と採用範囲](docs/VPM.md) をもとに、OSS リポジトリからビルドに関係するソースとライセンスを選んでいます。入力プロジェクトへのパッケージのインストールは不要です。次のプラグインは登録済みのスクリプト GUID がアバターにあるときだけ実行します。
 
+- [Hide On Upload](https://github.com/Meatwo310/hide-on-upload) 1.0.0（MIT）はコンポーネントを付けた GameObject をビルド時に非アクティブにします。
+- [Blend Shape Clamper](https://github.com/LuiStudio/VRC-Blend-Shape-Clamper) 1.0.0（MIT）は指定した表情の変形量に上限を設け、メッシュの頂点差分、初期ウェイト、FX のキーフレームを調整します。対象のシェイプに複数フレームがある場合は上流パスで同名の登録が重複するため、単一フレームのシェイプを指定してください。
 - [P-Angel’s Stealers Utility](https://github.com/ReinaS-64892/ReinaS-P-Angels-Stealers-Utility)（MIT）は位置の反転、パーティクルの最大数・半径・放出レートの調整、設定のコピー、AFK 時のマテリアル切り替えを行います。コピーの検証対象は ParticleSystem 同士です。縮小テクスチャはデコード済みの RGBA 画素から作成します。クリップボード、サムネイル編集などのエディター拡張は含みません。
 - [FaceEmo](https://github.com/suzuryg/face-emo/tree/1.7.0) 1.7.0（MIT）はまばたきの無効化と、FX の目・口のトラッキング制御の解除に対応します。表情作成 UI やプロジェクトの書き換えは行いません。
 - [FaceTune](https://github.com/aoyonn/FaceTune/tree/ed60392bea9a8c37308321002ab9d29205ed80ab) 0.2.3（MPL-2.0）は表情、ジェスチャー、パラメーター、メニューを生成します。旧形式の表情データはビルド時に移行しません。自動生成のメニューアイコンには CPU で変形後のメッシュ、ベースカラーとアルファを描画します。シェーダー固有の光源処理やエフェクトは含みません。

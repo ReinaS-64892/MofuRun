@@ -33,6 +33,8 @@ internal sealed class BuildPackages : EditorPackages
         typeof(net.puk06.TexStackEditor.TSELayerStack), typeof(net.puk06.TexStackEditor.TSELayerFolder),
         typeof(net.puk06.TexStackEditor.TSETextureLayer), typeof(net.puk06.TexStackEditor.TSEExternalToolLayer),
         typeof(net.puk06.TextureReplacer.PukoTextureReplacer),
+        typeof(LuiStudio.Utilities.BlendShapeClamper.BlendShapeClamper),
+        typeof(Meatwo310.HideOnUpload.HideOnUpload),
         typeof(Nekobako.BlinkSuppressor.Runtime.BlinkSuppressor),
         typeof(Nekobako.GestureWeightSmoothing.Runtime.GestureWeightSmoothing),
         typeof(NarazakaVR.SetActiveOnBuild.SetActiveOnBuild),
