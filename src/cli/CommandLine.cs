@@ -24,6 +24,8 @@ internal static class CommandLine
         Input and output use Unilacrum ScenePackages by default. OUTPUT must be a new file.
         The avatar selects the platform by default. Common platform IDs are
         nadena.dev.ndmf.generic and nadena.dev.ndmf.vrchat.avatar3.
+        Android .vrca supports SDK Mobile Toon Standard, Toon Lit, MatCap Lit, Diffuse, Bumped Diffuse and Standard Lite.
+        iOS .vrca supports experimental Metal passes for SDK Mobile Toon Lit and Diffuse.
 
         --project DIRECTORY     Resolve .meta GUIDs in Assets and Packages, also accepts INPUT.prefab
         --assets DIRECTORY      Resolve dependencies using .meta GUIDs below DIRECTORY
@@ -35,7 +37,8 @@ internal static class CommandLine
         --progress-jsonl        Stream stage, detail and estimated progress (0..1) on stdout
         --timings FILE          Write stage start times in milliseconds to a new file
         --local-test-root ID    Select a scanned avatar in a project prefab or .unity scene
-        --local-test            Build a Win64 Humanoid .vrca or .ulac for Local Test (requires --project)
+        --local-test            Build a Humanoid for Local Test (requires --project)
+                                Use OUTPUT.android.vrca with --build-target android
         --avatar-check          Verify packaging offline with an empty blueprint and no Local Test marker
         --avatar-build          Package an existing avatar matching ULAC_AVATAR_ID offline, never uploads
         --preview-shaders       Allow shader approximations for --local-test or --avatar-check
@@ -125,13 +128,7 @@ internal static class CommandLine
                 case "--dump-aao" when !dump && !dumpAao:dumpAao=true;break;
                 case "--dump-reactive" when !dump && !dumpAao:dump=true;break;
                 case "--build-target" when target==null && i+1<args.Length:
-                    target=args[++i].ToLowerInvariant() switch
-                    {
-                        "pc"=>AvatarBuildTarget.PC,
-                        "android"=>AvatarBuildTarget.Android,
-                        "ios"=>AvatarBuildTarget.IOS,
-                        _=>null
-                    };
+                    target=ParseTarget(args[++i]);
                     if(target==null)return InvalidArguments();
                     break;
                 case "--sync-from" when syncFile==null && i+1<args.Length && !args[i+1].StartsWith("--",StringComparison.Ordinal):
@@ -188,7 +185,7 @@ internal static class CommandLine
             LocalTestRoot = localRoot,
             AvatarBundle = avatar,
             PreviewShaders = previewShaders,
-            SurfaceShaders = surfaceShaders ?? localTest,
+            SurfaceShaders = surfaceShaders ?? (localTest && (target ?? AvatarBuildTarget.PC) == AvatarBuildTarget.PC),
             Dump = dump ? AvatarBuildDump.ReactiveObjects :
                 dumpAao ? AvatarBuildDump.AvatarOptimizer : AvatarBuildDump.None
         };
@@ -203,6 +200,14 @@ internal static class CommandLine
 
         return Execute(paths[0],paths[1],options,progress,timings,Console.Out);
     }
+
+    internal static AvatarBuildTarget? ParseTarget(string value) => value.ToLowerInvariant() switch
+    {
+        "pc"=>AvatarBuildTarget.PC,
+        "android"=>AvatarBuildTarget.Android,
+        "ios"=>AvatarBuildTarget.IOS,
+        _=>null
+    };
 
     internal static int Execute(string input,string destination,AvatarBuildOptions options,bool progress,
         string timings,System.IO.TextWriter stdout)

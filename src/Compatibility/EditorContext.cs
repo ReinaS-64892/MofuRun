@@ -19,6 +19,8 @@ internal abstract partial class EditorContext
 
     internal abstract SceneDocument Scene { get; }
     internal abstract GameObject Root { get; }
+    internal abstract IEnumerable<(GameObject Owner,int Id)> SourceNetworkIds();
+    internal readonly Dictionary<GameObject,int> GeneratedNetworkIds = new();
     internal readonly Dictionary<string, GameObject> Objects = new();
     readonly Dictionary<int, Object> entities = new();
 

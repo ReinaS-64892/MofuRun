@@ -2,7 +2,7 @@
 
 MofuRun は **NDMF と OSS の NDMF ツールを使ってアバターをビルドするための CLI** です。Unilacrum の ScenePackage（`.ulac`）を読み、NDMF が各ツールのビルドパスを実行した結果を新しい `.ulac` に書き出します。現在は Modular Avatar（MA）と Avatar Optimizer（AAO）、特に AAO の Trace and Optimize を重点的にサポートしています。
 
-UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソースを無改変でコンパイルし、ビルド結果を生成・保存・検証するのに必要な範囲に限ります。OSS の C# ソース、公開仕様、テスト用アセットに基づいて実装しており、Unity、UnityEditor、VRCSDK のインストールや DLL は必要ありません。対応機能と制約は [実装範囲](#実装範囲)、開発時の判断基準は [AGENTS.md](AGENTS.md) を参照してください。
+UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソースをコンパイルし、ビルド結果を生成・保存・検証するのに必要な範囲に限ります。OSS の C# ソース、公開仕様、テスト用アセットに基づいて実装しており、Unity、UnityEditor、VRCSDK のインストールや DLL は必要ありません。対応機能と制約は [実装範囲](#実装範囲)、開発時の判断基準は [AGENTS.md](AGENTS.md) を参照してください。
 
 ## GitHub Actions の配布物
 
@@ -24,7 +24,7 @@ macOS 版はどちらも Apple Silicon ランナーでビルドします。Intel
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl、Python 3.11 以降、Rust と Cargo を用意します。Linux Arm64 の DXC ビルドには CMake と Ninja も必要です。通常の `git clone` 後、リポジトリのルートで目的に合うコマンドを **どちらか一つ** 実行します。
+Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl、Python 3.11 以降、Rust と Cargo を用意します。材質付き iOS ビルドと Unity 連携のビルドには C++ コンパイラ、CMake と Ninja も必要です。Linux Arm64 の DXC も CMake と Ninja を使います。通常の `git clone` 後、リポジトリのルートで目的に合うコマンドを **どちらか一つ** 実行します。
 
 | 用途 | コマンド | 完了後 |
 |---|---|---|
@@ -112,6 +112,37 @@ CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 Meshia の簡略化には上流の C# コードを使います。Unity.Mathematics、Collections、Burst のパッケージや DLL は取り込みません。ビルドに必要なベクトル演算とバッファ操作を互換層で実装し、Meshia のジョブを同期実行します。[往復テスト](src/tests/AvatarToolTests.cs) では八面体を 8 三角形から 4 三角形に減らし、UV、ボーンウェイト、ブレンドシェイプを確認します。大規模なメッシュでの性能や Unity 上の出力との数値一致は未検証です。
 
 生成したマテリアルにも元のシェーダーとテクスチャスロットを保持します。参照先の Texture2D が見つからないスロットには `externalTexture` として GUID、ファイル ID と型を残します。再ビルド時には同じ GUID の画像を再解決します。ツールが明示的に空にしたスロットの参照は破棄します。Local Test では最適化後のマテリアルに残った未解決スロットの数を表示し、シェーダーの既定値を使います。
+
+[VRCQuestTools 3.0.4](https://github.com/kurotu/VRCQuestTools/tree/v3.0.4)（MIT）のうち、以下のコンポーネントに対応します。[往復テスト](src/tests/QuestToolsTests.cs) でビルド後の階層、参照、メッシュ、アニメーションを検証しています。
+
+| コンポーネント | 対応範囲 |
+|---|---|
+| Platform Target Settings | Auto は `--build-target pc` で PC、`android` と `ios` で Android を選択。明示指定は VQT の処理にのみ適用 |
+| Platform GameObject Remover | MA の処理前にプラットフォーム別に削除。非アクティブな子も対象 |
+| Platform Component Remover | 指定したコンポーネントを削除。残る PhysBone の Collider 参照と Network ID を整理 |
+| Network ID Assigner | 全ターゲットの Generating で PhysBone の所有オブジェクトに階層パスから採番。既存 ID を維持し、衝突時は次の空き番号を使用。Avatar Converter Settings の Assign Network IDs でも有効 |
+| Vertex Color Remover | 全ターゲットで有効なコンポーネントの共有メッシュから頂点色を削除。Include Children で非アクティブな子も対象 |
+| Converted Avatar | ルートにある場合、PC を含む全ターゲットの Optimizing で非対応コンポーネントを警告して削除。マテリアルの再変換は行わない |
+| Fallback Avatar | 検出時の警告のみ。アップロード後のフォールバックタグ更新は未対応 |
+| Mesh Flipper | ポリゴン削減前後の反転と両面化 |
+| Material Swap | モバイル向けの明示的な置換を Renderer とアニメーションクリップに適用。置換先には Android 出力に対応する SDK シェーダーを使用 |
+| Avatar Converter Settings | アバターのルートに配置。Android 向けのマテリアル変換、余分なスロットと頂点色の除去、MA の制約変換、非対応コンポーネントの除去、旧形式の Dynamics 保持リスト、メニューアイコンの処理 |
+| Material Conversion Settings | ルートの既定設定とマテリアル別の指定。Avatar Converter Settings がルートにある場合はそちらを既定設定に使用 |
+| Menu Icon Resizer | サブメニューを含むアイコンの縮小・削除とモバイル向けの圧縮形式の指定 |
+
+自動変換では Standard と lilToon を入力に、VQT のマテリアル生成コードを実行します。既定は **VRChat/Mobile/Toon Standard** です。Toon Lit、MatCap Lit、既存マテリアルへの置換も選択できます。個別の指定は Material Conversion Settings、Material Swap、Avatar Converter Settings の順で優先します。NDMF の実行段階は Auto で Optimizing になり、Transforming も明示できます。PC 向けの自動変換は行いません。
+
+[上流のプラグイン定義](upstream/VRCQuestTools/Packages/com.github.kurotu.vrc-quest-tools/Editor/NDMF/VRCQuestToolsNdmfPlugin.cs) と全 14 パスを無改変でコンパイルし、VQT コンポーネントがある場合に NDMF が実行順を決定します。AAO 後のテクスチャ形式チェックでは非対応・未知の形式を警告します。PC では上流の既定設定に従いチェックを省略します。
+
+[AvatarConverter](upstream/VRCQuestTools/Packages/com.github.kurotu.vrc-quest-tools/Editor/Models/VRChat/AvatarConverter.cs)、[VRChatAvatar](upstream/VRCQuestTools/Packages/com.github.kurotu.vrc-quest-tools/Editor/Models/VRChat/VRChatAvatar.cs)、MaterialWrapperBuilder も上流ソースを直接使用します。シェーダーの分類、変換設定の優先順位、余分なスロットの整理、AnimationClip・BlendTree・Controller の複製と差し替えは VQT が処理します。MofuRun は [SDK 互換処理](src/EditorSupport/QuestToolsConversion.cs) と [生成マテリアルの出力](src/Core/MaterialBinding.cs) を担当します。Network ID は出力時に削除済みの PhysBone を整理し、未採番の所有オブジェクトには通常の連番を割り当てます。
+
+対象は NDMF のメモリ上での変換です。手動変換による Unity アセット保存、プレビュー、SDK の Performance Rank 事前評価は対象外です。UTS2、Arktoon、Sunao、Poiyomi、VirtualLens2、パーティクル系の変換クラスもコンパイルしますが、専用シェーダーの CPU ベイクや出力先シェーダーには未対応のものがあります。VirtualLens2 と Final IK 本体は実行しません。
+
+Android のバンドル作成には、プロジェクトの VRCSDK に対応するシェーダーが必要です。SDK の Toon Standard を使った自作アバターの出力検査は `dotnet run -c Release --project src/tests -- --vqt-android /path/to/UnityProject` で実行できます。プロジェクトのアバターやシーンは使用しません。
+
+[CPU 版 Graphics.Blit](src/Compatibility/QuestToolsBaking.cs) は VQT 3.0.4 の `Standard`、`lilToon`、`lilToon/Emission`、`Multiply`、`Swizzle`、`MetallicSmoothnes` を実装しています。[画素比較テスト](src/tests/QuestToolsBakingTests.cs) では Unity 6000.0.67f1（Linear、Vulkan）で元のシェーダーを実行した結果を使います。CPU 版では異方性フィルタリングを再現しないため、縮小時などに画素値が異なる場合があります。
+
+lilToon の `Hidden/ltsother_baker` は[第2・第3レイヤーの合成](src/Compatibility/LilToonLayers.cs)に対応します。アニメーションは先頭フレームを使用し、デカールの境界と MSDF の微分は隣接画素から近似します。[法線マップ縮小](src/Compatibility/NormalMapDownsample.cs)は VQT の `NormalMapDownsample.compute` 専用で、RGB または DXT5nm の入力から線形 RGB を生成します。影ランプは CPU 版の `Hidden/ltsother_bakeramp` で生成します。影を使用せず SDK の Flat ランプも利用できない場合は白いテクスチャを使用します。
 
 入力はビルドするアバターを直接指定します。VRChat SDK の [プラットフォーム別アップロード設定](https://creators.vrchat.com/avatars/per-platform-avatar-overrides/) はビルド後にエディター専用コンポーネントとして除去します。
 
@@ -297,6 +328,59 @@ dotnet publish src/cli/MofuRun.csproj -c Release -r linux-x64 --no-self-containe
 インポーターの依存ライブラリやキャッシュバージョンが変わると再生成されるため、同じ入力で各構成を一度実行してから計測してください。
 Server GC はピークメモリが増える場合があります。ReadyToRun は発行時間とディスク使用量が増えます。
 
+### Android / iOS 向けにビルドする（実験版）
+
+```sh
+dotnet run -c Release --project src/cli -- Input.prefab android.ulac --project /path/to/project --build-target android
+dotnet run -c Release --project src/cli -- Input.prefab android.vrca --project /path/to/project --avatar-check --build-target android
+dotnet run -c Release --project src/cli -- Input.prefab check.vrca --project /path/to/project --avatar-check --build-target ios
+```
+
+`--build-target` は NDMF、画像のインポート、Unilacrum の出力先に反映されます。
+ビルドサービスでも省略可能な `target` に `pc`（既定）、`android`、`ios` を指定できます。
+
+Android の .vrca は `--local-test`、`--avatar-check`、`--avatar-build` で、次の 6 種を使ったメッシュに対応します。
+
+- `VRChat/Mobile/Toon Standard`
+- `VRChat/Mobile/Toon Lit`
+- `VRChat/Mobile/Diffuse`
+- `VRChat/Mobile/MatCap Lit`
+- `VRChat/Mobile/Bumped Diffuse`
+- `VRChat/Mobile/Standard Lite`
+
+`--project` には `Packages/com.vrchat.base` と材質の参照先を含む Unity プロジェクトを指定してください。
+フォールバック用の Mobile/Diffuse も必要です。未対応のシェーダーや参照の欠落があるとビルドを停止します。
+モバイルの .ulac は材質参照を保持し、D3D11 シェーダーをコンパイルしません。
+
+Android と iOS の両方で、単一ルートの Transform、Animator（Avatar 未設定）、
+VRCAvatarDescriptor、PipelineManager の最小構成を .vrca にできます。匿名確認時は PipelineManager を補います。
+iOS の `--avatar-check` と `--avatar-build` は `VRChat/Mobile/Toon Lit` と `VRChat/Mobile/Diffuse` のメッシュにも対応します。
+プロジェクトの SDK ソースから Metal 用の ForwardBase を 1 Pass 生成します。
+配布版には glslang、spirv-opt、spirv-cross を同梱します。
+ソースから使う場合は `./fetch.sh` で [Unilacrum のサブモジュール](Unilacrum/native/metal/README.md) を取得してください。
+初回の材質付き iOS ビルド時に自動でコンパイルします。手動で先に用意するには
+`bash Unilacrum/native/metal/build.sh` を実行します。システムへのツールのインストールや PATH の設定は不要です。
+Diffuse の `VRChat.cginc` とビルトインシェーダーのヘッダーも使います。
+影と追加ライトは未対応で、実機表示と SDK 版との描画一致は未検証です。
+iOS の Local Test は未対応です。簡易シェーダー、Surface Shader は PC のみ対応します。
+Unity 連携からの送信は対象外です。[SDK 出力の比較と残る作業](docs/mobile-bundles.md)も参照してください。
+
+#### Android の Local Test
+
+Humanoid を使い、出力ファイル名の末尾を **`.android.vrca`** にしてください。
+[VRChat の Android テスト手順](https://creators.vrchat.com/platforms/android/build-test-mobile/)に沿って
+USB デバッグを有効にし、端末で VRChat を起動してワールドに入ります。Google Play 版での例です。
+
+```sh
+dotnet run -c Release --project src/cli -- Input.prefab Preview.android.vrca --project /path/to/project --local-test --build-target android
+adb push Preview.android.vrca /sdcard/Android/data/com.vrchat.mobile.playstore/files/Avatars/
+```
+
+Avatars の SDK Test Avatars で Preview を選びます。転送先でも `.android.vrca` を維持します。
+端末で確認した例では転送だけで一覧が更新されました。CLI は ADB を実行しません。
+`--local-test` では元の PipelineManager を外し、バンドル生成時に一時 ID と VRCTestMarker を付けます。
+SDK のリグやパフォーマンスの検証は行いません。
+
 ### PC アバターのパッケージをオフラインで確認する
 
 `--avatar-check` は最適化後にコンポーネントとシェーダーを変換し、
@@ -334,6 +418,8 @@ Linux の Unity Editor から生成物を VRChat SDK の公開 API で送信す�
 [Unity Integration](unityeditor-integration/README.md) を参照してください。
 
 ### VRChat の Local Test で確認する
+
+以下は PC 向けです。Android は [Android の Local Test](#android-の-local-test) を参照してください。
 
 Windows 向けアバターの D3D11 シェーダーは Linux 上で直接コンパイルします。Wine、MinGW クロスコンパイラ、Windows 版 D3DCompiler DLL は不要です。lilToon は `Assets` または `Packages` 以下の任意の場所に配置できます。マテリアルが参照するシェーダーの場所からヘッダーとライセンス文書を読み込むため、パッケージ内のディレクトリ構成は維持してください。
 
@@ -546,7 +632,7 @@ PNG、JPEG、TGA、BMP に加え、PSD / PSB の合成画像を扱えます。�
 
 Texture2D の `.asset` は画像の向き、ミップマップ、サンプラー設定を保持します。非圧縮の [TextureFormat](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/TextureFormat.html) のうち対応する形式は [TexturePixels.cs](src/Compatibility/TexturePixels.cs) を参照してください。DXT1・3・5、BC4〜7、ASTC の LDR、ETC、ETC2、EAC、ATC、PVRTC は [AssetRipper.TextureDecoder](https://github.com/AssetRipper/AssetRipper.TextureDecoder/tree/2.6.3) で展開します。独立したブロックで圧縮されている画像はビルド中に元データも保持し、Trace and Optimize のアトラス化と Max Texture Size のミップ抽出で AAO がブロック単位のコピーを使えます。PVRTC は隣接ブロックにも依存するため展開して処理します。MA や AAO が作成したテクスチャの圧縮データを別の処理が要求すると、Unilacrum の DirectXTex と astcenc を利用できます。サブモジュールを使用する場合は .NET のビルド前に `bash Unilacrum/native/texture/build.sh` を実行します。BC6H、ASTC HDR およびネイティブライブラリがない環境では [BCnEncoder.Net](https://github.com/Nominom/BCnEncoder.NET) または [AstcSharp](https://github.com/Erik-White/AstcSharp/tree/v3.1.0) で各ミップを個別にエンコードします。`.ulac` の画像は RGBA32 で、高精度画像の各成分は 0〜1 に制限し、8 ビットに変換します。ASTC HDR の 6 形式は AstcSharp で展開します。Crunch は未対応です。
 
-画像の [TextureImporter 設定](https://docs.unity3d.com/2022.3/Documentation/Manual/texture-type-default.html) から、2 のべき乗への変換、最大サイズ、アルファの生成、法線マップの緑チャンネル反転、[チャンネルの入れ替え](https://docs.unity3d.com/ja/2022.3/ScriptReference/TextureImporterSwizzle.html) を読み取ります。`--build-target` に対応する `Standalone`、`Android`、`iPhone` のサイズ上書きが有効な場合はその値を使います。拡大縮小は面積平均による近似で、端末用の圧縮データは生成しません。
+画像の [TextureImporter 設定](https://docs.unity3d.com/2022.3/Documentation/Manual/texture-type-default.html) から、2 のべき乗への変換、最大サイズ、アルファの生成、法線マップの緑チャンネル反転、[チャンネルの入れ替え](https://docs.unity3d.com/ja/2022.3/ScriptReference/TextureImporterSwizzle.html) を読み取ります。`--build-target` に対応する `Standalone`、`Android`、`iPhone` のサイズ上書きが有効な場合はその値を使います。拡大縮小は面積平均による近似です。.ulac は RGBA32 を保持し、モバイル向けバンドルの出力時に Unilacrum が自動設定の画像を ASTC 6×6 に圧縮します。
 
 [マテリアルバリアント](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Material-parent.html) は `.mat` の親子関係をたどり、保存されたシェーダープロパティーの上書きを反映します。`m_ModifiedSerializedProperties` に従い、ライトマップ設定（2）、GPU インスタンシング（4）、両面 GI（8）、描画キュー（16）を個別に継承・上書きします。未知のビットや指定値の欠落がある場合、通常ビルドでは外部参照を保持し、厳密なアバター出力では原因を報告します。Local Test の `--preview-shaders` では警告を出し、未解決の項目だけ親の設定を使います。循環参照はエラーにします。
 
@@ -645,7 +731,7 @@ MofuRun --help
 
 - アバターのルートは 1 つです。出力先は新規ファイルに限ります。入力や既存の出力は上書きしません。入力の隣に Unilacrum のシェーダー表記ファイル `入力名.ulac.licenses.txt` がある場合は `出力名.ulac.licenses.txt` にもコピーします。このファイルが既にある場合も書き出しを中止します。
 - プラットフォームは入力コンポーネントから自動選択します。明示する場合は第 3 引数に `nadena.dev.ndmf.generic` または `nadena.dev.ndmf.vrchat.avatar3` を指定します。
-- `--build-target` でビルド時の SDK 向け処理に渡す端末を指定します。`pc` が既定で、`android` と `ios` も選べます。出力は端末にかかわらず ScenePackage です。
+- `--build-target` でビルド時の SDK 向け処理に渡す端末を指定します。`pc` が既定で、`android` と `ios` も選べます。通常の出力は ScenePackage です。
 - 既定では元のコンポーネント形式を維持し、ビルド済みのアニメーション等は Unilacrum のスナップショットとして保存します。`--project-components` は対応する残存コンポーネントも Unilacrum のプレイヤー向けスキーマに変換します。スキーマにない型や解決できない参照がある場合は失敗します。出力形式はどちらも `.ulac` です。
 - メニューのアイコン画像がない場合、通常出力では警告を出し、アイコンの参照に `MofuRun.MenuIcon.<GUID>:<fileID>:<type>` を保持します。画像と `.meta` を後から `--assets` に渡すと再解決します。`--project-components` を指定した場合は未解決のアイコンが残ると失敗します。
 - VRChat のアバタールートで MA Merge Animator が元の Animator を削除した場合は、AAO が統合済みレイヤーを解析できるよう同じリグの Animator を補います。元のコントローラーは再追加しません。
@@ -674,7 +760,9 @@ dotnet run --project src/cli -c Legacy --no-build -- android.ulac built-android.
 
 ## 実装範囲
 
-サブモジュールで NDMF 1.15.4、Modular Avatar 1.20.1、Avatar Optimizer 1.9.27-beta.0、TexTransTool 1.1.0-beta.9、TexTransCore 0.3.0-beta.2、TTCE-Wgpu 0.2.0 の各コミットを固定しています。[fetch.sh](fetch.sh) は `upstream/` の作業ツリーに変更があれば停止します。[ソリューション](MofuRun.slnx) 内の各ライブラリに列挙した上流のビルド関連ソースを無改変でコンパイルします。[BuildProfile.props](BuildProfile.props) が有効にする VRCSDK 向け分岐も含みます。
+サブモジュールで NDMF 1.15.4、Modular Avatar 1.20.1、Avatar Optimizer 1.9.27-beta.0、TexTransTool 1.1.0-beta.9、TexTransCore 0.3.0-beta.2、TTCE-Wgpu 0.2.0 の各コミットを固定しています。[fetch.sh](fetch.sh) は `upstream/` の作業ツリーに変更があれば停止します。[ソリューション](MofuRun.slnx) 内の各ライブラリに列挙した上流のビルド関連ソースをコンパイルします。[BuildProfile.props](BuildProfile.props) が有効にする VRCSDK 向け分岐も含みます。
+
+**テクスチャ圧縮の暫定対応**　同じ実行ファイルで `--build-target` を切り替えるため、[TargetCompression.targets](src/TargetCompression.targets) がビルド時に AAO の 2 ファイルと TTT の 1 ファイルを各プロジェクトの `obj` 配下にコピーし、[AAO 用](src/AAO/TargetCompression.patch)・[TTT 用](src/TTT/Runtime/TargetCompression.patch)の差分を `git apply` で適用します。変更は圧縮形式のプラットフォーム判定に限り、サブモジュールの作業ツリーは変更しません。上流更新で差分を適用できなくなるとビルドが停止します。上流が実行時の判定に対応したら、該当するプロジェクトの `TargetCompressionSource`、targets のインポート、差分ファイルを削除できます。
 
 | 対象 | 主な処理 |
 | --- | --- |

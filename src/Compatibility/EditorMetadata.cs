@@ -27,8 +27,8 @@ namespace UnityEditor
 
 namespace UnityEngine.Rendering
 {
-    public enum BlendMode { Zero, One, SrcAlpha=5, OneMinusSrcAlpha=10 }
-    public enum BlendOp { Add, Max=4 }
+    public enum BlendMode { Zero, One, DstColor=2, SrcColor=3, SrcAlpha=5, OneMinusSrcColor=6, OneMinusSrcAlpha=10 }
+    public enum BlendOp { Add, ReverseSubtract=2, Max=4 }
     public static class GraphicsSettings
     {
         public static Object currentRenderPipeline => null;

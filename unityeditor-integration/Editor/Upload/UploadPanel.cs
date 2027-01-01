@@ -13,6 +13,9 @@ namespace MofuRun.Unity.Editor
     internal sealed class UploadPanel : MofuRunWindow.IUpload
     {
         const string Title = "MofuRun Upload";
+        static readonly string[] Platforms = { UploadTarget.Windows.Label, UploadTarget.Android.Label };
+        UploadTarget platform = EditorUserBuildSettings.activeBuildTarget == BuildTarget.Android
+            ? UploadTarget.Android : UploadTarget.Windows;
         GameObject target;
         string avatarName, description, status;
         bool verifyInEditor;
@@ -45,13 +48,44 @@ namespace MofuRun.Unity.Editor
                     verifyInEditor = false;
                 }
             }
+            using (new EditorGUI.DisabledScope(BuildAndTest.Running))
+            {
+                int index = platform == UploadTarget.Android ? 1 : 0;
+                int choice = EditorGUILayout.Popup("アップロード先", index, Platforms);
+                if (choice != index)
+                {
+                    platform = choice == 1 ? UploadTarget.Android : UploadTarget.Windows;
+                    verifyInEditor = false;
+                    status = "";
+                }
+                if (!platform.Active)
+                {
+                    var active = EditorUserBuildSettings.activeBuildTarget;
+                    string hint = active == BuildTarget.iOS ? "iOS のアバター送信は未対応です。" : "";
+                    EditorGUILayout.HelpBox($"{hint}現在の Unity ターゲットは {active} です。送信には Unity と SDK を {platform.Label} に合わせてください。",
+                        MessageType.Warning);
+                    if (active != platform.Build)
+                    {
+                        var group = BuildPipeline.GetBuildTargetGroup(platform.Build);
+                        if (!BuildPipeline.IsBuildTargetSupported(group, platform.Build))
+                            EditorGUILayout.HelpBox($"Unity Hub で {platform.Label} の Build Support を追加してください。", MessageType.Info);
+                        else if (GUILayout.Button($"Unity のビルドターゲットを {platform.Label} に切り替える"))
+                        {
+                            status = EditorUserBuildSettings.SwitchActiveBuildTargetAsync(group, platform.Build)
+                                ? "切り替え後に対象を確認してください。" : "ターゲットを切り替えられませんでした。";
+                        }
+                    }
+                }
+                if (platform == UploadTarget.Android)
+                    EditorGUILayout.HelpBox("Android 版は VRChat/Mobile の Toon Lit、Diffuse、MatCap Lit、Bumped Diffuse、Standard Lite に対応します。", MessageType.Info);
+            }
             if (!target)
             {
                 EditorGUILayout.HelpBox("Hierarchy からアバターを選び直してください。", MessageType.Warning);
                 return;
             }
             using (new EditorGUI.DisabledScope(true))
-                EditorGUILayout.ObjectField("Windows x64", target, typeof(GameObject), true);
+                EditorGUILayout.ObjectField("アバター", target, typeof(GameObject), true);
             var manager = target.GetComponent<PipelineManager>();
             var id = manager ? manager.blueprintId : null;
             using (new EditorGUI.DisabledScope(BuildAndTest.Running))
@@ -66,11 +100,13 @@ namespace MofuRun.Unity.Editor
                 else
                 {
                     EditorGUILayout.SelectableLabel(id, GUILayout.Height(22));
-                    EditorGUILayout.HelpBox("既存アバターは公開範囲を維持して Windows 版を更新します。予約中の ID は新規作成を再開します。", MessageType.Info);
+                    EditorGUILayout.HelpBox($"既存アバターは公開範囲を維持して {platform.Label} 版を更新します。予約中の ID は新規作成を再開します。", MessageType.Info);
                 }
                 verifyInEditor = EditorGUILayout.ToggleLeft("Unity Editor で AssetBundle を読み戻して検査する", verifyInEditor);
                 EditorGUILayout.HelpBox("実験版。SDK の Build は実行しません。最終確認後に MofuRun の出力を SDK で送信します。", MessageType.Warning);
-                if (GUILayout.Button("ビルドしてアップロード…", GUILayout.Height(30))) StartUpload();
+                using (new EditorGUI.DisabledScope(!platform.Active || EditorApplication.isCompiling || EditorApplication.isUpdating))
+                    if (GUILayout.Button($"{platform.Label} 版をビルドしてアップロード…", GUILayout.Height(30)))
+                        StartUpload(platform);
             }
             if (operation != null && GUILayout.Button("中止")) operation.Cancel();
             EditorGUILayout.LabelField(operation != null ? BuildProgress.Status : status, EditorStyles.wordWrappedLabel);
@@ -101,7 +137,7 @@ namespace MofuRun.Unity.Editor
             }
         }
 
-        async void StartUpload()
+        async void StartUpload(UploadTarget selected)
         {
             if (!MofuRunSettings.UploadEnabled || operation != null || BuildAndTest.Running) return;
             var root = target;
@@ -114,7 +150,7 @@ namespace MofuRun.Unity.Editor
             try
             {
                 BuildProgress.Begin("Upload", root.name);
-                Publication.RequireScene(root);
+                Publication.RequireScene(root, selected);
                 if (Selection.activeGameObject != root) throw new InvalidOperationException("対象を選択し直してください。");
                 Directory.CreateDirectory(folder);
                 var sdk = new SdkPublisher();
@@ -125,12 +161,12 @@ namespace MofuRun.Unity.Editor
                     if (string.IsNullOrWhiteSpace(avatarName)) throw new ArgumentException("名前を入力してください。");
                     image = Thumbnail();
                     if (!EditorUtility.DisplayDialog(Title,
-                        $"「{avatarName}」の名前と説明を VRChat に送信し、非公開 ID を予約します。\n中止しても予約とシーンへの ID 設定は残ります。", "予約する", "中止"))
+                        $"{selected.Label} 版の「{avatarName}」の名前と説明を VRChat に送信し、非公開 ID を予約します。\n中止しても予約とシーンへの ID 設定は残ります。", "予約する", "中止"))
                         throw new OperationCanceledException();
                 }
                 BuildProgress.StartSection("送信先の確認", "SDK で送信先を確認中…", .02f);
                 if (account != sdk.Account) throw new InvalidOperationException("アカウントが変わりました。");
-                var job = await Publication.Prepare(sdk, root, avatarName, description, token);
+                var job = await Publication.Prepare(sdk, root, selected, avatarName, description, token);
                 var destination = job.Destination;
                 if (destination.PendingUpload && image == null) image = Thumbnail();
                 BuildProgress.StartSection("Prefab", "Prefab を準備中", .05f);
@@ -142,7 +178,7 @@ namespace MofuRun.Unity.Editor
                 }
                 job.Check(token);
                 string verification = verify ? "読み戻し検査済み" : "読み戻し検査なし";
-                string action = destination.PendingUpload ? "新規作成" : "Windows 版を更新";
+                string action = destination.PendingUpload ? $"{selected.Label} 版を新規作成" : $"{selected.Label} 版を更新";
                 BuildProgress.StartSection("最終確認", "送信内容を確認中", .82f);
                 if (!EditorUtility.DisplayDialog(Title,
                     $"{action}\n{destination.Name}\n{destination.ID}\n公開範囲　{destination.ReleaseStatus}\n{bundle.Size / 1048576d:F2} MiB\n{verification}\n\n生成した .vrca をそのまま VRChat に送信しますか？",
@@ -155,7 +191,7 @@ namespace MofuRun.Unity.Editor
                         BuildProgress.Report($"送信中 {value:P0}", Mathf.Lerp(.85f, .99f, value));
                 });
                 await job.Send(bundle, (_, p) => ((IProgress<float>)progress).Report(p), token);
-                status = "SDK で Windows 版の更新を確認しました。";
+                status = $"SDK で {selected.Label} 版の更新を確認しました。";
                 BuildProgress.Finish(status, Progress.Status.Succeeded);
             }
             catch (OperationCanceledException)

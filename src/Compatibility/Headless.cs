@@ -31,6 +31,9 @@ namespace UnityEngine
 {
 
     public partial class Texture2D : Texture { }
+    [AttributeUsage(AttributeTargets.Class)]
+    public sealed class IconAttribute : Attribute { public IconAttribute(string path) {} }
+    [AttributeUsage(AttributeTargets.Method)]
     public sealed class HideInCallstackAttribute : Attribute { }
     public sealed class NonReorderableAttribute : PropertyAttribute { }
     public class SerializeField : Attribute { }

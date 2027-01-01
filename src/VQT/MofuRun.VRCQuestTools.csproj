@@ -1,0 +1,55 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/VRCQuestTools/Packages/com.github.kurotu.vrc-quest-tools</PackageDir>
+    <DefineConstants>$(DefineConstants);VQT_MODULAR_AVATAR;VQT_LILTOON;VQT_HAS_NDMF;VQT_NDMF_HAS_TRY_REGISTER_REPLACED_OBJECT</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
+    <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+    <InternalsVisibleTo Include="MofuRun.VQTPlugin" />
+    <InternalsVisibleTo Include="MofuRun.VQTSupport" />
+    <Compile Include="$(PackageDir)/Editor/Utils/ComponentUtility.cs" />
+    <None Include="$(PackageDir)/LICENSE.txt" Link="licenses/VRCQuestTools.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PackageDir)/NOTICE.txt" Link="licenses/VRCQuestTools-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/Components/*.cs.meta" Link="Runtime/Components/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/Logger.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Models/BuildTarget.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Models/AvatarConverterNdmfPhase.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Models/MaterialConvertSettings/*.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Models/MobileTextureFormat.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Models/TextureSizeLimit.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/AvatarConverterSettings.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/MaterialConversionSettings.cs" />
+    <Compile Include="$(PackageDir)/Editor/Models/ComponentRemover.cs" />
+    <Compile Include="$(PackageDir)/Editor/Models/Unity/*.cs" Exclude="$(PackageDir)/Editor/Models/Unity/UnitySettings.cs" />
+    <Compile Include="$(PackageDir)/Editor/Models/MaterialGenerators/*.cs" Exclude="$(PackageDir)/Editor/Models/MaterialGenerators/MaterialGeneratorUtility.cs" />
+    <Compile Include="$(PackageDir)/Editor/Models/VRChat/AvatarConverter.cs;$(PackageDir)/Editor/Models/VRChat/VRChatAvatar.cs" />
+    <Compile Include="$(PackageDir)/Editor/Models/VRChat/AvatarDynamics.cs;$(PackageDir)/Editor/Models/VRChat/VRCPhysBoneProvider*.cs;$(PackageDir)/Editor/Models/VRChat/IVRCAvatarDynamicsProvider.cs" />
+    <Compile Include="$(PackageDir)/Editor/Models/Exceptions.cs;$(PackageDir)/Editor/Utils/PackageCompatibilityException.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/RendererUtility.cs;$(PackageDir)/Editor/Utils/ModularAvatarUtility.cs;$(PackageDir)/Editor/Utils/VirtualLensUtility.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/DisposableObject*.cs;$(PackageDir)/Editor/Utils/CompositeDisposable.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/ColorUtility.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/MenuIconResizer.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/ConvertedAvatar.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/FallbackAvatar.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/NetworkIDAssigner.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/VertexColorRemover.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Models/PlatformComponentRemoverItem.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/Interfaces/*.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/VRCQuestToolsEditorOnly.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/Platform*.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/MeshFlipper.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/Exceptions.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/MaterialSwap.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/AnimatorControllerDuplicator.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/UnityAnimationUtility.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/NdmfSessionState.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/NdmfHelper.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/Common/NdmfObjectRegistry.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

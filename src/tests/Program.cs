@@ -18,6 +18,27 @@ bool cliSmoke = true;
 var dir = Directory.CreateTempSubdirectory();
 try
 {
+    if (args is ["--vqt-android",var project])
+    {
+        var input = Path.Combine(dir.FullName,"fixture.ulac");
+        using (var f=File.Create(input)) ScenePackage.Write(f,QuestToolsTests.LilToonAvatar());
+        var output = Path.Combine(dir.FullName,"fixture.android.vrca");
+        MofuRun.AvatarBuilder.Build(input,output,new MofuRun.AvatarBuildOptions {
+            ProjectDirectory=project,Target=MofuRun.AvatarBuildTarget.Android,AvatarBundle=MofuRun.AvatarBundleOptions.Check() });
+        Check(new FileInfo(output).Length>0,"VQT Android bundle with SDK Toon Standard");
+        var projection = Path.Combine(dir.FullName,"projected.ulac");
+        MofuRun.AvatarBuilder.Build(input,projection,new MofuRun.AvatarBuildOptions {
+            ProjectDirectory=project,Target=MofuRun.AvatarBuildTarget.Android,LocalTest=true });
+        using var file = File.OpenRead(projection);
+        var snapshots = ScenePackage.Read(file).Roots.Single().Snapshots;
+        var shader = snapshots["AvatarShader.Android.e765db0afa7ecfc44ade2e4e2491f65a"];
+        var material = snapshots.Values.Single(s=>s.TypeName=="Material" && s["shader"].GetValue<string>()==shader.Key);
+        Check(shader["m_PropInfo"]["m_Props"].Children.Count==79 &&
+            material["m_ValidKeywords"].Children.Any(k=>k.GetValue<string>()=="USE_NORMAL_MAPS"),
+            "VQT Android projection retains the SDK schema and normal map feature");
+        Console.WriteLine("PASS VQT Android");
+        return;
+    }
     if (args is ["--batch-local-test"])
     {
         InventoryTests.Verify(Check);
@@ -77,14 +98,16 @@ try
             MofuRun.CommandLine.Main(["in","out","--project",".","--avatar-check","--local-test"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--project",".","--avatar-check","--avatar-build"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--project",".","--avatar-build","--preview-shaders"])==2 &&
-            MofuRun.CommandLine.Main(["in","out","--project",".","--avatar-check","--build-target","ios"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--project",".","--avatar-check","--build-target","ios","--surface-shaders"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--preview-shaders"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--project",".","--local-test","--surface-shaders","--no-surface-shaders"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--no-surface-shaders"])==2 &&
             new MofuRun.AvatarBuildOptions { LocalTest=true }.SurfaceShaders &&
             !new MofuRun.AvatarBuildOptions { LocalTest=true,SurfaceShaders=false }.SurfaceShaders &&
             !new MofuRun.AvatarBuildOptions { AvatarBundle=MofuRun.AvatarBundleOptions.Check() }.SurfaceShaders &&
-            MofuRun.CommandLine.Main(["in","out","--local-test","--project",".","--build-target","android"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--local-test","--project",".","--build-target","ios"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--local-test","--project",".","--build-target","android","--surface-shaders"])==2 &&
+            !new MofuRun.AvatarBuildOptions { LocalTest=true,Target=MofuRun.AvatarBuildTarget.Android }.SurfaceShaders &&
             MofuRun.CommandLine.Main(["in","out","--build-target","quest"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--sync-from"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--trace-settings","--dump-aao"])==2 &&
@@ -375,7 +398,7 @@ try
     PrefabTests.Verify(RunOptions,Check);
     PackageTests.Verify(RunOptions,Check);
     JobTests.Verify(Check);
-    MeshTests.Verify(Run,Check);
+    MeshTests.Verify(RunOptions,Check);
     ImportCacheTests.Verify(dir.CreateSubdirectory("imports"),Check);
     TextureSamplingTests.Verify(Check);
     TextureSamplingTests.VerifyImport(RunOptions,Check,dir.CreateSubdirectory("textures").FullName);

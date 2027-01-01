@@ -22,6 +22,7 @@ namespace MofuRun.Unity.Editor
         internal readonly string Path, Image;
         internal readonly long Size;
         readonly string id;
+        readonly UploadTarget target;
         readonly byte[] digest, imageDigest;
 
         static byte[] Hash(string file)
@@ -31,15 +32,16 @@ namespace MofuRun.Unity.Editor
             return sha.ComputeHash(stream);
         }
 
-        internal void Check(VRCAvatar avatar)
+        internal void Check(VRCAvatar avatar, UploadTarget expected)
         {
-            if (avatar.ID != id || avatar.PendingUpload != (Image != null) ||
+            if (target != expected || avatar.ID != id || avatar.PendingUpload != (Image != null) ||
                 !digest.SequenceEqual(Hash(Path)) || (Image != null && !imageDigest.SequenceEqual(Hash(Image))))
                 throw new InvalidDataException("確認したファイルまたは送信先が変わりました。");
         }
 
-        internal UploadBundle(string path, string blueprint, string image)
+        internal UploadBundle(string path, string blueprint, string image, UploadTarget target)
         {
+            this.target = target;
             Path = path;
             Image = image;
             id = blueprint;
@@ -99,9 +101,36 @@ namespace MofuRun.Unity.Editor
                 image = FilePath.Combine(folder, "thumbnail.png");
                 File.WriteAllBytes(image, thumbnail);
             }
-            await ServiceClient.Run(request, .05f, .78f, token);
+            if (publication.Target == UploadTarget.Android)
+                await BuildAndroid(request, token);
+            else
+                await ServiceClient.Run(request, .05f, .78f, token);
             publication.Check(token);
-            return new UploadBundle(output, id, image);
+            return new UploadBundle(output, id, image, publication.Target);
+        }
+
+        // The shared service client currently requests Windows builds only.
+        // Pass the Android target explicitly so an older CLI cannot default to PC.
+        static async Task BuildAndroid(ServiceClient.Request request, CancellationToken token)
+        {
+            var binary = await RuntimeManager.Resolve();
+            token.ThrowIfCancellationRequested();
+            using var guard = binary == RuntimeManager.BundledFolder ? null :
+                RuntimeStore.Lock(new DirectoryInfo(binary).Parent.Name);
+            string Quote(string value) => "\"" + value.Replace("\"", "\\\"") + "\"";
+            var info = new System.Diagnostics.ProcessStartInfo(RuntimeStore.Executable(binary),
+                $"{Quote(request.input)} {Quote(request.output)} --project {Quote(request.project)} " +
+                "--avatar-build --build-target android --progress-jsonl")
+            {
+                WorkingDirectory = request.project,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            RuntimeManager.Configure(info);
+            info.EnvironmentVariables["Uni"] = binary;
+            info.EnvironmentVariables["ULAC_AVATAR_ID"] = request.blueprint;
+            BuildProgress.StartSection("CLI", "Android 版をビルド中…", .05f);
+            await BuildProgress.Run(info, .05f, .78f, token);
         }
     }
 }

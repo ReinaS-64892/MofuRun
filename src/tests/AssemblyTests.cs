@@ -22,6 +22,13 @@ internal static class AssemblyTests
         var tse = typeof(net.puk06.TexStackEditor.TSELayerStack).Assembly;
         var tttRuntime = typeof(net.rs64.TexTransTool.ITexTransToolTag).Assembly;
         var ttt = typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin).Assembly;
+        var vqtPlugin = typeof(KRT.VRCQuestTools.Ndmf.VRCQuestToolsNdmfPlugin).Assembly;
+        var vqtSupport = typeof(KRT.VRCQuestTools.VRCQuestTools).Assembly;
+        var vqt = typeof(KRT.VRCQuestTools.Components.PlatformTargetSettings).Assembly;
+        check(vqt == typeof(KRT.VRCQuestTools.Models.VRChat.AvatarConverter).Assembly &&
+            vqt == typeof(KRT.VRCQuestTools.Models.VRChat.VRChatAvatar).Assembly &&
+            vqt == typeof(KRT.VRCQuestTools.Models.Unity.MaterialWrapperBuilder).Assembly,
+            "Use the pinned VQT converter, avatar and material classification sources");
         var pasu = typeof(net.rs64.PAngelsStealersUtility.MirroringTransform).Assembly;
         var faceEmo = typeof(Suzuryg.FaceEmo.NDMF.BlinkDisabler).Assembly;
         var faceTune = typeof(Aoyon.FaceTune.ExpressionComponent).Assembly;
@@ -61,7 +68,7 @@ internal static class AssemblyTests
         var ttce = typeof(net.rs64.TexTransCore.ITTRenderTexture).Assembly;
         var scene = typeof(Unilacrum.SceneDocument).Assembly;
 
-        Assembly[] assemblies = [cli, core, api, editor, ndmf, ma, aao, sets, tttRuntime, ttt, tse, textureSupport, wgpuSupport, ttce, scene, pasu, faceEmo, faceTune, lnu, lilToon, meshia, overall, materialEditor, light, mmd, shadow, prefabulousVRChat, ..ndmfOnly];
+        Assembly[] assemblies = [cli, core, api, editor, ndmf, ma, aao, sets, tttRuntime, ttt, tse, textureSupport, wgpuSupport, ttce, scene, pasu, faceEmo, faceTune, lnu, lilToon, meshia, overall, materialEditor, light, mmd, shadow, prefabulousVRChat, vqt, vqtPlugin, vqtSupport, ..ndmfOnly];
         check(assemblies.Distinct().Count() == assemblies.Length,
             "Build, compatibility and tool assemblies must be separate");
         check(api == typeof(UnityEngine.GameObject).Assembly &&
@@ -78,7 +85,7 @@ internal static class AssemblyTests
             "AAO resolves its prefab editor by assembly name without an AssemblyResolve handler");
         check(typeof(nadena.dev.ndmf.BuildContext).GetMethod("GetComponents") == null,
             "BuildContext must not shadow Avatar Optimizer's GetComponents extension");
-        check(BuildPackages.Tools.ToHashSet().SetEquals([ndmf, ma, aao, tttRuntime, ttt, tse, pasu, faceEmo, faceTune, lnu, meshia, overall, materialEditor, light, mmd, shadow, prefabulousVRChat, ..ndmfOnly]), "Bundled tool discovery");
+        check(BuildPackages.Tools.ToHashSet().SetEquals([ndmf, ma, aao, tttRuntime, ttt, tse, pasu, faceEmo, faceTune, lnu, meshia, overall, materialEditor, light, mmd, shadow, prefabulousVRChat, vqt, vqtPlugin, ..ndmfOnly]), "Bundled tool discovery");
         var friends = api.GetCustomAttributes<InternalsVisibleToAttribute>().Select(a => a.AssemblyName);
         check(!BuildPackages.Tools.Append(sets).Any(tool => friends.Contains(tool.GetName().Name)),
             "Upstream code must compile against the public compatibility API");
@@ -96,7 +103,7 @@ internal static class AssemblyTests
                 $"Unexpected dependencies of {owner.GetName().Name} ({string.Join(", ", names)})");
         }
         Dependencies(cli, core);
-        Dependencies(core, [api, editor, scene, ndmf, ma, aao, sets, tttRuntime, ttt, tse, ttce, wgpuSupport, pasu, faceEmo, faceTune, lnu, meshia, overall, materialEditor, light, mmd, shadow, prefabulousVRChat, ..ndmfOnly]);
+        Dependencies(core, [api, editor, scene, ndmf, ma, aao, sets, tttRuntime, ttt, tse, ttce, wgpuSupport, pasu, faceEmo, faceTune, lnu, meshia, overall, materialEditor, light, mmd, shadow, prefabulousVRChat, vqt, vqtPlugin, ..ndmfOnly]);
         foreach (var tool in ndmfOnly) Dependencies(tool, api, ndmf);
         Dependencies(materialEditor, api, editor, ndmf, ma);
         Dependencies(overall, api, ndmf, meshia);
@@ -105,6 +112,9 @@ internal static class AssemblyTests
         Dependencies(mmd, api, editor, ndmf);
         Dependencies(shadow, sync);
         Dependencies(prefabulousVRChat, api, ndmf, ma, prefabulous);
+        Dependencies(vqt, api, editor, ndmf, ma);
+        Dependencies(vqtSupport, api, ndmf, vqt);
+        Dependencies(vqtPlugin, api, editor, ndmf, vqt, vqtSupport);
         Dependencies(lnu, api, ndmf, lilToon);
         Dependencies(lilToon, api, editor);
         Dependencies(faceTune, api, editor, ndmf, ma);

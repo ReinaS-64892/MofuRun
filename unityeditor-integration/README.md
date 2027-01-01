@@ -103,6 +103,8 @@ SDK の応答または再取得で Windows 版の更新を確認します。送�
 
 このスクリプトは [ネイティブビルド環境](../README.md#vrchat-の-local-test-で確認する) を使い、CLI と Linux 用シェーダーコンパイラ `mofurun-shader` を `Binary~/Linux-x86_64/` に配置します。Local Test とアップロードの両方で、`Unilacrum/native/vkd3d` の `SV_InstanceID` 修正版とパッケージ内の `BuiltinShaders~/Shaders/CGIncludes` を使います。Wine や Windows の DLL は不要です。
 
+同じスクリプトで iOS 用の変換ツールも固定ソースからビルドし、`Binary~/Linux-x86_64/metal/` に配置します。C++ コンパイラ、CMake、Ninja が必要です。Unity 連携からの iOS 送信は未対応です。
+
 シェーダー生成後の診断に `Native vkd3d:` で始まる行が出れば、C# 側のキャッシュと Linux 版コンパイラが使われています。`shader_cache.py` や `wine compile.exe` が出る場合は、パッケージを再ビルドし、Unity が参照するパスを確認してください。コピーで導入した場合はプロジェクト側のパッケージも更新します。
 
 ビルド後に MofuRun のルートで `./src/tests/vkd3d.sh` を実行すると、Unity を起動せずに頂点・ジオメトリ・ピクセルシェーダーのコンパイルを確認できます。lilToon Fur で使う条件分岐を含むストリーム出力と `SV_InstanceID` の受け渡しも検査します。

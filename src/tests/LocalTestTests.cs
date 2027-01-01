@@ -43,10 +43,194 @@ internal static class LocalTestTests
         try {upload.Prepare(projected);check(false,"an anonymous check cannot be reassigned by export");}
         catch(InvalidDataException) {}
         check(MofuRun.SceneBinding.BindingName("TTT:Image/1\\A")=="TTT_Image_1_A","generated texture label");
+        MobileTargets(check);
+        MobileShaders(check);
         MissingController(check);
+        MissingLayerController(check);
         VerifyUnilacrumDirectory(check);
         VerifyGridSprites(run,check);
         VerifySurface(check);
+    }
+
+    static void MobileTargets(Action<bool,string> check)
+    {
+        var project=Directory.CreateTempSubdirectory();
+        try
+        {
+            project.CreateSubdirectory("Assets");
+            var root=new SceneDocument().CreateGameObject("Mobile");
+            root.AddComponent(95,"Animator");
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,("ViewPosition",Mapping(("y",Text("1.5")))));
+            string id="avtr_"+Guid.NewGuid().ToString("D");
+            root.AddMonoBehaviour("4ecd63eff847044b68db9453ce219299",-1427037861,("blueprintId",Text(id)));
+            var input=Path.Combine(project.FullName,"input.ulac");
+            using(var stream=File.Create(input))ScenePackage.Write(stream,root.Scene);
+            foreach(string target in new[]{"android","ios"})
+            {
+                var output=Path.Combine(project.FullName,target);
+                int Run(string extension)=>MofuRun.CommandLine.Main([input,output+extension,"--project",project.FullName,
+                    "--avatar-check","--build-target",target]);
+                check(Run(".ulac")==0,"Mobile projection "+target);
+                using var stream=File.OpenRead(output+".ulac");
+                var projected=ScenePackage.Read(stream).Roots.Single();
+                check(projected.Snapshots.ContainsKey("AvatarDescriptor") &&
+                    projected.Snapshots.ContainsKey("Animator.settings") &&
+                    projected.Snapshots["PipelineManager"].Fields.TextOf("blueprintId")=="","Mobile snapshots "+target);
+                check(Run(".vrca")==0 && new FileInfo(output+".vrca").Length>0,"Mobile bundle "+target);
+            }
+            var options=new MofuRun.AvatarBuildOptions {ProjectDirectory=project.FullName,
+                Target=MofuRun.AvatarBuildTarget.IOS,AvatarBundle=MofuRun.AvatarBundleOptions.Assigned(id)};
+            var assigned=Path.Combine(project.FullName,"assigned.vrca");
+            MofuRun.AvatarBuilder.Build(input,assigned,options);
+            check(new FileInfo(assigned).Length>0,"Assigned iOS export");
+
+            var body=root.CreateChild("Body");
+            body.MeshId=root.Scene.AddMesh("mesh",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]).Id;
+            body.MaterialId=root.Scene.AddMaterial("paint",Vector3.One).Id;
+            var source=Path.Combine(project.FullName,"mesh.ulac");
+            using(var stream=File.Create(source))ScenePackage.Write(stream,root.Scene);
+            var outputScene=Path.Combine(project.FullName,"mesh-output.ulac");
+            MofuRun.AvatarBuilder.Build(source,outputScene,options);
+            using(var stream=File.OpenRead(outputScene))
+            {
+                var result=ScenePackage.Read(stream);
+                check(result.Materials.ContainsKey(result.Nodes.Single(n=>n.Name=="Body").MaterialId),
+                    "Mobile projection retains the material");
+            }
+            var unsupported=Path.Combine(project.FullName,"mesh.vrca");
+            try { MofuRun.AvatarBuilder.Build(source,unsupported,options);check(false,"Expected mobile shader diagnostic"); }
+            catch(NotSupportedException e) when(e.Message.Contains("mobile avatar shader GUID")) {}
+            check(!File.Exists(unsupported),"No partial mobile bundle");
+        }
+        finally {project.Delete(true);}
+    }
+
+    static void MobileShaders(Action<bool,string> check)
+    {
+        var project=Directory.CreateTempSubdirectory();
+        try
+        {
+            var assets=project.CreateSubdirectory("Assets");
+            var folder=project.CreateSubdirectory("Packages/com.vrchat.base/Runtime/VRCSDK/Sample Assets/Shaders/Mobile");
+            const string toon="affc81f3d164d734d8f13053effb1c5c", diffuse="2dcd9e0568e0a6f45b92c60ba2eb16a0";
+            // Metadata-only fixtures. No SDK scripts, includes or shader programs.
+            void Declare(string file,string guid,string name,string fallback)
+            {
+                string path=Path.Combine(folder.FullName,"VRChat-Mobile-"+file+".shader");
+                File.WriteAllText(path+".meta","guid: "+guid+"\n");
+                File.WriteAllText(path,$$"""
+                    Shader "VRChat/Mobile/{{name}}" {
+                        Properties { _MainTex ("Sample", 2D) = "white" {} }
+                        SubShader { Tags { "RenderType"="Opaque" } }
+                        FallBack "{{fallback}}"
+                    }
+                    """);
+            }
+            Declare("ToonLit",toon,"Toon Lit","VRChat/Mobile/Diffuse");
+            var root=HumanoidTests.Model();
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,("ViewPosition",Mapping(("y",Text("1.5")))));
+            var scene=root.Scene;
+            scene.AddMesh("tri",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]);
+            var path=Path.Combine(assets.FullName,"test.mat");
+            File.WriteAllText(path+".meta","guid: "+Material+"\n");
+            File.WriteAllText(path,$$"""
+                --- !u!21 &2100000
+                Material:
+                  m_Name: Test
+                  m_Shader: {fileID: 4800000, guid: {{toon}}, type: 3}
+                  m_SavedProperties:
+                    m_TexEnvs: []
+                """);
+            scene.AddExternalMaterial("paint",Material,2100000);
+            var body=root.CreateChild("Body");
+            body.MeshId="tri";
+            body.MaterialId="paint";
+            string input=Path.Combine(project.FullName,"test.ulac"),output=Path.Combine(project.FullName,"test.vrca");
+            using(var stream=File.Create(input))ScenePackage.Write(stream,scene);
+            var options=new MofuRun.AvatarBuildOptions {ProjectDirectory=project.FullName,
+                Target=MofuRun.AvatarBuildTarget.Android,AvatarBundle=MofuRun.AvatarBundleOptions.Check()};
+            try { MofuRun.AvatarBuilder.Build(input,output,options);check(false,"Missing SDK fallback must fail"); }
+            catch(InvalidDataException e) when(e.Message.Contains("Mobile/Diffuse")) {}
+            check(!File.Exists(output),"Missing fallback leaves no bundle");
+            Declare("Diffuse",diffuse,"Diffuse","Diffuse");
+            MofuRun.AvatarBuilder.Build(input,output,options);
+            check(new FileInfo(output).Length>0 && !File.Exists(output+".licenses.txt"),"Android bundle without D3D compilation");
+            string ios=Path.Combine(project.FullName,"ios.vrca");
+            var iosOptions=options with {Target=MofuRun.AvatarBuildTarget.IOS};
+            try { MofuRun.AvatarBuilder.Build(input,ios,iosOptions);check(false,"iOS needs source programs"); }
+            catch(InvalidDataException e) when(e.Message.Contains("CGPROGRAM")) {}
+            check(!File.Exists(ios),"No fabricated iOS shader for metadata-only materials");
+            var local=options with {LocalTest=true,AvatarBundle=null};
+            string preview=Path.Combine(project.FullName,"Preview");
+            try { MofuRun.AvatarBuilder.Build(input,preview+".vrca",local);check(false,"Android Local Test needs platform suffix"); }
+            catch(ArgumentException e) when(e.Message.Contains(".android.vrca")) {}
+            int Run(string ext)=>MofuRun.CommandLine.Main([input,preview+ext,"--project",project.FullName,
+                "--local-test","--build-target","android"]);
+            check(Run(".ulac")==0,"Android Local Test projection");
+            using(var file=File.OpenRead(preview+".ulac"))
+            {
+                var snapshots=ScenePackage.Read(file).Roots.Single().Snapshots;
+                check(!snapshots.ContainsKey("PipelineManager") && snapshots.ContainsKey("AvatarShader.Android."+toon),
+                    "Android Local Test keeps mobile shaders without an assigned pipeline");
+            }
+            check(Run(".android.vrca")==0 && new FileInfo(preview+".android.vrca").Length>0,
+                "Android Local Test bundle");
+
+            // Only VQT references the mobile .mat. The original desktop material
+            // must be gone from the player bundle, including its shader dependency.
+            const string desktop="19a23ad64a924aed813705783f8345e6";
+            scene.AddMaterial(desktop,Vector3.One);
+            body.MaterialId=desktop;
+            root.AddMonoBehaviour(PackageTests.Script<KRT.VRCQuestTools.Components.MaterialSwap>(),
+                ("materialMappings",Sequence(Mapping(("originalMaterial",Reference(2100000,desktop)),
+                    ("replacementMaterial",Reference(2100000,Material))))));
+            using(var stream=File.Create(input))ScenePackage.Write(stream,scene);
+            var swapped=Path.Combine(project.FullName,"swapped.vrca");
+            MofuRun.AvatarBuilder.Build(input,swapped,options);
+            check(new FileInfo(swapped).Length>0,"VQT Material Swap produces an Android avatar bundle");
+            if(Environment.GetEnvironmentVariable("MOFURUN_TEST_MOBILE_SHADERS") is {Length:>0} sdk)
+            {
+                foreach(var file in new[]{"VRChat-Mobile-ToonLit.shader","VRChat-Mobile-Diffuse.shader","VRChat.cginc"})
+                    File.Copy(Path.Combine(sdk,file),Path.Combine(folder.FullName,file),true);
+                MofuRun.AvatarBuilder.Build(input,ios,iosOptions);
+                check(new FileInfo(ios).Length>0 && File.Exists(ios+".licenses.txt"),
+                    "VQT Material Swap compiles SDK Toon Lit and Diffuse for iOS");
+            }
+        }
+        finally {project.Delete(true);}
+    }
+
+    static void MissingLayerController(Action<bool,string> check)
+    {
+        var project=Directory.CreateTempSubdirectory();
+        try
+        {
+            var assets=project.CreateSubdirectory("Assets");
+            const string guid="112233445566778899aabbccddeeff00";
+            var root=new SceneDocument().CreateGameObject("Avatar");
+            root.AddComponent(95,"Animator");
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,
+                ("ViewPosition",Mapping(("y",Text("1.5")))),
+                ("customizeAnimationLayers",Text("1")),("baseAnimationLayers",Sequence(
+                    Mapping(("type",Text("4")),("isDefault",Text("0")),("animatorController",Reference(9100000,guid,2))))));
+            var input=Path.Combine(project.FullName,"input.ulac");
+            using(var stream=File.Create(input))ScenePackage.Write(stream,root.Scene);
+            var options=new MofuRun.AvatarBuildOptions {ProjectDirectory=project.FullName,
+                Target=MofuRun.AvatarBuildTarget.Android,AvatarBundle=MofuRun.AvatarBundleOptions.Check()};
+            var output=Path.Combine(project.FullName,"output.ulac");
+            MofuRun.AvatarBuilder.Build(input,output,options);
+            using(var stream=File.OpenRead(output))
+            {
+                var fields=ScenePackage.Read(stream).Roots.Single().Snapshots["AvatarDescriptor"].Fields;
+                var action=fields.Rows("baseAnimationLayers").Single(l=>l.Children.IntOf("type")==4).Children;
+                check(fields.FlagOf("customizeAnimationLayers") && !action.FlagOf("isDefault") &&
+                    action.TextOf("animatorController")=="","Missing Action controller stays custom with a null reference");
+            }
+            File.WriteAllText(Path.Combine(assets.FullName,"unsupported.custom.meta"),"guid: "+guid+"\n");
+            try { MofuRun.AvatarBuilder.Build(input,output,options);check(false,"Do not discard an existing layer controller"); }
+            catch(InvalidDataException ex) when(ex.Message.Contains("Unresolved player asset "+guid)) {}
+        }
+        finally {project.Delete(true);}
     }
 
     static void MissingController(Action<bool,string> check)

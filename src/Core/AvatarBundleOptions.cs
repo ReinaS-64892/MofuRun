@@ -7,7 +7,7 @@ using Unilacrum.AssetBundle;
 
 namespace MofuRun;
 
-/// <summary>Prepare a PC avatar for offline verification. Neither mode contacts VRChat.</summary>
+/// <summary>Prepare an avatar for offline verification. Neither mode contacts VRChat.</summary>
 public sealed class AvatarBundleOptions
 {
     readonly string containerId;

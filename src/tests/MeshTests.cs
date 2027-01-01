@@ -6,6 +6,7 @@ using Anatawa12.AvatarOptimizer.API;
 using static Unilacrum.ComponentValue;
 using static MofuRun.PlaybackFields;
 using F=Unilacrum.SnapshotField;
+using Format=UnityEngine.TextureFormat;
 
 static class MeshTests
 {
@@ -68,8 +69,9 @@ static class MeshTests
         finally {binding.Exit();}
     }
 
-    internal static void Verify(Func<SceneDocument,bool,SceneDocument> run,Action<bool,string> check)
+    internal static void Verify(Func<SceneDocument,bool,string[],SceneDocument> runOptions,Action<bool,string> check)
     {
+        SceneDocument run(SceneDocument scene,bool success)=>runOptions(scene,success,[]);
         {
             var mesh=new UnityEngine.Mesh{vertices=[UnityEngine.Vector3.zero,UnityEngine.Vector3.one]};
             mesh.SetUVs(6,new UnityEngine.Vector4[]{new(1,2,3,4),new(5,6,7,8)});
@@ -195,6 +197,9 @@ static class MeshTests
             check(face.MaterialIds.Count==1 && result.Meshes[face.MeshId].SubMeshIndexCounts.Single()==6,"merge material slots");
         }
         foreach(bool general in new[]{true,false})
+        foreach(var (target,requested,expected) in new[]{
+            ("android",0,Format.ASTC_6x6),("ios",0,Format.ASTC_6x6),
+            ("android",(int)Format.ASTC_8x8,Format.ASTC_8x8),("pc",0,Format.DXT5)})
         {
             var root=Model(true);
             var skin=Skin(root,"Clothes");
@@ -210,14 +215,17 @@ static class MeshTests
                 : ("materialIndex",Text(index.ToString())),
                 ("targetRect",Mapping(("x",Text(x)),("y",Text("0")),("width",Text("0.5")),("height",Text("1")))));
             var atlas=Mapping(("source",Sequence(Half(0,"0"),Half(1,"0.5"))),("textureConfigOverrides",Sequence()),
+                ("mergedFormat",Text(requested.ToString())),
                 ("textureSize",Mapping(("x",Text("4")),("y",Text("2")))));
             skin.AddMonoBehaviour(general?"9c47a2477e3743d48a58cab026e1416d":"885785ecaa724d6d8bb45dd0d62241f7",("merges",Sequence(atlas)));
-            var result=run(root.Scene,true);
+            var result=runOptions(root.Scene,true,["--build-target",target]);
             var clothes=result.Roots.Single().Find("Clothes");
             var texture=result.Textures[result.Materials[clothes.MaterialIds.Single()].Textures.Single().Id];
             check(texture.Width==4 && texture.Height==2 && texture.Rgba32[0]==255 && texture.Rgba32[14]==255 &&
                 result.Meshes[clothes.MeshId].SubMeshIndexCounts.Single()==6,"texture atlas, MergeMaterial="+general);
-            PlaybackTests.Bundle(result);
+            var format=result.Roots.Single().Snapshots["AvatarTexture."+texture.Id].Fields.IntOf("m_TextureFormat");
+            check(format==(int)expected,$"AAO atlas format on {target}, MergeMaterial={general}, expected {expected}");
+            if(target=="pc")PlaybackTests.Bundle(result);
         }
         {
             var root=Model();

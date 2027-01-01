@@ -130,6 +130,8 @@ namespace UnityEditor
                 }
             }
             public AnimatorControllerParameter[] parameters=[];
+            public Motion GetStateEffectiveMotion(AnimatorState state,int layerIndex)=>
+                layers[layerIndex].syncedLayerIndex<0 ? state.motion : layers[layerIndex].MotionFor(state);
             public void AddLayer(string name)=>AddLayer(new AnimatorControllerLayer{name=name,stateMachine=new AnimatorStateMachine{name=name}});
             public void AddLayer(AnimatorControllerLayer layer)=>layers=[..layers,layer];
             public void AddParameter(AnimatorControllerParameter param)=>ArrayUtility.Add(ref parameters,param);

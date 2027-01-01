@@ -5,15 +5,17 @@ namespace UnityEngine;
 
 public static partial class Graphics
 {
-    // Only the full-screen passes used by LNU's material normalizer. LNU
-    // chooses the inputs, material properties to reset and texture sizes.
-    static bool BlitNormalizer(Texture source, RenderTexture target, Material material)
+    // The caller chooses inputs and target size. Work in linear light, encoding once on output.
+    static bool BlitBaker(Texture source, RenderTexture target, Material material)
     {
         Func<float, float, Color> pixel;
         switch (material.shader.name)
         {
+            case "Hidden/ltsother_bakeramp":
+                pixel = ShadowRamp(material);
+                break;
             case "Hidden/ltsother_baker":
-                pixel = MainBaker(source, material);
+                pixel = MainBaker(source, material, target);
                 break;
             case "Hidden/LNU/ColorNormalizer":
             case "Hidden/LNU/ColorNormalizerWithDefaultBlack":
@@ -42,23 +44,29 @@ public static partial class Graphics
                 break;
             }
             default:
-                return false;
+                pixel = QuestToolsBaking.Pass(source, material);
+                if (pixel == null) return false;
+                break;
         }
+        var output = target.pixels;
         for (int y = 0; y < target.height; y++)
         for (int x = 0; x < target.width; x++)
-            target.pixels[y * target.width + x] = target.Encode(pixel((x + .5f) / target.width, (y + .5f) / target.height));
+            output[y * target.width + x] = target.Encode(pixel((x + .5f) / target.width, (y + .5f) / target.height));
         return true;
     }
 
     static Color LinearTint(Material material) => material.GetColor("_Color").linear;
+    internal static Color LinearTint(Color tint) => tint.linear;
 
     static Color Multiply(Color a, Color b) => new(a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a);
 
     // ltspass_baker.shader, main stage. LNU also uses this for outlines.
-    static Func<float, float, Color> MainBaker(Texture source, Material material)
+    static Func<float, float, Color> MainBaker(Texture source, Material material, RenderTexture target)
     {
-        var tint = LinearTint(material);
-        var hsvg = material.GetVector("_MainTexHSVG");
+        var tint = material.HasColor("_Color") ? LinearTint(material) : Color.white;
+        var hsvg = material.HasVector("_MainTexHSVG") ? material.GetVector("_MainTexHSVG") : new Vector4(0,1,1,1);
+        var second = MainLayer(material, "2nd", target);
+        var third = MainLayer(material, "3rd", target);
         var mask = material.GetTexture("_MainColorAdjustMask");
         var map = material.GetTexture("_MainGradationTex");
         float strength = material.GetFloat("_MainGradationStrength");
@@ -83,11 +91,14 @@ public static partial class Graphics
             var original = source ? source.Sample(u, v) : Color.white;
             var adjusted = ToneCorrection(original, hsvg);
             float weight = mask ? mask.Sample(u, v).r : 1;
-            return Multiply(new(
+            var color = Multiply(new(
                 original.r * (1 - weight) + Grade(adjusted.r, 0) * weight,
                 original.g * (1 - weight) + Grade(adjusted.g, 1) * weight,
                 original.b * (1 - weight) + Grade(adjusted.b, 2) * weight,
                 original.a), tint);
+            if (second != null) color = second(u,v,color);
+            if (third != null) color = third(u,v,color);
+            return color;
         };
     }
 

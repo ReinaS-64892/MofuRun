@@ -82,5 +82,10 @@
     <Compile Include="$(PackageDir)/Internal/Utils/EqualsHashSet.cs" />
     <Compile Include="$(PackageDir)/Internal/Utils/Utils*.cs" Exclude="$(PackageDir)/Internal/Utils/Utils.Gui.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <TargetCompressionSource Include="$(PackageDir)/Editor/Processors/SkinnedMeshes/MergeMaterialProcessor.cs" />
+    <TargetCompressionSource Include="$(PackageDir)/Editor/Processors/SkinnedMeshes/MergeToonLitMaterialProcessor.cs" />
+  </ItemGroup>
   <Import Project="../Upstream.targets" />
+  <Import Project="../TargetCompression.targets" />
 </Project>

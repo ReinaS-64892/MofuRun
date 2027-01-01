@@ -87,6 +87,18 @@ namespace UnityEditor
                 if (property == "m_Name") to.name = from.name;
                 else if (Fields(from.GetType()).FirstOrDefault(f => Key(f) == property) is { } field)
                     CopyField(field, from, to);
+                else if (property.Contains('.'))
+                {
+                    // VQT walks into BlendTree child arrays, including Array.size
+                    // and the fields of individual ChildMotion structs.
+                    using var source = new SerializedObject(from);
+                    using var destination = new SerializedObject(to);
+                    var input = source.FindProperty(property);
+                    var output = destination.FindProperty(property);
+                    if (input==null || output==null)
+                        throw new NotSupportedException("Unsupported serialized property " + property);
+                    output.boxedValue = Clone(input.boxedValue);
+                }
                 else throw new NotSupportedException("Unsupported serialized property " + property);
                 return;
             }

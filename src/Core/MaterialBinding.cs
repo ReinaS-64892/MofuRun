@@ -25,6 +25,7 @@ internal sealed partial class SceneBinding
         };
         if(Root.Node.Snapshots.TryGetValue("AvatarTexture."+id,out var settings) && settings.TypeName=="Texture2D")
         {
+            tex.importedNormalMap=settings.Fields.FlagOf("normalMap");
             if(!settings.Fields.FlagOf("m_IsReadable",true))tex.Apply(false,true);
             tex.streamingMipmaps=settings.Fields.FlagOf("m_StreamingMipmaps");
             tex.streamingMipmapsPriority=settings.Fields.IntOf("m_StreamingMipmapsPriority");
@@ -145,6 +146,30 @@ internal sealed partial class SceneBinding
         return outputTextures[texture]=id;
     }
 
+    // Generated SDK materials have no source .mat. Give them the same snapshot
+    // shape as imports, including nonstandard slots and shader identity.
+    internal void BindMobileMaterial(Material material)
+    {
+        var shader = Unilacrum.AssetBundle.AndroidShader.ForName(material.shader.name);
+        // VQT keeps the SDK Flat ramp in a static Lazy. Resolve it for this project's SDK.
+        if (shader.Name=="VRChat/Mobile/Toon Standard" &&
+            material.GetTexture("_Ramp")==KRT.VRCQuestTools.Models.Unity.ToonStandardMaterialWrapper.RampTexture.Flat)
+            material.SetTexture("_Ramp",QuestFlatRamp());
+        var schema = ShaderSchema(new ResourceReference(ComponentValue.Reference(4800000,shader.Guid,3)));
+        if (schema==null || schema.Fields.TextOf("name")=="")
+            schema=new("ShaderProperties."+shader.Guid,"Shader",[S("name",shader.Name),S("guid",shader.Guid)]);
+        if (schema.Fields.TextOf("name")!=shader.Name)
+            throw new InvalidDataException("Unexpected SDK shader for "+shader.Name);
+        Store(schema);
+        material.shader=CapturedShader(schema.Key);
+        material.Origin=new("AvatarMaterial.generated","Material",[
+            Link("shader","Shader",schema.Key),I("m_LightmapFlags",4),B("m_EnableInstancingVariants",material.enableInstancing),
+            B("m_DoubleSidedGI",material.doubleSidedGI)]);
+    }
+
+    Texture2D QuestFlatRamp() =>
+        resourceFiles.ContainsKey("8ed41581528c4fa4fa11970aca4edb8d") ? LoadTexture("8ed41581528c4fa4fa11970aca4edb8d") : Texture2D.whiteTexture;
+
     string ExportMaterial(Material material)
     {
         if(!material) throw new InvalidDataException("Missing renderer material");
@@ -175,17 +200,17 @@ internal sealed partial class SceneBinding
         string id;
         int next=1;
         do id="material-mofu-"+next++; while(Scene.Materials.ContainsKey(id));
-        if(material.CopiedFromId is {} original && (material.Origin!=null || Scene.Materials[original].External!=null))
+        var input = material.CopiedFromId is {} original ? Scene.Materials[original] : null;
+        if (material.Origin!=null || input?.External!=null)
         {
             // Clones referenced only by animation clips still need the full
             // material schema, including shader-specific texture slots.
             if(material.Origin==null)
             {
                 if(material.Modified)throw new InvalidDataException("Cannot serialize edits to an opaque external material.");
-                return material.Id=original;
+                return material.Id=material.CopiedFromId;
             }
-            var input=Scene.Materials[original];
-            if(input.External is {} link)Scene.AddExternalMaterial(id,link.Guid,link.FileId,link.Type??2);
+            if(input?.External is {} link)Scene.AddExternalMaterial(id,link.Guid,link.FileId,link.Type??2);
             else
             {
                 // Captured materials already embedded in a package use shader
@@ -198,7 +223,7 @@ internal sealed partial class SceneBinding
                     return new SceneTextureBinding(ExportTexture(p.Value),key,BindingName(p.Value.name),"",
                         new N.Matrix3x2(scale.x,0,0,scale.y,offset.x,offset.y),embedded:true);
                 });
-                var tint=material.HasColor("_Color")?material.GetColor("_Color"):
+                var tint=material.HasColor("_Color")?material.GetColor("_Color"):input==null ? Color.white :
                     new Color(input.BaseColor.X,input.BaseColor.Y,input.BaseColor.Z,input.Opacity);
                 Scene.AddHdrMaterial(id,new(tint.r,tint.g,tint.b),textures,Mathf.Clamp01(tint.a));
             }

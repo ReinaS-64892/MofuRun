@@ -218,6 +218,7 @@ public static partial class Mathf
     public static int Min(int a,int b)=>Math.Min(a,b);
     public static int Min(int a,int b,int c)=>Math.Min(a,Math.Min(b,c));
     public static int Max(int a,int b,int c)=>Math.Max(a,Math.Max(b,c));
+    public static int Max(params int[] values)=>System.Linq.Enumerable.Max(values);
 }
 public partial record struct Vector2
 {

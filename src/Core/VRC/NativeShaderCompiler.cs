@@ -29,17 +29,23 @@ internal static class NativeShaderCompiler
         return path;
     }
 
-    internal static string Compile(string folder,int count,ISet<int> invalidVariants=null,Action<int> progress=null)
+    internal static string BuiltinShaders(string root)
     {
-        if(count is <1 or >1024)throw new InvalidDataException("Expected 1 to 1024 shader jobs.");
-        var root=SceneBinding.RepositoryDirectory(AppContext.BaseDirectory);
-        string compiler=Compiler(root);
         string headers=Environment.GetEnvironmentVariable("ULAC_BUILTIN_SHADERS");
         if(string.IsNullOrEmpty(headers) && Directory.Exists(Path.Combine(AppContext.BaseDirectory,"BuiltinShaders~")))
             headers=Path.Combine(AppContext.BaseDirectory,"BuiltinShaders~");
         if(string.IsNullOrEmpty(headers) && root!=null)
             headers=Path.Combine(root,"unityeditor-integration","BuiltinShaders~");
         if(string.IsNullOrEmpty(headers))throw new IOException("Set ULAC_BUILTIN_SHADERS to the built-in shader package.");
+        return headers;
+    }
+
+    internal static string Compile(string folder,int count,ISet<int> invalidVariants=null,Action<int> progress=null)
+    {
+        if(count is <1 or >1024)throw new InvalidDataException("Expected 1 to 1024 shader jobs.");
+        var root=SceneBinding.RepositoryDirectory(AppContext.BaseDirectory);
+        string compiler=Compiler(root);
+        string headers=BuiltinShaders(root);
         string includes=Directory.CreateDirectory(Path.Combine(folder,"Shaders","CGIncludes")).FullName;
         foreach(string source in Directory.EnumerateFiles(Path.Combine(headers,"Shaders","CGIncludes")))
             File.Copy(source,Path.Combine(includes,Path.GetFileName(source)),true);

@@ -259,7 +259,7 @@ namespace UnityEngine
         // AAO's atlas passes only draw a scaled rectangle with a UV transform.
         public static void Blit(Texture source,RenderTexture target,Material material)
         {
-            if(BlitNormalizer(source,target,material)) return;
+            if(BlitBaker(source,target,material)) return;
             bool v2=material.shader.name=="MergeTextureHelperV2";
             if(!v2 && material.shader.name!="MergeTextureHelper") throw new NotSupportedException(material.shader.name);
             Vector4 r=material.GetVector("_Rect");
@@ -296,7 +296,12 @@ namespace UnityEditor
 }
 namespace UnityEngine
 {
-    public partial class Texture2D { public Hash128 imageContentsHash=>new(GetInstanceID()); }
+    public partial class Texture
+    {
+        public Hash128 imageContentsHash=>new(GetInstanceID());
+        internal bool importedNormalMap;
+        internal (int MaxTextureSize,TextureFormat Format)? mobileOverride;
+    }
     public partial class RenderTexture
     {
         public bool sRGB => isDataSRGB;

@@ -1,0 +1,24 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project>
+  <!-- Temporary until AAO and TTT select compression at build execution time.
+       Validate the upstream inputs before substituting only these three copies. -->
+  <PropertyGroup>
+    <_CompressionPatch>$(MSBuildProjectDirectory)/TargetCompression.patch</_CompressionPatch>
+  </PropertyGroup>
+  <Target Name="MofuRunPatchCompression" DependsOnTargets="MofuRunCheckUpstreamSources"
+          Inputs="@(TargetCompressionSource);$(_CompressionPatch);$(MSBuildThisFileFullPath);$(MSBuildProjectFullPath)"
+          Outputs="@(TargetCompressionSource->'$(IntermediateOutputPath)TargetCompression/%(Filename)%(Extension)');$(IntermediateOutputPath)TargetCompression/applied">
+    <Delete Files="$(IntermediateOutputPath)TargetCompression/applied" />
+    <Copy SourceFiles="@(TargetCompressionSource)" DestinationFolder="$(IntermediateOutputPath)TargetCompression/" />
+    <Exec WorkingDirectory="$(IntermediateOutputPath)TargetCompression/" Command="git apply --no-index &quot;$(_CompressionPatch)&quot;" />
+    <Touch Files="$(IntermediateOutputPath)TargetCompression/applied" AlwaysCreate="true" />
+  </Target>
+  <Target Name="MofuRunUseTargetCompression" BeforeTargets="CoreCompile" DependsOnTargets="MofuRunPatchCompression">
+    <ItemGroup>
+      <Compile Remove="@(TargetCompressionSource)" />
+      <_CompressionCopies Include="@(TargetCompressionSource->'$(IntermediateOutputPath)TargetCompression/%(Filename)%(Extension)')" />
+      <Compile Include="@(_CompressionCopies)" />
+      <FileWrites Include="@(_CompressionCopies);$(IntermediateOutputPath)TargetCompression/applied" />
+    </ItemGroup>
+  </Target>
+</Project>

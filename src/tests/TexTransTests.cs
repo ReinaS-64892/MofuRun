@@ -2,6 +2,9 @@ using System;
 using System.Linq;
 using System.Numerics;
 using Unilacrum;
+using static MofuRun.PlaybackFields;
+using Format=UnityEngine.TextureFormat;
+using Quality=net.rs64.TexTransTool.FormatQuality;
 using static Unilacrum.ComponentValue;
 
 internal static class TexTransTests
@@ -259,6 +262,26 @@ internal static class TexTransTests
             check(pixel.SequenceEqual(name=="Surface"?new byte[]{128,0,0,255}:new byte[]{0,255,0,255}),
                 $"TTT atlas UV on {name}, center {center}, sample {Convert.ToHexString(pixel)}");
         }
+
+        void CheckCompression(string target,Quality quality,Format expected,byte alpha=255,Format? requested=null)
+        {
+            var scene=Avatar(64,64,alpha);
+            scene.Roots.Single().CreateChild("Compress").AddMonoBehaviour(Configurator,("TargetTexture",Selector()),
+                ("OverrideCompression",Text("1")),("CompressionSetting",Mapping(
+                    ("FormatQualityValue",Text(((int)quality).ToString())),
+                    ("UseOverride",Text(requested.HasValue?"1":"0")),
+                    ("OverrideTextureFormat",Text(((int)(requested??Format.BC7)).ToString())))));
+            var output=run(scene,true,["--build-target",target]);
+            var settings=output.Roots.Single().Snapshots["AvatarTexture."+Surface(output).Id];
+            check(settings.Fields.IntOf("m_TextureFormat")==(int)expected,$"TTT {target} quality {quality} expected {expected}");
+        }
+        CheckCompression("pc",Quality.Normal,Format.DXT1);
+        CheckCompression("android",Quality.Low,Format.ASTC_8x8);
+        CheckCompression("ios",Quality.Normal,Format.ASTC_6x6);
+        CheckCompression("android",Quality.High,Format.ASTC_4x4);
+        CheckCompression("android",Quality.Normal,Format.ASTC_10x10,requested:Format.ASTC_10x10);
+        CheckCompression("pc",Quality.Normal,Format.DXT5,alpha:128);
+        CheckCompression("pc",Quality.High,Format.BC7);
 
         var input=Avatar(128,128);
         input.Roots.Single().CreateChild("Resize").AddMonoBehaviour(Configurator,("TargetTexture",Selector()),

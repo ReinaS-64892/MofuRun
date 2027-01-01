@@ -241,6 +241,13 @@ namespace MofuRun.Unity.Editor
                 throw new InvalidDataException("ZIP 内のバージョンが一致しません。");
             foreach (var path in new[] { Executable(stage), Compiler(stage) })
                 if (!File.Exists(path) || (!Windows && chmod(path, 493) != 0)) throw new IOException(path);
+            // Earlier CLI releases have no Metal tools.
+            if (!Windows && Directory.Exists(Path.Combine(stage, "metal")))
+                foreach (var tool in new[] { "glslang", "spirv-opt", "spirv-cross" })
+                {
+                    string path = Path.Combine(stage, "metal", tool);
+                    if (!File.Exists(path) || chmod(path, 493) != 0) throw new IOException(path);
+                }
             m.preview = release.preview;
             m.bytes = Directory.EnumerateFiles(stage, "*", SearchOption.AllDirectories).Sum(path => new FileInfo(path).Length);
             File.WriteAllText(Path.Combine(stage, "manifest.json"), JsonUtility.ToJson(m));

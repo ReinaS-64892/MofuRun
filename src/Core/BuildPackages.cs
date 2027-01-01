@@ -20,6 +20,7 @@ using Object = UnityEngine.Object;
 using Mmd = enitimeago.NonDestructiveMMD;
 using Prefabulous.Universal.Common.Runtime;
 using Prefabulous.VRC.Runtime;
+using VQT = KRT.VRCQuestTools.Components;
 using FT = Aoyon.FaceTune;
 using NarazakaVR = Narazaka.VRChat;
 using Nekobako = net.nekobako;
@@ -29,6 +30,17 @@ namespace MofuRun;
 // Only the compiled build tools participate in editor and resource discovery.
 internal sealed class BuildPackages : EditorPackages
 {
+    static BuildPackages()
+    {
+        KRT.VRCQuestTools.Utils.VRCSDKUtility.MobileMaterial = material =>
+            material.shader.name.StartsWith("VRChat/Mobile/",StringComparison.Ordinal) &&
+            Unilacrum.AssetBundle.AndroidShader.ForMaterial(material.shader.Guid).Name==material.shader.name;
+        KRT.VRCQuestTools.Utils.MaterialGeneratorUtility.MobileFormat = settings =>
+            settings is KRT.VRCQuestTools.Models.IMaterialConvertSettings choice &&
+            choice.MobileTextureFormat!=KRT.VRCQuestTools.Models.MobileTextureFormat.NoOverride
+                ? (TextureFormat)choice.MobileTextureFormat : null;
+    }
+
     // These plugins run only for avatars with one of the listed components.
     internal static readonly Type[] VRChatScripts =
     [
@@ -41,6 +53,11 @@ internal sealed class BuildPackages : EditorPackages
         typeof(PrefabulousMassBlendshapeSync), typeof(PrefabulousBlankFXAnimator),
         typeof(PrefabulousReplaceLocomotionAnimator), typeof(PrefabulousReplaceActionAnimator),
         typeof(io.github.azukimochi.LightLimitChangerSettings),
+        typeof(VQT.PlatformTargetSettings), typeof(VQT.PlatformGameObjectRemover),
+        typeof(VQT.PlatformComponentRemover), typeof(VQT.MeshFlipper), typeof(VQT.MaterialSwap),
+        typeof(VQT.AvatarConverterSettings), typeof(VQT.MaterialConversionSettings), typeof(VQT.MenuIconResizer),
+        typeof(VQT.NetworkIDAssigner), typeof(VQT.VertexColorRemover),
+        typeof(VQT.ConvertedAvatar), typeof(VQT.FallbackAvatar),
         typeof(Numeira.ShaderFallbackSettings),
         typeof(net.puk06.TexStackEditor.TSELayerStack), typeof(net.puk06.TexStackEditor.TSELayerFolder),
         typeof(net.puk06.TexStackEditor.TSETextureLayer), typeof(net.puk06.TexStackEditor.TSEExternalToolLayer),
@@ -96,6 +113,7 @@ internal sealed class BuildPackages : EditorPackages
         typeof(TraceAndOptimize).Assembly,
         typeof(net.rs64.TexTransTool.ITexTransToolTag).Assembly,
         typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin).Assembly,
+        typeof(KRT.VRCQuestTools.Ndmf.VRCQuestToolsNdmfPlugin).Assembly,
         ..OptionalScripts.Select(t => t.Assembly).Distinct()
     ];
     internal override IReadOnlyList<Assembly> Assemblies => Tools;
@@ -119,6 +137,8 @@ internal sealed class BuildPackages : EditorPackages
         foreach (var package in OptionalScripts.GroupBy(PluginAssembly))
             if (!package.Any(components.Contains)) active.Remove(package.Key);
         if (!includeTexTransTool) active.Remove(typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin).Assembly);
+        if (!active.Contains(typeof(VQT.PlatformTargetSettings).Assembly))
+            active.Remove(typeof(KRT.VRCQuestTools.Ndmf.VRCQuestToolsNdmfPlugin).Assembly);
         return nadena.dev.ndmf.PluginResolver.FindPluginTypes().Where(type => active.Contains(type.Assembly));
     }
 
@@ -183,6 +203,8 @@ internal sealed class BuildPackages : EditorPackages
             if (!texture.LoadImage(buffer.ToArray())) throw new InvalidDataException($"Invalid {icon}");
             return texture;
         }
+        if (type == typeof(ComputeShader) && guid == "dfdb9399f59780a47b40e0be254b49af")
+            return new ComputeShader { name = "NormalMapDownsample" };
         if (type == typeof(Texture2D) && guid == "9892cfb7b24bda2bf927eeaf5c79939f")
         {
             using var source = OpenResource("LNU.NormalMapDefault.png");

@@ -17,6 +17,7 @@ export Uni="${Uni:-$(realpath Unilacrum)}"
 tools="$Uni/checks/LocalAvatar"
 out="$PWD/unityeditor-integration/Binary~/Linux-x86_64"
 compiler=$(MOFU_DEPS_CHECKED=1 ./build-vkd3d.sh)
+metal=$(bash "$Uni/native/metal/build.sh")
 dotnet publish src/cli/MofuRun.csproj -c Release --no-self-contained -o "$out" "$@"
 # dotnet publish does not prune a previous publication in the same folder.
 if [[ $MOFU_TTCE == false ]]; then
@@ -28,6 +29,8 @@ fi
 mkdir -p "$out/checks/LocalAvatar"
 cp "$tools/local-test.json" "$out/checks/LocalAvatar/"
 install -m755 "$compiler" "$out/mofurun-shader"
+mkdir -p "$out/metal"
+cp -R "$metal/." "$out/metal/"
 # Remove only files produced by older Windows compiler builds.
 for name in Compile.c compile.sh shader_cache.py d3dcompiler_47.dll; do
     old="$out/checks/LocalAvatar/LilToon/$name"

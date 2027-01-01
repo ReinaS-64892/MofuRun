@@ -6,8 +6,7 @@ using UnityEngine;
 // on inspector classes. Expose their widget signatures for compilation only.
 namespace UnityEditor
 {
-    public class MaterialProperty { public string name; }
-    public static class MaterialEditor
+    public static partial class MaterialEditor
     {
         public static MaterialProperty[] GetMaterialProperties(UnityEngine.Object[] targets)=>throw new NotSupportedException("Material inspector");
     }

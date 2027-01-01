@@ -25,6 +25,14 @@ internal sealed class SceneRegistry(Transform root):IObjectRegistry
     }
     static void Transfer(Object before,Object after)
     {
+        // Bind a generated SDK material before the registry inherits the original shader.
+        if (before is Material input && after is Material { Origin:null, Id:null } generated &&
+            generated.shader && generated.shader!=input.shader &&
+            generated.shader.name.StartsWith("VRChat/Mobile/",System.StringComparison.Ordinal))
+            SceneBinding.Current.BindMobileMaterial(generated);
+        // A replacement with its own material schema (e.g. a VQT mobile shader)
+        // shares the NDMF reference, but must retain its own serialized data.
+        if(after is Material && after.Origin!=null && after.Origin!=before.Origin)return;
         if(before.Origin!=null)after.Origin=before.Origin;
         // An unmodified editing proxy can keep the package identity. Tools
         // can also register several already edited variants of the same

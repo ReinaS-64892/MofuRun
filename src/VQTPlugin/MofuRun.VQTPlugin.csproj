@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/VRCQuestTools/Packages/com.github.kurotu.vrc-quest-tools</PackageDir>
+    <DefineConstants>$(DefineConstants);VQT_LILTOON;VQT_HAS_NDMF;VQT_NDMF_HAS_TRY_REGISTER_REPLACED_OBJECT</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+    <ProjectReference Include="../VQT/MofuRun.VRCQuestTools.csproj" />
+    <ProjectReference Include="../VQTSupport/MofuRun.VQTSupport.csproj" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/VRCQuestToolsNdmfPlugin.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/Passes/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/PassUtils/*.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

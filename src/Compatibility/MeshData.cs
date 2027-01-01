@@ -132,9 +132,11 @@ namespace UnityEngine
         static readonly System.Data.HashFunction.SpookyHash.ISpookyHashV2 Spooky =
             System.Data.HashFunction.SpookyHash.SpookyHashV2Factory.Instance.Create(
                 new System.Data.HashFunction.SpookyHash.SpookyHashConfig { HashSizeInBits=128 });
-        public static Hash128 Compute(string value)
+        public static Hash128 Compute(string value) => ComputeBytes(System.Text.Encoding.UTF8.GetBytes(value));
+        public static Hash128 Compute(int value) => ComputeBytes(BitConverter.GetBytes(value));
+        static Hash128 ComputeBytes(byte[] data)
         {
-            var bytes=Spooky.ComputeHash(System.Text.Encoding.UTF8.GetBytes(value)).Hash;
+            var bytes=Spooky.ComputeHash(data).Hash;
             return new(System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes),
                 System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(8)));
         }

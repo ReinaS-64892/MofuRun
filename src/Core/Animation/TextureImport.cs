@@ -119,6 +119,9 @@ internal sealed partial class SceneBinding
         var image=job.Image;
         string guid=image.Id;
         var options=job.Options;
+        image.importedNormalMap=options.GetValueOrDefault("textureType")==1;
+        if (options.TryGetValue("mobileAstcFormat",out int astc))
+            image.mobileOverride=(options.GetValueOrDefault("mobileAstcLimit"),(TextureFormat)astc);
         AddImage(image);
         int format=options.GetValueOrDefault("textureFormat",-1);
         if(format<0 && options.GetValueOrDefault("textureCompression",1)==0)format=(int)TextureFormat.RGBA32;
