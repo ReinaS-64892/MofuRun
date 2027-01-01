@@ -279,12 +279,13 @@ dotnet run -c Release --project src/cli -- Minimal.prefab check.vrca --project /
 `--build-target` は NDMF、画像のインポート、Unilacrum の出力先に反映されます。
 ビルドサービスでも省略可能な `target` に `pc`（既定）、`android`、`ios` を指定できます。
 
-Android の .vrca は `--avatar-check` と `--avatar-build` で、次の 4 種を使ったメッシュに対応します。
+Android の .vrca は `--avatar-check` と `--avatar-build` で、次の 5 種を使ったメッシュに対応します。
 
 - `VRChat/Mobile/Toon Lit`
 - `VRChat/Mobile/Diffuse`
 - `VRChat/Mobile/MatCap Lit`
 - `VRChat/Mobile/Bumped Diffuse`
+- `VRChat/Mobile/Standard Lite`
 
 `--project` には `Packages/com.vrchat.base` と材質の参照先を含む Unity プロジェクトを指定してください。
 フォールバック用の Mobile/Diffuse も必要です。未対応のシェーダーや参照の欠落があるとビルドを停止します。
