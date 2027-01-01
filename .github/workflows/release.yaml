@@ -3,16 +3,31 @@ name: Release
 
 on:
   push:
-    tags: ["v[0-9]*.[0-9]*.[0-9]*", "[0-9]*.[0-9]*.[0-9]*"]
+    tags: ["ui-v*", "cli-v*"]
 
 permissions:
   contents: read
 
 jobs:
+  publish-ui:
+    if: startsWith(github.ref_name, 'ui-v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package and publish Unity Integration
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/release.sh publish-ui
+
   ci:
+    if: startsWith(github.ref_name, 'cli-v')
     uses: ./.github/workflows/ci.yml
 
-  publish:
+  publish-cli:
     needs: ci
     runs-on: ubuntu-24.04
     permissions:
@@ -23,10 +38,10 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          pattern: MofuRun-*
+          pattern: MofuRun-CLI-*
           merge-multiple: true
           path: artifacts
       - name: Publish tested ZIPs and checksums
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash .github/release.sh publish
+        run: bash .github/release.sh publish-cli

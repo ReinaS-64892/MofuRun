@@ -53,8 +53,8 @@ namespace MofuRun.Unity.Editor
             public string version, commit, rid;
             public int schema, serviceProtocol;
             public Asset[] assets;
-            public bool preview, unprefixedTag;
-            internal string Tag => unprefixedTag ? version : "v" + version;
+            public bool preview, unprefixedTag, cliTag;
+            internal string Tag => cliTag ? CliPrefix + version : unprefixedTag ? version : "v" + version;
             public long bytes;
             internal Asset Archive => assets?.FirstOrDefault(x => x.rid == Rid);
             internal bool Compatible => schema == 1 && serviceProtocol == Protocol && Valid(version) &&
@@ -64,6 +64,16 @@ namespace MofuRun.Unity.Editor
         [Serializable] class Page { public Entry[] items; }
         [Serializable] class Catalog { public Release[] releases; }
 #pragma warning restore CS0649
+
+        const string CliPrefix = "cli-v";
+        internal static string CliVersion(string tag)
+        {
+            // Keep releases from before the CLI and Unity tags were split.
+            if (tag == null) return null;
+            var version = tag.StartsWith(CliPrefix, StringComparison.Ordinal) ? tag.Substring(CliPrefix.Length)
+                : tag.StartsWith("v", StringComparison.Ordinal) ? tag.Substring(1) : tag;
+            return Valid(version) ? version : null;
+        }
 
         const string Number = @"(0|[1-9][0-9]*)";
         const string Pre = @"(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][a-zA-Z0-9-]*)";
@@ -143,12 +153,13 @@ namespace MofuRun.Unity.Editor
                 {
                     var tag = entry.tag_name;
                     if (entry.draft || tag == null || entry.assets?.Any(x => x.name == "manifest.json") != true) continue;
-                    string version = tag.StartsWith("v", StringComparison.Ordinal) ? tag.Substring(1) : tag;
-                    if (!Valid(version) || found.Any(x => x.version == version)) continue;
+                    var version = CliVersion(tag);
+                    if (version == null || found.Any(x => x.version == version)) continue;
                     var r = cached.FirstOrDefault(x => x.Tag == tag);
                     if (r == null || force)
                         r = JsonUtility.FromJson<Release>(await Metadata.GetStringAsync(Releases + Uri.EscapeDataString(tag) + "/manifest.json"));
                     if (r == null || !r.Compatible || r.version != version || r.Archive == null) continue;
+                    r.cliTag = tag == CliPrefix + version;
                     r.unprefixedTag = tag == version;
                     r.preview = entry.prerelease || Prerelease(version);
                     found.Add(r);

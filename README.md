@@ -10,11 +10,13 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 Unity 連携は全環境共通の `MofuRun-UnityIntegration-<version>.zip` を展開し、直下の `package.json` を Unity から開きます。本体は別途インストールします。[Unity 連携の説明](unityeditor-integration/README.md) を参照してください。
 
-[CI](.github/workflows/ci.yml) は main、プルリクエスト、手動実行でも ZIP を Artifacts に保存します。SemVer タグを push すると [Release](.github/workflows/release.yaml) が同じ CI を実行します。テスト通過後に [release.sh](.github/release.sh) が6環境の CLI と Unity 連携、SHA-256・サイズ・サービスのプロトコル番号を含む `manifest.json` を公開します。
+[Release](.github/workflows/release.yaml) は push したタグに応じて Unity 連携と CLI を個別に公開します。両者のバージョンは独立しています。
 
-- `v0.3.0` は正式版、`v0.4.0-beta.1` はプレリリースになります。先頭の `v` は省略できます。同じバージョンにはどちらか一方のタグを使ってください。
-- `+build.7` などのビルド情報はバージョンの比較やプレリリース判定に影響しません。Unity のインストール先に使うため、先頭の `v` を除いて99文字までです。
-- Unity パッケージ自体のバージョンは `package.json` で独立に管理します。
+- `ui-v0.3.0` は Unity 連携の ZIP だけを作成し、収録する `package.json` のバージョンを `0.3.0` に設定します。CLI のビルドは実行しません。
+- `cli-v1.2.0` は [CI](.github/workflows/ci.yml) のビルドとテストを経て、6環境の CLI と SHA-256・サイズ・サービスのプロトコル番号を含む `manifest.json` を公開します。
+- どちらも接頭辞に続けて99文字以内の SemVer を指定します。`ui-v0.3.0-beta.1` や `cli-v1.2.0-rc.1` はプレリリースになります。`+build.7` などのビルド情報はバージョンの比較やプレリリース判定に影響しません。
+
+main、プルリクエスト、手動実行では両方の ZIP を Artifacts に保存します。Unity 連携にはリポジトリの `package.json` のバージョン、CLI には `0.0.0-dev.g<コミットID>` を使います。
 
 ## ビルドと実行
 

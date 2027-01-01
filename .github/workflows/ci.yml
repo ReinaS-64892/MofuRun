@@ -20,6 +20,21 @@ permissions:
   contents: read
 
 jobs:
+  unity-integration:
+    if: github.event_name != 'push' || github.ref_type != 'tag'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash .github/release.sh ui
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MofuRun-UnityIntegration
+          path: artifacts/*-UnityIntegration-*.zip
+          if-no-files-found: error
+          compression-level: 0
+
   version:
     runs-on: ubuntu-24.04
     steps:
@@ -201,13 +216,6 @@ jobs:
           path: artifacts/MofuRun-*-${{ matrix.rid }}.zip
           if-no-files-found: error
           compression-level: 0
-      - uses: actions/upload-artifact@v4
-        if: matrix.rid == 'linux-x64'
-        with:
-          name: MofuRun-UnityIntegration
-          path: artifacts/*-UnityIntegration-*.zip
-          if-no-files-found: error
-          compression-level: 0
 
   windows-smoke:
     needs: package
@@ -247,7 +255,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          pattern: MofuRun-*
+          pattern: MofuRun-CLI-*
           merge-multiple: true
           path: artifacts
       - run: bash .github/release.sh index
