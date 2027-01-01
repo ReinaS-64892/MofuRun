@@ -205,18 +205,11 @@ namespace MofuRun.Unity.Editor
             RuntimeManager.Draw();
             EditorGUILayout.LabelField("ユーザー設定", EditorStyles.boldLabel);
             EditorGUILayout.LabelField("VRChat Avatars 出力パス");
-            var path = MofuRunSettings.AvatarPath;
+            var path = BuildAndTest.ConfiguredDirectory();
             using (new EditorGUILayout.HorizontalScope())
             {
-                var rect = EditorGUILayout.GetControlRect();
-                var edited = EditorGUI.TextField(rect, path);
+                var edited = EditorGUILayout.DelayedTextField(path);
                 if (edited != path) MofuRunSettings.AvatarPath = edited;
-                if (string.IsNullOrEmpty(edited) && Event.current.type == EventType.Repaint)
-                {
-                    var fallback = BuildAndTest.DefaultDirectory();
-                    var hint = string.IsNullOrEmpty(fallback) ? "絶対パスを指定してください" : fallback;
-                    EditorGUI.LabelField(rect, new GUIContent(hint, hint), EditorStyles.centeredGreyMiniLabel);
-                }
                 if (GUILayout.Button("参照…", GUILayout.Width(60)))
                 {
                     var folder = EditorUtility.OpenFolderPanel("VRChat Avatars", path, "");
@@ -227,8 +220,18 @@ namespace MofuRun.Unity.Editor
                     }
                 }
             }
-            if (!string.IsNullOrEmpty(path) && !Path.IsPathFullyQualified(path))
+            if (string.IsNullOrEmpty(path))
+                EditorGUILayout.HelpBox("VRChat Avatars の絶対パスを指定してください。", MessageType.Info);
+            else if (!Path.IsPathFullyQualified(path))
                 EditorGUILayout.HelpBox("絶対パスを指定してください。空欄で既定値に戻ります。", MessageType.Warning);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("推奨設定", EditorStyles.boldLabel);
+            const string watchAvatars = "--watch-avatars";
+            EditorGUILayout.LabelField(
+                $"Steam で VRChat の「プロパティ」→「一般」→「起動オプション」に {watchAvatars} を追加して起動すると、ローカルでプレビュー中のアバターがビルドのたびに自動で再読み込みされます。",
+                EditorStyles.wordWrappedLabel);
+            if (GUILayout.Button($"{watchAvatars} をコピー"))
+                EditorGUIUtility.systemCopyBuffer = watchAvatars;
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("プロジェクト設定", EditorStyles.boldLabel);
             bool enabled = MofuRunSettings.BuildOnSave;

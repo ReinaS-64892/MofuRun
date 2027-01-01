@@ -109,6 +109,8 @@ public static class UploadSmoke
             Debug.LogWarning("Skipping automatic Local Test because an output override is configured.");
             return;
         }
+        Assert(BuildAndTest.ConfiguredDirectory() == directory);
+        Assert(string.IsNullOrEmpty(MofuRunSettings.AvatarPath));
         Assert(BuildAndTest.OutputDirectory() == directory);
         Directory.CreateDirectory(directory);
         var output = Path.Combine(directory, "00-MFR-TestBuild.vrca");

@@ -210,10 +210,15 @@ namespace MofuRun.Unity.Editor
             return label.Replace('\\', '_') + ".vrca";
         }
 
-        internal static string OutputDirectory()
+        internal static string ConfiguredDirectory()
         {
             var path = MofuRunSettings.AvatarPath;
-            if (string.IsNullOrWhiteSpace(path)) path = DefaultDirectory();
+            return string.IsNullOrWhiteSpace(path) ? DefaultDirectory() : path;
+        }
+
+        internal static string OutputDirectory()
+        {
+            var path = ConfiguredDirectory();
             if (!Path.IsPathFullyQualified(path))
                 throw new ArgumentException("VRChat Avatars の絶対パスを指定してください。");
             return path;
