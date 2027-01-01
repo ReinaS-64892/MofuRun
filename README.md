@@ -337,6 +337,8 @@ Linux の Unity Editor から生成物を VRChat SDK の公開 API で送信す�
 
 Windows 向けアバターの D3D11 シェーダーは Linux 上で直接コンパイルします。Wine、MinGW クロスコンパイラ、Windows 版 D3DCompiler DLL は不要です。lilToon は `Assets` または `Packages` 以下の任意の場所に配置できます。マテリアルが参照するシェーダーの場所からヘッダーとライセンス文書を読み込むため、パッケージ内のディレクトリ構成は維持してください。
 
+入力のシンボリックリンクはプロジェクト外のリンク先も読み込みます。信頼できる入力を使い、アセットと対応する `.meta` をプロジェクト内で隣り合わせに配置してください。親ディレクトリへ戻る循環はスキップします。同じ GUID が複数のパスに現れる場合は重複エラーになります。
+
 [build-vkd3d.sh](build-vkd3d.sh) は `Unilacrum/native/vkd3d` の固定コミットを使い、`SV_InstanceID` 修正済みの Linux 実行ファイルを `obj/vkd3d/<コミット>/mofurun-shader` に生成します。`./build-unity-integration.sh` はこれをパッケージに同梱します。リポジトリ内の CLI はシェーダーが必要になったときに自動ビルドします。通常の `.ulac` 変換には不要です。
 
 ビルドには Autoconf、Automake、Libtool、GNU Make、Flex、Bison、Perl の JSON モジュール、Vulkan のローダーとヘッダー、SPIR-V ヘッダー、`flock`、`tar`、`sha256sum` を使います。IDL ヘッダー生成用の `widl` がない場合は mingw-w64 v13.0.0 のソースアーカイブを取得して SHA-256 を検証し、Linux 用の `widl` だけを一時ビルドします。
@@ -440,7 +442,7 @@ mfr=./src/cli/bin/Release/net11.0/MofuRun
 
 既定では VRChat SDK 同梱の Robot Avatar などを除くため、`Packages/com.vrchat.avatars/`、`Packages/com.vrchat.base/`、`Assets/VRCSDK/` のファイルを探索対象から外します。これらを参照するユーザーの Prefab Variant やシーンは引き続き対象です。SDK 同梱のアバターも検証する場合は `--include-sdk-avatars` を指定します。`--scan-only` でも同じ設定が適用されます。
 
-入力直下の `Assets` を持つ各プロジェクト、または指定した単一プロジェクトの `Assets` と `Packages` 以下で、シンボリックリンクをたどらずに `.prefab` と `.unity` を探索します。Prefab Variant とネストを展開し、同一 GameObject 上の VRCAvatarDescriptor と PipelineManager で判定します。非アクティブ、同名、同じ Blueprint ID、同一 Prefab の複数のインスタンスも個別に数えます。シーンでは照明や NavMesh などのシーン設定を除き、該当オブジェクトと子孫を切り出すため、外部オブジェクトへの参照は解決できないことがあります。ファイル全体の展開に失敗した場合は探索エラーとなり、その中の候補数は未確定です。
+入力直下の `Assets` を持つ各プロジェクト、または指定した単一プロジェクトの `Assets` と `Packages` 以下で、シンボリックリンクをたどって `.prefab` と `.unity` を探索します。Prefab Variant とネストを展開し、同一 GameObject 上の VRCAvatarDescriptor と PipelineManager で判定します。非アクティブ、同名、同じ Blueprint ID、同一 Prefab の複数のインスタンスも個別に数えます。シーンでは照明や NavMesh などのシーン設定を除き、該当オブジェクトと子孫を切り出すため、外部オブジェクトへの参照は解決できないことがあります。ファイル全体の展開に失敗した場合は探索エラーとなり、その中の候補数は未確定です。
 
 通常の探索では、FBX・OBJ を直接参照する標準的な小物 Prefab を YAML の全文解析前に判別します。判別できない場合は YAML のコンポーネントと追加・上書き、参照先の Prefab を調べ、アバター候補がないと判定できる小物の FBX・OBJ 展開を省きます。これらも `inventory.jsonl` に候補ゼロの行を残すため、通常探索と全件探索でファイル順とケース番号は同じです。省いたモデルのメッシュや Override の不具合まで検証する場合は `--full-scan` を指定します。SDK サンプルの指定は独立しています。
 

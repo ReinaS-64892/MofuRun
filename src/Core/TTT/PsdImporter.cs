@@ -35,8 +35,6 @@ public sealed partial class TexTransToolPsdImporter : IPrefabImporter
     static YamlMappingNode Metadata(string path)
     {
         string meta=path+".meta";
-        if((File.GetAttributes(meta)&FileAttributes.ReparsePoint)!=0)
-            throw new IOException("Linked PSD importer metadata");
         using var input=File.OpenRead(meta);
         var yaml=SceneBinding.ImporterMetadata(input);
         return yaml.Documents.Single().RootNode as YamlMappingNode ?? throw new InvalidDataException("Invalid PSD metadata.");

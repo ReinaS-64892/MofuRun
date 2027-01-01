@@ -313,6 +313,21 @@ internal static class LocalTestTests
         MofuRun.AvatarBuilder.Build(strictInput,strictOutput,new MofuRun.AvatarBuildOptions{
             ProjectDirectory=project.FullName,AvatarBundle=MofuRun.AvatarBundleOptions.Assigned(assigned)});
         check(new FileInfo(strictOutput).Length>0,"matching assigned ID with a supported shader");
+        if(!OperatingSystem.IsWindows())
+        {
+            string external=Path.Combine(dir.FullName,"External shaders");
+            Directory.Move(target.FullName,external);
+            Directory.CreateSymbolicLink(target.FullName,external);
+            foreach(string suffix in new[]{"",".meta"})
+            {
+                string file=Path.Combine(external,"Shader","lts.shader"+suffix);
+                File.Move(file,file+".original");
+                File.CreateSymbolicLink(file,Path.GetFileName(file)+".original");
+            }
+            MofuRun.AvatarBuilder.Build(strictInput,Path.Combine(offline.FullName,"linked.vrca"),
+                new MofuRun.AvatarBuildOptions{ProjectDirectory=project.FullName,
+                    AvatarBundle=MofuRun.AvatarBundleOptions.Assigned(assigned)});
+        }
         // An explicit opt-in can compile actual project passes without
         // accepting a preview fallback or relaxing the blueprint check.
         var trusted=new MofuRun.AvatarBuildOptions{

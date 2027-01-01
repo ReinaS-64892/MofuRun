@@ -14,9 +14,8 @@ internal static class ShaderSurvey
 {
     internal static void Run(string directory)
     {
-        var options=new EnumerationOptions { RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint,
-            IgnoreInaccessible=false,MatchCasing=MatchCasing.CaseInsensitive };
-        var files=Directory.EnumerateFiles(directory,"*.shader",options).Order(StringComparer.Ordinal);
+        var files=ProjectFiles.Enumerate(directory).Where(f=>f.EndsWith(".shader",StringComparison.OrdinalIgnoreCase))
+            .Order(StringComparer.Ordinal);
         foreach(string file in files)
         {
             string relative=Path.GetRelativePath(directory,file);

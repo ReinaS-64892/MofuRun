@@ -69,6 +69,23 @@ internal static class InventoryTests
             check(items.Count==5 && items["base.prefab"].Avatars.Length==1 &&
                 items["variant.prefab"].Avatars.Length==1 && items["removed.prefab"] is {Error:null,Avatars.Length:0}
                 && items["broken.prefab"] is {Error:null,Avatars.Length:0},"Keep scanning after a missing prefab dependency");
+            if(!OperatingSystem.IsWindows())
+            {
+                var external=project.CreateSubdirectory("Shared");
+                string mount=Path.Combine(assets.FullName,"Mounted");
+                Directory.CreateSymbolicLink(mount,"../Shared");
+                Directory.CreateSymbolicLink(Path.Combine(external.FullName,"back"),assets.FullName);
+                File.CreateSymbolicLink(Path.Combine(external.FullName,"broken.prefab"),"missing");
+                foreach(string suffix in new[]{"",".meta"})
+                    File.Move(Path.Combine(assets.FullName,"base.prefab"+suffix),Path.Combine(mount,"base.prefab"+suffix));
+                var linked=LocalTestInventory.Scan(project.FullName).ToArray();
+                check(linked.Length==5 && linked.Single(i=>i.Path.EndsWith("variant.prefab")).Avatars.Length==1 &&
+                    linked.Single(i=>i.Path.EndsWith("base.prefab")).Path.Contains("Mounted"),
+                    "Follow linked asset directories once per branch and preserve logical prefab paths");
+                foreach(string suffix in new[]{"",".meta"})
+                    File.Move(Path.Combine(mount,"base.prefab"+suffix),Path.Combine(assets.FullName,"base.prefab"+suffix));
+                Directory.Delete(mount);
+            }
             var sdk=project.CreateSubdirectory("Packages/com.vrchat.avatars/Samples");
             foreach(string ext in new[]{".prefab",".prefab.meta"})
                 File.Move(Path.Combine(assets.FullName,"base"+ext),Path.Combine(sdk.FullName,"base"+ext));

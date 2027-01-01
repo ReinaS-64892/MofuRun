@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
-using System.IO.Enumeration;
 using Unilacrum;
 using Unilacrum.Prefabs;
 using V=Unilacrum.ComponentValue;
@@ -54,8 +53,6 @@ internal sealed partial class SceneBinding
         if(!project)IndexFolder(assetRoot);
         else
         {
-            if((File.GetAttributes(assetRoot)&FileAttributes.ReparsePoint)!=0)
-                throw new IOException("The project directory must not be a symbolic link");
             // All inventory workers share this fallback index. Most projects
             // never need to open metadata for unsupported file types.
             otherGuids=new(ReadOtherGuids);
@@ -72,22 +69,12 @@ internal sealed partial class SceneBinding
 
     IEnumerable<string> AssetFiles(string directory,bool metadataOnly=false)
     {
-        var options=new EnumerationOptions
-        {
-            RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint,IgnoreInaccessible=false
-        };
-        return new FileSystemEnumerable<string>(directory,(ref FileSystemEntry entry)=>entry.ToFullPath(),options)
-        {
-            ShouldRecursePredicate=(ref FileSystemEntry entry)=>!projectLayout || !IgnoredProjectDirectory(entry.FileName),
-            ShouldIncludePredicate=(ref FileSystemEntry entry)=>!entry.IsDirectory &&
-                (!metadataOnly || entry.FileName.EndsWith(".meta",StringComparison.Ordinal))
-        };
+        var files=ProjectFiles.Enumerate(directory,child=>!projectLayout || !IgnoredProjectDirectory(child.Name));
+        return metadataOnly?files.Where(path=>path.EndsWith(".meta",StringComparison.Ordinal)):files;
     }
 
     void IndexFolder(string directory)
     {
-        if((File.GetAttributes(directory)&FileAttributes.ReparsePoint)!=0)
-            throw new IOException("The asset directory must not be a symbolic link");
         var files=resourceFiles;
         foreach(var meta in AssetFiles(directory))
         {
@@ -100,7 +87,7 @@ internal sealed partial class SceneBinding
                 if(projectLayout)otherMetadata.Add(meta);
                 continue;
             }
-            if(!File.Exists(path) || (File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)
+            if(!File.Exists(path))
             {
                 if(projectLayout)otherMetadata.Add(meta);
                 continue;

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Unilacrum;
 using Unilacrum.Importers;
+using Unilacrum.Prefabs;
 
 namespace MofuRun;
 
@@ -123,26 +124,16 @@ internal sealed partial class SceneBinding
 
     static IEnumerable<string> BreadthFirst(string root,bool packages,bool includeSdk)
     {
-        var options=new EnumerationOptions { AttributesToSkip=FileAttributes.ReparsePoint,IgnoreInaccessible=false };
-        var queue=new Queue<string>();
-        queue.Enqueue(root);
-        while(queue.TryDequeue(out var dir))
+        bool Descend(DirectoryInfo child)
         {
-            foreach(var entry in new DirectoryInfo(dir).EnumerateFileSystemInfos("*",options)
-                .OrderBy(e=>e.Name,StringComparer.Ordinal))
-            {
-                if(entry is DirectoryInfo)
-                {
-                    if(IgnoredProjectDirectory(entry.Name))continue;
-                    // SDK dependencies remain in the project index.
-                    if(!includeSdk && dir==root && (packages
-                        ? entry.Name is "com.vrchat.avatars" or "com.vrchat.base"
-                        : entry.Name=="VRCSDK"))continue;
-                    queue.Enqueue(entry.FullName);
-                }
-                else if(entry.Extension.ToLowerInvariant() is ".prefab" or ".unity")yield return entry.FullName;
-            }
+            if(IgnoredProjectDirectory(child.Name))return false;
+            // SDK dependencies remain in the project index.
+            return includeSdk || child.Parent.FullName!=root || !(packages
+                ? child.Name is "com.vrchat.avatars" or "com.vrchat.base"
+                : child.Name=="VRCSDK");
         }
+        return ProjectFiles.Enumerate(root,Descend,ordered:true)
+            .Where(path=>Path.GetExtension(path).ToLowerInvariant() is ".prefab" or ".unity");
     }
 
     readonly Dictionary<string,int> inventoryDepths;

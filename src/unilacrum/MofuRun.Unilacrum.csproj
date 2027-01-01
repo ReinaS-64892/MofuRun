@@ -19,7 +19,7 @@
     <Compile Include="$(Uni)/src/Unilacrum.Yaml/*.cs" Exclude="$(Uni)/src/Unilacrum.Yaml/Forwarders.cs" />
     <Compile Include="$(Models)/AvatarPlayback*.cs;$(Models)/Fbx*.cs;$(Models)/Ufbx*.cs" />
     <Compile Include="$(Models)/ShaderLabCompiler*.cs" />
-    <Compile Include="$(Models)/PrefabImporters.cs" />
+    <Compile Include="$(Models)/PrefabImporters.cs;$(Models)/ProjectFiles.cs" />
     <Compile Include="$(Models)/ImportCacheEntry.cs;$(Models)/YamlAssetCache.cs;$(Models)/UnityImportReader.cs" />
     <Compile Include="$(Models)/LegacyClipBounds.cs;$(Models)/SecondaryUV.cs;$(Models)/ModelImporter.cs" />
     <PackageReference Include="AssimpNetter" Version="6.0.6" ExcludeAssets="native" />
