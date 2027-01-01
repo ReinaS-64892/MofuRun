@@ -1,0 +1,27 @@
+--- a/TextureCompressionData.cs
++++ b/TextureCompressionData.cs
+@@ -23,7 +23,4 @@
+
+-#if UNITY_STANDALONE_WIN
+-            var hasAlpha = HasAlphaChannel(texture2D).GetResult();
+-#else
+-            var hasAlpha = true;
+-#endif
++            var hasAlpha = UnityEditor.EditorUserBuildSettings.activeBuildTarget != UnityEditor.BuildTarget.StandaloneWindows64
++                || HasAlphaChannel(texture2D).GetResult();
+             TextureFormat textureFormat = GetQuality2TextureFormat(FormatQualityValue, hasAlpha);
+@@ -35,3 +32,4 @@
+             var textureFormat = TextureFormat.RGBA32;
+-#if UNITY_STANDALONE_WIN
++            var target = UnityEditor.EditorUserBuildSettings.activeBuildTarget;
++            if (target == UnityEditor.BuildTarget.StandaloneWindows64)
+             switch (formatQualityValue, hasAlpha)
+@@ -56,3 +54,3 @@
+             }
+-#elif UNITY_ANDROID || UNITY_IOS
++            else if (target is UnityEditor.BuildTarget.Android or UnityEditor.BuildTarget.iOS)
+             switch (formatQualityValue)
+@@ -73,3 +71,2 @@
+             }
+-#endif
+             return textureFormat;

@@ -2,7 +2,7 @@
 
 MofuRun は **NDMF と OSS の NDMF ツールを使ってアバターをビルドするための CLI** です。Unilacrum の ScenePackage（`.ulac`）を読み、NDMF が各ツールのビルドパスを実行した結果を新しい `.ulac` に書き出します。現在は Modular Avatar（MA）と Avatar Optimizer（AAO）、特に AAO の Trace and Optimize を重点的にサポートしています。
 
-UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソースを無改変でコンパイルし、ビルド結果を生成・保存・検証するのに必要な範囲に限ります。OSS の C# ソース、公開仕様、テスト用アセットに基づいて実装しており、Unity、UnityEditor、VRCSDK のインストールや DLL は必要ありません。対応機能と制約は [実装範囲](#実装範囲)、開発時の判断基準は [AGENTS.md](AGENTS.md) を参照してください。
+UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソースをコンパイルし、ビルド結果を生成・保存・検証するのに必要な範囲に限ります。OSS の C# ソース、公開仕様、テスト用アセットに基づいて実装しており、Unity、UnityEditor、VRCSDK のインストールや DLL は必要ありません。対応機能と制約は [実装範囲](#実装範囲)、開発時の判断基準は [AGENTS.md](AGENTS.md) を参照してください。
 
 ## GitHub Actions の配布物
 
@@ -687,7 +687,9 @@ dotnet run --project src/cli -c Legacy --no-build -- android.ulac built-android.
 
 ## 実装範囲
 
-サブモジュールで NDMF 1.15.4、Modular Avatar 1.20.1、Avatar Optimizer 1.9.27-beta.0、TexTransTool 1.1.0-beta.9、TexTransCore 0.3.0-beta.2、TTCE-Wgpu 0.2.0 の各コミットを固定しています。[fetch.sh](fetch.sh) は `upstream/` の作業ツリーに変更があれば停止します。[ソリューション](MofuRun.slnx) 内の各ライブラリに列挙した上流のビルド関連ソースを無改変でコンパイルします。[BuildProfile.props](BuildProfile.props) が有効にする VRCSDK 向け分岐も含みます。
+サブモジュールで NDMF 1.15.4、Modular Avatar 1.20.1、Avatar Optimizer 1.9.27-beta.0、TexTransTool 1.1.0-beta.9、TexTransCore 0.3.0-beta.2、TTCE-Wgpu 0.2.0 の各コミットを固定しています。[fetch.sh](fetch.sh) は `upstream/` の作業ツリーに変更があれば停止します。[ソリューション](MofuRun.slnx) 内の各ライブラリに列挙した上流のビルド関連ソースをコンパイルします。[BuildProfile.props](BuildProfile.props) が有効にする VRCSDK 向け分岐も含みます。
+
+**テクスチャ圧縮の暫定対応**　同じ実行ファイルで `--build-target` を切り替えるため、[TargetCompression.targets](src/TargetCompression.targets) がビルド時に AAO の 2 ファイルと TTT の 1 ファイルを各プロジェクトの `obj` 配下にコピーし、[AAO 用](src/AAO/TargetCompression.patch)・[TTT 用](src/TTT/Runtime/TargetCompression.patch)の差分を `git apply` で適用します。変更は圧縮形式のプラットフォーム判定に限り、サブモジュールの作業ツリーは変更しません。上流更新で差分を適用できなくなるとビルドが停止します。上流が実行時の判定に対応したら、該当するプロジェクトの `TargetCompressionSource`、targets のインポート、差分ファイルを削除できます。
 
 | 対象 | 主な処理 |
 | --- | --- |

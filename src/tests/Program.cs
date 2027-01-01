@@ -376,7 +376,7 @@ try
     PrefabTests.Verify(RunOptions,Check);
     PackageTests.Verify(RunOptions,Check);
     JobTests.Verify(Check);
-    MeshTests.Verify(Run,Check);
+    MeshTests.Verify(RunOptions,Check);
     ImportCacheTests.Verify(dir.CreateSubdirectory("imports"),Check);
     TextureSamplingTests.Verify(Check);
     TextureSamplingTests.VerifyImport(RunOptions,Check,dir.CreateSubdirectory("textures").FullName);

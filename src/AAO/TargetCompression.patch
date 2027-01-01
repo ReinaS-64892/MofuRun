@@ -1,0 +1,38 @@
+--- a/MergeMaterialProcessor.cs
++++ b/MergeMaterialProcessor.cs
+@@ -524,7 +524,5 @@
+             if (finalFormat == MergeMaterial.MergedTextureFormat.Default)
+-#if UNITY_ANDROID || UNITY_IOS
+-                finalFormat = MergeMaterial.MergedTextureFormat.ASTC_6x6;
+-#else
+-                finalFormat = MergeMaterial.MergedTextureFormat.DXT5;
+-#endif
++                finalFormat = EditorUserBuildSettings.activeBuildTarget is BuildTarget.Android or BuildTarget.iOS
++                    ? MergeMaterial.MergedTextureFormat.ASTC_6x6
++                    : MergeMaterial.MergedTextureFormat.DXT5;
+
+@@ -679,7 +677,5 @@
+             if (finalFormat == MergeMaterial.MergedTextureFormat.Default)
+-#if UNITY_ANDROID || UNITY_IOS
+-                finalFormat = MergeMaterial.MergedTextureFormat.ASTC_6x6;
+-#else
+-                finalFormat = MergeMaterial.MergedTextureFormat.DXT5;
+-#endif
++                finalFormat = EditorUserBuildSettings.activeBuildTarget is BuildTarget.Android or BuildTarget.iOS
++                    ? MergeMaterial.MergedTextureFormat.ASTC_6x6
++                    : MergeMaterial.MergedTextureFormat.DXT5;
+
+--- a/MergeToonLitMaterialProcessor.cs
++++ b/MergeToonLitMaterialProcessor.cs
+@@ -267,8 +267,6 @@
+             if (finalFormat == MergeToonLitMaterial.MergedTextureFormat.Default)
+-#if UNITY_ANDROID || UNITY_IOS
+-                finalFormat = MergeToonLitMaterial.MergedTextureFormat.ASTC_6x6;
+-#else
+-                finalFormat = MergeToonLitMaterial.MergedTextureFormat.DXT5;
+-#endif
++                finalFormat = EditorUserBuildSettings.activeBuildTarget is BuildTarget.Android or BuildTarget.iOS
++                    ? MergeToonLitMaterial.MergedTextureFormat.ASTC_6x6
++                    : MergeToonLitMaterial.MergedTextureFormat.DXT5;
+
+             // use compatible format

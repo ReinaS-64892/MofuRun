@@ -18,5 +18,9 @@
     <Compile Include="$(PackageDir)/TTCE-Unity/TexTransCoreRuntime.cs" />
     <Compile Include="$(PackageDir)/TTCE-Unity/AssemblyCollector.cs" />
   </ItemGroup>
+  <ItemGroup>
+    <TargetCompressionSource Include="$(PackageDir)/Runtime/TextureCompressionData.cs" />
+  </ItemGroup>
   <Import Project="../../Upstream.targets" />
+  <Import Project="../../TargetCompression.targets" />
 </Project>
