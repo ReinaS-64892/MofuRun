@@ -14,14 +14,12 @@ internal static class ProgressSmoke
         if (RuntimeStore.Valid("../0.3.0") || RuntimeStore.Valid("0.3.0/../../") ||
             RuntimeStore.CliVersion("ui-v1.0.0") != null || RuntimeStore.CliVersion("cli-v01.0.0") != null ||
             RuntimeStore.CliVersion("cli-v1.0.0-rc.1") != "1.0.0-rc.1" ||
-            RuntimeStore.CliVersion("v1.0.0") != "1.0.0" || RuntimeStore.CliVersion("1.0.0") != "1.0.0" ||
-            new RuntimeStore.Release { version = "1.0.0", cliTag = true }.Tag != "cli-v1.0.0" ||
+            RuntimeStore.CliVersion("v1.0.0") != null || RuntimeStore.CliVersion("1.0.0") != null ||
+            new RuntimeStore.Release { version = "1.0.0" }.Tag != "cli-v1.0.0" ||
             RuntimeStore.Valid("1.0.0-01") || RuntimeStore.Valid("1.0.0+build..1") ||
             !RuntimeStore.Valid("1.0.0-rc.1+build.01") || RuntimeStore.Prerelease("1.0.0+build-1") ||
             !RuntimeStore.Prerelease("1.0.0-beta+build") || RuntimeStore.Compare("1.0.0+build-1", "1.0.0") != 0 ||
             RuntimeStore.Compare("3000000000.0.0", "999999999.0.0") <= 0 ||
-            new RuntimeStore.Release { version = "1.0.0" }.Tag != "v1.0.0" ||
-            new RuntimeStore.Release { version = "1.0.0", unprefixedTag = true }.Tag != "1.0.0" ||
             !RuntimeStore.Valid("0.3.0-beta.10") || RuntimeStore.Compare("0.3.0-beta.9", "0.3.0-beta.10") >= 0 ||
             RuntimeStore.Compare("0.3.0", "0.3.0-rc.1") <= 0 || RuntimeStore.Compare("0.10.0", "0.9.0") <= 0)
             throw new Exception("Release ordering or path validation");
