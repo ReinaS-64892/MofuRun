@@ -16,7 +16,7 @@ Unity 連携は全環境共通の `MofuRun-UnityIntegration-<version>.zip` を�
 - `cli-v1.2.0` は [CI](.github/workflows/ci.yml) のビルドとテストを経て、6環境の CLI と SHA-256・サイズ・サービスのプロトコル番号を含む `manifest.json` を公開します。
 - どちらも接頭辞に続けて99文字以内の SemVer を指定します。`ui-v0.3.0-beta.1` や `cli-v1.2.0-rc.1` はプレリリースになります。`+build.7` などのビルド情報はバージョンの比較やプレリリース判定に影響しません。
 
-main、プルリクエスト、手動実行では両方の ZIP を Artifacts に保存します。Unity 連携にはリポジトリの `package.json` のバージョン、CLI には `0.0.0-dev.g<コミットID>` を使います。
+main、プルリクエスト、手動実行では両方の ZIP を Artifacts に保存します。Unity 連携には開発版の `0.0.0-dev`、CLI には `0.0.0-dev.g<コミットID>` を使います。リポジトリの `package.json` は開発版のままにし、タグのバージョンは配布用 ZIP にだけ反映します。
 
 ## ビルドと実行
 
