@@ -126,13 +126,12 @@ internal sealed partial class SceneBinding
     {
         bool Descend(DirectoryInfo child)
         {
-            if(IgnoredProjectDirectory(child.Name))return false;
             // SDK dependencies remain in the project index.
             return includeSdk || child.Parent.FullName!=root || !(packages
                 ? child.Name is "com.vrchat.avatars" or "com.vrchat.base"
                 : child.Name=="VRCSDK");
         }
-        return ProjectFiles.Enumerate(root,Descend,ordered:true)
+        return ProjectFiles.Assets(root,Descend,ordered:true)
             .Where(path=>Path.GetExtension(path).ToLowerInvariant() is ".prefab" or ".unity");
     }
 

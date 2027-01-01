@@ -63,13 +63,10 @@ internal sealed partial class SceneBinding
         resourceFiles[BuiltinComponents.Avatars]="VRCSDK3A.dll";
         resourceFiles[BuiltinComponents.PhysBones]="VRC.SDK3.Dynamics.PhysBone.dll";
     }
-    // Prune before descending so package tests and unimported samples cannot
-    // shadow installed assets with the same GUID. Explicit --assets is a raw folder.
-    static bool IgnoredProjectDirectory(ReadOnlySpan<char> name)=>name[0]=='.' || name[^1]=='~';
 
     IEnumerable<string> AssetFiles(string directory,bool metadataOnly=false)
     {
-        var files=ProjectFiles.Enumerate(directory,child=>!projectLayout || !IgnoredProjectDirectory(child.Name));
+        var files=projectLayout?ProjectFiles.Assets(directory):ProjectFiles.Enumerate(directory);
         return metadataOnly?files.Where(path=>path.EndsWith(".meta",StringComparison.Ordinal)):files;
     }
 

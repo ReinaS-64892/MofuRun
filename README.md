@@ -438,7 +438,9 @@ mfr=./src/cli/bin/Release/net11.0/MofuRun
 
 `summary.json` の `vulkan` は要求した設定です。実際の選択は `results.jsonl` の `adapter.device`（`DiscreteGpu`、`IntegratedGpu`、`Cpu` など）と `adapter.backend`（`Vulkan` など）で確認します。デバイス名は非公開ログに残します。選択ログがない場合は `adapter` が `null` になります。TTT を使わない候補は Vulkan なしでもビルドできます。TTT の初期化で Vulkan デバイスが見つからない場合は `vulkan_unavailable`、TTCE-Wgpu が不足する場合は `ttce_unavailable` と記録します。
 
-プロジェクトの探索と GUID 索引では、名前が `.` で始まるディレクトリと `~` で終わるディレクトリ（`UnitTests~`、`Samples~` など）を除きます。`--full-scan` も同じ範囲です。
+プロジェクトの探索と GUID 索引では、プロジェクト内で見える名前を使って[Unity の除外規則](https://docs.unity3d.com/6000.0/Documentation/Manual/SpecialFolders.html)を適用します。`.` で始まる名前、`~` で終わる名前（`UnitTests~`、`Samples~` など）、`CVS`、拡張子が `.tmp` のファイルを除きます。例えば `Assets/Shared` が外部の `.hidden` を指す場合は読み込み、`Assets/Shared~` なら読み込みません。`--full-scan` も同じ範囲です。
+
+`Packages/manifest.json` があるプロジェクトでは、`Packages` 直下のディレクトリのうち `package.json` があるものを探索します。マニフェストを省いた部分的なプロジェクトでは従来どおり `Packages` 以下も探索します。`--assets` で直接指定したフォルダーにはこれらの除外規則を適用しません。
 
 既定では VRChat SDK 同梱の Robot Avatar などを除くため、`Packages/com.vrchat.avatars/`、`Packages/com.vrchat.base/`、`Assets/VRCSDK/` のファイルを探索対象から外します。これらを参照するユーザーの Prefab Variant やシーンは引き続き対象です。SDK 同梱のアバターも検証する場合は `--include-sdk-avatars` を指定します。`--scan-only` でも同じ設定が適用されます。
 

@@ -71,9 +71,12 @@ internal static class InventoryTests
                 && items["broken.prefab"] is {Error:null,Avatars.Length:0},"Keep scanning after a missing prefab dependency");
             if(!OperatingSystem.IsWindows())
             {
-                var external=project.CreateSubdirectory("Shared");
+                var external=project.CreateSubdirectory(".Shared~");
                 string mount=Path.Combine(assets.FullName,"Mounted");
-                Directory.CreateSymbolicLink(mount,"../Shared");
+                Directory.CreateSymbolicLink(mount,"../.Shared~");
+                foreach(string ignoredName in new[]{".ignored","ignored~","CVS","cvs"})
+                    Directory.CreateSymbolicLink(Path.Combine(assets.FullName,ignoredName),"../.Shared~");
+                File.CreateSymbolicLink(Path.Combine(assets.FullName,".ignored.prefab"),"Mounted/base.prefab");
                 Directory.CreateSymbolicLink(Path.Combine(external.FullName,"back"),assets.FullName);
                 File.CreateSymbolicLink(Path.Combine(external.FullName,"broken.prefab"),"missing");
                 foreach(string suffix in new[]{"",".meta"})
@@ -82,11 +85,23 @@ internal static class InventoryTests
                 check(linked.Length==5 && linked.Single(i=>i.Path.EndsWith("variant.prefab")).Avatars.Length==1 &&
                     linked.Single(i=>i.Path.EndsWith("base.prefab")).Path.Contains("Mounted"),
                     "Follow linked asset directories once per branch and preserve logical prefab paths");
-                foreach(string suffix in new[]{"",".meta"})
-                    File.Move(Path.Combine(mount,"base.prefab"+suffix),Path.Combine(assets.FullName,"base.prefab"+suffix));
+                var packages=project.CreateSubdirectory("Packages");
+                File.WriteAllText(Path.Combine(packages.FullName,"manifest.json"),"{\"dependencies\":{}}");
+                Directory.CreateSymbolicLink(Path.Combine(packages.FullName,"unregistered"),"../.Shared~");
+                check(LocalTestInventory.Scan(project.FullName).Count()==5,
+                    "Ignore package links without package.json in a Unity project");
                 Directory.Delete(mount);
+                Directory.Delete(Path.Combine(external.FullName,"back"));
+                File.WriteAllText(Path.Combine(external.FullName,"package.json"),
+                    "{\"name\":\"com.example.linked\",\"version\":\"1.0.0\"}");
+                check(LocalTestInventory.Scan(project.FullName).Single(i=>i.Path.EndsWith("base.prefab")).Avatars.Length==1,
+                    "Follow a linked embedded package with a manifest");
+                foreach(string suffix in new[]{"",".meta"})
+                    File.Move(Path.Combine(external.FullName,"base.prefab"+suffix),Path.Combine(assets.FullName,"base.prefab"+suffix));
             }
             var sdk=project.CreateSubdirectory("Packages/com.vrchat.avatars/Samples");
+            File.WriteAllText(Path.Combine(sdk.Parent.FullName,"package.json"),
+                "{\"name\":\"com.vrchat.avatars\",\"version\":\"1.0.0\"}");
             foreach(string ext in new[]{".prefab",".prefab.meta"})
                 File.Move(Path.Combine(assets.FullName,"base"+ext),Path.Combine(sdk.FullName,"base"+ext));
             foreach(string folder in new[]{"Packages/example/UnitTests~/Nested","Packages/example/Test~",
