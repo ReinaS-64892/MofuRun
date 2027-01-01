@@ -59,12 +59,23 @@ Naga 30.0.2 で MSL 2.1 を出力し、頂点属性と色出力、定数バッ�
 テクスチャ、サンプラーの割り当てを確認した。リソースの割り当ては明示し、
 `fake_missing_bindings` を無効にした。Apple のコンパイラと実機では未検証。
 
-次は Unilacrum で自作の単一 Pass を出力し、Unity 版と頂点入力、パラメーター、
-プログラム参照を照合する。SDK シェーダーへの適用には、キーワード別の
-バリアントと依存先の処理も必要になる。
+### Unilacrum の実装と検証
+
+Toon Lit と Diffuse は [独自の MSL](../Unilacrum/src/Unilacrum.AssetBundle/Mobile.metal) を
+アセンブリに埋め込む。ビルド時に glslang や Naga を使う必要はない。
+各 Shader の ForwardBase 1 Pass に頂点とフラグメントのプログラムを 1 組書き、
+3 つのハードウェアティアで共有する。フォールバックにも Diffuse 相当の処理を使う。
+SDK の全バリアント、影、追加ライトは未対応。ほかの Mobile 材質はエラーとする。
+VQT の Material Swap で Toon Lit に変換した場合も .vrca の出力を確認した。
+
+Linux 版 Unity 6000.0.67f1 で自作 Prefab に SDK の Toon Lit と Diffuse を設定し、
+MofuRun の `--avatar-check --build-target ios` で出力した。
+`AssetBundle.LoadFromFile` で読み込み、両方の Shader 名、1 Pass、
+16×16 の ASTC 6×6 画像、5 mip、スケール (2, 3) を確認した。
+この検証では iOS 端末の GPU 上でプログラムを実行していない。
 
 ## 残る確認
 
 - パーティクルなどは未対応。追加時は SDK 出力で依存と宣言を確認する。
 - 法線と MatCap の画像を割り当てた材質の実機描画、アップロード時の受理は未確認。
-- iOS の SDK 出力には Metal プログラムが残る。材質付きアバターは .ulac まで対応する。
+- iOS での描画とサーバーの受理は未確認。Local Test と Unity 連携からの iOS 送信は未対応。

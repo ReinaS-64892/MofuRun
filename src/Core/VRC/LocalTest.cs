@@ -36,13 +36,13 @@ internal sealed partial class SceneBinding
     // Normal .ulac builds never invoke a shader compiler.
     // Use Unilacrum's material importer with the values AFTER the NDMF passes,
     // including texture IDs that have no corresponding source file.
-    internal string CompileAvatarMaterials(bool previewShaders,bool localTest,bool surfaceShaders,Action<string,string,float> progress=null,bool android=false)
+    internal string CompileAvatarMaterials(bool previewShaders,bool localTest,bool surfaceShaders,Action<string,string,float> progress=null,bool mobile=false)
     {
         var root=Root.Node;
         bool allowApproximation=localTest || previewShaders;
         string mode=localTest?"Local Test":"Avatar export";
-        if((localTest || !android) && root.HumanoidAvatar==null)throw new InvalidDataException($"{mode} requires a Humanoid avatar.");
-        if((localTest || !android) && !root.Snapshots.ContainsKey("Animator.avatar"))throw new InvalidDataException($"{mode} requires a compiled Humanoid rig.");
+        if((localTest || !mobile) && root.HumanoidAvatar==null)throw new InvalidDataException($"{mode} requires a Humanoid avatar.");
+        if((localTest || !mobile) && !root.Snapshots.ContainsKey("Animator.avatar"))throw new InvalidDataException($"{mode} requires a compiled Humanoid rig.");
         if(!root.Snapshots.ContainsKey("AvatarDescriptor"))throw new InvalidDataException($"{mode} requires an AvatarDescriptor.");
         if(Scene.Materials.Count==0)
             throw new InvalidDataException($"{mode} requires at least one material.");
@@ -130,7 +130,7 @@ internal sealed partial class SceneBinding
             bool packaged=shaderCompiler.IsLilToonShader(path);
             Scene.DetachMaterial(material);
             if(data!=null)root.RemoveSnapshot(data);
-            if(android)
+            if(mobile)
             {
                 shaderCompiler.AndroidMaterial(material.Id,fields,guid,assetRoot);
                 continue;
@@ -197,7 +197,7 @@ internal sealed partial class SceneBinding
         if(previews!=0)Console.Error.WriteLine($"{mode} used an unlit particle preview for {previews} material(s). Custom shader effects are not included.");
         if(surfaces!=0)Console.Error.WriteLine($"{mode} used an unlit surface preview for {surfaces} material(s). Lighting and custom shader effects are not included.");
         if(fur!=0)Console.Error.WriteLine($"{mode} compiled geometry passes for {fur} Fur material(s).");
-        if(android)return null;
+        if(mobile)return null;
         progress?.Invoke("Shaders","Build shader programs",.74f);
         shaderCompiler.Build(invalidVariants,message=>Console.Error.WriteLine("Warning: "+message));
         if(invalidVariants is { Count: >0 })

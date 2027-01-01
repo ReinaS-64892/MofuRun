@@ -44,7 +44,7 @@ internal static class LocalTestTests
         catch(InvalidDataException) {}
         check(MofuRun.SceneBinding.BindingName("TTT:Image/1\\A")=="TTT_Image_1_A","generated texture label");
         MobileTargets(check);
-        AndroidShaders(check);
+        MobileShaders(check);
         MissingController(check);
         MissingLayerController(check);
         VerifyUnilacrumDirectory(check);
@@ -99,13 +99,13 @@ internal static class LocalTestTests
             }
             var unsupported=Path.Combine(project.FullName,"mesh.vrca");
             try { MofuRun.AvatarBuilder.Build(source,unsupported,options);check(false,"Expected mobile shader diagnostic"); }
-            catch(NotSupportedException e) when(e.Message.Contains("Mobile avatar shaders")) {}
+            catch(NotSupportedException e) when(e.Message.Contains("mobile avatar shader GUID")) {}
             check(!File.Exists(unsupported),"No partial mobile bundle");
         }
         finally {project.Delete(true);}
     }
 
-    static void AndroidShaders(Action<bool,string> check)
+    static void MobileShaders(Action<bool,string> check)
     {
         var project=Directory.CreateTempSubdirectory();
         try
@@ -155,6 +155,9 @@ internal static class LocalTestTests
             Declare("Diffuse",diffuse,"Diffuse","Diffuse");
             MofuRun.AvatarBuilder.Build(input,output,options);
             check(new FileInfo(output).Length>0 && !File.Exists(output+".licenses.txt"),"Android bundle without D3D compilation");
+            string ios=Path.Combine(project.FullName,"ios.vrca");
+            MofuRun.AvatarBuilder.Build(input,ios,options with {Target=MofuRun.AvatarBuildTarget.IOS});
+            check(new FileInfo(ios).Length>0 && !File.Exists(ios+".licenses.txt"),"iOS Toon Lit avatar bundle");
             var local=options with {LocalTest=true,AvatarBundle=null};
             string preview=Path.Combine(project.FullName,"Preview");
             try { MofuRun.AvatarBuilder.Build(input,preview+".vrca",local);check(false,"Android Local Test needs platform suffix"); }
@@ -183,6 +186,9 @@ internal static class LocalTestTests
             var swapped=Path.Combine(project.FullName,"swapped.vrca");
             MofuRun.AvatarBuilder.Build(input,swapped,options);
             check(new FileInfo(swapped).Length>0,"VQT Material Swap produces an Android avatar bundle");
+            var swappedIOS=Path.Combine(project.FullName,"swapped-ios.vrca");
+            MofuRun.AvatarBuilder.Build(input,swappedIOS,options with {Target=MofuRun.AvatarBuildTarget.IOS});
+            check(new FileInfo(swappedIOS).Length>0,"VQT Material Swap produces an iOS Toon Lit avatar bundle");
         }
         finally {project.Delete(true);}
     }

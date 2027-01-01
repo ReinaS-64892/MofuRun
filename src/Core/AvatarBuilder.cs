@@ -148,12 +148,10 @@ public static class AvatarBuilder
             avatarBundle: export, preview: options.PreviewShaders, progress: progress);
         var profile = options.AvatarBundle?.Prepare(build.Output.Roots.Single());
         options.StageStarted?.Invoke("materials");
-        bool androidMaterials = bundleTarget == BundleTarget.Android &&
+        bool mobileMaterials = bundleTarget.IsMobile() &&
             (options.LocalTest || (bundle && build.Output.Materials.Count != 0));
-        if (bundle && bundleTarget == BundleTarget.iOS && build.Output.Materials.Count != 0)
-            throw new NotSupportedException($"Mobile avatar shaders are not supported for {target}. Use .ulac output to retain material references.");
-        string licenses = options.LocalTest || (export && !bundleTarget.IsMobile()) || androidMaterials
-            ? build.Binding.CompileAvatarMaterials(options.PreviewShaders, options.LocalTest, options.SurfaceShaders, progress, androidMaterials) : null;
+        string licenses = options.LocalTest || (export && !bundleTarget.IsMobile()) || mobileMaterials
+            ? build.Binding.CompileAvatarMaterials(options.PreviewShaders, options.LocalTest, options.SurfaceShaders, progress, mobileMaterials) : null;
         scene = build.Output;
         // Reindex wire edits made by the projection without serializing the
         // scene. Unilacrum validates it in PrefabPlan or ScenePackage.Write.

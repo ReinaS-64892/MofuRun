@@ -304,14 +304,15 @@ Server GC はピークメモリが増える場合があります。ReadyToRun �
 ```sh
 dotnet run -c Release --project src/cli -- Input.prefab android.ulac --project /path/to/project --build-target android
 dotnet run -c Release --project src/cli -- Input.prefab android.vrca --project /path/to/project --avatar-check --build-target android
-dotnet run -c Release --project src/cli -- Minimal.prefab check.vrca --project /path/to/project --avatar-check --build-target ios
+dotnet run -c Release --project src/cli -- Input.prefab check.vrca --project /path/to/project --avatar-check --build-target ios
 ```
 
 `--build-target` は NDMF、画像のインポート、Unilacrum の出力先に反映されます。
 ビルドサービスでも省略可能な `target` に `pc`（既定）、`android`、`ios` を指定できます。
 
-Android の .vrca は `--local-test`、`--avatar-check`、`--avatar-build` で、次の 5 種を使ったメッシュに対応します。
+Android の .vrca は `--local-test`、`--avatar-check`、`--avatar-build` で、次の 6 種を使ったメッシュに対応します。
 
+- `VRChat/Mobile/Toon Standard`
 - `VRChat/Mobile/Toon Lit`
 - `VRChat/Mobile/Diffuse`
 - `VRChat/Mobile/MatCap Lit`
@@ -324,7 +325,9 @@ Android の .vrca は `--local-test`、`--avatar-check`、`--avatar-build` で�
 
 Android と iOS の両方で、単一ルートの Transform、Animator（Avatar 未設定）、
 VRCAvatarDescriptor、PipelineManager の最小構成を .vrca にできます。匿名確認時は PipelineManager を補います。
-iOS の .vrca はこの構成に限ります。iOS の Local Test は未対応です。簡易シェーダー、Surface Shader は PC のみ対応します。
+iOS の `--avatar-check` と `--avatar-build` は `VRChat/Mobile/Toon Lit` と `VRChat/Mobile/Diffuse` のメッシュにも対応します。
+独自の Metal 実装で前方描画の 1 Pass を出力します。影と追加ライトは未対応で、実機表示と SDK 版との描画一致は未検証です。
+iOS の Local Test は未対応です。簡易シェーダー、Surface Shader は PC のみ対応します。
 Unity 連携からの送信は対象外です。[SDK 出力の比較と残る作業](docs/mobile-bundles.md)も参照してください。
 
 #### Android の Local Test
