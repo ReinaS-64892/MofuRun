@@ -16,7 +16,11 @@ namespace UnityEngine.Rendering
     }
     public enum VertexAttributeFormat { Float32,Float16,UNorm8,SNorm8,UNorm16,SNorm16,UInt8,SInt8,UInt16,SInt16,UInt32,SInt32 }
     public record struct VertexAttributeDescriptor(VertexAttribute attribute, VertexAttributeFormat format=VertexAttributeFormat.Float32,int dimension=3,int stream=0);
-    public record struct SubMeshDescriptor(int indexStart,int indexCount,MeshTopology topology=MeshTopology.Triangles,int baseVertex=0);
+    public record struct SubMeshDescriptor(int indexStart,int indexCount,MeshTopology topology=MeshTopology.Triangles,int baseVertex=0)
+    {
+        public int firstVertex,vertexCount;
+        public UnityEngine.Bounds bounds;
+    }
     public enum IndexFormat { UInt16,UInt32 }
     public enum GraphicsDeviceType { Null, Managed }
 }
@@ -74,6 +78,8 @@ namespace UnityEditor
 {
     public static class MeshUtility
     {
+        public static UnityEngine.Mesh.MeshDataArray AcquireReadOnlyMeshData(UnityEngine.Mesh mesh)=>UnityEngine.Mesh.AcquireReadOnlyMeshData(mesh);
+        public static UnityEngine.Mesh.MeshDataArray AcquireReadOnlyMeshData(System.Collections.Generic.List<UnityEngine.Mesh> meshes)=>UnityEngine.Mesh.AcquireReadOnlyMeshData(meshes);
         public static int GetMeshCompression(UnityEngine.Mesh mesh) => 0;
         public static void SetMeshCompression(UnityEngine.Mesh mesh,int value)
         {

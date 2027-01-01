@@ -150,3 +150,11 @@
 	path = upstream/AO-Material-Editor
 	url = https://github.com/aoyonn/AO-Material-Editor.git
 	shallow = true
+[submodule "upstream/Meshia.MeshSimplification"]
+	path = upstream/Meshia.MeshSimplification
+	url = https://github.com/RamType0/Meshia.MeshSimplification.git
+	shallow = true
+[submodule "upstream/OverallNDMFMeshSimplifier"]
+	path = upstream/OverallNDMFMeshSimplifier
+	url = https://github.com/aoyonn/OverallNDMFMeshSimplifier.git
+	shallow = true

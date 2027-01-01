@@ -28,6 +28,8 @@ internal static class AssemblyTests
         var lnu = typeof(lilToonNDMFUtility.lilToonMaterialOptimizer).Assembly;
         var lilToon = typeof(lilToon.lilMaterialUtils).Assembly;
         var materialEditor = typeof(Aoyon.MaterialEditor.MaterialEditorComponent).Assembly;
+        var overall = typeof(com.aoyon.OverallNDMFMeshSimplifier.OverallNdmfMeshSimplifier).Assembly;
+        var meshia = typeof(Meshia.MeshSimplification.Ndmf.MeshiaMeshSimplifier).Assembly;
         var light = typeof(io.github.azukimochi.LightLimitChangerSettings).Assembly;
         var mmd = typeof(enitimeago.NonDestructiveMMD.BlendShapeMappings).Assembly;
         var shadow = typeof(net.puk06.ShadowSyncer.MaterialShadowSync).Assembly;
@@ -59,7 +61,7 @@ internal static class AssemblyTests
         var ttce = typeof(net.rs64.TexTransCore.ITTRenderTexture).Assembly;
         var scene = typeof(Unilacrum.SceneDocument).Assembly;
 
-        Assembly[] assemblies = [cli, core, api, editor, ndmf, ma, aao, sets, tttRuntime, ttt, tse, textureSupport, wgpuSupport, ttce, scene, pasu, faceEmo, faceTune, lnu, lilToon, materialEditor, light, mmd, shadow, prefabulousVRChat, ..ndmfOnly];
+        Assembly[] assemblies = [cli, core, api, editor, ndmf, ma, aao, sets, tttRuntime, ttt, tse, textureSupport, wgpuSupport, ttce, scene, pasu, faceEmo, faceTune, lnu, lilToon, meshia, overall, materialEditor, light, mmd, shadow, prefabulousVRChat, ..ndmfOnly];
         check(assemblies.Distinct().Count() == assemblies.Length,
             "Build, compatibility and tool assemblies must be separate");
         check(api == typeof(UnityEngine.GameObject).Assembly &&
@@ -76,7 +78,7 @@ internal static class AssemblyTests
             "AAO resolves its prefab editor by assembly name without an AssemblyResolve handler");
         check(typeof(nadena.dev.ndmf.BuildContext).GetMethod("GetComponents") == null,
             "BuildContext must not shadow Avatar Optimizer's GetComponents extension");
-        check(BuildPackages.Tools.ToHashSet().SetEquals([ndmf, ma, aao, tttRuntime, ttt, tse, pasu, faceEmo, faceTune, lnu, materialEditor, light, mmd, shadow, prefabulousVRChat, ..ndmfOnly]), "Bundled tool discovery");
+        check(BuildPackages.Tools.ToHashSet().SetEquals([ndmf, ma, aao, tttRuntime, ttt, tse, pasu, faceEmo, faceTune, lnu, meshia, overall, materialEditor, light, mmd, shadow, prefabulousVRChat, ..ndmfOnly]), "Bundled tool discovery");
         var friends = api.GetCustomAttributes<InternalsVisibleToAttribute>().Select(a => a.AssemblyName);
         check(!BuildPackages.Tools.Append(sets).Any(tool => friends.Contains(tool.GetName().Name)),
             "Upstream code must compile against the public compatibility API");
@@ -94,9 +96,11 @@ internal static class AssemblyTests
                 $"Unexpected dependencies of {owner.GetName().Name} ({string.Join(", ", names)})");
         }
         Dependencies(cli, core);
-        Dependencies(core, [api, editor, scene, ndmf, ma, aao, sets, tttRuntime, ttt, tse, ttce, wgpuSupport, pasu, faceEmo, faceTune, lnu, materialEditor, light, mmd, shadow, prefabulousVRChat, ..ndmfOnly]);
+        Dependencies(core, [api, editor, scene, ndmf, ma, aao, sets, tttRuntime, ttt, tse, ttce, wgpuSupport, pasu, faceEmo, faceTune, lnu, meshia, overall, materialEditor, light, mmd, shadow, prefabulousVRChat, ..ndmfOnly]);
         foreach (var tool in ndmfOnly) Dependencies(tool, api, ndmf);
         Dependencies(materialEditor, api, editor, ndmf, ma);
+        Dependencies(overall, api, ndmf, meshia);
+        Dependencies(meshia, api, ndmf, ma);
         Dependencies(light, api, ndmf, ma);
         Dependencies(mmd, api, editor, ndmf);
         Dependencies(shadow, sync);

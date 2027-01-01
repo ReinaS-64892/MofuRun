@@ -1,0 +1,18 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/OverallNDMFMeshSimplifier</PackageDir>
+    <DefineConstants>$(DefineConstants);CONTAINS_VRCHAT_BASE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <ProjectReference Include="../Meshia/MofuRun.Meshia.csproj" />
+    <None Include="$(PackageDir)/LICENSE" Link="licenses/OverallNDMFMeshSimplifier.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/*.cs.meta" Link="Runtime/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/PluginDefinition.cs" />
+    <Compile Include="$(PackageDir)/Editor/OverallNDMFMeshSimplifierPreview.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

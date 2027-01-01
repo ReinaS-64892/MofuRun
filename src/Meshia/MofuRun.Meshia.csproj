@@ -1,0 +1,23 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PackageDir>../../upstream/Meshia.MeshSimplification</PackageDir>
+    <DefineConstants>$(DefineConstants);ENABLE_NDMF_PLATFORM;ENABLE_MODULAR_AVATAR;ENABLE_VRCHAT_BASE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <None Include="$(PackageDir)/LICENSE.md" Link="licenses/Meshia.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Ndmf/Runtime/*.cs.meta" Link="Runtime/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/Jobs/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/EditorMeshSimplifier.cs" />
+    <Compile Include="$(PackageDir)/Ndmf/Runtime/Meshia*.cs" />
+    <Compile Include="$(PackageDir)/Ndmf/Runtime/RendererUtility.cs" />
+    <Compile Include="$(PackageDir)/Ndmf/Editor/NdmfPlugin.cs" />
+    <Compile Include="$(PackageDir)/Ndmf/Editor/Preview/*.cs" />
+    <Compile Include="$(PackageDir)/Runtime/*.cs" Exclude="$(PackageDir)/Runtime/AssemblyInfo.cs" />
+    <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

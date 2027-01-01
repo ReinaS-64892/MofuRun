@@ -18,10 +18,10 @@ NDMF のビルドパスを持ち、上流ソースをそのライセンスに従
 | [suzuryg](https://suzuryg.github.io/vpm-repos/vpm.json) | 1 | FaceEmo の Disabler 2 種 | |
 | [rerigferl](https://rerigferl.github.io/vpm/vpm.json) | 7 | Shader Fallback Overwriter | |
 | [enitimeago](https://enitimeago.github.io/vpm-repos/index.json) | 2 | Non-Destructive MMD（Make It MMD） | |
-| [tliks](https://tliks.github.io/vpm-repos/index.json) | 9 | AO Material Editor | Overall NDMF Mesh Simplifier |
+| [tliks](https://tliks.github.io/vpm-repos/index.json) | 9 | AO Material Editor、Overall NDMF Mesh Simplifier | |
 | [hhotatea](https://hhotatea.github.io/AvatarPoseLibrary/index.json) | 1 | | AvatarPoseLibrary |
 | [nadena プレリリース](https://vpm.nadena.dev/vpm-prerelease.json) | 4 | | 通常版と同じ ID。ソースの取得先は共通 |
-| [ramtype0](https://ramtype0.github.io/VpmRepository/index.json) | 2 | | Meshia.MeshSimplification |
+| [ramtype0](https://ramtype0.github.io/VpmRepository/index.json) | 2 | Meshia.MeshSimplification | |
 | [nekobako](https://vpm.nekobako.net/index.json) | 6 | Blend Shape Modifier、Bone Weight Modifier、Blink Suppressor、Gesture Weight Smoothing | |
 | [pukosrv](https://vpm.pukosrv.net/) | 13 | Texture Replacer、TexStackEditor、Material Property Sync、Material Shadow Sync | TexStackEditor は Git の `tse-ttce` ブランチを固定 |
 | [Narazaka](https://vpm.narazaka.net/index.json) | 90 | Set Active on Build、Add PB Collider、Exclude Child Bones、Add Material Slots、Change Render Queue、Floor Adjuster | |

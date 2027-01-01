@@ -3,7 +3,12 @@ using System.Linq;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
-namespace Unity.Burst { public class BurstCompileAttribute : Attribute { } }
+namespace Unity.Burst { public class BurstCompileAttribute : Attribute
+    {
+        public bool DisableSafetyChecks {get;set;}
+        public OptimizeFor OptimizeFor {get;set;}
+    }
+    public enum OptimizeFor { Performance } }
 namespace UnityEngine.Serialization
 {
     [AttributeUsage(AttributeTargets.Field, AllowMultiple = true)]
@@ -61,6 +66,7 @@ namespace UnityEngine
         public T GetComponentInParent<T>(bool includeInactive=false) where T : Component =>
             transform.GetComponentInParent<T>(includeInactive);
         public T GetComponent<T>() => Components.OfType<T>().FirstOrDefault();
+        public void GetComponentsInChildren<T>(System.Collections.Generic.List<T> results)=>GetComponentsInChildren(false,results);
         public T[] GetComponents<T>() => Components.OfType<T>().ToArray();
         public Component[] GetComponents(Type type) => Components.Where(type.IsInstanceOfType).ToArray();
         public T AddComponent<T>() where T : Component => (T)AddComponent(typeof(T));

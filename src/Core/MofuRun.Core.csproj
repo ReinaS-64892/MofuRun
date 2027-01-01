@@ -19,6 +19,8 @@
     <ProjectReference Include="../TextureReplacer/MofuRun.TextureReplacer.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../BlendShapeClamper/MofuRun.BlendShapeClamper.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../HideOnUpload/MofuRun.HideOnUpload.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../Meshia/MofuRun.Meshia.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../Overall/MofuRun.Overall.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../AOMaterialEditor/MofuRun.AOMaterialEditor.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../LightLimitChanger/MofuRun.LightLimitChanger.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../PrefabulousVRChat/MofuRun.PrefabulousVRChat.csproj" PrivateAssets="compile" />

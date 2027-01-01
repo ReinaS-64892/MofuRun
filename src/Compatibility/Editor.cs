@@ -144,7 +144,7 @@ namespace UnityEditor
 }
 namespace Unity.Collections.LowLevel.Unsafe
 {
-    public static class UnsafeUtility { public static int SizeOf<T>() => System.Runtime.CompilerServices.Unsafe.SizeOf<T>(); }
+    public static partial class UnsafeUtility { public static int SizeOf<T>() => System.Runtime.CompilerServices.Unsafe.SizeOf<T>(); }
 }
 namespace UnityEngine
 {

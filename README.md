@@ -102,10 +102,14 @@ CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 | [Prefabulous for VRChat](https://github.com/hai-vr/prefabulous-avatar) | 2.2.1 | MIT | アバターのスケール変更、表情の一括同期、空の表情メニューとパラメーター、FX の初期化、Base・Action の差し替え。往復確認済みはスケール変更 |
 | [Make It MMD](https://github.com/enitimeago/make-it-mmd) | 1.2.1 | MIT | 顔の Body への改名、表情のマッピング、FX レイヤーの削除と Write Defaults の有効化 |
 | [lilNDMFMeshSimplifier](https://github.com/lilxyzw/lilNDMFMeshSimplifier) | 0.3.0 | MIT | 同梱の UnityMeshSimplifier によるメッシュの簡略化。静的メッシュで検証 |
+| [Meshia.MeshSimplification](https://github.com/RamType0/Meshia.MeshSimplification/tree/3.3.1) | 3.3.1 | MIT | Meshia Mesh Simplifier と Cascading の対象指定、スキン付きメッシュの三角形数削減 |
+| [Overall NDMF Mesh Simplifier](https://github.com/aoyonn/OverallNDMFMeshSimplifier) | 0.1.2 | MIT | Renderer ごとの目標三角形数に従って Meshia を実行 |
 | [Light Limit Changer for MA](https://github.com/Azukimochi/LightLimitChangerForMA) | 1.14.4 | MIT・CC0 | lilToon の明るさの上下限、リセット、FX カーブ、メニューアイコン。色温度・彩度のベイク、他のシェーダーは未検証 |
 | [Material Property Sync](https://github.com/puk06/MaterialPropertySyncCore) | 1.1.5 | MIT | シェーダー情報に基づく指定プロパティの同期 |
 | [Material Shadow Sync](https://github.com/puk06/MaterialShadowSync) | 1.0.4 | MIT | Material Property Sync のパスを使った lilToon の影設定の同期 |
 | [AO Material Editor](https://github.com/aoyonn/AO-Material-Editor) | 0.1.0-beta.17 | MPL-2.0 | 単一マテリアルの数値プロパティの上書き。旧形式の移行や外部のシェーダー編集ツールとの連携は含まない |
+
+Meshia の簡略化には上流の C# コードを使います。Unity.Mathematics、Collections、Burst のパッケージや DLL は取り込みません。ビルドに必要なベクトル演算とバッファ操作を互換層で実装し、Meshia のジョブを同期実行します。[往復テスト](src/tests/AvatarToolTests.cs) では八面体を 8 三角形から 4 三角形に減らし、UV、ボーンウェイト、ブレンドシェイプを確認します。大規模なメッシュでの性能や Unity 上の出力との数値一致は未検証です。
 
 生成したマテリアルにも元のシェーダーとテクスチャスロットを保持します。参照先の Texture2D が見つからないスロットには `externalTexture` として GUID、ファイル ID と型を残します。再ビルド時には同じ GUID の画像を再解決します。ツールが明示的に空にしたスロットの参照は破棄します。Local Test では最適化後のマテリアルに残った未解決スロットの数を表示し、シェーダーの既定値を使います。
 

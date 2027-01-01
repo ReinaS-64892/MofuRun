@@ -33,6 +33,7 @@ internal sealed class BuildPackages : EditorPackages
     internal static readonly Type[] VRChatScripts =
     [
         typeof(net.puk06.PropertySyncer.MaterialPropertySync), typeof(net.puk06.ShadowSyncer.MaterialShadowSync),
+        typeof(com.aoyon.OverallNDMFMeshSimplifier.OverallNdmfMeshSimplifier),
         typeof(jp.lilxyzw.ndmfmeshsimplifier.runtime.NDMFMeshSimplifier),
         typeof(Mmd.BlendShapeMappings), typeof(Mmd.RenameFaceForMmdComponent),
         typeof(Mmd.WriteDefaultsComponent), typeof(Mmd.RemoveAnimatorLayersComponent),
@@ -73,6 +74,8 @@ internal sealed class BuildPackages : EditorPackages
     ];
     internal static readonly Type[] OptionalScripts =
     [
+        typeof(Meshia.MeshSimplification.Ndmf.MeshiaMeshSimplifier),
+        typeof(Meshia.MeshSimplification.Ndmf.MeshiaCascadingAvatarMeshSimplifier),
         typeof(Aoyon.MaterialEditor.MaterialEditorComponent),
         typeof(PrefabulousAssignUVTile), typeof(PrefabulousConvertBlendshapeConventions),
         typeof(PrefabulousDeletePolygons),

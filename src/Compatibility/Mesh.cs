@@ -156,8 +156,15 @@ namespace UnityEngine
             parts[index]=(topology,values);
             baseVertices[index]=baseVertex;
         }
-        public SubMeshDescriptor GetSubMesh(int index) => new(parts.Take(index).Sum(p=>p.indices.Length),
-            parts[index].indices.Length,parts[index].topology,baseVertices[index]);
+        public SubMeshDescriptor GetSubMesh(int index)
+        {
+            var (topology,indices)= (parts[index].topology,parts[index].indices);
+            int first=indices.Length==0 ? 0 : indices.Min();
+            return new(parts.Take(index).Sum(p=>p.indices.Length),indices.Length,topology,baseVertices[index])
+            {
+                firstVertex=first,vertexCount=indices.Length==0 ? 0 : indices.Max()-first+1,bounds=bounds
+            };
+        }
         public uint GetBaseVertex(int index)=>checked((uint)baseVertices[index]);
         public int[] GetTriangles(int index,bool applyBaseVertex=true)
         {

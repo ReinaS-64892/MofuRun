@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using JobTable = System.Collections.Concurrent.ConcurrentDictionary<long, System.Threading.Tasks.Task>;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,35 +10,10 @@ using System.Runtime.InteropServices;
 // NativeArray copies share storage, including slices passed to scheduled jobs.
 namespace Unity.Collections
 {
-    public enum Allocator { Temp, TempJob, Persistent }
+    public enum Allocator { None, Temp, TempJob, Persistent }
     public enum NativeArrayOptions { ClearMemory, UninitializedMemory }
     public class ReadOnlyAttribute : Attribute {}
     public class WriteOnlyAttribute : Attribute {}
-
-    // Submesh membership is filled after the jobs have acquired their views.
-    public struct NativeBitArray : IDisposable
-    {
-        BitArray bits;
-        public NativeBitArray(int length, Allocator allocator) => bits = new(length);
-        public readonly void Set(int index, bool value) => bits[index] = value;
-        public readonly ReadOnly AsReadOnly() => new(bits);
-        public readonly struct ReadOnly
-        {
-            readonly BitArray bits;
-            internal ReadOnly(BitArray bits) => this.bits = bits;
-            public bool IsSet(int index) => bits[index];
-        }
-        public void Dispose() => this = default;
-    }
-
-    public struct NativeList<T> : IDisposable where T : unmanaged
-    {
-        List<T> values;
-        public NativeList(int capacity, Allocator allocator) => values = new(capacity);
-        public readonly void Add(T value) => values.Add(value);
-        public readonly NativeArray<T> ToArray(Allocator allocator) => NativeArray<T>.Wrap(values.ToArray());
-        public void Dispose() => this = default;
-    }
 
     // Keep names inline in the blend shape jobs' unmanaged buffers.
     public struct FixedString128Bytes
@@ -61,6 +37,13 @@ namespace Unity.Collections
         // keeps slices and cross-type writes coherent without pinning memory.
         delegate Span<T> Buffer();
         T[] data;
+        Array backing;
+        internal readonly unsafe void* Pointer()
+        {
+            if(Length==0)return null;
+            MofuRun.MeshJobScope.Active.Pin(data??backing??throw new InvalidOperationException("Unpinned view"));
+            return Unsafe.AsPointer(ref MemoryMarshal.GetReference(AsSpan()));
+        }
         Buffer storage;
         int offset;
         public int Length { get; }
@@ -69,7 +52,7 @@ namespace Unity.Collections
         {
             if(data is T[] typed)return new(typed);
             Span<T> View() => MemoryMarshal.Cast<U,T>(data.AsSpan());
-            return new(View, 0, View().Length);
+            return new(View, 0, View().Length){backing=data};
         }
         NativeArray(T[] data) => (this.data,Length)=(data,data.Length);
         public NativeArray(int count, Allocator allocator, NativeArrayOptions options = NativeArrayOptions.ClearMemory) : this(new T[count]) { }
@@ -100,7 +83,7 @@ namespace Unity.Collections
         public readonly NativeArray<T> GetSubArray(int start,int length)
         {
             AsSpan().Slice(start,length);
-            return new NativeArray<T>(storage,offset+start,length){data=this.data};
+            return new NativeArray<T>(storage,offset+start,length){data=this.data,backing=this.backing};
         }
         public readonly void CopyTo(NativeArray<T> target) => target.CopyFrom(this);
         public readonly NativeSlice<T> Slice(int start,int length)=>new(this,start,length);
@@ -121,28 +104,54 @@ namespace Unity.Collections
         public void Dispose() => this = default;
     }
 }
+namespace MofuRun
+{
+    internal abstract partial class EditorContext
+    {
+        internal readonly JobTable Jobs=new();
+    }
+}
 namespace Unity.Jobs
 {
     public interface IJobParallelFor { void Execute(int index); }
     public interface IJob { void Execute(); }
     public readonly struct JobHandle
     {
-        internal readonly Task Work;
-        internal JobHandle(Task work)=>Work=work;
-        public bool IsCompleted=>Work==null || Work.IsCompleted;
+        // A JobHandle may live in stackalloc memory. Keep managed work in a
+        // separate table and retire successful completions even without a wait.
+        // Retain faults for all dependents until the scene is released.
+        static readonly AsyncLocal<JobTable> standalone=new();
+        static JobTable Pending=>MofuRun.EditorContext.Active?.Jobs ?? (standalone.Value??=new());
+        static long sequence;
+        readonly long id;
+        internal Task Work=>id!=0 && Pending.TryGetValue(id,out var task) ? task : null;
+        internal JobHandle(Task work)
+        {
+            if(work==null || work.IsCompletedSuccessfully)return;
+            id=Interlocked.Increment(ref sequence);
+            var pending=Pending;
+            pending[id]=work;
+            work.ContinueWith((_,key)=>pending.TryRemove((long)key,out var ignored),id,
+                CancellationToken.None,TaskContinuationOptions.OnlyOnRanToCompletion | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
+        public static void ScheduleBatchedJobs(){}
+        public bool IsCompleted=>Work?.IsCompleted??true;
         public void Complete()=>Work?.GetAwaiter().GetResult();
         public static JobHandle CombineDependencies(JobHandle first,JobHandle second,JobHandle third)
             =>CombineDependencies(CombineDependencies(first,second),third);
         public static JobHandle CombineDependencies(JobHandle first,JobHandle second)
         {
-            if(first.Work==null || first.Work==second.Work)return second;
-            if(second.Work==null)return first;
-            return new(Task.WhenAll(first.Work,second.Work));
+            var a=first.Work;
+            var b=second.Work;
+            if(a==null || a==b)return second;
+            if(b==null)return first;
+            return new(Task.WhenAll(a,b));
         }
         public static JobHandle CombineDependencies(Unity.Collections.NativeArray<JobHandle> jobs)
         {
             var tasks=new List<Task>(jobs.Length);
-            foreach(var job in jobs.AsReadOnlySpan())if(job.Work!=null)tasks.Add(job.Work);
+            foreach(var job in jobs.AsReadOnlySpan())if(job.Work is {} task)tasks.Add(task);
             return tasks.Count==0 ? default : new(Task.WhenAll(tasks));
         }
     }
@@ -154,10 +163,11 @@ namespace Unity.Jobs
 
         static Task Submit(JobHandle dependency,Action run)
         {
-            if(dependency.Work==null || dependency.Work.IsCompletedSuccessfully)
+            var before=dependency.Work;
+            if(before==null || before.IsCompletedSuccessfully)
                 return Task.Factory.StartNew(run,CancellationToken.None,TaskCreationOptions.DenyChildAttach,pool);
             // A dependent job never occupies a worker while waiting for its inputs.
-            return dependency.Work.ContinueWith(t=>{t.GetAwaiter().GetResult();run();},pool);
+            return before.ContinueWith(t=>{t.GetAwaiter().GetResult();run();},pool);
         }
 
         public static JobHandle Schedule<T>(this T job,int count,int batchSize,JobHandle dependency = default) where T : struct,IJobParallelFor
@@ -172,7 +182,7 @@ namespace Unity.Jobs
                 var copy=job;
                 for(int i=first;i<end;i++)copy.Execute(i);
             }
-            if(workers==1 || (count<1024 && dependency.IsCompleted))
+            if(MofuRun.MeshJobScope.Active!=null || workers==1 || (count<1024 && dependency.IsCompleted))
             {
                 dependency.Complete();
                 Range(0,count);
@@ -195,7 +205,7 @@ namespace Unity.Jobs
         public static JobHandle Schedule<T>(this T job,JobHandle dependency = default) where T : struct,IJob
         {
             void Run()=>job.Execute();
-            if(workers!=1)return new(Submit(dependency,Run));
+            if(MofuRun.MeshJobScope.Active==null && workers!=1)return new(Submit(dependency,Run));
             dependency.Complete();
             Run();
             return default;

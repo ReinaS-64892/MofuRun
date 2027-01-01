@@ -63,7 +63,7 @@ namespace Unity.Collections
 }
 namespace Unity.Mathematics
 {
-    public readonly record struct float4(float x,float y,float z,float w)
+    public partial record struct float4(float x,float y,float z,float w)
     {
         public static implicit operator Vector4(float4 v)=>new(v.x,v.y,v.z,v.w);
         public static float4 operator -(float4 a,float4 b)=>new(a.x-b.x,a.y-b.y,a.z-b.z,a.w-b.w);

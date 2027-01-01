@@ -58,6 +58,9 @@ internal static class AvatarToolTests
         Lighting(run, check);
         Prefabs(run, check);
         Meshes(run, check);
+        SimplifyOctahedron(run, check, typeof(Meshia.MeshSimplification.Ndmf.MeshiaMeshSimplifier));
+        SimplifyOctahedron(run, check, typeof(Meshia.MeshSimplification.Ndmf.MeshiaCascadingAvatarMeshSimplifier));
+        SimplifyOctahedron(run, check, typeof(com.aoyon.OverallNDMFMeshSimplifier.OverallNdmfMeshSimplifier));
         Mmd(run, check);
         Controllers(run, check);
     }
@@ -130,6 +133,40 @@ internal static class AvatarToolTests
         var scaled = run(root.Scene, true, []);
         NdmfExecutionTests.VerifyPasses(check, VRChatPlatform.Instance, false, typeof(PrefabulousChangeAvatarScale));
         check(scaled.Roots.Single().LocalScale == Vector3.One * .5f, "Prefabulous scales the avatar in Resolving");
+    }
+
+    static void SimplifyOctahedron(Func<SceneDocument, bool, string[], SceneDocument> run, Action<bool, string> check, Type tool)
+    {
+        var scene = TexTransTests.Avatar(2, 2);
+        var root = scene.Roots.Single();
+        var face = root.Find("Surface");
+        Vector3[] points = [Vector3.UnitX, Vector3.UnitY, -Vector3.UnitX, -Vector3.UnitY, Vector3.UnitZ, -Vector3.UnitZ];
+        scene.AddMesh("oct", points, [4,0,1, 4,1,2, 4,2,3, 4,3,0, 5,1,0, 5,2,1, 5,3,2, 5,0,3],
+            points, null, null, points.Select(p => new Vector2(p.X, p.Y)));
+        face.MeshId = "oct";
+        face.SetDeformation([new(root.Id, Matrix4x4.Identity)],
+            Enumerable.Range(0, 6).Select(i => new SceneInfluence(i, 0, 1)),
+            [new("笑顔", 100, Enumerable.Repeat(Vector3.UnitY, 6).ToArray())], root.Id);
+        bool overall = tool == typeof(com.aoyon.OverallNDMFMeshSimplifier.OverallNdmfMeshSimplifier);
+        if (overall)
+            root.AddMonoBehaviour(Script<com.aoyon.OverallNDMFMeshSimplifier.OverallNdmfMeshSimplifier>(),
+                ("Targets", Sequence(Mapping(("Renderer", Snapshot(face.Id)), ("State", Text("0")),
+                    ("AbsoulteTriangleCount", Text("4")), ("TotalTriangleCount", Text("8"))))));
+        else if (tool == typeof(Meshia.MeshSimplification.Ndmf.MeshiaCascadingAvatarMeshSimplifier))
+            root.AddMonoBehaviour(Script<Meshia.MeshSimplification.Ndmf.MeshiaCascadingAvatarMeshSimplifier>(),
+                ("Entries", Sequence(Mapping(("RendererObjectReference", Mapping(("targetObject", face.GameObjectReference))),
+                    ("Enabled", Text("1")), ("TargetTriangleCount", Text("4"))))));
+        else
+            face.AddMonoBehaviour(Script<Meshia.MeshSimplification.Ndmf.MeshiaMeshSimplifier>(),
+                ("target", Mapping(("Kind", Text("5")), ("Value", Text("4")))));
+        var output = run(scene, true, []);
+        NdmfExecutionTests.VerifyPasses(check, overall ? VRChatPlatform.Instance : GenericPlatform.Instance, false, tool);
+        var result = output.Roots.Single().Find("Surface");
+        var mesh = output.Meshes[result.MeshId];
+        check(mesh.Triangles.Count == 12 && mesh.Vertices.Count == 4 && mesh.UV0.Count == 4 &&
+            result.Deformation.Influences.Count == 4 && result.Deformation.Frames.Single(f => f.Name == "笑顔")
+                .DeltaVertices.SequenceEqual(Enumerable.Repeat(Vector3.UnitY, 4)),
+            $"{tool.Name} octahedron {mesh.Triangles.Count} indices, {mesh.Vertices.Count} vertices");
     }
 
     static void Meshes(Func<SceneDocument, bool, string[], SceneDocument> run, Action<bool, string> check)

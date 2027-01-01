@@ -18,13 +18,36 @@ namespace Unity.Collections
     public struct NativeSlice<T> where T:struct
     {
         NativeArray<T> source;
-        public readonly int Length=>source.Length;
-        public readonly T[] ToArray()=>source.ToArray();
-        public readonly NativeSlice<T> Slice(int start,int length)=>new(source,start,length);
+        readonly nint address;
+        readonly int stride,count;
+        internal NativeSlice(nint address,int stride,int count)=>(this.address,this.stride,this.count)=(address,stride,count);
+        public readonly int Length=>address==0?source.Length:count;
+        public readonly T[] ToArray()
+        {
+            if(address==0)return source.ToArray();
+            var result=new T[count];
+            for(int i=0;i<count;i++)result[i]=At(i);
+            return result;
+        }
+        public readonly NativeSlice<T> Slice(int start,int length)
+        {
+            if(address==0)return new(source,start,length);
+            if(start<0 || length<0 || start>count-length)throw new ArgumentOutOfRangeException();
+            return new(address+checked(stride*start),stride,length);
+        }
         public NativeSlice(NativeArray<T> source,int start,int length)=>this.source=source.GetSubArray(start,length);
-        public readonly ReadOnlySpan<T>.Enumerator GetEnumerator()=>source.AsReadOnlySpan().GetEnumerator();
+        public readonly ReadOnlySpan<T>.Enumerator GetEnumerator()=>address==0 ? source.AsReadOnlySpan().GetEnumerator() : new ReadOnlySpan<T>(ToArray()).GetEnumerator();
         public static implicit operator NativeSlice<T>(NativeArray<T> source)=>new(source,0,source.Length);
-        public T this[int i]{get=>source[i];set=>source[i]=value;}
+        readonly unsafe ref T At(int i)
+        {
+            if((uint)i>=(uint)count)throw new IndexOutOfRangeException();
+            return ref System.Runtime.CompilerServices.Unsafe.AsRef<T>((byte*)address+checked(stride*i));
+        }
+        public T this[int i]
+        {
+            get=>address==0?source[i]:At(i);
+            set {if(address==0)source[i]=value;else At(i)=value;}
+        }
     }
     public partial struct NativeArray<T>
     {
@@ -43,6 +66,8 @@ namespace Unity.Collections
         public static void Copy(NativeArray<T> src,int start,NativeArray<T> dst,int offset,int length)=>src.AsReadOnlySpan().Slice(start,length).CopyTo(dst.AsSpan().Slice(offset,length));
         public U ReinterpretLoad<U>(int offset) where U : unmanaged =>
             MemoryMarshal.Read<U>(MemoryMarshal.AsBytes(AsReadOnlySpan()[offset..]));
+        public readonly NativeArray<U> Reinterpret<U>() where U:unmanaged=>
+            Reinterpret<U>(System.Runtime.CompilerServices.Unsafe.SizeOf<T>());
         public readonly NativeArray<U> Reinterpret<U>(int size) where U : unmanaged
         {
             if(size!=System.Runtime.CompilerServices.Unsafe.SizeOf<T>() ||
@@ -50,14 +75,14 @@ namespace Unity.Collections
                 throw new ArgumentException("Mismatched NativeArray element size");
             var source=this;
             Span<U> View()=>MemoryMarshal.Cast<T,U>(source.AsSpan());
-            return new NativeArray<U>(View,0,View().Length);
+            return new NativeArray<U>(View,0,View().Length){backing=data??backing};
         }
     }
 }
 namespace Unity.Mathematics
 {
 #pragma warning disable CS8981
-    public record struct half(Half value) { public static explicit operator float(half h)=>(float)h.value; }
+    public record struct half(Half value) { public static explicit operator half(float v)=>new((Half)v); public static implicit operator float(half h)=>(float)h.value; }
     public record struct float2(float x,float y)
     {
         public static float2 zero=>default;
@@ -66,7 +91,7 @@ namespace Unity.Mathematics
         public static implicit operator float2(Vector2 v)=>new(v.x,v.y);
         public static implicit operator Vector2(float2 v)=>new(v.x,v.y);
     }
-    public record struct float3(float x,float y,float z)
+    public partial record struct float3(float x,float y,float z)
     {
         public static float3 zero=>default;
         public static float3 operator +(float3 a,float3 b)=>new(a.x+b.x,a.y+b.y,a.z+b.z);
@@ -123,23 +148,65 @@ namespace UnityEngine
     }
     public partial class Mesh
     {
-        public static MeshDataArray AcquireReadOnlyMeshData(Mesh mesh)=>new(mesh);
-        public readonly struct MeshDataArray(Mesh mesh) : IDisposable
+        public static MeshDataArray AcquireReadOnlyMeshData(Mesh mesh)=>new([new(mesh)]);
+        public static MeshDataArray AcquireReadOnlyMeshData(List<Mesh> meshes)=>new(meshes.Select(m=>new MeshData(m)).ToArray());
+        public static MeshDataArray AllocateWritableMeshData(int count)=>
+            new(Enumerable.Range(0,count).Select(_=>new MeshData(new Mesh())).ToArray());
+        public static void ApplyAndDisposeWritableMeshData(MeshDataArray data,Mesh mesh,MeshUpdateFlags flags)=>
+            ApplyAndDisposeWritableMeshData(data,new List<Mesh>{mesh},flags);
+        public static void ApplyAndDisposeWritableMeshData(MeshDataArray data,List<Mesh> meshes,MeshUpdateFlags flags)
         {
-            public MeshData this[int i]=>i==0 ? new(mesh) : throw new IndexOutOfRangeException();
+            if(meshes.Count!=data.Length)throw new ArgumentException("Mesh count mismatch");
+            for(int i=0;i<data.Length;i++)data[i].Apply(meshes[i]);
+            data.Dispose();
+        }
+        public readonly struct MeshDataArray(MeshData[] data) : IDisposable
+        {
+            public int Length=>data.Length;
+            public MeshData this[int i]=>data[i];
             public void Dispose(){}
         }
         public readonly struct MeshData(Mesh mesh)
         {
+            sealed class Buffers
+            {
+                public readonly Dictionary<int,byte[]> Streams=new();
+                public Array Indices;
+                public SubMeshDescriptor[] Parts;
+            }
+            readonly Buffers buffers=new();
+            public void GetNormals(NativeArray<Vector3> result)=>mesh.normals.AsSpan().CopyTo(result.AsSpan());
+            public void SetVertexBufferParams(int count,NativeArray<VertexAttributeDescriptor> layout)=>
+                mesh.SetVertexBufferParams(count,layout.ToArray());
+            public void SetIndexBufferParams(int count,IndexFormat format)
+            {
+                mesh.indexFormat=format;
+                buffers.Indices=format==IndexFormat.UInt16?new ushort[count]:new int[count];
+            }
+            public void SetSubMesh(int index,SubMeshDescriptor part)=>buffers.Parts[index]=part;
+            internal void Apply(Mesh destination)
+            {
+                destination.SetVertexBufferParams(vertexCount,mesh.GetVertexAttributes());
+                foreach(var (stream,bytes) in buffers.Streams)
+                    destination.SetVertexBufferData(bytes,0,0,bytes.Length,stream);
+                destination.indexFormat=indexFormat;
+                destination.subMeshCount=subMeshCount;
+                int[] indices=buffers.Indices is ushort[] small?Array.ConvertAll(small,i=>(int)i):(int[])buffers.Indices;
+                for(int i=0;i<subMeshCount;i++)
+                {
+                    var part=buffers.Parts[i];
+                    destination.SetIndices(indices,part.indexStart,part.indexCount,part.topology,i,part.baseVertex);
+                }
+            }
             public int vertexCount=>mesh.vertexCount;
             public void GetIndices(NativeArray<int> result,int index,bool applyBaseVertex=true) =>
                 mesh.GetIndices(index,applyBaseVertex).AsSpan().CopyTo(result.AsSpan());
             public void GetUVs(int channel,NativeArray<Vector2> result) =>
                 mesh.UV2(channel).ToArray().AsSpan().CopyTo(result.AsSpan());
             public void GetVertices(NativeArray<Vector3> result) => mesh.vertices.AsSpan().CopyTo(result.AsSpan());
-            public int subMeshCount=>mesh.subMeshCount;
+            public int subMeshCount {get=>buffers.Parts?.Length??mesh.subMeshCount;set=>buffers.Parts=new SubMeshDescriptor[value];}
             public IndexFormat indexFormat=>mesh.indexFormat;
-            public SubMeshDescriptor GetSubMesh(int submesh)=>mesh.GetSubMesh(submesh);
+            public SubMeshDescriptor GetSubMesh(int submesh)=>buffers.Parts?[submesh]??mesh.GetSubMesh(submesh);
             public int GetVertexAttributeOffset(VertexAttribute attr)=>mesh.GetVertexAttributeOffset(attr);
             public int GetVertexAttributeStream(VertexAttribute attr)=>mesh.GetVertexAttributeStream(attr);
             public int GetVertexAttributeDimension(VertexAttribute attr)=>mesh.GetVertexAttributeDimension(attr);
@@ -148,16 +215,22 @@ namespace UnityEngine
             public bool HasVertexAttribute(VertexAttribute attr)=>mesh.GetVertexAttributeStream(attr)>=0;
             public NativeArray<T> GetIndexData<T>() where T : unmanaged
             {
-                var offsets=mesh.baseVertices;
-                var indices=mesh.parts.SelectMany((p,i)=>p.indices.Select(index=>index-offsets[i])).ToArray();
-                if(typeof(T)==typeof(int)) return new((T[])(object)indices,Allocator.Temp);
-                if(typeof(T)==typeof(ushort)) return new((T[])(object)Array.ConvertAll(indices,i=>checked((ushort)i)),Allocator.Temp);
-                throw new NotSupportedException(typeof(T).Name);
+                if(buffers.Indices==null)
+                {
+                    var offsets=mesh.baseVertices;
+                    var indices=mesh.parts.SelectMany((p,i)=>p.indices.Select(index=>index-offsets[i])).ToArray();
+                    buffers.Indices=indexFormat==IndexFormat.UInt16 ? Array.ConvertAll(indices,i=>checked((ushort)i)) : indices;
+                }
+                return buffers.Indices is ushort[] small?NativeArray<T>.Wrap(small):NativeArray<T>.Wrap((int[])buffers.Indices);
             }
             public NativeArray<T> GetVertexData<T>(int stream) where T : unmanaged
             {
-                var bytes=mesh.Interleave(stream);
-                return new(MemoryMarshal.Cast<byte,T>(bytes.AsSpan()).ToArray(),Allocator.Temp);
+                lock(buffers.Streams)
+                {
+                    if(!buffers.Streams.TryGetValue(stream,out var bytes))
+                        buffers.Streams.Add(stream,bytes=mesh.Interleave(stream));
+                    return NativeArray<T>.Wrap(bytes);
+                }
             }
         }
     }

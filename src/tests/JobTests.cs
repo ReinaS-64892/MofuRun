@@ -43,8 +43,20 @@ internal static class JobTests
         bytes.GetSubArray(0,4).AsSpan().Clear();
         check(buffer[1]==0 && buffer[2]==3,"reinterpret retains native slice offset");
         bool failed=false;
-        try {new Add(left,1).Schedule(n,64,new Fail().Schedule()).Complete();}
+        JobHandle failure=default;
+        try
+        {
+            failure=new Fail().Schedule();
+            new Add(left,1).Schedule(n,64,failure).Complete();
+        }
         catch(InvalidOperationException e) when(e.Message=="expected job failure") {failed=true;}
         check(failed && buffer[1]==0,"job faults prevent dependent writes");
+        if(!failure.Equals(default(JobHandle)))
+        {
+            failed=false;
+            try {failure.Complete();}
+            catch(InvalidOperationException e) when(e.Message=="expected job failure") {failed=true;}
+            check(failed,"a second observer sees the original job failure");
+        }
     }
 }

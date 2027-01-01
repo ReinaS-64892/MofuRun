@@ -40,6 +40,8 @@
     <Project Path="src/TextureReplacer/MofuRun.TextureReplacer.csproj" />
     <Project Path="src/BlendShapeClamper/MofuRun.BlendShapeClamper.csproj" />
     <Project Path="src/HideOnUpload/MofuRun.HideOnUpload.csproj" />
+    <Project Path="src/Meshia/MofuRun.Meshia.csproj" />
+    <Project Path="src/Overall/MofuRun.Overall.csproj" />
     <Project Path="src/AOMaterialEditor/MofuRun.AOMaterialEditor.csproj" />
     <Project Path="src/LightLimitChanger/MofuRun.LightLimitChanger.csproj" />
     <Project Path="src/PrefabulousVRChat/MofuRun.PrefabulousVRChat.csproj" />

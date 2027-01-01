@@ -106,6 +106,10 @@ internal sealed class NdmfBuildSteps(SceneBinding binding, BuildContext context,
     void RunPass(BuildStep step, ObjectSnapshot syncFrom)
     {
         var pass = step.Pass;
+        var plugin = pass.Plugin.GetType().Assembly;
+        using var meshJobs = plugin == typeof(Meshia.MeshSimplification.Ndmf.MeshiaMeshSimplifier).Assembly ||
+                             plugin == typeof(com.aoyon.OverallNDMFMeshSimplifier.OverallNdmfMeshSimplifier).Assembly
+            ? new MeshJobScope() : null;
         var instance = pass.InstantiatedPass;
         if (Debug.Verbose) Debug.Log($"{step.PhaseName} / {pass.Description}");
         if (instance is net.puk06.TexStackEditor.Editor.Ndmf.BuildTextures) TexStack.Prepare(binding.Root);
