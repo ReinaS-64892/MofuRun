@@ -272,18 +272,28 @@ Server GC はピークメモリが増える場合があります。ReadyToRun �
 
 ```sh
 dotnet run -c Release --project src/cli -- Input.prefab android.ulac --project /path/to/project --build-target android
+dotnet run -c Release --project src/cli -- Input.prefab android.vrca --project /path/to/project --avatar-check --build-target android
 dotnet run -c Release --project src/cli -- Minimal.prefab check.vrca --project /path/to/project --avatar-check --build-target ios
 ```
 
 `--build-target` は NDMF、画像のインポート、Unilacrum の出力先に反映されます。
 ビルドサービスでも省略可能な `target` に `pc`（既定）、`android`、`ios` を指定できます。
-通常のアバターには .ulac を使ってください。モバイルでは `--avatar-check` と `--avatar-build` でも
-D3D11 シェーダーのコンパイルを行わず、.ulac に材質参照を保持します。
 
-モバイルの .vrca は単一ルートの Transform、Animator（Avatar 未設定）、
-VRCAvatarDescriptor、PipelineManager の最小構成が対象です。匿名確認時は PipelineManager を補います。
-材質付きの .vrca、Local Test、簡易シェーダー、Surface Shader は PC のみ対応します。
-Unity 連携からの送信は対象外です。[SDK 出力の比較と残る作業](docs/mobile-bundles.md)も参照してください。
+Android の .vrca は `--avatar-check` と `--avatar-build` で、次の 4 種を使ったメッシュに対応します。
+
+- `VRChat/Mobile/Toon Lit`
+- `VRChat/Mobile/Diffuse`
+- `VRChat/Mobile/MatCap Lit`
+- `VRChat/Mobile/Bumped Diffuse`
+
+`--project` には `Packages/com.vrchat.base` と材質の参照先を含む Unity プロジェクトを指定してください。
+フォールバック用の Mobile/Diffuse も必要です。未対応のシェーダーや参照の欠落があるとビルドを停止します。
+モバイルの .ulac は材質参照を保持し、D3D11 シェーダーをコンパイルしません。
+
+Android と iOS の両方で、単一ルートの Transform、Animator（Avatar 未設定）、
+VRCAvatarDescriptor、PipelineManager の最小構成を .vrca にできます。匿名確認時は PipelineManager を補います。
+iOS の .vrca はこの構成に限ります。Local Test、簡易シェーダー、Surface Shader は PC のみ対応します。
+Unity 連携からの送信は対象外です。実機での描画は未確認です。[SDK 出力の比較と残る作業](docs/mobile-bundles.md)も参照してください。
 
 ### PC アバターのパッケージをオフラインで確認する
 

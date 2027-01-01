@@ -24,7 +24,8 @@ internal static class CommandLine
         Input and output use Unilacrum ScenePackages by default. OUTPUT must be a new file.
         The avatar selects the platform by default. Common platform IDs are
         nadena.dev.ndmf.generic and nadena.dev.ndmf.vrchat.avatar3.
-        Mobile .vrca export currently supports minimal avatars without materials only.
+        Android .vrca supports SDK Mobile Toon Lit, MatCap Lit, Diffuse and Bumped Diffuse.
+        iOS .vrca requires a minimal avatar without materials.
 
         --project DIRECTORY     Resolve .meta GUIDs in Assets and Packages, also accepts INPUT.prefab
         --assets DIRECTORY      Resolve dependencies using .meta GUIDs below DIRECTORY

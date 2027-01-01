@@ -44,6 +44,7 @@ internal static class LocalTestTests
         catch(InvalidDataException) {}
         check(MofuRun.SceneBinding.BindingName("TTT:Image/1\\A")=="TTT_Image_1_A","generated texture label");
         MobileTargets(check);
+        AndroidShaders(check);
         MissingController(check);
         VerifyUnilacrumDirectory(check);
         VerifyGridSprites(run,check);
@@ -99,6 +100,60 @@ internal static class LocalTestTests
             try { MofuRun.AvatarBuilder.Build(source,unsupported,options);check(false,"Expected mobile shader diagnostic"); }
             catch(NotSupportedException e) when(e.Message.Contains("Mobile avatar shaders")) {}
             check(!File.Exists(unsupported),"No partial mobile bundle");
+        }
+        finally {project.Delete(true);}
+    }
+
+    static void AndroidShaders(Action<bool,string> check)
+    {
+        var project=Directory.CreateTempSubdirectory();
+        try
+        {
+            var assets=project.CreateSubdirectory("Assets");
+            var folder=project.CreateSubdirectory("Packages/com.vrchat.base/Runtime/VRCSDK/Sample Assets/Shaders/Mobile");
+            const string toon="affc81f3d164d734d8f13053effb1c5c", diffuse="2dcd9e0568e0a6f45b92c60ba2eb16a0";
+            // Metadata-only fixtures. No SDK scripts, includes or shader programs.
+            void Declare(string file,string guid,string name,string fallback)
+            {
+                string path=Path.Combine(folder.FullName,"VRChat-Mobile-"+file+".shader");
+                File.WriteAllText(path+".meta","guid: "+guid+"\n");
+                File.WriteAllText(path,$$"""
+                    Shader "VRChat/Mobile/{{name}}" {
+                        Properties { _MainTex ("Sample", 2D) = "white" {} }
+                        SubShader { Tags { "RenderType"="Opaque" } }
+                        FallBack "{{fallback}}"
+                    }
+                    """);
+            }
+            Declare("ToonLit",toon,"Toon Lit","VRChat/Mobile/Diffuse");
+            var root=HumanoidTests.Model();
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,("ViewPosition",Mapping(("y",Text("1.5")))));
+            var scene=root.Scene;
+            scene.AddMesh("tri",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]);
+            var path=Path.Combine(assets.FullName,"test.mat");
+            File.WriteAllText(path+".meta","guid: "+Material+"\n");
+            File.WriteAllText(path,$$"""
+                --- !u!21 &2100000
+                Material:
+                  m_Name: Test
+                  m_Shader: {fileID: 4800000, guid: {{toon}}, type: 3}
+                  m_SavedProperties:
+                    m_TexEnvs: []
+                """);
+            scene.AddExternalMaterial("paint",Material,2100000);
+            var body=root.CreateChild("Body");
+            body.MeshId="tri";
+            body.MaterialId="paint";
+            string input=Path.Combine(project.FullName,"test.ulac"),output=Path.Combine(project.FullName,"test.vrca");
+            using(var stream=File.Create(input))ScenePackage.Write(stream,scene);
+            var options=new MofuRun.AvatarBuildOptions {ProjectDirectory=project.FullName,
+                Target=MofuRun.AvatarBuildTarget.Android,AvatarBundle=MofuRun.AvatarBundleOptions.Check()};
+            try { MofuRun.AvatarBuilder.Build(input,output,options);check(false,"Missing SDK fallback must fail"); }
+            catch(InvalidDataException e) when(e.Message.Contains("Mobile/Diffuse")) {}
+            check(!File.Exists(output),"Missing fallback leaves no bundle");
+            Declare("Diffuse",diffuse,"Diffuse","Diffuse");
+            MofuRun.AvatarBuilder.Build(input,output,options);
+            check(new FileInfo(output).Length>0 && !File.Exists(output+".licenses.txt"),"Android bundle without D3D compilation");
         }
         finally {project.Delete(true);}
     }

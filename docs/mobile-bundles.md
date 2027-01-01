@@ -9,41 +9,24 @@
 
 CLI とビルドサービスから Android / iOS のターゲットを Writer に渡せる。
 最小構成の .vrca と、通常の Prefab の ASTC 圧縮に対応した。
-材質付きアバターは .ulac まで対応し、.vrca 用の SDK シェーダー処理は未実装。
+Android の .vrca は VRChat/Mobile の Toon Lit、Diffuse、MatCap Lit、Bumped Diffuse に対応する。
 [使用例](../README.md)と [Writer の仕様](../Unilacrum/src/Unilacrum.AssetBundle/README.md)を参照。
 
-## 調査時点の対応範囲
+## Android の材質変換
 
-- [CLI](../src/cli/CommandLine.cs) の `--build-target android` と `--build-target ios` は
-  [AvatarBuilder](../src/Core/AvatarBuilder.cs) から NDMF 実行時の activeBuildTarget に反映される。
-  [TextureOptions](../src/Core/Animation/TextureOptions.cs) は Android / iPhone の上書きを読み、
-  [ParameterSync](../src/Core/MA/ParameterSync.cs) も主端末を区別する。
-- 同じ AvatarBuilder が Local Test と AvatarBundle の両方を PC に制限している。
-  モバイルの .ulac 出力が可能でも .vrca 出力までは通らない。
-- [LocalTest](../src/Core/VRC/LocalTest.cs) の Standard Lite と Additive 向けの分岐は
-  PC のローカル確認用。[NativeShaderCompiler](../src/Core/VRC/NativeShaderCompiler.cs) の
-  キャッシュも D3D11 用。これらをモバイルの本番出力に流用すると SDK の出力と異なる。
+[AvatarBuilder](../src/Core/AvatarBuilder.cs) でターゲットを選び、NDMF 実行後の材質と
+画像参照を [SceneBinding](../src/Core/VRC/LocalTest.cs) から Unilacrum に渡す。
+プロジェクトの .meta から GUID を解決し、`Packages/com.vrchat.base/Runtime/VRCSDK/Sample Assets/Shaders/Mobile`
+以下のファイル名、Shader 名、2D テクスチャ宣言、Fallback を照合する。SDK のバージョン番号は固定していない。
+SDK のソースやコンパイル済みプログラムは同梱しない。
 
-## 実装順の提案
+Toon Lit、MatCap Lit、Bumped Diffuse は Mobile/Diffuse を参照し、さらに組み込みの
+Legacy Shaders/Diffuse と VertexLit に依存する。同じ Shader は直接参照と依存先で共有する。
+SDK の Android Avatar Build に合わせて Pass を空にし、プロパティ、キーワード、依存参照を残す。
+PC の Local Test 用シェーダーや D3D11 のキャッシュは使わない。
 
-1. Unilacrum で出力先を AvatarBundleWriter まで渡し、最小アバターの SDK 出力と
-   オブジェクト、参照、型、圧縮を比較する。次に SDK の Toon Lit と画像 1 枚を追加し、
-   Shader と Texture2D の書き出しを合わせる。汎用 ShaderLab 対応の規模は別に見積もる。
-2. MofuRun はプロジェクトの Packages と .meta から SDK シェーダーを解決し、
-   ビルド後の Material が持つテクスチャと依存シェーダーを Unilacrum に渡す。
-   名前だけで許可せず、SDK の版と元の参照を照合する。欠落や対象外のシェーダーは
-   材質単位で診断する。SDK のソースやコンパイル済みプログラムは同梱しない。
-3. 検証できた組み合わせから AvatarBundle の制限を解除する。Local Test の制限は独立に扱う。
-   Android / iOS の切り替えで importer 設定とキャッシュが混ざらないこと、
-   MA の同期パラメーターと AAO 処理後の材質参照が維持されることを回帰テストに含める。
+## 残る確認
 
-[VRChat の Android 向け制約](https://creators.vrchat.com/platforms/android/quest-content-optimization/)に従い、
-Android アバターの初期対応は SDK の Mobile シェーダーに限定する想定。
-
-## 優先順位
-
-SDK の Build で得た Toon Lit の .vrca は、Android と iOS で Shader 4 件と依存 6 本が共通だった。
-Android は全 Pass が削除されているので、まず Android の参照、プロパティ、ASTC から着手する。
-iOS は Metal のプログラムが残る。独立 Writer による同等出力は別工程とし、
-Unity 連携を使える環境では先に Unity 再ビルドの検証を行う。
-この見積もりは 1 種類の SDK シェーダーと単純な静的メッシュでの比較に基づく。
+- Standard Lite、Toon Standard、パーティクルなどは未対応。追加時は SDK 出力で依存と宣言を確認する。
+- 実機での描画、法線と MatCap の画像を割り当てた材質、アップロード時の受理は未確認。
+- iOS の SDK 出力には Metal プログラムが残る。材質付きアバターは .ulac まで対応する。
