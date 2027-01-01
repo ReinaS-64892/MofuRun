@@ -234,10 +234,12 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: MofuRun-CLI-${{ matrix.target }}
+      - name: Extract Windows CLI
+        shell: pwsh
+        run: Expand-Archive -Path MofuRun-*.zip -DestinationPath MofuRun
       - name: Verify Windows CLI and shader compiler
         shell: bash
         run: |
-          unzip -q MofuRun-*.zip -d MofuRun
           ./MofuRun/MofuRun.exe --help
           bash src/tests/vkd3d.sh "$PWD/MofuRun/mofurun-shader.exe"
 
