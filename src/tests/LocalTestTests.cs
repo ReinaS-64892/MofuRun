@@ -46,6 +46,7 @@ internal static class LocalTestTests
         MobileTargets(check);
         AndroidShaders(check);
         MissingController(check);
+        MissingLayerController(check);
         VerifyUnilacrumDirectory(check);
         VerifyGridSprites(run,check);
         VerifySurface(check);
@@ -169,6 +170,39 @@ internal static class LocalTestTests
             }
             check(Run(".android.vrca")==0 && new FileInfo(preview+".android.vrca").Length>0,
                 "Android Local Test bundle");
+        }
+        finally {project.Delete(true);}
+    }
+
+    static void MissingLayerController(Action<bool,string> check)
+    {
+        var project=Directory.CreateTempSubdirectory();
+        try
+        {
+            var assets=project.CreateSubdirectory("Assets");
+            const string guid="112233445566778899aabbccddeeff00";
+            var root=new SceneDocument().CreateGameObject("Avatar");
+            root.AddComponent(95,"Animator");
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,
+                ("ViewPosition",Mapping(("y",Text("1.5")))),
+                ("customizeAnimationLayers",Text("1")),("baseAnimationLayers",Sequence(
+                    Mapping(("type",Text("4")),("isDefault",Text("0")),("animatorController",Reference(9100000,guid,2))))));
+            var input=Path.Combine(project.FullName,"input.ulac");
+            using(var stream=File.Create(input))ScenePackage.Write(stream,root.Scene);
+            var options=new MofuRun.AvatarBuildOptions {ProjectDirectory=project.FullName,
+                Target=MofuRun.AvatarBuildTarget.Android,AvatarBundle=MofuRun.AvatarBundleOptions.Check()};
+            var output=Path.Combine(project.FullName,"output.ulac");
+            MofuRun.AvatarBuilder.Build(input,output,options);
+            using(var stream=File.OpenRead(output))
+            {
+                var fields=ScenePackage.Read(stream).Roots.Single().Snapshots["AvatarDescriptor"].Fields;
+                var action=fields.Rows("baseAnimationLayers").Single(l=>l.Children.IntOf("type")==4).Children;
+                check(fields.FlagOf("customizeAnimationLayers") && !action.FlagOf("isDefault") &&
+                    action.TextOf("animatorController")=="","Missing Action controller stays custom with a null reference");
+            }
+            File.WriteAllText(Path.Combine(assets.FullName,"unsupported.custom.meta"),"guid: "+guid+"\n");
+            try { MofuRun.AvatarBuilder.Build(input,output,options);check(false,"Do not discard an existing layer controller"); }
+            catch(InvalidDataException ex) when(ex.Message.Contains("Unresolved player asset "+guid)) {}
         }
         finally {project.Delete(true);}
     }

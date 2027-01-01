@@ -235,7 +235,8 @@ internal sealed partial class SceneBinding
             keys.Add(source.FileId,key);
         }
 
-        string Resolve(V value)
+        string Resolve(V value)=>ResolvePointer(value,false);
+        string ResolvePointer(V value,bool layerController)
         {
             if(Field(value,"$snapshot") is {} snapshot)return snapshot.Scalar;
             var link=new ResourceReference(value);
@@ -247,6 +248,13 @@ internal sealed partial class SceneBinding
                 if(resourceFiles.TryGetValue(link.Guid,out var path) &&
                     path.EndsWith(".rendertexture",StringComparison.OrdinalIgnoreCase))
                     return ProjectRenderTarget(path,link);
+                // Unity retains the custom layer but serializes its missing controller as null.
+                // Keep the raw link through NDMF and only clear it for player output.
+                if(layerController && link is {FileId:9100000,Type:2} && MissingProjectAsset(link.Guid))
+                {
+                    WarnMissing($"Missing playable layer AnimatorController {link.Guid}:{link.FileId}. Using a null reference.");
+                    return "";
+                }
                 if(MissingOptionalAsset(link,"player asset"))return "";
                 throw new NotSupportedException($"Unresolved player asset {link.Guid}:{link.FileId}");
             }
@@ -393,7 +401,8 @@ internal sealed partial class SceneBinding
                     data=new(key,"PipelineManager",values,"VRC.Core","VRCCore-Editor.dll");
                 }
                 else if(component is VRCAvatarDescriptor or VRCPhysBone or VRCPhysBoneCollider or VRCStation)
-                    data=AvatarScriptBuilder.Build(key,component.GetType().Name,Pointers(fields),(_,ptr)=>Resolve(ptr));
+                    data=AvatarScriptBuilder.Build(key,component.GetType().Name,Pointers(fields),
+                        (type,ptr)=>ResolvePointer(ptr,component is VRCAvatarDescriptor && type=="PPtr<$RuntimeAnimatorController>"));
                 else
                 {
                     var layout=source.ClassId==114 ? ComponentLayout.ManagedLayout(component.GetType().Name) :
