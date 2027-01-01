@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: TTCE-Wgpu
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        type: string
+        required: true
+      rid:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: TTCE-Wgpu ${{ inputs.rid }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 120
+    env:
+      MOFU_RID: ${{ inputs.rid }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Identify pinned TTCE-Wgpu source
+        id: source
+        shell: bash
+        run: echo "revision=$(git rev-parse HEAD:upstream/TTCE-Wgpu)" >> "$GITHUB_OUTPUT"
+      # Cache finished libraries and their notices, never CMake's build tree.
+      - name: Cache Rust core
+        id: core
+        uses: actions/cache@v4
+        with:
+          path: |
+            obj/ttt/bin/*ttce_wgpu_rust_core.*
+            obj/ttt/bin/TTCE-Rust.txt
+          key: ttce-v1-${{ inputs.runner }}-${{ inputs.rid }}-${{ steps.source.outputs.revision }}-${{ hashFiles('build-ttce.sh', 'src/ttce/Cargo.lock', 'src/ttce/bindings/**', 'src/ttce/notices.py') }}
+      - name: Cache DXC
+        id: dxc
+        uses: actions/cache@v4
+        with:
+          path: |
+            obj/ttt/bin/*dxcompiler.*
+            obj/ttt/bin/DXC-*.txt
+          key: dxc-bin-v1-${{ inputs.runner }}-${{ inputs.rid }}-${{ hashFiles('src/ttce/dxc.py') }}
+      - uses: actions/setup-python@v5
+        if: steps.core.outputs.cache-hit != 'true' || steps.dxc.outputs.cache-hit != 'true'
+        with:
+          python-version: '3.12'
+      - name: Build and verify Rust core
+        if: steps.core.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          git submodule update --init -- upstream/TTCE-Wgpu
+          if [[ "$MOFU_RID" == win-arm64 ]]; then
+            rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal
+            export RUSTUP_TOOLCHAIN=stable-aarch64-pc-windows-msvc
+          fi
+          bash build-ttce.sh --prepared --core-only
+      - name: Prepare DXC
+        if: steps.dxc.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          if [[ "$MOFU_RID" == linux-arm64 ]]; then
+            sudo apt-get update
+            sudo apt-get install -y ninja-build
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            command -v ninja || brew install ninja
+          fi
+          mkdir -p obj/ttt/bin
+          python3 src/ttce/dxc.py "$MOFU_RID" "$PWD/obj/ttt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ttce-${{ inputs.rid }}
+          path: obj/ttt/bin/
+          if-no-files-found: error
+          compression-level: 0

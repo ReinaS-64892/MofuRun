@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 if [[ -z ${Uni:-} ]]; then
-    git submodule update --init --recursive -- Unilacrum
+    git submodule update --init --recursive --jobs 6 -- Unilacrum
 fi
 
 # Only the top-level packages are compiled. Some nested modules use SSH URLs.
@@ -22,4 +22,4 @@ git submodule foreach --quiet '
             ;;
     esac
 '
-git submodule update --checkout -- upstream
+git submodule update --checkout --jobs 6 -- upstream

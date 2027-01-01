@@ -43,64 +43,35 @@ jobs:
           persist-credentials: false
       - run: bash .github/release.sh version
 
-  # Build on the target OS so Windows uses the native MSVC toolchain even
-  # though the CLI's other Windows libraries are cross-compiled on Linux.
+  # Linux tests can start even while another runner is building DXC.
+  ttce-linux:
+    needs: version
+    if: ${{ !inputs.without_ttce }}
+    uses: ./.github/workflows/ttce.yml
+    with:
+      runner: ubuntu-24.04
+      rid: linux-x64
+
   ttce:
     needs: version
     if: ${{ !inputs.without_ttce }}
-    name: TTCE-Wgpu ${{ matrix.rid }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-24.04, rid: linux-x64 }
           - { runner: ubuntu-24.04-arm, rid: linux-arm64 }
           - { runner: windows-2025, rid: win-x64 }
           - { runner: windows-11-arm, rid: win-arm64 }
           - { runner: macos-15-intel, rid: osx-x64 }
           - { runner: macos-15, rid: osx-arm64 }
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Prepare native toolchain
-        shell: bash
-        run: |
-          git submodule update --init -- upstream/TTCE-Wgpu
-          if [[ "${{ matrix.rid }}" == win-arm64 ]]; then
-            rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal
-            echo "RUSTUP_TOOLCHAIN=stable-aarch64-pc-windows-msvc" >> "$GITHUB_ENV"
-          fi
-          if [[ "${{ matrix.rid }}" == linux-arm64 ]]; then
-            sudo apt-get update
-            sudo apt-get install -y ninja-build
-          elif [[ "$RUNNER_OS" == macOS ]]; then
-            command -v ninja || brew install ninja
-          fi
-      - uses: actions/cache@v4
-        if: runner.os == 'macOS' || matrix.rid == 'linux-arm64'
-        with:
-          path: obj/ttt/dxc-build
-          key: dxc-${{ matrix.rid }}-${{ hashFiles('src/ttce/dxc.py') }}
-      - name: Build TTCE-Wgpu and prepare DXC
-        shell: bash
-        env:
-          MOFU_RID: ${{ matrix.rid }}
-        run: bash build-ttce.sh --prepared
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ttce-${{ matrix.rid }}
-          path: obj/ttt/bin/
-          if-no-files-found: error
+    uses: ./.github/workflows/ttce.yml
+    with:
+      runner: ${{ matrix.runner }}
+      rid: ${{ matrix.rid }}
 
   build-and-test:
-    needs: ttce
-    if: ${{ !cancelled() && (needs.ttce.result == 'success' || inputs.without_ttce) }}
+    needs: [version, ttce-linux]
+    if: ${{ !cancelled() && needs.version.result == 'success' && (inputs.without_ttce || needs.ttce-linux.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -140,8 +111,9 @@ jobs:
         run: dotnet run -c Release --no-build --project src/verification -- --noheader
 
   package:
-    needs: ttce
-    if: ${{ !cancelled() && (needs.ttce.result == 'success' || inputs.without_ttce) }}
+    needs: [version, ttce-linux, ttce]
+    if: ${{ !cancelled() && needs.version.result == 'success' &&
+          (inputs.without_ttce || (needs.ttce-linux.result == 'success' && needs.ttce.result == 'success')) }}
     name: Package ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -167,20 +139,35 @@ jobs:
         with:
           dotnet-version: 11.0.x
       - run: ./fetch.sh
+      - name: Identify pinned native sources
+        id: sources
+        run: |
+          echo "ufbx=$(git -C Unilacrum rev-parse HEAD:native/ufbx)" >> "$GITHUB_OUTPUT"
+          echo "vkd3d=$(git -C Unilacrum rev-parse HEAD:native/vkd3d)" >> "$GITHUB_OUTPUT"
+      - name: Cache FBX libraries and shader compiler
+        id: native
+        uses: actions/cache@v4
+        with:
+          path: obj/ufbx/${{ matrix.rid }}/bin
+          key: native-v1-${{ matrix.runner }}-${{ matrix.rid }}-${{ steps.sources.outputs.ufbx }}-${{ steps.sources.outputs.vkd3d }}-${{ hashFiles('build-ufbx.sh', 'build-vkd3d.sh', 'src/unilacrum/ufbx_texture.c', 'src/unilacrum/shaders/compile.c', '.github/package.sh', '.github/workflows/ci.yml') }}
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libarchive-tools jq autoconf automake libtool flex bison libjson-perl libvulkan-dev spirv-headers
-          if [[ '${{ matrix.rid }}' == win-x64 ]]; then
-            sudo apt-get install -y gcc-mingw-w64-x86-64-posix
-          elif [[ '${{ matrix.rid }}' == linux-arm64 ]]; then
+          sudo apt-get install -y libarchive-tools jq
+          if [[ '${{ steps.native.outputs.cache-hit }}' != true ]]; then
+            sudo apt-get install -y autoconf automake libtool flex bison libjson-perl libvulkan-dev spirv-headers
+            if [[ '${{ matrix.rid }}' == win-x64 ]]; then
+              sudo apt-get install -y gcc-mingw-w64-x86-64-posix
+            fi
+          fi
+          if [[ '${{ matrix.rid }}' == linux-arm64 ]]; then
             # Grpc.Tools 2.78's bundled linux_arm64 protoc can crash.
             sudo apt-get install -y protobuf-compiler
             echo "PROTOBUF_PROTOC=/usr/bin/protoc" >> "$GITHUB_ENV"
           fi
       - name: Install LLVM-MinGW for Windows Arm64
-        if: matrix.rid == 'win-arm64'
+        if: matrix.rid == 'win-arm64' && steps.native.outputs.cache-hit != 'true'
         run: |
           cd "$RUNNER_TEMP"
           curl -fsSL --retry 3 https://github.com/mstorsjo/llvm-mingw/releases/download/20261215/llvm-mingw-20261215-ucrt-ubuntu-22.04-x86_64.tar.xz -o llvm-mingw.tar.xz
@@ -188,15 +175,23 @@ jobs:
           mkdir llvm-mingw
           tar -xf llvm-mingw.tar.xz -C llvm-mingw --strip-components=1
           echo "$RUNNER_TEMP/llvm-mingw/bin" >> "$GITHUB_PATH"
-      - name: Install macOS build dependencies
+      - name: Prepare macOS packaging tools
         if: runner.os == 'macOS'
         run: |
-          brew install bash jq coreutils make autoconf automake libtool bison flex vulkan-headers spirv-headers cpanminus
-          cpanm --local-lib-contained "$RUNNER_TEMP/perl" --notest JSON
+          command -v jq || brew install jq
+          if (( BASH_VERSINFO[0] < 4 )) && [[ ! -x "$(brew --prefix)/bin/bash" ]]; then brew install bash; fi
+          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
+      - name: Install macOS build dependencies
+        if: runner.os == 'macOS' && steps.native.outputs.cache-hit != 'true'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_UPGRADE: '1'
+        run: |
+          brew install coreutils make autoconf automake libtool bison flex vulkan-headers spirv-headers cpanminus
+          cpanm --mirror https://cpan.metacpan.org --mirror-only --local-lib-contained "$RUNNER_TEMP/perl" --notest JSON
           echo "PERL5LIB=$RUNNER_TEMP/perl/lib/perl5" >> "$GITHUB_ENV"
           echo "CPPFLAGS=-I$(brew --prefix)/include" >> "$GITHUB_ENV"
           echo "SONAME_LIBVULKAN=libvulkan.1.dylib" >> "$GITHUB_ENV"
-          echo "$(brew --prefix)/bin" >> "$GITHUB_PATH"
           for tool in coreutils make libtool; do
             echo "$(brew --prefix "$tool")/libexec/gnubin" >> "$GITHUB_PATH"
           done
@@ -209,6 +204,8 @@ jobs:
           name: ttce-${{ matrix.rid }}
           path: obj/ttt/bin
       - name: Build release packages
+        env:
+          MOFU_NATIVE_CACHED: ${{ steps.native.outputs.cache-hit }}
         run: bash .github/package.sh ${{ matrix.rid }}
       - uses: actions/upload-artifact@v4
         with:

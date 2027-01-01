@@ -38,4 +38,5 @@ cargo metadata --manifest-path "$crate/Cargo.toml" --offline --locked --format-v
     --filter-platform "$host" | python3 -X utf8 src/ttce/notices.py > "$out/bin/TTCE-Rust.txt"
 cp "$target/release/$core" "$out/bin/"
 
-python3 src/ttce/dxc.py "$rid" "$out"
+# CI caches DXC independently of the Rust core.
+if [[ ${2:-} != --core-only ]]; then python3 src/ttce/dxc.py "$rid" "$out"; fi

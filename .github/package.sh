@@ -9,12 +9,17 @@ stage=$(mktemp -d "$PWD/obj/package.XXXXXXXX")
 cli="$stage/MofuRun"
 native="$PWD/obj/ufbx/$MOFU_RID/bin"
 suffix=
-case "$MOFU_RID" in
-    win-x64) CC=x86_64-w64-mingw32-gcc ./build-ufbx.sh; suffix=.exe ;;
-    win-arm64) CC=aarch64-w64-mingw32-gcc ./build-ufbx.sh; suffix=.exe ;;
-    *) ./build-ufbx.sh ;;
-esac
-compiler=$(./build-vkd3d.sh)
+if [[ $MOFU_RID == win-* ]]; then suffix=.exe; fi
+compiler="$native/mofurun-shader$suffix"
+if [[ ${MOFU_NATIVE_CACHED:-} != true ]]; then
+    case "$MOFU_RID" in
+        win-x64) CC=x86_64-w64-mingw32-gcc ./build-ufbx.sh ;;
+        win-arm64) CC=aarch64-w64-mingw32-gcc ./build-ufbx.sh ;;
+        *) ./build-ufbx.sh ;;
+    esac
+    built=$(./build-vkd3d.sh)
+    install -m 755 "$built" "$compiler"
+fi
 dotnet publish src/cli/MofuRun.csproj -c Release -r "$MOFU_RID" --no-self-contained \
     -p:PublishReadyToRun=true -p:ServerGarbageCollection=true -p:UfbxPath="$native" -o "$cli"
 for lib in mofurun_ufbx unilacrum_ufbx; do

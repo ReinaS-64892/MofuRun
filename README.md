@@ -18,6 +18,8 @@ Unity 連携は全環境共通の `MofuRun-UnityIntegration-<version>.zip` を�
 
 main、プルリクエスト、手動実行では両方の ZIP を Artifacts に保存します。Unity 連携には開発版の `0.0.0-dev`、CLI には `0.0.0-dev.g<コミットID>` を使います。リポジトリの `package.json` は開発版のままにし、タグのバージョンは配布用 ZIP にだけ反映します。
 
+CI は環境ごとに [TTCE-Wgpu の Rust コアと DXC](.github/workflows/ttce.yml) を別々にキャッシュし、配布用の FBX ライブラリとシェーダーコンパイラも再利用します。固定したソースやビルドスクリプトが変わると該当分を作り直します。Linux x64 のテストは他の環境の DXC ビルドを待たずに開始します。
+
 ## ビルドと実行
 
 Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl、Python 3.11 以降、Rust と Cargo を用意します。Linux Arm64 の DXC ビルドには CMake と Ninja も必要です。通常の `git clone` 後、リポジトリのルートで目的に合うコマンドを **どちらか一つ** 実行します。
