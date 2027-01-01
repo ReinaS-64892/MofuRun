@@ -4,7 +4,7 @@ using Object=UnityEngine.Object;
 
 namespace UnityEditor
 {
-    public enum BuildTarget { NoTarget=-2, StandaloneWindows64=19, StandaloneLinux64=24, Android=13, iOS=9 }
+    public enum BuildTarget { NoTarget=-2, StandaloneWindows=5, StandaloneWindows64=19, StandaloneLinux64=24, Android=13, iOS=9 }
     public static class EditorPrefs
     {
         public static bool GetBool(string key,bool fallback=false)=>SessionState.GetBool(key,fallback);

@@ -68,6 +68,8 @@ internal static class ScriptCatalog
                  file=="SelectiveColorAdjustmentLayer" && t==typeof(net.rs64.TexTransTool.MultiLayerImage.SelectiveColoringAdjustmentLayer) ||
                  file=="PortableVisemes" && t==typeof(PortableBlendshapeVisemes) ||
                  file=="PortableDynamicCollider" && t==typeof(PortableDynamicBoneCollider)));
+            if (type==null && assembly==typeof(KRT.VRCQuestTools.Components.PlatformTargetSettings).Assembly)
+                file="VRCQuestTools."+file;
             while (reader.ReadLine() is string line)
                 if (line.StartsWith("guid: ")) { scripts.Add(line[6..].Trim(), (file,type)); break; }
         }

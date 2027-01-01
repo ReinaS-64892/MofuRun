@@ -12,6 +12,7 @@ using VRC.SDKBase.Validation.Performance.Stats;
 
 namespace VRC.SDKBase.Validation.Performance
 {
+    public enum PerformanceRating { None, Excellent, Good, Medium, Poor, VeryPoor }
     public enum AvatarPerformanceCategory
     {
         DownloadSize,UncompressedSize,PolyCount,AABB,SkinnedMeshCount,MeshCount,MaterialCount,

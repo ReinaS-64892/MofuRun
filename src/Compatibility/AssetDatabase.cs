@@ -123,6 +123,14 @@ namespace UnityEditor
     public enum ImportAssetOptions { Default, ForceUpdate }
     public static partial class AssetDatabase
     {
+        // The in-memory editor has no persistent Unity local file IDs.
+        public static bool TryGetGUIDAndLocalFileIdentifier(Object obj,out string guid,out long localId)
+        {
+            guid = "";
+            localId = 0;
+            return false;
+        }
+
         public static void Refresh()
         {
             // Only an explicitly created scratch project supplies editable files.

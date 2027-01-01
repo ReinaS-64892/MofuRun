@@ -1,0 +1,36 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/VRCQuestTools/Packages/com.github.kurotu.vrc-quest-tools</PackageDir>
+    <DefineConstants>$(DefineConstants);VQT_HAS_NDMF;VQT_NDMF_HAS_TRY_REGISTER_REPLACED_OBJECT</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+    <None Include="$(PackageDir)/LICENSE.txt" Link="licenses/VRCQuestTools.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PackageDir)/NOTICE.txt" Link="licenses/VRCQuestTools-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/Components/*.cs.meta" Link="Runtime/Components/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/Logger.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Models/BuildTarget.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Models/PlatformComponentRemoverItem.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/Interfaces/*.cs" Exclude="$(PackageDir)/Runtime/Components/Interfaces/IMaterialConversionComponent.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/VRCQuestToolsEditorOnly.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/Platform*.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/MeshFlipper.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/Exceptions.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Components/MaterialSwap.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/AnimatorControllerDuplicator.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/UnityAnimationUtility.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/NdmfSessionState.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/NdmfHelper.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/Common/NdmfObjectRegistry.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/PassUtils/MeshFlipperPassUtility.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/Passes/BuildTargetConfigurationPass.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/Passes/Platform*Pass.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/Passes/MeshFlipper*Pass.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/Passes/RemoveVRCQuestToolsComponentsPass.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

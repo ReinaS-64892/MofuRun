@@ -17,6 +17,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using VRC.Dynamics;
 using Object = UnityEngine.Object;
+using VQT = KRT.VRCQuestTools.Components;
 using FT = Aoyon.FaceTune;
 using NarazakaVR = Narazaka.VRChat;
 using Nekobako = net.nekobako;
@@ -29,6 +30,8 @@ internal sealed class BuildPackages : EditorPackages
     // These plugins run only for avatars with one of the listed components.
     internal static readonly Type[] VRChatScripts =
     [
+        typeof(VQT.PlatformTargetSettings), typeof(VQT.PlatformGameObjectRemover),
+        typeof(VQT.PlatformComponentRemover), typeof(VQT.MeshFlipper), typeof(VQT.MaterialSwap),
         typeof(Numeira.ShaderFallbackSettings),
         typeof(net.puk06.TextureReplacer.PukoTextureReplacer),
         typeof(Nekobako.BlinkSuppressor.Runtime.BlinkSuppressor),
@@ -86,7 +89,8 @@ internal sealed class BuildPackages : EditorPackages
         foreach (var package in OptionalScripts.GroupBy(t => t.Assembly))
             if (!package.Any(components.Contains)) active.Remove(package.Key);
         if (!includeTexTransTool) active.Remove(typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin).Assembly);
-        return nadena.dev.ndmf.PluginResolver.FindPluginTypes().Where(type => active.Contains(type.Assembly));
+        var plugins = nadena.dev.ndmf.PluginResolver.FindPluginTypes().Where(type => active.Contains(type.Assembly));
+        return active.Contains(typeof(VQT.PlatformTargetSettings).Assembly) ? plugins.Append(typeof(QuestToolsPlugin)) : plugins;
     }
 
     const string FaceTuneLocale = "a9a14ed168f25bc4dabf54f2e630fd78";

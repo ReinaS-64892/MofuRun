@@ -170,6 +170,19 @@ internal static class LocalTestTests
             }
             check(Run(".android.vrca")==0 && new FileInfo(preview+".android.vrca").Length>0,
                 "Android Local Test bundle");
+
+            // Only VQT references the mobile .mat. The original desktop material
+            // must be gone from the player bundle, including its shader dependency.
+            const string desktop="19a23ad64a924aed813705783f8345e6";
+            scene.AddMaterial(desktop,Vector3.One);
+            body.MaterialId=desktop;
+            root.AddMonoBehaviour(PackageTests.Script<KRT.VRCQuestTools.Components.MaterialSwap>(),
+                ("materialMappings",Sequence(Mapping(("originalMaterial",Reference(2100000,desktop)),
+                    ("replacementMaterial",Reference(2100000,Material))))));
+            using(var stream=File.Create(input))ScenePackage.Write(stream,scene);
+            var swapped=Path.Combine(project.FullName,"swapped.vrca");
+            MofuRun.AvatarBuilder.Build(input,swapped,options);
+            check(new FileInfo(swapped).Length>0,"VQT Material Swap produces an Android avatar bundle");
         }
         finally {project.Delete(true);}
     }

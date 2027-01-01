@@ -17,6 +17,7 @@ internal static class PackageTests
 
     internal static void Verify(Func<SceneDocument, bool, string[], SceneDocument> run, Action<bool, string> check)
     {
+        QuestToolsTests.Verify(run, check);
         NarazakaTests.Verify(run, check);
         NekobakoTests.Verify(run, check);
         MaterialToolTests.Verify(run, check);

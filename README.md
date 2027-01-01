@@ -93,6 +93,18 @@ CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 
 生成したマテリアルにも元のシェーダーとテクスチャスロットを保持します。参照先の Texture2D が見つからないスロットには `externalTexture` として GUID、ファイル ID と型を残します。再ビルド時には同じ GUID の画像を再解決します。ツールが明示的に空にしたスロットの参照は破棄します。Local Test では最適化後のマテリアルに残った未解決スロットの数を表示し、シェーダーの既定値を使います。
 
+[VRCQuestTools 3.0.4](https://github.com/kurotu/VRCQuestTools/tree/v3.0.4)（MIT）のうち、以下のコンポーネントに対応します。[往復テスト](src/tests/QuestToolsTests.cs) でビルド後の階層、参照、メッシュ、アニメーションを検証しています。
+
+| コンポーネント | 対応範囲 |
+|---|---|
+| Platform Target Settings | Auto は `--build-target pc` で PC、`android` と `ios` で Android を選択。明示指定は VQT の処理にのみ適用 |
+| Platform GameObject Remover | MA の処理前にプラットフォーム別に削除。非アクティブな子も対象 |
+| Platform Component Remover | 指定したコンポーネントを削除。残る PhysBone の Collider 参照と Network ID を整理 |
+| Mesh Flipper | ポリゴン削減前後の反転と両面化 |
+| Material Swap | モバイル向けの明示的な置換を Renderer とアニメーションクリップに適用。置換先には Android 出力に対応する SDK シェーダーを使用 |
+
+MofuRun が上流の NDMF パスを選んで登録し、単独の Material Swap は上流のマテリアル置換とクリップ変換を組み合わせて実行します。Avatar Converter Settings や Material Conversion Settings による自動変換、シェーダーのベイク、メニューアイコンの縮小には未対応です。未対応の VQT コンポーネントを含む場合はビルドを停止します。
+
 入力はビルドするアバターを直接指定します。VRChat SDK の [プラットフォーム別アップロード設定](https://creators.vrchat.com/avatars/per-platform-avatar-overrides/) はビルド後にエディター専用コンポーネントとして除去します。
 
 [Narazaka の VPM リポジトリ](https://vpm.narazaka.net/index.json) からは次のパッケージ（Zlib）に対応します。[往復テスト](src/tests/NarazakaTests.cs) で設定値や生成した参照を検証しています。
