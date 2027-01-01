@@ -41,8 +41,8 @@ internal sealed partial class SceneBinding
         var root=Root.Node;
         bool allowApproximation=localTest || previewShaders;
         string mode=localTest?"Local Test":"Avatar export";
-        if(!android && root.HumanoidAvatar==null)throw new InvalidDataException($"{mode} requires a Humanoid avatar.");
-        if(!android && !root.Snapshots.ContainsKey("Animator.avatar"))throw new InvalidDataException($"{mode} requires a compiled Humanoid rig.");
+        if((localTest || !android) && root.HumanoidAvatar==null)throw new InvalidDataException($"{mode} requires a Humanoid avatar.");
+        if((localTest || !android) && !root.Snapshots.ContainsKey("Animator.avatar"))throw new InvalidDataException($"{mode} requires a compiled Humanoid rig.");
         if(!root.Snapshots.ContainsKey("AvatarDescriptor"))throw new InvalidDataException($"{mode} requires an AvatarDescriptor.");
         if(Scene.Materials.Count==0)
             throw new InvalidDataException($"{mode} requires at least one material.");

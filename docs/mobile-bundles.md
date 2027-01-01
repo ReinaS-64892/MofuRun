@@ -27,8 +27,15 @@ Standard Lite は画像 8 件、色 2 件、数値 13 件の宣言を照合す�
 材質で有効なキーワードは、SDK の宣言と Android 用のキーワード表にあるものを保持する。
 PC の Local Test 用シェーダーや D3D11 のキャッシュは使わない。
 
+## Android Local Test
+
+`--local-test --build-target android` では Humanoid と `.android.vrca` の出力名を使う。
+[実機での比較](../Unilacrum/checks/MobileBundle/README.md#android-の-local-test)では
+Standard Lite の自作アバターを SDK 版と MofuRun の試作版で読み込めた。
+Google Play 版での手動転送は `adb push` だけで一覧に反映された。
+
 ## 残る確認
 
 - Toon Standard、パーティクルなどは未対応。追加時は SDK 出力で依存と宣言を確認する。
-- 実機での描画、法線と MatCap の画像を割り当てた材質、アップロード時の受理は未確認。
+- 法線と MatCap の画像を割り当てた材質の実機描画、アップロード時の受理は未確認。
 - iOS の SDK 出力には Metal プログラムが残る。材質付きアバターは .ulac まで対応する。

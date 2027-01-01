@@ -37,7 +37,8 @@ internal static class CommandLine
         --progress-jsonl        Stream stage, detail and estimated progress (0..1) on stdout
         --timings FILE          Write stage start times in milliseconds to a new file
         --local-test-root ID    Select a scanned avatar in a project prefab or .unity scene
-        --local-test            Build a Win64 Humanoid .vrca or .ulac for Local Test (requires --project)
+        --local-test            Build a Humanoid for Local Test (requires --project)
+                                Use OUTPUT.android.vrca with --build-target android
         --avatar-check          Verify packaging offline with an empty blueprint and no Local Test marker
         --avatar-build          Package an existing avatar matching ULAC_AVATAR_ID offline, never uploads
         --preview-shaders       Allow shader approximations for --local-test or --avatar-check
@@ -184,7 +185,7 @@ internal static class CommandLine
             LocalTestRoot = localRoot,
             AvatarBundle = avatar,
             PreviewShaders = previewShaders,
-            SurfaceShaders = surfaceShaders ?? localTest,
+            SurfaceShaders = surfaceShaders ?? (localTest && (target ?? AvatarBuildTarget.PC) == AvatarBuildTarget.PC),
             Dump = dump ? AvatarBuildDump.ReactiveObjects :
                 dumpAao ? AvatarBuildDump.AvatarOptimizer : AvatarBuildDump.None
         };

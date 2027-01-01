@@ -83,7 +83,9 @@ try
             new MofuRun.AvatarBuildOptions { LocalTest=true }.SurfaceShaders &&
             !new MofuRun.AvatarBuildOptions { LocalTest=true,SurfaceShaders=false }.SurfaceShaders &&
             !new MofuRun.AvatarBuildOptions { AvatarBundle=MofuRun.AvatarBundleOptions.Check() }.SurfaceShaders &&
-            MofuRun.CommandLine.Main(["in","out","--local-test","--project",".","--build-target","android"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--local-test","--project",".","--build-target","ios"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--local-test","--project",".","--build-target","android","--surface-shaders"])==2 &&
+            !new MofuRun.AvatarBuildOptions { LocalTest=true,Target=MofuRun.AvatarBuildTarget.Android }.SurfaceShaders &&
             MofuRun.CommandLine.Main(["in","out","--build-target","quest"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--sync-from"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--trace-settings","--dump-aao"])==2 &&

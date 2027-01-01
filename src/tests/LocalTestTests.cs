@@ -154,6 +154,21 @@ internal static class LocalTestTests
             Declare("Diffuse",diffuse,"Diffuse","Diffuse");
             MofuRun.AvatarBuilder.Build(input,output,options);
             check(new FileInfo(output).Length>0 && !File.Exists(output+".licenses.txt"),"Android bundle without D3D compilation");
+            var local=options with {LocalTest=true,AvatarBundle=null};
+            string preview=Path.Combine(project.FullName,"Preview");
+            try { MofuRun.AvatarBuilder.Build(input,preview+".vrca",local);check(false,"Android Local Test needs platform suffix"); }
+            catch(ArgumentException e) when(e.Message.Contains(".android.vrca")) {}
+            int Run(string ext)=>MofuRun.CommandLine.Main([input,preview+ext,"--project",project.FullName,
+                "--local-test","--build-target","android"]);
+            check(Run(".ulac")==0,"Android Local Test projection");
+            using(var file=File.OpenRead(preview+".ulac"))
+            {
+                var snapshots=ScenePackage.Read(file).Roots.Single().Snapshots;
+                check(!snapshots.ContainsKey("PipelineManager") && snapshots.ContainsKey("AvatarShader.Android."+toon),
+                    "Android Local Test keeps mobile shaders without an assigned pipeline");
+            }
+            check(Run(".android.vrca")==0 && new FileInfo(preview+".android.vrca").Length>0,
+                "Android Local Test bundle");
         }
         finally {project.Delete(true);}
     }

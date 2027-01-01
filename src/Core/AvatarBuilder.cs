@@ -38,8 +38,8 @@ public sealed record AvatarBuildOptions
     public AvatarBundleOptions? AvatarBundle { get; init; }
     public bool PreviewShaders { get; init; }
     bool? surfaceShaders;
-    /// <summary>Compile trusted project ShaderLab programs. Defaults to true only for Local Test.</summary>
-    public bool SurfaceShaders { get => surfaceShaders ?? LocalTest; init => surfaceShaders = value; }
+    /// <summary>Compile trusted project ShaderLab programs. Defaults to true only for PC Local Test.</summary>
+    public bool SurfaceShaders { get => surfaceShaders ?? (LocalTest && Target == AvatarBuildTarget.PC); init => surfaceShaders = value; }
     public AvatarBuildDump Dump { get; init; }
 
     internal TracingArea Tracing
@@ -69,8 +69,10 @@ public sealed record AvatarBuildOptions
         if ((LocalTest || AvatarBundle != null) && (ProjectDirectory == null ||
             Platform != null && Platform != WellKnownPlatforms.VRChatAvatar30))
             throw new ArgumentException("Avatar export requires a project directory and the VRChat avatar platform.");
-        if (Target != AvatarBuildTarget.PC && (LocalTest || PreviewShaders || SurfaceShaders))
-            throw new ArgumentException("Local Test, preview shaders and surface shaders require the PC target.");
+        if (LocalTest && Target == AvatarBuildTarget.IOS)
+            throw new ArgumentException("iOS Local Test is not supported.");
+        if (Target != AvatarBuildTarget.PC && (PreviewShaders || SurfaceShaders))
+            throw new ArgumentException("Preview shaders and surface shaders require the PC target.");
         _ = Tracing;
     }
 }
@@ -93,6 +95,9 @@ public static class AvatarBuilder
         options ??= new AvatarBuildOptions();
         options.Validate();
         bool bundle = output.EndsWith(".vrca", StringComparison.OrdinalIgnoreCase);
+        if (bundle && options.LocalTest && options.Target == AvatarBuildTarget.Android &&
+            !output.EndsWith(".android.vrca", StringComparison.Ordinal))
+            throw new ArgumentException("Android Local Test requires a filename ending in .android.vrca.");
         if (bundle && !options.LocalTest && options.AvatarBundle == null)
             throw new ArgumentException("A .vrca destination requires an explicit avatar export mode.");
         var (target, bundleTarget) = options.Target switch
@@ -143,7 +148,8 @@ public static class AvatarBuilder
             avatarBundle: export, preview: options.PreviewShaders, progress: progress);
         var profile = options.AvatarBundle?.Prepare(build.Output.Roots.Single());
         options.StageStarted?.Invoke("materials");
-        bool androidMaterials = bundle && bundleTarget == BundleTarget.Android && build.Output.Materials.Count != 0;
+        bool androidMaterials = bundleTarget == BundleTarget.Android &&
+            (options.LocalTest || (bundle && build.Output.Materials.Count != 0));
         if (bundle && bundleTarget == BundleTarget.iOS && build.Output.Materials.Count != 0)
             throw new NotSupportedException($"Mobile avatar shaders are not supported for {target}. Use .ulac output to retain material references.");
         string licenses = options.LocalTest || (export && !bundleTarget.IsMobile()) || androidMaterials
@@ -156,15 +162,17 @@ public static class AvatarBuilder
         var projected = new SceneDocument(scene.Manifest, scene.Data);
         var json = logging.ReadDump();
         progress?.Invoke("Write", bundle ? "Write AssetBundle" : "Write ScenePackage", .94f);
+        Func<SceneTexture, TextureBlockFormat, bool, byte[]>? encodeTexture = null;
+        if (bundle && bundleTarget.IsMobile() && !TextureBlockEncoder.NativeAvailable)
+        {
+            // Share the managed ASTC fallback between export and Local Test.
+            encodeTexture = (image, format, _) => TexturePixels.Encode(image.Width, image.Height,
+                image.MipCount, (UnityEngine.TextureFormat)format,
+                System.Runtime.InteropServices.MemoryMarshal.Cast<byte, UnityEngine.Color32>(image.Rgba32), !image.Linear);
+        }
         if (bundle && profile != null)
         {
-            if (bundleTarget.IsMobile() && !TextureBlockEncoder.NativeAvailable)
-            {
-                // The CLI already has a managed ASTC encoder for importer and AAO requests.
-                profile.EncodeTexture = (image, format, _) => TexturePixels.Encode(image.Width, image.Height,
-                    image.MipCount, (UnityEngine.TextureFormat)format,
-                    System.Runtime.InteropServices.MemoryMarshal.Cast<byte, UnityEngine.Color32>(image.Rgba32), !image.Linear);
-            }
+            profile.EncodeTexture = encodeTexture;
             WriteOutput(input, output, stream =>
                 AvatarBundleWriter.Write(stream, projected, profile, bundleTarget), licenses);
         }
@@ -172,7 +180,7 @@ public static class AvatarBuilder
         {
             string metadata = Path.Combine(SceneBinding.LocalAvatarDirectory, "local-test.json");
             WriteOutput(input, output, stream =>
-                Unilacrum.AssetBundle.LocalAvatarWriter.WriteCompiled(stream, projected, metadata), licenses);
+                Unilacrum.AssetBundle.LocalAvatarWriter.WriteCompiled(stream, projected, metadata, bundleTarget, encodeTexture), licenses);
         }
         else
         {

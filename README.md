@@ -279,7 +279,7 @@ dotnet run -c Release --project src/cli -- Minimal.prefab check.vrca --project /
 `--build-target` は NDMF、画像のインポート、Unilacrum の出力先に反映されます。
 ビルドサービスでも省略可能な `target` に `pc`（既定）、`android`、`ios` を指定できます。
 
-Android の .vrca は `--avatar-check` と `--avatar-build` で、次の 5 種を使ったメッシュに対応します。
+Android の .vrca は `--local-test`、`--avatar-check`、`--avatar-build` で、次の 5 種を使ったメッシュに対応します。
 
 - `VRChat/Mobile/Toon Lit`
 - `VRChat/Mobile/Diffuse`
@@ -293,8 +293,24 @@ Android の .vrca は `--avatar-check` と `--avatar-build` で、次の 5 種�
 
 Android と iOS の両方で、単一ルートの Transform、Animator（Avatar 未設定）、
 VRCAvatarDescriptor、PipelineManager の最小構成を .vrca にできます。匿名確認時は PipelineManager を補います。
-iOS の .vrca はこの構成に限ります。Local Test、簡易シェーダー、Surface Shader は PC のみ対応します。
-Unity 連携からの送信は対象外です。実機での描画は未確認です。[SDK 出力の比較と残る作業](docs/mobile-bundles.md)も参照してください。
+iOS の .vrca はこの構成に限ります。iOS の Local Test は未対応です。簡易シェーダー、Surface Shader は PC のみ対応します。
+Unity 連携からの送信は対象外です。[SDK 出力の比較と残る作業](docs/mobile-bundles.md)も参照してください。
+
+#### Android の Local Test
+
+Humanoid を使い、出力ファイル名の末尾を **`.android.vrca`** にしてください。
+[VRChat の Android テスト手順](https://creators.vrchat.com/platforms/android/build-test-mobile/)に沿って
+USB デバッグを有効にし、端末で VRChat を起動してワールドに入ります。Google Play 版での例です。
+
+```sh
+dotnet run -c Release --project src/cli -- Input.prefab Preview.android.vrca --project /path/to/project --local-test --build-target android
+adb push Preview.android.vrca /sdcard/Android/data/com.vrchat.mobile.playstore/files/Avatars/
+```
+
+Avatars の SDK Test Avatars で Preview を選びます。転送先でも `.android.vrca` を維持します。
+端末で確認した例では転送だけで一覧が更新されました。CLI は ADB を実行しません。
+`--local-test` では元の PipelineManager を外し、バンドル生成時に一時 ID と VRCTestMarker を付けます。
+SDK のリグやパフォーマンスの検証は行いません。
 
 ### PC アバターのパッケージをオフラインで確認する
 
@@ -333,6 +349,8 @@ Linux の Unity Editor から生成物を VRChat SDK の公開 API で送信す�
 [Unity Integration](unityeditor-integration/README.md) を参照してください。
 
 ### VRChat の Local Test で確認する
+
+以下は PC 向けです。Android は [Android の Local Test](#android-の-local-test) を参照してください。
 
 Windows 向けアバターの D3D11 シェーダーは Linux 上で直接コンパイルします。Wine、MinGW クロスコンパイラ、Windows 版 D3DCompiler DLL は不要です。lilToon を使う場合はプロジェクトの `Packages/jp.lilxyzw.liltoon` に lilToon 本体とライセンス文書を置いてください。
 
