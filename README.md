@@ -335,7 +335,7 @@ Linux の Unity Editor から生成物を VRChat SDK の公開 API で送信す�
 
 ### VRChat の Local Test で確認する
 
-Windows 向けアバターの D3D11 シェーダーは Linux 上で直接コンパイルします。Wine、MinGW クロスコンパイラ、Windows 版 D3DCompiler DLL は不要です。lilToon を使う場合はプロジェクトの `Packages/jp.lilxyzw.liltoon` に lilToon 本体とライセンス文書を置いてください。
+Windows 向けアバターの D3D11 シェーダーは Linux 上で直接コンパイルします。Wine、MinGW クロスコンパイラ、Windows 版 D3DCompiler DLL は不要です。lilToon は `Assets` または `Packages` 以下の任意の場所に配置できます。マテリアルが参照するシェーダーの場所からヘッダーとライセンス文書を読み込むため、パッケージ内のディレクトリ構成は維持してください。
 
 [build-vkd3d.sh](build-vkd3d.sh) は `Unilacrum/native/vkd3d` の固定コミットを使い、`SV_InstanceID` 修正済みの Linux 実行ファイルを `obj/vkd3d/<コミット>/mofurun-shader` に生成します。`./build-unity-integration.sh` はこれをパッケージに同梱します。リポジトリ内の CLI はシェーダーが必要になったときに自動ビルドします。通常の `.ulac` 変換には不要です。
 

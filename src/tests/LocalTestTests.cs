@@ -185,7 +185,7 @@ internal static class LocalTestTests
         var scene=new SceneDocument();
         var root=scene.CreateGameObject("Preview");
         scene.AddTexture("pixel","Sample",1,1,[0,255,0,255]);
-        var importer=new Unilacrum.Prefabs.ShaderLabCompiler(scene,"",_=>throw new Exception("No source expected"),
+        var importer=new Unilacrum.Prefabs.ShaderLabCompiler(scene,_=>throw new Exception("No source expected"),
             _=>"pixel",(_,_)=>throw new Exception("No compile expected"));
         var slot=Mapping(("m_Texture",Reference(2800000,Texture,3)),
             ("m_Scale",Mapping(("x",Text("2")),("y",Text("1")))),
@@ -252,7 +252,7 @@ internal static class LocalTestTests
         VerifyPackagePasses(shader,check);
         var project=dir.CreateSubdirectory("Test Project");
         var assets=project.CreateSubdirectory("Assets");
-        var target=project.CreateSubdirectory("Packages/jp.lilxyzw.liltoon");
+        var target=assets.CreateSubdirectory("Third Party/Renamed");
         void Copy(string relative)
         {
             string to=Path.Combine(target.FullName,relative);
@@ -681,7 +681,7 @@ internal static class LocalTestTests
     {
         var scene=new SceneDocument();
         var root=scene.CreateGameObject("Avatar");
-        var importer=new Unilacrum.Prefabs.ShaderLabCompiler(scene,package,id=>Path.Combine(package,id+".shader"),
+        var importer=new Unilacrum.Prefabs.ShaderLabCompiler(scene,id=>Path.Combine(package,id+".shader"),
             _=>throw new Exception("No image expected"),(folder,count)=>
             {
                 for(int i=0;i<count;i++)
@@ -724,7 +724,7 @@ internal static class LocalTestTests
     {
         var scene=new SceneDocument();
         var root=scene.CreateGameObject("Avatar");
-        var importer=new Unilacrum.Prefabs.ShaderLabCompiler(scene,package,_=>Path.Combine(package,"ltsmulti_o.shader"),
+        var importer=new Unilacrum.Prefabs.ShaderLabCompiler(scene,_=>Path.Combine(package,"ltsmulti_o.shader"),
             _=>throw new Exception("No image expected"),(_,_)=>throw new Exception("No compile expected"));
         string Variant(string id,params string[] keywords)
         {

@@ -47,7 +47,6 @@ internal sealed partial class SceneBinding
         if(Scene.Materials.Count==0)
             throw new InvalidDataException($"{mode} requires at least one material.");
         if(localTest && root.Snapshots.TryGetValue("PipelineManager",out var pipeline))root.RemoveSnapshot(pipeline);
-        string package=Path.Combine(assetRoot,"Packages","jp.lilxyzw.liltoon","Shader");
         string licenses=null;
         var invalidVariants=localTest && previewShaders ? new System.Collections.Generic.HashSet<int>() : null;
         void Compile(string folder,int count)
@@ -74,7 +73,7 @@ internal sealed partial class SceneBinding
             return link.Guid!=null && resourceFiles.TryGetValue(link.Guid,out var file) &&
                 file.EndsWith(".renderTexture",StringComparison.OrdinalIgnoreCase)?ProjectRenderTarget(file,link):null;
         }
-        var shaderCompiler=new ShaderLabCompiler(Scene,package,guid=>resourceFiles[guid],TextureId,Compile,RenderTargetId);
+        var shaderCompiler=new ShaderLabCompiler(Scene,guid=>resourceFiles[guid],TextureId,Compile,RenderTargetId);
         var snapshots=Scene.Nodes.SelectMany(n=>n.Snapshots.Values).ToArray();
         var particles=snapshots.Where(s=>s.TypeName=="ParticleSystemRenderer")
             .SelectMany(s=>s.Fields.Rows("m_Materials")).Select(f=>f.GetValue<string>()).ToHashSet();
@@ -127,7 +126,7 @@ internal sealed partial class SceneBinding
                 new ResourceReference(original) is {FileId:4800000,Guid:{} shaderGuid})
                 guid=shaderGuid;
             resourceFiles.TryGetValue(guid,out var path);
-            bool packaged=shaderCompiler.IsLilToonShader(path);
+            bool packaged=ShaderLabCompiler.IsLilToonShader(path);
             Scene.DetachMaterial(material);
             if(data!=null)root.RemoveSnapshot(data);
             // Prefer the dedicated SDK mobile programs over generic project shaders.
