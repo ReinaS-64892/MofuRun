@@ -13,6 +13,27 @@ internal static class ProjectionTests
     const string Physics="2a2c05204084d904aa4945ccff20d8e5";
     const string Contacts="80f1b8067b0760e4bb45023bc2e9de66";
     const string Trace="8ad67726f6714ccbbb27913837ce7b15";
+    static void BlendFrameOrder(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
+    {
+        var scene=new SceneDocument();
+        scene.AddMesh("mesh",[Vector3.Zero,Vector3.UnitX,Vector3.UnitY],[0,1,2]);
+        var root=scene.CreateGameObject("Avatar");
+        var node=root.CreateChild("Body");
+        scene.AddMaterial("mat",Vector3.One);
+        node.MaterialId="mat";
+        node.MeshId="mesh";
+        node.AddComponent(137,"SkinnedMeshRenderer");
+        node.SetDeformation([new(root.Id,Matrix4x4.Identity)],[new(0,0,1),new(1,0,1),new(2,0,1)],
+            [new("Raise",100,[Vector3.UnitX,Vector3.Zero,Vector3.Zero]),
+             new("Raise",100,[Vector3.UnitY,Vector3.Zero,Vector3.Zero]),
+             new("Raise",50,[Vector3.UnitZ,Vector3.Zero,Vector3.Zero])],root.Id);
+        var frames=run(scene,true,[]).Roots.Single().Find("Body").Deformation.Frames;
+        check(frames.All(f=>f.Name=="Raise" && f.NameOccurrence==0) &&
+            frames.Select(f=>f.FrameWeight).SequenceEqual([100f,100f,50f]) &&
+            frames.Select(f=>f.DeltaVertices[0]).SequenceEqual([Vector3.UnitX,Vector3.UnitY,Vector3.UnitZ]),
+            "Keep equal and descending blend shape weights paired with their deltas through the build");
+    }
+
     static void MergedViseme(Func<SceneDocument,bool,string[],SceneDocument> run,Action<bool,string> check)
     {
         var scene=new SceneDocument();
@@ -236,6 +257,7 @@ internal static class ProjectionTests
         finally { grid.Delete(true); }
         DefaultParameters(run,check);
         CameraTarget(run,check);
+        BlendFrameOrder(run,check);
         MergedViseme(run,check);
         Raycast(run,check);
         Lines(run,check);
