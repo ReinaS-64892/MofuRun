@@ -24,7 +24,7 @@ macOS 版はどちらも Apple Silicon ランナーでビルドします。Intel
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl、Python 3.11 以降、Rust と Cargo を用意します。Linux Arm64 の DXC ビルドには CMake と Ninja も必要です。通常の `git clone` 後、リポジトリのルートで目的に合うコマンドを **どちらか一つ** 実行します。
+Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl、Python 3.11 以降、Rust と Cargo を用意します。材質付き iOS ビルドと Unity 連携のビルドには C++ コンパイラ、CMake と Ninja も必要です。Linux Arm64 の DXC も CMake と Ninja を使います。通常の `git clone` 後、リポジトリのルートで目的に合うコマンドを **どちらか一つ** 実行します。
 
 | 用途 | コマンド | 完了後 |
 |---|---|---|
@@ -327,9 +327,10 @@ Android と iOS の両方で、単一ルートの Transform、Animator（Avatar 
 VRCAvatarDescriptor、PipelineManager の最小構成を .vrca にできます。匿名確認時は PipelineManager を補います。
 iOS の `--avatar-check` と `--avatar-build` は `VRChat/Mobile/Toon Lit` と `VRChat/Mobile/Diffuse` のメッシュにも対応します。
 プロジェクトの SDK ソースから Metal 用の ForwardBase を 1 Pass 生成します。
-材質付き iOS ビルドには `glslangValidator`、`spirv-opt`、`spirv-cross` を PATH に用意してください。
-Arch Linux では `sudo pacman -S --needed glslang spirv-tools spirv-cross`、
-Ubuntu では `sudo apt install glslang-tools spirv-tools spirv-cross` で導入できます。
+配布版には glslang、spirv-opt、spirv-cross を同梱します。
+ソースから使う場合は `./fetch.sh` で [Unilacrum のサブモジュール](Unilacrum/native/metal/README.md) を取得してください。
+初回の材質付き iOS ビルド時に自動でコンパイルします。手動で先に用意するには
+`bash Unilacrum/native/metal/build.sh` を実行します。システムへのツールのインストールや PATH の設定は不要です。
 Diffuse の `VRChat.cginc` とビルトインシェーダーのヘッダーも使います。
 影と追加ライトは未対応で、実機表示と SDK 版との描画一致は未検証です。
 iOS の Local Test は未対応です。簡易シェーダー、Surface Shader は PC のみ対応します。

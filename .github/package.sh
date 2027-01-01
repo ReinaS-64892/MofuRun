@@ -21,6 +21,9 @@ if [[ ${MOFU_NATIVE_CACHED:-} != true ]]; then
         win-arm64) CC=aarch64-w64-mingw32-gcc ./build-ufbx.sh ;;
         *) ./build-ufbx.sh ;;
     esac
+    metal=$(bash "$Uni/native/metal/build.sh" "$MOFU_RID")
+    mkdir -p "$native/metal"
+    cp -R "$metal/." "$native/metal/"
     built=$(./build-vkd3d.sh)
     install -m 755 "$built" "$compiler"
 fi
@@ -34,6 +37,8 @@ for lib in mofurun_ufbx unilacrum_ufbx; do
     esac
 done
 install -m 755 "$compiler" "$cli/mofurun-shader$suffix"
+cp -R "$native/metal" "$cli/"
+for tool in glslang spirv-opt spirv-cross; do test -s "$cli/metal/$tool$suffix"; done
 mkdir -p "$cli/checks/LocalAvatar" "$cli/licenses/vkd3d"
 cp "$Uni/checks/LocalAvatar/local-test.json" "$cli/checks/LocalAvatar/"
 cp "$Uni/native/vkd3d"/{LICENSE,AUTHORS} "$cli/licenses/vkd3d/"
@@ -41,12 +46,13 @@ git -C "$Uni/native/vkd3d" rev-parse HEAD > "$cli/licenses/vkd3d/revision"
 test -s "$cli/MofuRun$suffix"
 grep -q '"System.GC.Server": true' "$cli/MofuRun.runtimeconfig.json"
 if [[ $MOFU_RID == osx-* ]]; then
-    for binary in "$cli"/{MofuRun,mofurun-shader,libmofurun_ufbx.dylib,libunilacrum_ufbx.dylib}; do
+    for binary in "$cli"/{MofuRun,mofurun-shader,libmofurun_ufbx.dylib,libunilacrum_ufbx.dylib,metal/glslang,metal/spirv-opt,metal/spirv-cross}; do
         lipo "$binary" -verify_arch "$ULAC_MACOS_ARCH"
     done
 fi
 if [[ $MOFU_RID != win-* ]]; then
     "$cli/MofuRun" --help
+    bash src/tests/metal.sh "$cli/metal"
     bash src/tests/vkd3d.sh "$cli/mofurun-shader"
 fi
 

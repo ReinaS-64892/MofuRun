@@ -31,10 +31,9 @@ if [[ $1 != vkd3d ]]; then
     check_command cargo rust
     dotnet --list-sdks 2>/dev/null | grep '^11\.' >/dev/null ||
         report_missing '.NET 11 SDK' dotnet-sdk
-    if [[ $(uname -m) == aarch64 && ${MOFU_TTCE:-true} != false ]]; then
-        check_command cmake
-        check_command ninja
-    fi
+    check_command cmake
+    check_command ninja
+    check_command "${CXX:-c++}" base-devel
 fi
 if [[ $1 == unity || $1 == vkd3d ]]; then
     for tool in autoreconf automake libtoolize make flex bison pkg-config; do

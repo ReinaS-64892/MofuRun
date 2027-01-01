@@ -143,22 +143,23 @@ jobs:
         id: sources
         run: |
           echo "ufbx=$(git -C Unilacrum rev-parse HEAD:native/ufbx)" >> "$GITHUB_OUTPUT"
+          echo "metal=$(git -C Unilacrum rev-parse HEAD:native/metal)" >> "$GITHUB_OUTPUT"
           echo "vkd3d=$(git -C Unilacrum rev-parse HEAD:native/vkd3d)" >> "$GITHUB_OUTPUT"
       - name: Cache FBX libraries and shader compiler
         id: native
         uses: actions/cache@v4
         with:
           path: obj/ufbx/${{ matrix.rid }}/bin
-          key: native-v1-${{ matrix.runner }}-${{ matrix.rid }}-${{ steps.sources.outputs.ufbx }}-${{ steps.sources.outputs.vkd3d }}-${{ hashFiles('build-ufbx.sh', 'build-vkd3d.sh', 'src/unilacrum/ufbx_texture.c', 'src/unilacrum/shaders/compile.c', '.github/package.sh', '.github/workflows/ci.yml') }}
+          key: native-v1-${{ matrix.runner }}-${{ matrix.rid }}-${{ steps.sources.outputs.ufbx }}-${{ steps.sources.outputs.vkd3d }}-${{ steps.sources.outputs.metal }}-${{ hashFiles('build-ufbx.sh', 'build-vkd3d.sh', 'src/unilacrum/ufbx_texture.c', 'src/unilacrum/shaders/compile.c', '.github/package.sh', '.github/workflows/ci.yml') }}
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libarchive-tools jq
           if [[ '${{ steps.native.outputs.cache-hit }}' != true ]]; then
-            sudo apt-get install -y autoconf automake libtool flex bison libjson-perl libvulkan-dev spirv-headers
+            sudo apt-get install -y autoconf automake libtool flex bison libjson-perl libvulkan-dev spirv-headers ninja-build
             if [[ '${{ matrix.rid }}' == win-x64 ]]; then
-              sudo apt-get install -y gcc-mingw-w64-x86-64-posix
+              sudo apt-get install -y g++-mingw-w64-x86-64-posix
             fi
           fi
           if [[ '${{ matrix.rid }}' == linux-arm64 ]]; then
@@ -187,7 +188,7 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_UPGRADE: '1'
         run: |
-          brew install coreutils make autoconf automake libtool bison flex vulkan-headers spirv-headers cpanminus
+          brew install ninja coreutils make autoconf automake libtool bison flex vulkan-headers spirv-headers cpanminus
           cpanm --mirror https://cpan.metacpan.org --mirror-only --local-lib-contained "$RUNNER_TEMP/perl" --notest JSON
           echo "PERL5LIB=$RUNNER_TEMP/perl/lib/perl5" >> "$GITHUB_ENV"
           echo "CPPFLAGS=-I$(brew --prefix)/include" >> "$GITHUB_ENV"
@@ -257,6 +258,7 @@ jobs:
         run: |
           ./MofuRun/MofuRun.exe --help
           bash src/tests/vkd3d.sh "$PWD/MofuRun/mofurun-shader.exe"
+          bash src/tests/metal.sh "$PWD/MofuRun/metal" .exe
 
   check-archives:
     needs: [build-and-test, windows-smoke]

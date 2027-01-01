@@ -201,8 +201,11 @@ internal sealed partial class SceneBinding
         if(ios!=null)
         {
             progress?.Invoke("Shaders","Compile SDK shaders for Metal",.75f);
-            var headers=NativeShaderCompiler.BuiltinShaders(RepositoryDirectory(AppContext.BaseDirectory));
-            shaderCompiler.CompileMetal(ios,assetRoot,headers);
+            var repo=RepositoryDirectory(AppContext.BaseDirectory);
+            var headers=NativeShaderCompiler.BuiltinShaders(repo);
+            string checkout=Environment.GetEnvironmentVariable("Uni");
+            if(string.IsNullOrEmpty(checkout))checkout=repo==null?null:Path.Combine(repo,"Unilacrum");
+            shaderCompiler.CompileMetal(ios,assetRoot,headers,checkout);
             return File.ReadAllText(Path.Combine(headers,"license.txt"));
         }
         if(mobile)return null;

@@ -62,7 +62,8 @@ Naga 30.0.2 で MSL 2.1 を出力し、頂点属性と色出力、定数バッ�
 ### Unilacrum の実装と検証
 
 [Unilacrum の変換処理](../Unilacrum/src/Unilacrum.Prefabs/ShaderLabCompiler.Metal.cs) は
-プロジェクトの VRCSDK の CGPROGRAM を glslangValidator で SPIR-V に変換する。
+[固定した Khronos のツール](../Unilacrum/native/metal/README.md) を使い、
+プロジェクトの VRCSDK の CGPROGRAM を glslang で SPIR-V に変換する。
 spirv-opt で未使用のメンバーを除き、SPIRV-Cross で iOS 向け MSL 2.1 と
 リフレクション情報を生成する。頂点属性や定数バッファの配置は変換結果から取得する。
 Toon Lit は SDK の vert と frag を使う。Diffuse の Surface Shader は入口を補い、
