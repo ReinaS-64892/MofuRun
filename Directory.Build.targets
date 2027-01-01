@@ -3,7 +3,7 @@
   <!-- Apply the same configuration to direct and transitive Unilacrum
        references, including projects outside the solution. -->
   <Target Name="MofuRunPassUnilacrumConfiguration" AfterTargets="IncludeTransitiveProjectReferences"
-          Condition="'$(BuildingSolutionFile)' == 'true'">
+          Condition="'$(BuildingSolutionFile)' == 'true' and '$(SolutionName)' == 'MofuRun'">
     <ItemGroup>
       <ProjectReference Update="@(ProjectReference)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('Unilacrum'))"
                         AdditionalProperties="ShouldUnsetParentConfigurationAndPlatform=false" />
