@@ -94,6 +94,19 @@ CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 - [FaceTune](https://github.com/aoyonn/FaceTune/tree/ed60392bea9a8c37308321002ab9d29205ed80ab) 0.2.3（MPL-2.0）は表情、ジェスチャー、パラメーター、メニューを生成します。旧形式の表情データはビルド時に移行しません。自動生成のメニューアイコンには CPU で変形後のメッシュ、ベースカラーとアルファを描画します。シェーダー固有の光源処理やエフェクトは含みません。
 - [ReinaS の lilToon NDMF Utility](https://github.com/ReinaS-64892/ReinaS-lilToonNDMFUtility) 1.0.0（MIT）はプロパティの統一、正規化、未使用テクスチャの除去に対応します。マテリアルの判定と除去には [lilToon](https://github.com/lilxyzw/lilToon) 2.4.1（MIT）の関数を使います。正規化パスが使う色補正、グラデーション、各種マスクのベイクは CPU 上で RGBA32 に書き出します。シェーダーが宣言していないプロパティの除去は AAO に任せます。
 
+次のツールは [往復テスト](src/tests/AvatarToolTests.cs) と [マテリアルのテスト](src/tests/MaterialToolTests.cs) で生成結果を確認しています。
+
+| パッケージ | バージョン | ライセンス | 対応範囲 |
+|---|---|---|---|
+| [Prefabulous Universal](https://github.com/hai-vr/prefabulous-universal) | 2.3.0-beta.1 | MIT | UV タイル、ポリゴン削除、Bounds、Probe Anchor、テクスチャ置換、表情の別名と Face Tracking Extensions 用シェイプの生成 |
+| [Prefabulous for VRChat](https://github.com/hai-vr/prefabulous-avatar) | 2.2.1 | MIT | アバターのスケール変更、表情の一括同期、空の表情メニューとパラメーター、FX の初期化、Base・Action の差し替え。往復確認済みはスケール変更 |
+| [Make It MMD](https://github.com/enitimeago/make-it-mmd) | 1.2.1 | MIT | 顔の Body への改名、表情のマッピング、FX レイヤーの削除と Write Defaults の有効化 |
+| [lilNDMFMeshSimplifier](https://github.com/lilxyzw/lilNDMFMeshSimplifier) | 0.3.0 | MIT | 同梱の UnityMeshSimplifier によるメッシュの簡略化。静的メッシュで検証 |
+| [Light Limit Changer for MA](https://github.com/Azukimochi/LightLimitChangerForMA) | 1.14.4 | MIT・CC0 | lilToon の明るさの上下限、リセット、FX カーブ、メニューアイコン。色温度・彩度のベイク、他のシェーダーは未検証 |
+| [Material Property Sync](https://github.com/puk06/MaterialPropertySyncCore) | 1.1.5 | MIT | シェーダー情報に基づく指定プロパティの同期 |
+| [Material Shadow Sync](https://github.com/puk06/MaterialShadowSync) | 1.0.4 | MIT | Material Property Sync のパスを使った lilToon の影設定の同期 |
+| [AO Material Editor](https://github.com/aoyonn/AO-Material-Editor) | 0.1.0-beta.17 | MPL-2.0 | 単一マテリアルの数値プロパティの上書き。旧形式の移行や外部のシェーダー編集ツールとの連携は含まない |
+
 生成したマテリアルにも元のシェーダーとテクスチャスロットを保持します。参照先の Texture2D が見つからないスロットには `externalTexture` として GUID、ファイル ID と型を残します。再ビルド時には同じ GUID の画像を再解決します。ツールが明示的に空にしたスロットの参照は破棄します。Local Test では最適化後のマテリアルに残った未解決スロットの数を表示し、シェーダーの既定値を使います。
 
 入力はビルドするアバターを直接指定します。VRChat SDK の [プラットフォーム別アップロード設定](https://creators.vrchat.com/avatars/per-platform-avatar-overrides/) はビルド後にエディター専用コンポーネントとして除去します。

@@ -5,8 +5,22 @@ using UnityEngine;
 
 namespace UnityEngine.Pool
 {
+    // Build-scoped scratch collections. No static pool retains avatar references.
+    public readonly struct CollectionLease<T>(ICollection<T> items) : IDisposable
+    {
+        public void Dispose()=>items.Clear();
+    }
+    public static class DictionaryPool<TKey,TValue>
+    {
+        public static CollectionLease<KeyValuePair<TKey,TValue>> Get(out Dictionary<TKey,TValue> items)=>new(items=new());
+    }
+    public static class HashSetPool<T>
+    {
+        public static CollectionLease<T> Get(out HashSet<T> items)=>new(items=new());
+    }
     public static class ListPool<T>
     {
+        public static CollectionLease<T> Get(out List<T> items)=>new(items=new());
         public static List<T> Get() => new();
         public static void Release(List<T> list) => list.Clear();
     }

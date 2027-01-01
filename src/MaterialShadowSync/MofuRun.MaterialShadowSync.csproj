@@ -1,0 +1,13 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/MaterialShadowSync</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MaterialPropertySync/MofuRun.MaterialPropertySync.csproj" />
+    <None Include="$(PackageDir)/LICENSE" Link="licenses/MaterialShadowSync.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/*.cs.meta" Link="Runtime/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/MaterialShadowSync.cs" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

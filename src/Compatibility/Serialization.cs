@@ -86,6 +86,8 @@ namespace UnityEditor
         private SerializedProperty parent;
         private FieldInfo field;
         public SerializedObject serializedObject {get;private set;}
+        public string displayName=>name;
+        public void ClearArray()=>arraySize=0;
         public string name {get;private set;}
         public string propertyPath => parent==null ? name : parent.propertyPath+"."+name;
         const BindingFlags Flags=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;

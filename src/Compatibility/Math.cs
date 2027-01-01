@@ -176,6 +176,7 @@ public partial record struct Vector4(float x,float y,float z = 0,float w = 0)
     public static implicit operator Vector3(Vector4 v) => new(v.x,v.y,v.z);
     public static implicit operator Vector4(Vector3 v) => new(v.x,v.y,v.z,0);
     public float sqrMagnitude=>((N.Vector4)this).LengthSquared();
+    public float magnitude=>((N.Vector4)this).Length();
     public static Vector4 operator -(Vector4 a,Vector4 b)=>N.Vector4.Subtract(a,b);
     public static Vector4 operator +(Vector4 a,Vector4 b) => N.Vector4.Add(a,b);
     public static Vector4 operator *(Vector4 a,float b) => N.Vector4.Multiply(a,b);
@@ -197,6 +198,7 @@ public static partial class Mathf
 public partial record struct Vector2
 {
     public static Vector2 operator *(Vector2 a, Vector2 b) => N.Vector2.Multiply(a,b);
+    public static Vector2 operator *(Vector2 a,float b)=>N.Vector2.Multiply(a,b);
     public static Vector2 operator +(Vector2 a, Vector2 b) => N.Vector2.Add(a,b);
 }
 public partial record struct Vector4

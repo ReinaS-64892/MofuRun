@@ -69,6 +69,14 @@ namespace UnityEngine
     {
         public T[] GetComponentsInChildren<T>(bool includeInactive = false) =>
             gameObject.GetComponentsInChildren<T>(includeInactive);
+        public T[] GetComponentsInParent<T>(bool includeInactive=false)=>gameObject.GetComponentsInParent<T>(includeInactive);
+        public Component GetComponentInParent(Type type,bool includeInactive=false)
+        {
+            for(var t=transform;t;t=t.parent)
+                if((t==transform || includeInactive || t.gameObject.activeInHierarchy) &&
+                    t.gameObject.Components.FirstOrDefault(type.IsInstanceOfType) is {} result)return result;
+            return null;
+        }
         public T GetComponentInParent<T>(bool includeInactive=false) where T : Component
         {
             for (var t = transform; t; t = t.parent)

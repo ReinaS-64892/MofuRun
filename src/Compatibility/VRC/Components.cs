@@ -2,6 +2,11 @@ using UnityEngine;
 
 namespace VRC.Core
 {
+    public static class GameObjectExtensions
+    {
+        public static T GetOrAddComponent<T>(this GameObject obj) where T:Component =>
+            obj.GetComponent<T>() ?? obj.AddComponent<T>();
+    }
     public class PipelineSaver:MonoBehaviour {}
     public class PipelineManager:MonoBehaviour {public string blueprintId;}
 }

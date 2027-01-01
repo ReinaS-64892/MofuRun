@@ -10,6 +10,7 @@ using nadena.dev.ndmf.vrchat;
 using net.puk06.TexStackEditor;
 using net.puk06.TextureReplacer;
 using Numeira;
+using Prefabulous.Universal.Common.Runtime;
 using Unilacrum;
 using static MofuRun.PlaybackFields;
 using static PackageTests;
@@ -63,7 +64,7 @@ internal static class MaterialToolTests
 
     internal static void Verify(Func<SceneDocument, bool, string[], SceneDocument> run, Action<bool, string> check)
     {
-        foreach (var tool in new[] { typeof(PukoTextureReplacer), typeof(AnythingReplacer) })
+        foreach (var tool in new[] { typeof(PukoTextureReplacer), typeof(PrefabulousReplaceTextures), typeof(AnythingReplacer) })
         foreach (bool trace in new[] { false, true })
         {
             var scene = TexTransTests.Avatar(2, 2);
@@ -72,6 +73,9 @@ internal static class MaterialToolTests
             if (tool == typeof(PukoTextureReplacer))
                 root.AddMonoBehaviour(Script<PukoTextureReplacer>(), ("ReplacementDefinitions",
                     Sequence(Mapping(("SourceTexture", From), ("DestinationTexture", To)))));
+            else if (tool == typeof(PrefabulousReplaceTextures))
+                root.AddMonoBehaviour(Script<PrefabulousReplaceTextures>(), ("replacements",
+                    Sequence(Mapping(("source", From), ("target", To)))));
             else
                 root.AddMonoBehaviour(Script<AnythingReplacer>(),
                     ("references", Sequence(Mapping(("from", From), ("to", To)))));

@@ -28,7 +28,10 @@ public partial class Material
         get => queue;
         set { Modified |= queue != value; queue = value; }
     }
+    public bool isVariant=>overrides.Count!=0;
+    public bool IsPropertyOverriden(int id)=>IsPropertyOverriden(Shader.IDToProperty(id));
     public bool IsPropertyOverriden(string name) => overrides.Contains(name);
+    public bool HasProperty(int id)=>HasProperty(Shader.IDToProperty(id));
     public bool HasProperty(string name) => shader && shader.HasDeclarations && shader.FindPropertyIndex(name) >= 0;
     public int GetInt(int id) => (int)GetFloat(id);
     public Color GetColor(int id) => GetVector(id);

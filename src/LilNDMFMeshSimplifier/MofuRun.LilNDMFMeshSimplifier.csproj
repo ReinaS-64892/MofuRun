@@ -1,0 +1,19 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/lilNDMFMeshSimplifier</PackageDir>
+    <DefineConstants>$(DefineConstants);LIL_VRCSDK3;UNITY_2018_2_OR_NEWER</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <None Include="$(PackageDir)/LICENSE" Link="licenses/LilNDMFMeshSimplifier.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/*.cs.meta" Link="Runtime/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/NDMFPlugin.cs" />
+    <Compile Include="$(PackageDir)/Editor/UnityMeshSimplifier/**/*.cs" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+    <None Include="UnityMeshSimplifier.txt" Link="licenses/UnityMeshSimplifier.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

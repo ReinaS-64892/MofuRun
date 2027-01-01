@@ -18,7 +18,7 @@ internal static class LilToonUtilityTests
     const string Original = "ecca81ab93714f26aba5de38ce8f1fdb";
     internal const string ReferenceMat = "107460061d354f1f9cc0be65af86b0ed";
 
-    internal static SceneDocument Avatar(bool gradation = false, bool missingShadow = false, bool embedded = false)
+    internal static SceneDocument Avatar(bool gradation = false, bool missingShadow = false, bool embedded = false, bool referenceShadow = false)
     {
         var scene = TexTransTests.Avatar(16, 16);
         var root = scene.Roots.Single();
@@ -74,7 +74,7 @@ internal static class LilToonUtilityTests
                     Row("pair", S("first", "_AlphaMaskValue"), N("second", -.25f)),
                     Row("pair", S("first", "_EmissionBlend"), N("second", .25f)),
                     Row("pair", S("first", "_UseEmission"), N("second", 1)),
-                    Row("pair", S("first", "_UseShadow"), N("second", 0)),
+                    Row("pair", S("first", "_UseShadow"), N("second", referenceShadow && id == ReferenceMat ? 1 : 0)),
                     Row("pair", S("first", "_LightMaxLimit"), N("second", limit))])]));
         }
         AddMaterial(Original, 1);

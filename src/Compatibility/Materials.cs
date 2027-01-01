@@ -66,6 +66,8 @@ namespace UnityEngine
     {
         internal readonly Dictionary<int, float> scalars=new();
         internal readonly Dictionary<int, Vector4> vectors=new();
+        // Only used by the optional NDMF real-time preview.
+        public int ComputeCRC()=>throw new NotSupportedException("Material preview");
         public bool HasFloat(string key)=>scalars.ContainsKey(Shader.PropertyToID(key)) ||
             shader && shader.DefaultFloats.ContainsKey(Shader.PropertyToID(key));
         public bool HasInteger(string key)=>HasFloat(key);

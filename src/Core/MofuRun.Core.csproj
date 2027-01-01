@@ -19,6 +19,14 @@
     <ProjectReference Include="../TextureReplacer/MofuRun.TextureReplacer.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../BlendShapeClamper/MofuRun.BlendShapeClamper.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../HideOnUpload/MofuRun.HideOnUpload.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../AOMaterialEditor/MofuRun.AOMaterialEditor.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../LightLimitChanger/MofuRun.LightLimitChanger.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../PrefabulousVRChat/MofuRun.PrefabulousVRChat.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../MakeItMmd/MofuRun.MakeItMmd.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../Prefabulous/MofuRun.Prefabulous.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../MaterialShadowSync/MofuRun.MaterialShadowSync.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../MaterialPropertySync/MofuRun.MaterialPropertySync.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../LilNDMFMeshSimplifier/MofuRun.LilNDMFMeshSimplifier.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../Nekobako/BlendShapeModifier/MofuRun.BlendShapeModifier.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../Nekobako/BoneWeightModifier/MofuRun.BoneWeightModifier.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../Nekobako/BlinkSuppressor/MofuRun.BlinkSuppressor.csproj" PrivateAssets="compile" />

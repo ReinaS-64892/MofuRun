@@ -6,6 +6,21 @@ using UnityEngine;
 // on inspector classes. Expose their widget signatures for compilation only.
 namespace UnityEditor
 {
+    public class MaterialProperty { public string name; }
+    public static class MaterialEditor
+    {
+        public static MaterialProperty[] GetMaterialProperties(UnityEngine.Object[] targets)=>throw new NotSupportedException("Material inspector");
+    }
+    public class ShaderImporter : AssetImporter
+    {
+        public Texture GetDefaultTexture(string name)=>throw new NotSupportedException("Shader importer defaults");
+    }
+    public static partial class PrefabUtility
+    {
+        public static string GetPrefabAssetPathOfNearestInstanceRoot(UnityEngine.Object obj)=>throw new NotSupportedException("Prefab editing");
+        public static void RevertPrefabInstance(GameObject obj,InteractionMode mode)=>throw new NotSupportedException("Prefab editing");
+    }
+    public static class GizmoUtility { public static void SetIconEnabled(Type type,bool enabled)=>throw new NotSupportedException("Editor UI"); }
     public abstract class PopupWindowContent
     {
         public EditorWindow editorWindow=>throw new NotSupportedException("Editor UI");
@@ -58,10 +73,15 @@ namespace UnityEngine
         public int button, clickCount;
         public string commandName;
     }
-    public class GUISkin {public GUIStyle horizontalSlider;}
+    public class GUISkin {public GUIStyle horizontalSlider,box;}
+    public class GUIStyleState {public Color textColor;}
     public class RectOffset {public int top,bottom,left,right;}
     public partial class GUIStyle
     {
+        public int fontSize;
+        public FontStyle fontStyle;
+        public RectOffset padding;
+        public GUIStyleState normal=new(),focused=new(),active=new(),hover=new(),onNormal=new(),onFocused=new(),onActive=new();
         public bool richText,stretchHeight,stretchWidth;
         public TextAnchor alignment;
         public ImagePosition imagePosition;
@@ -91,6 +111,7 @@ namespace UnityEngine
         public static GUILayoutOption Height(float value)=>throw new NotSupportedException("Editor UI");
         public static GUILayoutOption ExpandHeight(bool value)=>throw new NotSupportedException("Editor UI");
         public static GUILayoutOption MaxWidth(float value)=>throw new NotSupportedException("Editor UI");
+        public static bool Button(string text,params GUILayoutOption[] options)=>throw new NotSupportedException("Editor UI");
         public static bool Button(GUIContent content,params GUILayoutOption[] options)=>throw new NotSupportedException("Editor UI");
         public static void Label(string text,params GUILayoutOption[] options)=>throw new NotSupportedException("Editor UI");
         public static void Space(float value)=>throw new NotSupportedException("Editor UI");
@@ -109,6 +130,8 @@ namespace UnityEditor
 {
     public static partial class EditorStyles
     {
+        public static GUIStyle foldout=>GUIStyle.none;
+        public static GUIStyle linkLabel=>GUIStyle.none;
         public static GUIStyle toggle=>GUIStyle.none;
         public static GUIStyle textField=>GUIStyle.none;
         public static GUIStyle numberField=>GUIStyle.none;
@@ -147,6 +170,21 @@ namespace UnityEditor
         public static void BeginVertical(GUIStyle style=null)=>throw new NotSupportedException("Editor UI");
         public static void EndVertical()=>throw new NotSupportedException("Editor UI");
         public static bool Foldout(bool value,GUIContent label)=>throw new NotSupportedException("Editor UI");
+        public static void LabelField(string text,GUIStyle style,params GUILayoutOption[] options)=>throw new NotSupportedException("Editor UI");
+        public static UnityEngine.Object ObjectField(UnityEngine.Object obj,Type type)=>throw new NotSupportedException("Editor UI");
+        public sealed class VerticalScope : IDisposable
+        {
+            public VerticalScope(GUIStyle style)=>throw new NotSupportedException("Editor UI");
+            public void Dispose() {}
+        }
+        public static bool BeginFoldoutHeaderGroup(bool open,GUIContent label,GUIStyle style)=>throw new NotSupportedException("Editor UI");
+        public static void EndFoldoutHeaderGroup()=>throw new NotSupportedException("Editor UI");
+        public static int Popup(int value,string[] options,params GUILayoutOption[] layout)=>throw new NotSupportedException("Editor UI");
+        public static int Popup(GUIContent label,int value,string[] options)=>throw new NotSupportedException("Editor UI");
+        public static int Popup(GUIContent label,int value,GUIContent[] options)=>throw new NotSupportedException("Editor UI");
+        public static bool Toggle(GUIContent label,bool value)=>throw new NotSupportedException("Editor UI");
+        public static string TextField(string text,params GUILayoutOption[] options)=>throw new NotSupportedException("Editor UI");
+        public static string TextField(string text,GUIStyle style)=>throw new NotSupportedException("Editor UI");
         public static void LabelField(string label,string text,GUIStyle style,params GUILayoutOption[] options)=>throw new NotSupportedException("Editor UI");
         public static void LabelField(GUIContent label,GUIStyle style)=>throw new NotSupportedException("Editor UI");
         public static Rect GetControlRect(params GUILayoutOption[] options)=>throw new NotSupportedException("Editor UI");

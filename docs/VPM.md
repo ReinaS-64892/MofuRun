@@ -11,26 +11,26 @@ NDMF のビルドパスを持ち、上流ソースをそのライセンスに従
 | [nadena](https://vpm.nadena.dev/vpm.json) | 4 | NDMF、Modular Avatar | |
 | [anatawa12](https://vpm.anatawa12.com/vpm.json) | 14 | Avatar Optimizer | |
 | [rs64](https://vpm.rs64.net/vpm.json) | 9 | TexTransTool、TexTransCore、TTCE-Wgpu、lilToon NDMF Utility | |
-| [Hai](https://hai-vr.github.io/vpm-listing/index.json) | 28 | | Prefabulous |
-| [kurotu](https://kurotu.github.io/vpm-repos/vpm.json) | 4 | | VRCQuestTools |
-| [lilxyzw](https://lilxyzw.github.io/vpm-repos/vpm.json) | 11 | lilAnythingReplacer、lilOutlineSmoother、lilToon のマテリアル処理 | |
+| [Hai](https://hai-vr.github.io/vpm-listing/index.json) | 28 | Prefabulous Universal、Prefabulous for VRChat の一部 | Animator As Code 依存のパスは未導入 |
+| [kurotu](https://kurotu.github.io/vpm-repos/vpm.json) | 4 | | VRCQuestTools はプラットフォーム変換のため対象外 |
+| [lilxyzw](https://lilxyzw.github.io/vpm-repos/vpm.json) | 11 | lilAnythingReplacer、lilOutlineSmoother、lilNDMFMeshSimplifier、lilToon のマテリアル処理 | |
 | [Meshia.MeshSimplification](https://ramtype0.github.io/Meshia.MeshSimplification/index.json) | — | | API ドキュメントの検索用インデックス。VPM は下の ramtype0 を参照 |
 | [suzuryg](https://suzuryg.github.io/vpm-repos/vpm.json) | 1 | FaceEmo の Disabler 2 種 | |
 | [rerigferl](https://rerigferl.github.io/vpm/vpm.json) | 7 | Shader Fallback Overwriter | |
-| [enitimeago](https://enitimeago.github.io/vpm-repos/index.json) | 2 | | Non-Destructive MMD |
-| [tliks](https://tliks.github.io/vpm-repos/index.json) | 9 | | Overall NDMF Mesh Simplifier |
+| [enitimeago](https://enitimeago.github.io/vpm-repos/index.json) | 2 | Non-Destructive MMD（Make It MMD） | |
+| [tliks](https://tliks.github.io/vpm-repos/index.json) | 9 | AO Material Editor | Overall NDMF Mesh Simplifier |
 | [hhotatea](https://hhotatea.github.io/AvatarPoseLibrary/index.json) | 1 | | AvatarPoseLibrary |
 | [nadena プレリリース](https://vpm.nadena.dev/vpm-prerelease.json) | 4 | | 通常版と同じ ID。ソースの取得先は共通 |
 | [ramtype0](https://ramtype0.github.io/VpmRepository/index.json) | 2 | | Meshia.MeshSimplification |
 | [nekobako](https://vpm.nekobako.net/index.json) | 6 | Blend Shape Modifier、Bone Weight Modifier、Blink Suppressor、Gesture Weight Smoothing | |
-| [pukosrv](https://vpm.pukosrv.net/) | 13 | Texture Replacer、TexStackEditor | TexStackEditor は Git の `tse-ttce` ブランチを固定 |
+| [pukosrv](https://vpm.pukosrv.net/) | 13 | Texture Replacer、TexStackEditor、Material Property Sync、Material Shadow Sync | TexStackEditor は Git の `tse-ttce` ブランチを固定 |
 | [Narazaka](https://vpm.narazaka.net/index.json) | 90 | Set Active on Build、Add PB Collider、Exclude Child Bones、Add Material Slots、Change Render Queue、Floor Adjuster | |
 | [FaceTune](https://tliks.github.io/facetune-release/index.json) | 1 | FaceTune | |
 | [kb10uy](https://kb10uy.github.io/vrc-repository/index.json) | 9 | | Declavatar |
 | [Limitex](https://vpm.limitex.dev/index.json) | 2 | | Avatar Compressor |
-| [azukimochi](https://azukimochi.github.io/vpm-repos/index.json) | 2 | | Light Limit Changer |
+| [azukimochi](https://azukimochi.github.io/vpm-repos/index.json) | 2 | Light Limit Changer for MA v1 | |
 
-上記の一覧に加えて、[P-Angel’s Stealers Utility](https://github.com/ReinaS-64892/ReinaS-P-Angels-Stealers-Utility) のビルド用コンポーネント 4 種を GitHub から取り込んでいます。
+上記の一覧に加えて、[P-Angel’s Stealers Utility](https://github.com/ReinaS-64892/ReinaS-P-Angels-Stealers-Utility) のビルド用コンポーネント 4 種、Hide On Upload、Blend Shape Clamper を GitHub から取り込んでいます。
 
 ## バージョンと動作の確認
 

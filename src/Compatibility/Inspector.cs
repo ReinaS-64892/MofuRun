@@ -44,6 +44,7 @@ namespace UnityEngine
     {
         public string text,tooltip;
         public Texture image;
+        public GUIContent(GUIContent other)=>(text,tooltip,image)=(other.text,other.tooltip,other.image);
         public GUIContent(string text="",string tooltip=null)=>(this.text,this.tooltip)=(text,tooltip);
         public GUIContent(Texture image,string tooltip=null)=>(this.image,this.tooltip)=(image,tooltip);
         public static GUIContent none=new();

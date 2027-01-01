@@ -56,6 +56,15 @@ namespace UnityEngine
     public enum ParticleSystemRenderMode {Billboard,Stretch,HorizontalBillboard,VerticalBillboard,Mesh,None}
     public class ParticleSystemRenderer:Renderer
     {
+        public Material trailMaterial
+        {
+            get=>sharedMaterials.ElementAtOrDefault(1);
+            set
+            {
+                if(sharedMaterials.Length<2)Array.Resize(ref sharedMaterials,2);
+                sharedMaterials[1]=value;
+            }
+        }
         internal Mesh[] particleMeshes=[];
         internal bool unresolvedMeshes;
         public ParticleSystemRenderMode renderMode;

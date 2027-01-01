@@ -292,6 +292,7 @@ namespace UnityEditor
             public float speed=1,cycleOffset;
             internal bool sdkLayerPlaceholder;
             public string tag="",speedParameter="",cycleOffsetParameter="",mirrorParameter="",timeParameter="";
+            public void AddTransition(AnimatorStateTransition transition)=>ArrayUtility.Add(ref transitions,transition);
             public AnimatorStateTransition AddTransition(AnimatorStateMachine destination) => AddTransition(destination,false);
             public AnimatorStateTransition AddTransition(AnimatorStateMachine destination,bool defaultExitTime) =>
                 Append(new AnimatorStateTransition{destinationStateMachine=destination},defaultExitTime);

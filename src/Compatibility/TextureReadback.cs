@@ -11,6 +11,7 @@ namespace MofuRun
 {
     internal abstract partial class EditorContext
     {
+        internal Texture2D WhiteTexture;
         internal int NextReadback;
         internal readonly Dictionary<int, Color32[]> Readbacks = new();
     }
@@ -23,6 +24,8 @@ namespace UnityEngine.Rendering
     // and use a blittable handle, including when several mips are pending.
     public static class AsyncGPUReadback
     {
+        public static AsyncGPUReadbackRequest Request(RenderTexture source,int mipIndex,TextureFormat format)=>
+            format==TextureFormat.RGBA32 ? Request(source,mipIndex) : throw new NotSupportedException(format.ToString());
         public static AsyncGPUReadbackRequest Request(RenderTexture source, int mipIndex)
         {
             if ((uint)mipIndex >= source.mipmapCount) throw new ArgumentOutOfRangeException(nameof(mipIndex));
@@ -58,6 +61,18 @@ namespace UnityEngine
 {
     public partial class Texture2D
     {
+        public static Texture2D whiteTexture
+        {
+            get
+            {
+                var session=MofuRun.EditorContext.Current;
+                if(session.WhiteTexture)return session.WhiteTexture;
+                var white=new Texture2D(1,1,TextureFormat.RGBA32,false);
+                white.SetPixel(0,0,Color.white);
+                white.Apply(false);
+                return session.WhiteTexture=white;
+            }
+        }
         public NativeArray<T> GetPixelData<T>(int mipLevel) where T : unmanaged
         {
             if (!isReadable || format != TextureFormat.RGBA32)

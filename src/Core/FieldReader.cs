@@ -264,6 +264,9 @@ internal sealed partial class SceneBinding
             return list;
         }
         if (type == typeof(AnimationCurve)) return ReadCurve(value);
+        // The serialized MMD mapping has no parameterless constructor.
+        if (existing == null && type == typeof(enitimeago.NonDestructiveMMD.MMDToAvatarBlendShape))
+            existing = new enitimeago.NonDestructiveMMD.MMDToAvatarBlendShape("", []);
         var obj = existing ?? System.Activator.CreateInstance(type,true);
         Populate(obj,value);
         return obj;

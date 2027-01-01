@@ -1,0 +1,11 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/make-it-mmd/third_party/Linguini/PluralRules.Generator</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(PackageDir)/**/*.cs" />
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" Private="false" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

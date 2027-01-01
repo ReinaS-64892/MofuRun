@@ -254,7 +254,7 @@ namespace UnityEditor
                 obj.targetObject is AnimationClip or AnimatorController or AnimatorState or AnimatorStateMachine or
                     AnimatorTransitionBase or BlendTree or AvatarMask or StateMachineBehaviour).GetEnumerator()
         };
-        int depth=-1;
+        public int depth {get;private set;}=-1;
         string subtreePath;
         bool atEnd;
         // A field cursor is scoped to the selected subtree. Copies must

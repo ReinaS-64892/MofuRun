@@ -49,6 +49,8 @@ namespace UnityEngine
         public static Color cyan=>new(0,1,1,1);
         public static Color clear => default;
         public static Color white => new(1,1,1,1);
+        public static Color operator *(Color c,float factor)=>new(c.r*factor,c.g*factor,c.b*factor,c.a*factor);
+        public static Color operator +(Color a,Color b)=>new(a.r+b.r,a.g+b.g,a.b+b.b,a.a+b.a);
         public static implicit operator Color(Vector4 v) => new(v.x,v.y,v.z,v.w);
         public static implicit operator Vector4(Color c) => new(c.r,c.g,c.b,c.a);
         public static implicit operator Color32(Color c)

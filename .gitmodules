@@ -118,3 +118,35 @@
 	path = upstream/VRC-Blend-Shape-Clamper
 	url = https://github.com/LuiStudio/VRC-Blend-Shape-Clamper.git
 	shallow = true
+[submodule "upstream/prefabulous-universal"]
+	path = upstream/prefabulous-universal
+	url = https://github.com/hai-vr/prefabulous-universal.git
+	shallow = true
+[submodule "upstream/lilNDMFMeshSimplifier"]
+	path = upstream/lilNDMFMeshSimplifier
+	url = https://github.com/lilxyzw/lilNDMFMeshSimplifier.git
+	shallow = true
+[submodule "upstream/MaterialPropertySyncCore"]
+	path = upstream/MaterialPropertySyncCore
+	url = https://github.com/puk06/MaterialPropertySyncCore.git
+	shallow = true
+[submodule "upstream/MaterialShadowSync"]
+	path = upstream/MaterialShadowSync
+	url = https://github.com/puk06/MaterialShadowSync.git
+	shallow = true
+[submodule "upstream/make-it-mmd"]
+	path = upstream/make-it-mmd
+	url = https://github.com/enitimeago/make-it-mmd.git
+	shallow = true
+[submodule "upstream/prefabulous-avatar"]
+	path = upstream/prefabulous-avatar
+	url = https://github.com/hai-vr/prefabulous-avatar.git
+	shallow = true
+[submodule "upstream/LightLimitChangerForMA"]
+	path = upstream/LightLimitChangerForMA
+	url = https://github.com/Azukimochi/LightLimitChangerForMA.git
+	shallow = true
+[submodule "upstream/AO-Material-Editor"]
+	path = upstream/AO-Material-Editor
+	url = https://github.com/aoyonn/AO-Material-Editor.git
+	shallow = true

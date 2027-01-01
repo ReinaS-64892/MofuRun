@@ -1,0 +1,31 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/make-it-mmd</PackageDir>
+    <DefineConstants>$(DefineConstants);NDMMD_VRCSDK3_AVATARS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <None Include="$(PackageDir)/LICENSE" Link="licenses/MakeItMmd.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Packages/enitimeago.non-destructive-mmd/Runtime/*.cs.meta" Link="Runtime/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Packages/enitimeago.non-destructive-mmd/Runtime/*.cs" />
+    <Compile Include="$(PackageDir)/Packages/enitimeago.non-destructive-mmd/Editor/AssemblyInfo.cs" />
+    <Compile Include="$(PackageDir)/Packages/enitimeago.non-destructive-mmd/Editor/NonDestructiveMmdPlugin.cs" />
+    <Compile Include="$(PackageDir)/Packages/enitimeago.non-destructive-mmd/Editor/*Pass.cs" />
+    <Compile Include="$(PackageDir)/Packages/enitimeago.non-destructive-mmd/Editor/CommonChecks.cs" />
+    <Compile Include="$(PackageDir)/Packages/enitimeago.non-destructive-mmd/Editor/MmdBlendShapeNames.cs" />
+    <Compile Include="$(PackageDir)/Packages/enitimeago.non-destructive-mmd/Editor/Localization.cs" />
+    <Compile Include="$(PackageDir)/third_party/Linguini/Linguini.Bundle/**/*.cs" />
+    <Compile Include="$(PackageDir)/third_party/Linguini/Linguini.Shared/**/*.cs" />
+    <Compile Include="$(PackageDir)/third_party/Linguini/Linguini.Syntax/**/*.cs" />
+    <ProjectReference Include="../PluralRules/MofuRun.PluralRules.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <AdditionalFiles Include="$(PackageDir)/third_party/Linguini/PluralRules.Generator/cldr_data/*.xml" />
+    <PackageReference Include="NUnit" Version="3.14.0" PrivateAssets="all" IncludeAssets="compile" />
+    <None Include="$(PackageDir)/Packages/enitimeago.non-destructive-mmd/Editor/Localization/*.ftl" Link="Localization/MakeItMmd/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PackageDir)/third_party/Linguini/LICENSE-MIT" Link="licenses/Linguini.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PackageDir)/third_party/Linguini/THIRD-PARTY LICENSES" Link="licenses/Linguini-ThirdParty.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

@@ -17,6 +17,9 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using VRC.Dynamics;
 using Object = UnityEngine.Object;
+using Mmd = enitimeago.NonDestructiveMMD;
+using Prefabulous.Universal.Common.Runtime;
+using Prefabulous.VRC.Runtime;
 using FT = Aoyon.FaceTune;
 using NarazakaVR = Narazaka.VRChat;
 using Nekobako = net.nekobako;
@@ -29,6 +32,14 @@ internal sealed class BuildPackages : EditorPackages
     // These plugins run only for avatars with one of the listed components.
     internal static readonly Type[] VRChatScripts =
     [
+        typeof(net.puk06.PropertySyncer.MaterialPropertySync), typeof(net.puk06.ShadowSyncer.MaterialShadowSync),
+        typeof(jp.lilxyzw.ndmfmeshsimplifier.runtime.NDMFMeshSimplifier),
+        typeof(Mmd.BlendShapeMappings), typeof(Mmd.RenameFaceForMmdComponent),
+        typeof(Mmd.WriteDefaultsComponent), typeof(Mmd.RemoveAnimatorLayersComponent),
+        typeof(PrefabulousChangeAvatarScale), typeof(PrefabulousBlankExpressions),
+        typeof(PrefabulousMassBlendshapeSync), typeof(PrefabulousBlankFXAnimator),
+        typeof(PrefabulousReplaceLocomotionAnimator), typeof(PrefabulousReplaceActionAnimator),
+        typeof(io.github.azukimochi.LightLimitChangerSettings),
         typeof(Numeira.ShaderFallbackSettings),
         typeof(net.puk06.TexStackEditor.TSELayerStack), typeof(net.puk06.TexStackEditor.TSELayerFolder),
         typeof(net.puk06.TexStackEditor.TSETextureLayer), typeof(net.puk06.TexStackEditor.TSEExternalToolLayer),
@@ -62,6 +73,11 @@ internal sealed class BuildPackages : EditorPackages
     ];
     internal static readonly Type[] OptionalScripts =
     [
+        typeof(Aoyon.MaterialEditor.MaterialEditorComponent),
+        typeof(PrefabulousAssignUVTile), typeof(PrefabulousConvertBlendshapeConventions),
+        typeof(PrefabulousDeletePolygons),
+        typeof(PrefabulousEditAllMeshAnchorOverride), typeof(PrefabulousEditAllMeshBounds),
+        typeof(PrefabulousGenerateBlendshapesFTE), typeof(PrefabulousReplaceTextures),
         typeof(jp.lilxyzw.anythingreplacer.runtime.AnythingReplacer),
         typeof(jp.lilxyzw.outlinesmoother.runtime.OutlineSmoother),
         typeof(Nekobako.BlendShapeModifier.Runtime.BlendShapeModifier),
@@ -81,13 +97,23 @@ internal sealed class BuildPackages : EditorPackages
     ];
     internal override IReadOnlyList<Assembly> Assemblies => Tools;
 
+    // Some components ship separately from the plugin which consumes them.
+    internal static Assembly PluginAssembly(Type script)
+    {
+        if (script == typeof(net.puk06.ShadowSyncer.MaterialShadowSync))
+            return typeof(net.puk06.PropertySyncer.MaterialPropertySync).Assembly;
+        if (script == typeof(PrefabulousChangeAvatarScale))
+            return typeof(PrefabulousBlankExpressions).Assembly;
+        return script.Assembly;
+    }
+
     // Filter before PluginResolver constructs any plugin. A host may export
     // other plugins, and even an empty TTT session creates a native device.
     internal static IEnumerable<Type> Plugins(GameObject root, bool includeTexTransTool)
     {
         var active = Tools.ToHashSet();
         var components = root.GetComponentsInChildren<MonoBehaviour>(true).Select(c => c.GetType()).ToHashSet();
-        foreach (var package in OptionalScripts.GroupBy(t => t.Assembly))
+        foreach (var package in OptionalScripts.GroupBy(PluginAssembly))
             if (!package.Any(components.Contains)) active.Remove(package.Key);
         if (!includeTexTransTool) active.Remove(typeof(net.rs64.TexTransTool.NDMF.NDMFPlugin).Assembly);
         return nadena.dev.ndmf.PluginResolver.FindPluginTypes().Where(type => active.Contains(type.Assembly));
@@ -97,6 +123,7 @@ internal sealed class BuildPackages : EditorPackages
     internal override string PackagePath(string guid) => guid switch
     {
         "488c994003974b3ab2796371cf627bca" => Path.Combine(AppContext.BaseDirectory, "Localization", "MA"),
+        "28b1340a11795724997e5bcda57804da" => Path.Combine(AppContext.BaseDirectory, "Localization", "MakeItMmd"),
         FaceTuneLocale => FaceTuneLocale,
         _ => null
     };
@@ -119,6 +146,7 @@ internal sealed class BuildPackages : EditorPackages
             "b1fe4225ad3686e46bb3257770364b6e"=>"NDMF.zh-Hant.po",
             "42db3dbd5755c844984648836a49629f"=>"TTT.ja_JP.po",
             "b6008be0d5fa3d242ba93f9a930df3c3"=>"TTT.en_US.po",
+            _ when path.StartsWith("4658d62f77f5742458abe601082a1418/",StringComparison.Ordinal)=>"AOMaterialEditor."+path[33..],
             _ when path.StartsWith(FaceTuneLocale+"/",StringComparison.Ordinal)=>"FaceTune."+path[(FaceTuneLocale.Length+1)..],
             _ when path.StartsWith(folder,StringComparison.Ordinal)=>"AAO."+path[folder.Length..],
             _=>null
@@ -128,8 +156,30 @@ internal sealed class BuildPackages : EditorPackages
         return stream==null?null:new LocalizationAsset(stream);
     }
 
+    static readonly Lazy<Dictionary<string, string>> LightIcons = new(() =>
+    {
+        var assembly = typeof(io.github.azukimochi.LightLimitChangerSettings).Assembly;
+        var icons = new Dictionary<string, string>();
+        foreach (var name in assembly.GetManifestResourceNames().Where(n => n.EndsWith(".png.meta", StringComparison.Ordinal)))
+        {
+            using var reader = new StreamReader(assembly.GetManifestResourceStream(name));
+            while (reader.ReadLine() is string line)
+                if (line.StartsWith("guid: ", StringComparison.Ordinal)) icons.Add(line[6..].Trim(), name[..^5]);
+        }
+        return icons;
+    });
+
     internal override Object LoadAsset(Type type, string path, string guid)
     {
+        if (type == typeof(Texture2D) && guid != null && LightIcons.Value.TryGetValue(guid, out var icon))
+        {
+            using var source = OpenResource(icon);
+            using var buffer = new MemoryStream();
+            source.CopyTo(buffer);
+            var texture = new Texture2D(2, 2) { name = icon[4..^4] };
+            if (!texture.LoadImage(buffer.ToArray())) throw new InvalidDataException($"Invalid {icon}");
+            return texture;
+        }
         if (type == typeof(Texture2D) && guid == "9892cfb7b24bda2bf927eeaf5c79939f")
         {
             using var source = OpenResource("LNU.NormalMapDefault.png");

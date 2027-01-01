@@ -1,0 +1,23 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/prefabulous-avatar/Packages/dev.hai-vr.resilience.prefabulous</PackageDir>
+    <DefineConstants>$(DefineConstants);PREFABULOUS_NDMF_CROSSAPP_INTEGRATION_SUPPORTED</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <ProjectReference Include="../Prefabulous/MofuRun.Prefabulous.csproj" />
+    <None Include="$(PackageDir)/LICENSE" Link="licenses/PrefabulousVRChat.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Scripts/VRC/Components/*.cs.meta" Link="Runtime/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Scripts/VRC/Components/PrefabulousBlank*.cs" />
+    <Compile Include="$(PackageDir)/Scripts/VRC/Components/PrefabulousMassBlendshapeSync.cs" />
+    <Compile Include="$(PackageDir)/Scripts/VRC/Components/PrefabulousReplace*.cs" />
+    <Compile Include="$(PackageDir)/Scripts/VRC/Editor/PrefabulousMassBlendshapeSyncPlugin.cs" />
+    <Compile Include="$(PackageDir)/Scripts/VRC/Editor/PrefabulousReplaceAnimatorsPlugin.cs" />
+    <Compile Include="$(PackageDir)/Scripts/VRC/Editor/PrefabulousBlankExpressionsPlugin.cs" />
+    <Compile Include="$(PackageDir)/Scripts/VRC/Editor/PrefabulousChangeAvatarScaleForVRChatPlugin.cs" />
+    <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

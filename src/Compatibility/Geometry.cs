@@ -44,6 +44,9 @@ namespace UnityEngine
             dest.AddRange(GetTriangles(index, applyBaseVertex));
         }
         public bool HasVertexAttribute(VertexAttribute attribute) => GetVertexAttributeDimension(attribute)>0;
+        public void SetVertices(Vector3[] values)=>vertices=values.ToArray();
+        public void SetNormals(Vector3[] values)=>normals=values.ToArray();
+        public void SetTangents(Vector4[] values)=>tangents=values.ToArray();
         public void SetColors(Color[] values)=>colors=values.ToArray();
 
         // Outline smoothing reads area-weighted normals from a temporary

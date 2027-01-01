@@ -1,0 +1,29 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/prefabulous-universal/Packages/dev.hai-vr.resilience.prefabulous.universal</PackageDir>
+    <DefineConstants>$(DefineConstants);PREFABULOUS_UNIVERSAL_VRCHAT_IS_INSTALLED;PREFABULOUS_UNIVERSAL_NDMF_CROSSAPP_INTEGRATION_SUPPORTED</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <None Include="$(PackageDir)/LICENSE" Link="licenses/Prefabulous.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Scripts/Common/*.cs.meta" Link="Runtime/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Scripts/Common/*.cs" Exclude="$(PackageDir)/Scripts/Common/PrefabulousDeleteObjectsAtLateStage.cs;$(PackageDir)/Scripts/Common/PrefabulousGenerateTwistBones.cs;$(PackageDir)/Scripts/Common/PrefabulousRecalculateNormals.cs" />
+    <Compile Include="$(PackageDir)/Scripts/Shared/Editor/PrefabulousUtil.cs" />
+    <Compile Include="$(PackageDir)/Scripts/Shared/Editor/PrefabulousInit.cs" />
+    <Compile Include="$(PackageDir)/Scripts/Shared/Editor/HaiEFLoc.cs" />
+    <Compile Include="$(PackageDir)/Scripts/Shared/Editor/Phrases.cs" />
+    <Compile Include="$(PackageDir)/Scripts/Shared/Editor/Fromd4rk.cs" />
+    <Compile Include="$(PackageDir)/Scripts/Shared/Editor/PrefabulousAssignUVTilePlugin.cs" />
+    <Compile Include="$(PackageDir)/Scripts/Shared/Editor/PrefabulousConvertBlendshapeConventionsPlugin.cs" />
+    <Compile Include="$(PackageDir)/Scripts/Shared/Editor/PrefabulousDeletePolygonsPlugin.cs" />
+    <Compile Include="$(PackageDir)/Scripts/Shared/Editor/PrefabulousEditAllMeshAnchorOverridePlugin.cs" />
+    <Compile Include="$(PackageDir)/Scripts/Shared/Editor/PrefabulousEditAllMeshBoundsPlugin.cs" />
+    <Compile Include="$(PackageDir)/Scripts/Shared/Editor/PrefabulousGenerateBlendshapesFTEPlugin.cs" />
+    <Compile Include="$(PackageDir)/Scripts/Shared/Editor/PrefabulousReplaceTexturesPlugin.cs" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <None Include="Fromd4rk.txt" Link="licenses/Fromd4rk.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

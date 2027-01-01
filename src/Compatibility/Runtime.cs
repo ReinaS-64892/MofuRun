@@ -121,6 +121,7 @@ namespace UnityEditor
     public enum PlayModeStateChange { EnteredEditMode, ExitingEditMode, EnteredPlayMode, ExitingPlayMode }
     public static class EditorApplication
     {
+        public static bool isPlaying=>false;
         // NDMF queues continuations from worker threads onto the context
         // captured at startup. Only the owning thread may access a scene.
         sealed class Dispatcher:System.Threading.SynchronizationContext

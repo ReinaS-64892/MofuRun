@@ -35,6 +35,9 @@ internal class Build
         EditorPackages.Current = new BuildPackages();
         nadena.dev.ndmf.reporting.BuildEvent.OnBuildEvent+=SceneBinding.TrackDefaultLayers;
 
+        // The settings deserializer uses the shader registry's legacy bitmask delegate.
+        System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(io.github.azukimochi.ShaderInfo).TypeHandle);
+
         // Load AAO's built-in and VRChat shader analyzers once. They register
         // via class constructors in the editor, some only by shader GUID.
         var shaderInfo=typeof(Anatawa12.AvatarOptimizer.API.ShaderInformation);

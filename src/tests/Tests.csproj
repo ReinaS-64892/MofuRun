@@ -19,6 +19,14 @@
     <ProjectReference Include="../TextureReplacer/MofuRun.TextureReplacer.csproj" />
     <ProjectReference Include="../BlendShapeClamper/MofuRun.BlendShapeClamper.csproj" />
     <ProjectReference Include="../HideOnUpload/MofuRun.HideOnUpload.csproj" />
+    <ProjectReference Include="../AOMaterialEditor/MofuRun.AOMaterialEditor.csproj" />
+    <ProjectReference Include="../LightLimitChanger/MofuRun.LightLimitChanger.csproj" />
+    <ProjectReference Include="../PrefabulousVRChat/MofuRun.PrefabulousVRChat.csproj" />
+    <ProjectReference Include="../MakeItMmd/MofuRun.MakeItMmd.csproj" />
+    <ProjectReference Include="../Prefabulous/MofuRun.Prefabulous.csproj" />
+    <ProjectReference Include="../MaterialShadowSync/MofuRun.MaterialShadowSync.csproj" />
+    <ProjectReference Include="../MaterialPropertySync/MofuRun.MaterialPropertySync.csproj" />
+    <ProjectReference Include="../LilNDMFMeshSimplifier/MofuRun.LilNDMFMeshSimplifier.csproj" />
     <ProjectReference Include="../Nekobako/BlendShapeModifier/MofuRun.BlendShapeModifier.csproj" />
     <ProjectReference Include="../Nekobako/BoneWeightModifier/MofuRun.BoneWeightModifier.csproj" />
     <ProjectReference Include="../Nekobako/BlinkSuppressor/MofuRun.BlinkSuppressor.csproj" />

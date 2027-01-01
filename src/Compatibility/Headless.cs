@@ -31,6 +31,8 @@ namespace UnityEngine
 {
 
     public partial class Texture2D : Texture { }
+    public sealed class HideInCallstackAttribute : Attribute { }
+    public sealed class NonReorderableAttribute : PropertyAttribute { }
     public class SerializeField : Attribute { }
     public class ExecuteInEditMode : Attribute { }
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = true)]
@@ -69,6 +71,12 @@ namespace UnityEngine
             else Listener?.Invoke(type,message);
             if((type!=LogType.Log || Verbose || tracing) && MofuRun.EditorPackages.Current?.DeferLog(type,message)!=true)
                 Console.Error.WriteLine(message);
+        }
+        public static void LogFormat(string format,params object[] args)=>Log(string.Format(format,args));
+        public static void LogErrorFormat(string format,params object[] args)=>LogError(string.Format(format,args));
+        public static void AssertFormat(bool condition,string format,params object[] args)
+        {
+            if(!condition)Assert(false,string.Format(format,args));
         }
         public static void Log(object value,Object context=null)=>Write(LogType.Log,value);
         public static void LogWarning(object value,Object context=null)=>Write(LogType.Warning,value);

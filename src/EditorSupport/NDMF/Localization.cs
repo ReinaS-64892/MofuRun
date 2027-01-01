@@ -20,6 +20,7 @@ namespace nadena.dev.ndmf.localization
                 foreach(var control in controls)foreach(var action in control.Value.ToArray())action();
             }
         }
+        public static IReadOnlyCollection<string> RegisteredLanguages=>registered;
         public static void RegisterLanguage(string code)=>registered.Add(code);
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object,List<Action>> controls=new();
         public static void RegisterLanguageChangeCallback<T>(T owner,Action<T> callback) where T:class=>

@@ -1,0 +1,34 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/AO-Material-Editor</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
+    <None Include="$(PackageDir)/LICENSE" Link="licenses/AOMaterialEditor.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/*.cs.meta" Link="Runtime/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/MaterialEditorComponent*.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Models/**/*.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Constants.cs" />
+    <Compile Include="$(PackageDir)/Runtime/Attributes.cs" />
+    <Compile Include="$(PackageDir)/Editor/GlobalUsings.cs" />
+    <Compile Include="$(PackageDir)/Editor/PluginDefinition.cs" />
+    <Compile Include="$(PackageDir)/Editor/MaterialEditorSettings.cs" />
+    <Compile Include="$(PackageDir)/Editor/Localization/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Processor/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/CollectionEquality.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/DestroyedUnityObjectHelpers.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/MaterialUtility.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/NDMFUtility.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/Utils.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils/SerializedPropertyExtensions.cs" />
+    <Compile Include="$(PackageDir)/Editor/Extension/ModularAvatarMaterialTargeting.cs" />
+    <Compile Include="$(PackageDir)/Editor/Extension/PoiyomiMaterialUtility.cs" />
+    <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+    <EmbeddedResource Include="$(PackageDir)/Editor/Localization/*.po" LogicalName="AOMaterialEditor.%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

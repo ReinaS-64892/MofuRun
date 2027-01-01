@@ -7,6 +7,11 @@ namespace UnityEditor
     public enum BuildTarget { NoTarget=-2, StandaloneWindows64=19, StandaloneLinux64=24, Android=13, iOS=9 }
     public static class EditorPrefs
     {
+        static readonly System.Collections.Generic.Dictionary<string,string> strings=new();
+        public static string GetString(string key,string fallback="")=>strings.TryGetValue(key,out var value)?value:fallback;
+        public static void SetString(string key,string value)=>strings[key]=value;
+        public static int GetInt(string key,int fallback=0)=>SessionState.GetInt(key,fallback);
+        public static void SetInt(string key,int value)=>SessionState.SetInt(key,value);
         public static bool GetBool(string key,bool fallback=false)=>SessionState.GetBool(key,fallback);
         public static void SetBool(string key,bool value)=>SessionState.SetBool(key,value);
     }

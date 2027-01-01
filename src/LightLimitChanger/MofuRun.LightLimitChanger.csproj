@@ -1,0 +1,29 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/LightLimitChangerForMA</PackageDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
+    <None Include="$(PackageDir)/LICENSE" Link="licenses/LightLimitChanger.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/*.cs.meta" Link="Runtime/%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/DirectBlendTree/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/NDMF/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/ObjectMapping/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/ShaderInfo/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/ControlAnimation*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Icons.cs" />
+    <Compile Include="$(PackageDir)/Editor/LightLimitControlType.cs" />
+    <Compile Include="$(PackageDir)/Editor/Localization.cs" />
+    <Compile Include="$(PackageDir)/Editor/Utils.cs" />
+    <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+    <None Include="$(PackageDir)/Editor/DirectBlendTree/LICENSE" Link="licenses/DirectBlendTree.txt" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/icon/*.png" LogicalName="LLC.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(PackageDir)/icon/*.png.meta" LogicalName="LLC.%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>
