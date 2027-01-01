@@ -14,6 +14,7 @@ using nadena.dev.ndmf.builtin;
 using Unilacrum;
 using UnityEngine;
 using VRC.SDK3.Avatars.Components;
+using BuildEvent = nadena.dev.ndmf.reporting.BuildEvent;
 using BuildContext = nadena.dev.ndmf.BuildContext;
 
 namespace MofuRun;
@@ -21,15 +22,19 @@ namespace MofuRun;
 // AvatarProcessor constructs an unfiltered resolver and runs each pass together
 // with its extension transitions. Use NDMF's single-step API so we can snapshot
 // mappings while the extensions are still active. NDMF supplies the entire plan.
-internal sealed class NdmfBuildSteps(SceneBinding binding, BuildContext context, BuildDiagnostics diagnostics)
+internal sealed class NdmfBuildSteps(SceneBinding binding, BuildContext context, BuildDiagnostics diagnostics,
+    Action<string,double> passCompleted)
 {
     bool syncApplied = false;
 
-    internal void Run(bool includeTexTransTool, ObjectSnapshot syncFrom)
+    internal void Run(bool includeTexTransTool, ObjectSnapshot syncFrom, Action<string,string,float> progress)
     {
         var resolver = new PluginResolver(BuildPackages.Plugins(binding.Root, includeTexTransTool), context.PlatformProvider);
-        foreach (var step in new BuildStepPlan(resolver).Steps)
+        var steps = new BuildStepPlan(resolver).Steps;
+        int index = 0;
+        foreach (var step in steps)
         {
+            float fraction = .2f + .4f * index++ / steps.Count;
             switch (step.Kind)
             {
                 case BuildStepKind.ActivateExtension:
@@ -39,9 +44,13 @@ internal sealed class NdmfBuildSteps(SceneBinding binding, BuildContext context,
                     Deactivate(step);
                     break;
                 case BuildStepKind.ExecutePass:
-                    if (!step.IsSkipped) RunPass(step, syncFrom);
+                    if (step.IsSkipped) break;
+                    progress?.Invoke("NDMF", $"{step.PluginName} / {step.Pass.Description}", fraction);
+                    if (passCompleted == null) RunPass(step, syncFrom);
+                    else RunTimedPass(step, syncFrom);
                     break;
                 case BuildStepKind.Complete:
+                    progress?.Invoke("NDMF", "Finish passes", fraction);
                     context.Finish();
                     diagnostics.Check();
                     if (syncFrom != null && !syncApplied)
@@ -78,6 +87,20 @@ internal sealed class NdmfBuildSteps(SceneBinding binding, BuildContext context,
         context.RunExtensionContextDeactivation(step.Pass, step.ExtensionType);
         diagnostics.Check();
         if (step.ExtensionType == typeof(VirtualControllerContext)) binding.RememberControllers();
+    }
+
+    void RunTimedPass(BuildStep step, ObjectSnapshot syncFrom)
+    {
+        // The event supplies the pass duration, the current plan step identifies its owner.
+        void OnEvent(BuildEvent ev)
+        {
+            if (ev is BuildEvent.PassExecuted pass && pass.QualifiedName == step.Pass.InstantiatedPass.QualifiedName)
+                passCompleted(step.PluginName, pass.PassExecutionTime);
+        }
+
+        BuildEvent.OnBuildEvent += OnEvent;
+        try { RunPass(step, syncFrom); }
+        finally { BuildEvent.OnBuildEvent -= OnEvent; }
     }
 
     void RunPass(BuildStep step, ObjectSnapshot syncFrom)

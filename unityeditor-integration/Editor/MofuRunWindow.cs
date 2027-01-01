@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: MPL-2.0
+#if UNITY_EDITOR_LINUX || UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace MofuRun.Unity.Editor
+{
+    internal sealed class MofuRunWindow : EditorWindow
+    {
+        internal interface IUpload
+        {
+            bool IsUploading { get; }
+            void Draw();
+            void Cancel();
+        }
+
+        internal static Func<IUpload> CreateUpload;
+        enum Tab { Status, Upload, Settings }
+        static readonly string[] Tabs = { "Status", "Settings" };
+        static readonly string[] TabsWithUpload = { "Status", "Upload", "Settings" };
+        [SerializeField] Tab tab;
+        IUpload upload;
+        Vector2 scroll;
+        bool showTimings = true, showTools = true, showDiagnostics, showLog;
+        Vector2 diagnosticScroll, logScroll;
+        GUIStyle durationStyle;
+        string serverStatus = "MofuRun Server : 確認中";
+        double nextServerCheck;
+        bool checkingServer;
+
+        [MenuItem("Tools/MofuRun")]
+        internal static void Open()
+        {
+            var window = GetWindow<MofuRunWindow>("MofuRun");
+            window.Focus();
+            window.tab = Tab.Settings;
+            window.scroll = Vector2.zero;
+            window.Repaint();
+        }
+
+        void OnEnable()
+        {
+            minSize = new Vector2(460, 380);
+            RuntimeManager.Changed += Repaint;
+            BuildProgress.Changed += Repaint;
+        }
+
+        void OnDisable()
+        {
+            RuntimeManager.Changed -= Repaint;
+            BuildProgress.Changed -= Repaint;
+            upload?.Cancel();
+        }
+
+        void OnSelectionChange() => Repaint();
+        void OnHierarchyChange() => Repaint();
+
+        async void OnInspectorUpdate()
+        {
+            if (tab != Tab.Status || checkingServer || EditorApplication.timeSinceStartup < nextServerCheck) return;
+            checkingServer = true;
+            nextServerCheck = EditorApplication.timeSinceStartup + 2;
+            try
+            {
+                var status = await RuntimeManager.ServerStatus();
+                if (!this || serverStatus == status) return;
+                serverStatus = status;
+                Repaint();
+            }
+            finally { checkingServer = false; }
+        }
+
+        void OnGUI()
+        {
+            bool enabled = MofuRunSettings.UploadEnabled;
+            // Keep serialized tab values stable when the middle tab is hidden.
+            int selected = !enabled && tab != Tab.Status ? 1 : (int)tab;
+            int index = GUILayout.Toolbar(selected, enabled ? TabsWithUpload : Tabs, EditorStyles.toolbarButton);
+            var next = !enabled && index == 1 ? Tab.Settings : (Tab)index;
+            if (next != tab)
+            {
+                GUI.FocusControl(null);
+                scroll = Vector2.zero;
+                tab = next;
+                nextServerCheck = 0;
+            }
+            using (var view = new EditorGUILayout.ScrollViewScope(scroll))
+            {
+                scroll = view.scrollPosition;
+                EditorGUILayout.Space();
+                switch (tab)
+                {
+                    case Tab.Status:
+                        DrawStatus();
+                        break;
+                    case Tab.Upload:
+                        upload ??= CreateUpload?.Invoke();
+                        if (upload != null) upload.Draw();
+                        else EditorGUILayout.HelpBox("アップロードには VRChat SDK Base と Avatars 3.11.0-beta.1 以降が必要です。", MessageType.Info);
+                        break;
+                    case Tab.Settings:
+                        DrawSettings();
+                        break;
+                }
+            }
+        }
+
+        void DrawStatus()
+        {
+            EditorGUILayout.LabelField(serverStatus);
+            if (BuildAndTest.Running)
+            {
+                EditorGUILayout.LabelField(BuildProgress.Title, EditorStyles.boldLabel);
+                EditorGUI.ProgressBar(EditorGUILayout.GetControlRect(), BuildProgress.Fraction,
+                    $"{BuildProgress.Fraction:P0}");
+                EditorGUILayout.LabelField(BuildProgress.Status, EditorStyles.wordWrappedLabel);
+            }
+            else
+            {
+                var candidate = BuildAndTest.TestBuildCandidate();
+                EditorGUILayout.LabelField($"待機中 : TestBuild 候補 : {(candidate ? candidate.name : "なし")}");
+            }
+
+            var result = BuildProgress.LastResult;
+            if (result == null) return;
+            EditorGUILayout.Space();
+            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            {
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    EditorGUILayout.LabelField($"{result.Avatar} : {result.Outcome}", EditorStyles.boldLabel);
+                    if (GUILayout.Button("Clear", GUILayout.Width(60)))
+                    {
+                        BuildProgress.ClearResult();
+                        scroll = diagnosticScroll = logScroll = Vector2.zero;
+                        return;
+                    }
+                }
+                EditorGUILayout.LabelField(result.Message, EditorStyles.wordWrappedLabel);
+                EditorGUILayout.Space();
+                Timing($"{result.Operation}  全体", result.TotalMs);
+                showTimings = EditorGUILayout.Foldout(showTimings, "実行時間の内訳", true);
+                if (showTimings)
+                {
+                    using (new EditorGUI.IndentLevelScope())
+                    {
+                        int row = 0;
+                        foreach (var section in result.Sections)
+                        {
+                            Timing(section.name, section.ms, row++);
+                            if (section.name != "CLI") continue;
+                            using (new EditorGUI.IndentLevelScope())
+                                foreach (var stage in result.Stages) Timing(stage.name, stage.ms, row++);
+                        }
+                    }
+                }
+                if (result.Tools.Length > 0)
+                {
+                    showTools = EditorGUILayout.Foldout(showTools, "NDMF ツール別のパス実行時間", true);
+                    if (showTools)
+                    {
+                        int row = 0;
+                        using (new EditorGUI.IndentLevelScope())
+                            foreach (var tool in result.Tools)
+                                Timing($"{tool.name}  ({tool.passes})", tool.milliseconds, row++);
+                    }
+                }
+                DrawLog("CLI の診断", result.Diagnostics, ref showDiagnostics, ref diagnosticScroll);
+                DrawLog("実行ログ", result.Log, ref showLog, ref logScroll);
+            }
+        }
+
+        void Timing(string label, double milliseconds, int row = 0)
+        {
+            durationStyle ??= new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleRight };
+            using (var line = new EditorGUILayout.HorizontalScope())
+            {
+                if (row % 2 == 1 && Event.current.type == EventType.Repaint)
+                    EditorGUI.DrawRect(line.rect, new Color(1f, 1f, 1f, EditorGUIUtility.isProSkin ? .06f : .18f));
+                EditorGUILayout.LabelField(label);
+                GUILayout.Label(FormattableString.Invariant($"{milliseconds / 1000:F3} s"), durationStyle, GUILayout.Width(96));
+            }
+        }
+
+        static void DrawLog(string title, string text, ref bool expanded, ref Vector2 position)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                expanded = EditorGUILayout.Foldout(expanded, title, true);
+                if (GUILayout.Button("Copy", GUILayout.Width(60))) EditorGUIUtility.systemCopyBuffer = text;
+            }
+            if (!expanded) return;
+            using (var view = new EditorGUILayout.ScrollViewScope(position, GUILayout.Height(160)))
+            {
+                position = view.scrollPosition;
+                EditorGUILayout.LabelField(text, EditorStyles.wordWrappedLabel);
+            }
+        }
+
+        void DrawSettings()
+        {
+            RuntimeManager.Draw();
+            EditorGUILayout.LabelField("ユーザー設定", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("VRChat Avatars 出力パス");
+            var path = MofuRunSettings.AvatarPath;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                var rect = EditorGUILayout.GetControlRect();
+                var edited = EditorGUI.TextField(rect, path);
+                if (edited != path) MofuRunSettings.AvatarPath = edited;
+                if (string.IsNullOrEmpty(edited) && Event.current.type == EventType.Repaint)
+                {
+                    var fallback = BuildAndTest.DefaultDirectory();
+                    var hint = string.IsNullOrEmpty(fallback) ? "絶対パスを指定してください" : fallback;
+                    EditorGUI.LabelField(rect, new GUIContent(hint, hint), EditorStyles.centeredGreyMiniLabel);
+                }
+                if (GUILayout.Button("参照…", GUILayout.Width(60)))
+                {
+                    var folder = EditorUtility.OpenFolderPanel("VRChat Avatars", path, "");
+                    if (!string.IsNullOrEmpty(folder))
+                    {
+                        GUI.FocusControl(null);
+                        MofuRunSettings.AvatarPath = folder;
+                    }
+                }
+            }
+            if (!string.IsNullOrEmpty(path) && !Path.IsPathFullyQualified(path))
+                EditorGUILayout.HelpBox("絶対パスを指定してください。空欄で既定値に戻ります。", MessageType.Warning);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("プロジェクト設定", EditorStyles.boldLabel);
+            bool enabled = MofuRunSettings.BuildOnSave;
+            if (EditorGUILayout.ToggleLeft("シーン保存時に Build And Test", enabled) != enabled)
+                MofuRunSettings.BuildOnSave = !enabled;
+            var name = MofuRunSettings.SceneSaveName;
+            var editedName = EditorGUILayout.DelayedTextField("シーン保存時の出力名", name);
+            if (editedName != name) MofuRunSettings.SceneSaveName = editedName.Trim();
+            if (!MofuRunSettings.ValidName(MofuRunSettings.SceneSaveName))
+                EditorGUILayout.HelpBox("フォルダーを含まないファイル名を指定してください。", MessageType.Warning);
+            else
+                EditorGUILayout.HelpBox($"保存のたびに {MofuRunSettings.SceneSaveFile()} を上書きします。", MessageType.Info);
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("実験的機能", EditorStyles.boldLabel);
+            using (new EditorGUI.DisabledScope(upload?.IsUploading == true))
+            {
+                bool uploadEnabled = MofuRunSettings.UploadEnabled;
+                if (EditorGUILayout.ToggleLeft("MofuRun Upload 機能の有効化", uploadEnabled) != uploadEnabled)
+                {
+                    MofuRunSettings.UploadEnabled = !uploadEnabled;
+                    Repaint();
+                }
+            }
+        }
+    }
+}
+#endif

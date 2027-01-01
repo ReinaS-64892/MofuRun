@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 #if UNITY_EDITOR_LINUX || UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -88,7 +87,11 @@ namespace MofuRun.Unity.Editor
             var prefab = FilePath.Combine(folder, "source.prefab");
             var output = FilePath.Combine(folder, "upload.vrca");
             var id = publication.Destination.ID;
-            var info = BuildAndTest.Command(Directory.GetParent(Application.dataPath).FullName, prefab, output, id);
+            var request = new ServiceClient.Request
+            {
+                project = Directory.GetParent(Application.dataPath).FullName, input = prefab,
+                output = output, mode = "avatar-build", blueprint = id
+            };
             BuildAndTest.Snapshot(root, prefab);
             string image = null;
             if (publication.Destination.PendingUpload)
@@ -96,20 +99,7 @@ namespace MofuRun.Unity.Editor
                 image = FilePath.Combine(folder, "thumbnail.png");
                 File.WriteAllBytes(image, thumbnail);
             }
-            await Task.Run(() =>
-            {
-                using var process = Process.Start(info);
-                while (!process.WaitForExit(250))
-                {
-                    if (!token.IsCancellationRequested) continue;
-                    try { process.Kill(); }
-                    catch (InvalidOperationException) { }
-                    process.WaitForExit();
-                    token.ThrowIfCancellationRequested();
-                }
-                if (process.ExitCode != 0)
-                    throw new IOException($"MofuRun 終了コード {process.ExitCode}。Editor.log を確認してください。");
-            }, token);
+            await ServiceClient.Run(request, .05f, .78f, token);
             publication.Check(token);
             return new UploadBundle(output, id, image);
         }

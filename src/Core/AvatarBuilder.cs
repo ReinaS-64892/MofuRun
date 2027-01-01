@@ -27,6 +27,11 @@ public sealed record AvatarBuildOptions
     public string? TraceAreas { get; init; }
     public bool ProjectComponents { get; init; }
     public Action<string>? StageStarted { get; init; }
+    /// <summary>Stage, current operation and estimated fraction of the whole build (0 to 1).
+    /// Callbacks are serialized and may run on shader compiler workers.</summary>
+    public Action<string, string, float>? Progress { get; init; }
+    /// <summary>Plugin display name and pass execution time in milliseconds as measured by NDMF.</summary>
+    public Action<string, double>? NdmfPassCompleted { get; init; }
     public string? LocalTestRoot { get; init; }
     public bool LocalTest { get; init; }
     public AvatarBundleOptions? AvatarBundle { get; init; }
@@ -94,6 +99,8 @@ public static class AvatarBuilder
             AvatarBuildTarget.IOS => BuildTarget.iOS,
             _ => throw new ArgumentOutOfRangeException(nameof(options.Target))
         };
+        var progress = options.Progress;
+        progress?.Invoke("Import", "Read input", 0);
         ObjectSnapshot syncFrom = null;
         if (options.SyncFrom != null)
         {
@@ -119,23 +126,30 @@ public static class AvatarBuilder
             target, options.Dump == AvatarBuildDump.AvatarOptimizer);
         bool captureCubemaps = options.LocalTest || options.PreviewShaders || options.SurfaceShaders;
         bool export = options.AvatarBundle != null;
+        progress?.Invoke("Import", "Resolve assets and bind components", .05f);
         var build = new Build(scene, options.ProjectDirectory ?? options.AssetDirectory, project,
-            captureCubemapReferences: captureCubemaps, localTestRoot: options.LocalTestRoot, tolerateMissing: options.LocalTest);
+            captureCubemapReferences: captureCubemaps, localTestRoot: options.LocalTestRoot, tolerateMissing: options.LocalTest)
+        {
+            NdmfPassCompleted = options.NdmfPassCompleted
+        };
         if (options.OptimizerSettings != null) build.Binding.ReadOptimizerSettings(options.OptimizerSettings);
         if (options.TraceSettings != null) build.Binding.ReadTraceSettings(options.TraceSettings);
         options.StageStarted?.Invoke("ndmf");
+        progress?.Invoke("NDMF", "Prepare avatar", .2f);
         build.Run(options.Platform, options.ProjectComponents, options.TraceAndOptimize, syncFrom, options.LocalTest,
-            avatarBundle: export, preview: options.PreviewShaders);
+            avatarBundle: export, preview: options.PreviewShaders, progress: progress);
         var profile = options.AvatarBundle?.Prepare(build.Output.Roots.Single());
         options.StageStarted?.Invoke("materials");
         string licenses = options.LocalTest || export
-            ? build.Binding.CompileAvatarMaterials(options.PreviewShaders, options.LocalTest, options.SurfaceShaders) : null;
+            ? build.Binding.CompileAvatarMaterials(options.PreviewShaders, options.LocalTest, options.SurfaceShaders, progress) : null;
         scene = build.Output;
         // Reindex wire edits made by the projection without serializing the
         // scene. Unilacrum validates it in PrefabPlan or ScenePackage.Write.
         options.StageStarted?.Invoke("write");
+        progress?.Invoke("Write", "Index scene", .9f);
         var projected = new SceneDocument(scene.Manifest, scene.Data);
         var json = logging.ReadDump();
+        progress?.Invoke("Write", bundle ? "Write AssetBundle" : "Write ScenePackage", .94f);
         if (bundle && profile != null)
         {
             WriteOutput(input, output, stream =>
@@ -153,6 +167,7 @@ public static class AvatarBuilder
             ScenePackage.Write(buffer, projected, ScenePackage.ExtendedAvatarSceneLimit);
             WriteOutput(input, output, buffer.WriteTo, licenses);
         }
+        progress?.Invoke("Complete", "Build finished", 1);
         return json;
     }
 

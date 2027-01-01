@@ -6,20 +6,28 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## GitHub Actions の配布物
 
-[CI](.github/workflows/ci.yml) は main への push、プルリクエスト、手動実行で動きます。実行結果の Artifacts から環境に合う `MofuRun-CLI` を選び、ZIP 内の `.tar.gz` を展開してください。対象は Linux-x86_64、Linux-Arm64、Win-x86_64、Win-Arm64、Mac-x86_64、Mac-Arm64 です。Release 構成で ReadyToRun と Server GC を有効にし、.NET ランタイムを同梱しています。
+[Releases](https://github.com/ReinaS-64892/MofuRun/releases) では CLI を `MofuRun-<version>-<rid>.zip` で配布します。対象は linux-x64、linux-arm64、win-x64、win-arm64、osx-x64、osx-arm64 です。Release 構成で ReadyToRun と Server GC を有効にし、シェーダーコンパイラ、インクルードとライセンスを同梱します。実行には同じアーキテクチャの .NET 11 Runtime が必要です。TTCE-Wgpu の Rust コアと DXC は本体に標準で同梱します。手動 CI で省く場合は `without_ttce` をオンにしてください。
 
-Unity 連携の `MofuRun-UnityIntegration` は Linux-x86_64、Win-x86_64、Mac-x86_64、Mac-Arm64 の4環境向けです。展開した `unityeditor-integration/package.json` を Unity から開きます。CLI は同梱されています。オプションの TTCE-Wgpu は含みません。
+Unity 連携は全環境共通の `MofuRun-UnityIntegration-<version>.zip` を展開し、直下の `package.json` を Unity から開きます。本体は別途インストールします。[Unity 連携の説明](unityeditor-integration/README.md) を参照してください。
+
+[Release](.github/workflows/release.yaml) は push したタグに応じて Unity 連携と CLI を個別に公開します。両者のバージョンは独立しています。
+
+- `ui-v0.3.0` は Unity 連携の ZIP だけを作成し、収録する `package.json` のバージョンを `0.3.0` に設定します。CLI のビルドは実行しません。
+- `cli-v1.2.0` は [CI](.github/workflows/ci.yml) のビルドとテストを経て、6環境の CLI と SHA-256・サイズ・サービスのプロトコル番号を含む `manifest.json` を公開します。
+- どちらも接頭辞に続けて99文字以内の SemVer を指定します。`ui-v0.3.0-beta.1` や `cli-v1.2.0-rc.1` はプレリリースになります。`+build.7` などのビルド情報はバージョンの比較やプレリリース判定に影響しません。
+
+main、プルリクエスト、手動実行では両方の ZIP を Artifacts に保存します。Unity 連携にはリポジトリの `package.json` のバージョン、CLI には `0.0.0-dev.g<コミットID>` を使います。
 
 ## ビルドと実行
 
-Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl を用意します。通常の `git clone` 後、リポジトリのルートで目的に合うコマンドを **どちらか一つ** 実行します。
+Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl、Python 3.11 以降、Rust と Cargo を用意します。Linux Arm64 の DXC ビルドには CMake と Ninja も必要です。通常の `git clone` 後、リポジトリのルートで目的に合うコマンドを **どちらか一つ** 実行します。
 
 | 用途 | コマンド | 完了後 |
 |---|---|---|
 | CLI | `./build-cli.sh` | `src/cli` で `dotnet run -c Release --no-build -- --help` |
 | [Unity 連携](unityeditor-integration/README.md#ソースからの準備) | `./build-unity-integration.sh` | 表示されたリンクまたはコピーの例で Unity プロジェクトの `Packages/` に配置 |
 
-Unity 連携には [vkd3d のビルド環境](#vrchat-の-local-test-で確認する) も必要です。[TexTransTool](#textranstooltextranscore-と-ttce-wgpu) を使う場合は、どちらのコマンドにも第1引数として `--with-ttce` を指定できます。Rust と Cargo が追加で必要です。
+Unity 連携には [vkd3d のビルド環境](#vrchat-の-local-test-で確認する) も必要です。どちらのコマンドも [TTCE-Wgpu](#textranstooltextranscore-と-ttce-wgpu) を標準でビルドします。第1引数に `--without-ttce` を指定するとネイティブの Rust コアと DXC を省けます。C# バインディングの生成にはこの場合も Rust、Cargo、Python 3.11 以降が必要です。従来の `--with-ttce` も引き続き使えます。
 
 両方のスクリプトが `./fetch.sh` で Unilacrum と `upstream/` の各サブモジュールを固定コミットに揃え、`./build-ufbx.sh` で FBX・OBJ インポーターをビルドします。Unilacrum のみ再帰的に取得します。別の Unilacrum を使う場合は環境変数 `Uni` に絶対パスを指定します。`dotnet msbuild src/cli/MofuRun.csproj -getProperty:Uni` で参照先を確認できます。
 
@@ -151,7 +159,7 @@ dotnet build MofuRun.slnx -c Release
 ./with-lavapipe.sh ./src/cli/bin/Release/net11.0/MofuRun avatar.ulac built.ulac --project ./Project
 ```
 
-`build-ttce.sh` は固定した Cargo.lock で Rust コアをビルドし、生成した C# バインディングが同梱版と一致することを確認します。Microsoft の Linux 版 DXC をハッシュ検証して取得します。ネイティブライブラリを追加・更新したら .NET プロジェクトを再ビルドしてください。ドライバーの JSON を直接指定する場合は環境変数 `LAVAPIPE_ICD` を使えます。`--ttce` テストはアダプター情報を標準エラーに出し、`AlphaMultiply` と TTC 0.3 系の `ClipPostScreen` を上流の Wgpu コンテキストで実行して、全画素の RGBA 値を検査します。
+上流の TTCE-Wgpu は Cargo.lock を追跡していないため、[src/ttce/Cargo.lock](src/ttce/Cargo.lock) で Rust コアとバインディング生成の依存関係を固定します。`build-ttce.sh` は Rust コアをビルドし、ネイティブビルド時の C# バインディングが、[バインディング単体の生成処理](src/ttce/bindings/generate.py) の出力と一致することを確認します。両方で同じ上流の `build.rs` を実行します。`dotnet build` 単独でも `obj/ttt/bindings/` に `TTCEWgpuRustCore.g.cs` を生成します。DXC は Linux x64 と Windows では Microsoft のアーカイブをハッシュ検証して取得し、Linux Arm64 と macOS では固定コミットからビルドします。ネイティブライブラリを追加・更新したら .NET プロジェクトを再ビルドしてください。ドライバーの JSON を直接指定する場合は環境変数 `LAVAPIPE_ICD` を使えます。`--ttce` テストはアダプター情報を標準エラーに出し、`AlphaMultiply` と TTC 0.3 系の `ClipPostScreen` を上流の Wgpu コンテキストで実行して、全画素の RGBA 値を検査します。
 
 [TexTransTool](https://github.com/ReinaS-64892/TexTransTool)（TTT）のビルド用コンポーネントがあるときだけ NDMF のプラグインを有効にし、TTCE-Wgpu を使います。通常の MA・AAO のみのビルドには Vulkan や Rust は不要です。TTT のコンポーネントは上流の探索規則に従い、アバタールートの子以下に配置してください。
 
@@ -566,10 +574,20 @@ jq '.stages[] | select(.stage == "AfterAutoMergeSkinnedMesh" or .stage == "After
 ミップを含む非圧縮の画像が多いビルドでは、ScenePackage のシーン本体が大きくなります。CLI は読み書きに `ScenePackage.ExtendedAvatarSceneLimit`（1 GiB）を使用します。別のプログラムで大きな出力を読むときもこの上限を明示してください。
 
 ```text
-MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY | --project DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--local-test | --avatar-check | --avatar-build] [--preview-shaders [--surface-shaders]] [--aao-trace AREAS] [--dump-reactive | --dump-aao] [--build-target TARGET] [--sync-from PRIMARY]
+MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY | --project DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--local-test | --avatar-check | --avatar-build] [--preview-shaders [--surface-shaders]] [--aao-trace AREAS] [--dump-reactive | --dump-aao | --progress-jsonl] [--build-target TARGET] [--sync-from PRIMARY]
 MofuRun --list-components
 MofuRun --help
 ```
+
+単体ビルドで `--progress-jsonl` を指定すると、標準出力に進捗を 1 行 1 JSON で逐次出力します。診断は標準エラーに出ます。`--timings` と併用できます。標準出力を使う `--dump-aao`、`--dump-reactive` とは併用できません。
+
+```json
+{"stage":"NDMF","detail":"Modular Avatar / ResolveObjectReferences","progress":0.21,"elapsedMs":535.2}
+```
+
+`stage` は Import、NDMF、Projection、Materials、Shaders、Write のうち実行する工程です。`detail` にパス名やマテリアルの処理件数などが入ります。`progress` は工程ごとの重みと処理順から求めた全体の進捗の目安です。成功時は Complete で 1 に達し、ビルド失敗時は Failed で直前の値を保持します。引数エラーなどで進捗が出ない場合もあるため、成否は終了コードで判定してください。
+
+`elapsedMs` は CLI の計測開始からの経過時間（ミリ秒）です。NDMF のパス実行時は `detail` にツール名とパス名を出します。Complete と Failed の `tools` 配列には、NDMF のツール表示名（`name`）ごとに実行したパス数（`passes`）と NDMF が計測したパス実行時間の合計（`milliseconds`）を記録します。プラグイン解決や拡張機能の初期化などは NDMF 工程の時間に含み、パスの合計には含みません。
 
 - アバターのルートは 1 つです。出力先は新規ファイルに限ります。入力や既存の出力は上書きしません。入力の隣に Unilacrum のシェーダー表記ファイル `入力名.ulac.licenses.txt` がある場合は `出力名.ulac.licenses.txt` にもコピーします。このファイルが既にある場合も書き出しを中止します。
 - プラットフォームは入力コンポーネントから自動選択します。明示する場合は第 3 引数に `nadena.dev.ndmf.generic` または `nadena.dev.ndmf.vrchat.avatar3` を指定します。

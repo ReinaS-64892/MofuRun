@@ -26,7 +26,9 @@ internal static class NativeShaderTests
                 float4 vert(float4 pos : POSITION) : SV_Position { return pos; }
                 float4 frag() : SV_Target { return float4(RED,0,0,1); }
                 """);
-            string notices=NativeShaderCompiler.Compile(dir,1);
+            var counts=new System.Collections.Generic.List<int>();
+            string notices=NativeShaderCompiler.Compile(dir,1,progress:counts.Add);
+            check(counts is [0,1] or [1],"Shader progress counts compiled and cached variants");
             check(notices.Contains("header notice") && notices.Contains("shader notice"),"shader notices");
             check(File.ReadAllText(Path.Combine(dir,"0.vert")).Contains("input POSITION 0"),"vertex reflection");
             return File.ReadAllBytes(Path.Combine(dir,"0.frag.dxbc"));
@@ -72,7 +74,9 @@ internal static class NativeShaderTests
         }
         MustFail(null);
         var invalid=new System.Collections.Generic.HashSet<int>();
-        NativeShaderCompiler.Compile(mixed.FullName,2,invalid);
+        var completed=new System.Collections.Generic.List<int>();
+        NativeShaderCompiler.Compile(mixed.FullName,2,invalid,completed.Add);
+        check(completed is [0,1,2] or [1,2],"Shader progress includes omitted Local Test variants");
         check(invalid.SetEquals([1]) && File.Exists(Path.Combine(mixed.FullName,"0.frag.dxbc")),
             "Only the job with an invalid lvalue is omitted for Local Test");
         MustFail(null);

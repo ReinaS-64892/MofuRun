@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+[package]
+name = "mofurun-ttce-bindings"
+version = "0.0.0"
+edition = "2021"
+publish = false
+autolib = false
+
+[dependencies]
+csbindgen = "1.8.0"

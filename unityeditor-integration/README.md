@@ -2,18 +2,62 @@
 
 Unity Editor から外部 CLI を呼び、Humanoid アバターの Local Test と Windows 版のアップロードを行います。
 
-UPM の Add package from disk で package.json を選ぶか、VPM のローカルパッケージとしてこのフォルダーを追加します。CI の配布物は Unity Editor の OS とアーキテクチャに合わせて選びます。ソースからビルドする場合は .NET 11 Runtime が必要です。Local Test だけなら SDK は不要です。ソースから使う場合は、先に下記の CLI を生成します。
+[GitHub Releases](https://github.com/ReinaS-64892/MofuRun/releases) の `ui-v*` リリースから `MofuRun-UnityIntegration-<version>.zip` を展開し、UPM の Add package from disk で package.json を選ぶか、VPM のローカルパッケージとしてこのフォルダーを追加します。全 OS 共通で、MofuRun 本体はユーザー単位で管理します。Local Test だけなら VRChat SDK は不要です。
+
+## 初回セットアップ
+
+最初の Build And Test で本体や .NET Runtime が見つからないときは、MofuRun の Settings が開きます。**セットアップ** ボタンでも開始できます。
+
+1. Unity Editor の CPU に対応する [.NET 11 Runtime](https://dotnet.microsoft.com/download/dotnet/11.0) を確認します。SDK は不要です。Windows の「いい感じに入れて」は WinGet の `Microsoft.DotNet.Runtime.11` を実行します。インストーラーの確認が出たら内容を確認してください。「自分で入れる」と Linux・macOS の手動導入では公式ページを開き、導入後に「再確認」を押します。
+2. 本体のバージョンと容量が表示されます。**ダウンロード** を選ぶと ZIP のサイズと SHA-256、展開した本体のバージョン・対象環境・コミットを確認してからインストールします。セットアップの途中でビルドを中断した場合は、完了後にもう一度 Build And Test を実行します。
+
+**チャンネル** は既定の Stable で正式版、Preview で正式版とプレリリース版のうち、対応する最新バージョンを選びます。既定ではプロジェクト起動後の最初のビルドで更新し、そのセッションでは同じバージョンを使います。リリース一覧はユーザー共通で6時間キャッシュされ、**更新を確認** で再取得できます。更新できないときはインストール済みの対応版を使います。**最新バージョンを自動で使用** をオフにするとバージョンを固定できます。固定した版がなければインストールを案内します。設定はプロジェクトごとに EditorUserSettings に保存します。
+
+**インストール管理** では他のプロジェクトと共有する本体の追加・削除と使用容量の確認ができます。インストール先は次のフォルダーの `versions/<version>/<rid>` です。未使用の古い版も自動削除しません。
+
+- Windows は `%LOCALAPPDATA%/MofuRun`
+- Linux は `$XDG_DATA_HOME/MofuRun`（既定は `~/.local/share/MofuRun`）
+- macOS は `~/Library/Application Support/MofuRun`
+
+## 常駐サービス
+
+**常駐サービスを使用** は既定でオンです。同じユーザーの同じ本体を使うプロジェクトからの要求を1つのプロセスで順番に処理します。各プロジェクトの連続保存は最後の1件だけを待機させます。サービスとはローカルの名前付きパイプで通信し、VRChat への送信は引き続き Unity 側で行います。
+
+利用開始後は約5分ごとに生存通知を送ります。ビルドと待機要求がなく、どのプロジェクトからも10分間通知がなければ終了します。Settings でアイドル中のサービスを停止すると次回の要求で再起動します。常駐をオフにすると毎回 CLI を起動します。接続が切れたビルドを自動で再送することはありません。
+
+開発用に `Binary~` がある場合は **同梱の開発版を使用** が優先されます。ビルドスクリプトは発行ごとに別のサービス識別子を生成します。バイナリを更新する前にサービスを停止してください。
+
+## Tools → MofuRun
+
+**Tools → MofuRun** で Settings が開きます。上部のバーで画面を切り替えます。
+
+- **Status** には待機中の TestBuild 候補、実行中は Unity の Progress と同じ進捗率と処理内容を表示します。NDMF パスの実行中は `NDMF / ツール名 / パス名` の形式です。
+  - 先頭行に `MofuRun Server : 起動中 : 0.3.0` のようにサーバーの状態と選択中のバージョンを表示します。同梱版や非常駐設定もここで確認できます。状態確認でサービスの自動終了時刻は延びません。
+  - 直近の結果にはアバター名、Success・Error・Canceled、出力先やエラーの内容、全体時間を表示します。次の処理が完了すると結果が入れ替わります。**Clear** で表示を消しても出力ファイルは残ります。スクリプトの再読み込みでも結果は消えます。
+  - 全体時間には Unity での準備や確認待ち、アップロード時の送信も含みます。CLI の各工程と、NDMF が計測したツールごとのパス数・実行時間を展開して確認できます。ツール別の時間は NDMF 工程の内訳です。
+  - **CLI の診断** には標準エラー、**実行ログ** には進捗の履歴を表示します。各欄の **Copy** で全文をコピーできます。
+- **Upload** は既定で非表示です。Settings → 実験的機能 → **MofuRun Upload 機能の有効化** をオンにすると表示されます。設定はプロジェクトごとに EditorUserSettings に保存されます。
+- **Settings** で変更した設定は自動保存されます。
+  - **VRChat Avatars 出力パス** は全プロジェクト共通のユーザー設定（EditorPrefs）です。絶対パスを入力するか、参照ボタンでフォルダーを選択します。空欄に戻すと、プレースホルダーに表示される既定の出力先を使います。
+  - **シーン保存時に Build And Test** はプロジェクトごとのユーザー設定（EditorUserSettings）で、既定はオンです。再生中は実行しません。
+  - **シーン保存時の出力名** も同じプロジェクト設定に保存します。既定は `00-MFR-TestBuild` です。空欄にすると既定に戻ります。保存時のビルドが成功すると、同名の `.vrca` を上書きします。出力先と名前が同じ場合は、別のアバターやプロジェクトでも同じファイルを更新します。
+
+シーン保存時は Hierarchy の現在の選択（複数選択ならアクティブな項目）から親をたどり、最初に VRCAvatarDescriptor が見つかったオブジェクトを使います。ルートが無効でも対象です。Descriptor がない場合は選択したオブジェクト自身が有効な Humanoid の Animator を持つか確認します。
+
+未選択の場合や選択からアバターを特定できない場合は、直近に選択したアバターを使います。対象が保存したシーンに属している場合だけ実行します。選択履歴はスクリプトの再読み込みでリセットされます。
+
+ビルドやアップロード中にシーンを保存すると、ビルド対象が見つかった最後の保存だけが実行待ちになります。進行中の処理が終わると、保存時に選ばれたアバターをその時点の状態でビルドします。待機中に選択だけを変えても対象は変わりません。
 
 ## Build And Test
 
-Windows ではユーザーフォルダーの `AppData/LocalLow/VRChat/VRChat/Avatars` を使います。macOS では `MOFURUN_AVATARS` に出力先の絶対パスを設定してください。
+Windows ではユーザーフォルダーの `AppData/LocalLow/VRChat/VRChat/Avatars` を使います。macOS では Settings または `MOFURUN_AVATARS` に出力先の絶対パスを設定してください。
 
-対象を一つ選び、右クリックから **MofuRun / Build And Test** を選択します。
+手動でビルドする場合は対象を一つ選び、右クリックから **MofuRun / Build And Test** を選択します。
 
 - Project では保存済みの .prefab を使います。
 - Hierarchy ではアバターのルートを選択します。シーン上の変更を一時 Prefab に保存してビルドします。Prefab インスタンス内ではインスタンスのルートを選んでください。選択範囲外のシーンオブジェクトへの参照は保持できません。
 
-Console に終了コードと成功時の出力先が表示されます。毎回別名で .vrca を追加し、付属の .licenses.txt があれば一緒に置きます。不要になったファイルは手動で削除してください。クライアント起動とアップロードは行いません。
+手動ビルドでは毎回別名で .vrca を追加し、付属の .licenses.txt があれば一緒に置きます。不要になったファイルは手動で削除してください。クライアント起動とアップロードは行いません。
 
 ## 出力先
 
@@ -23,16 +67,16 @@ Console に終了コードと成功時の出力先が表示されます。毎回
 ~/.local/share/Steam/steamapps/compatdata/438100/pfx/drive_c/users/steamuser/AppData/LocalLow/VRChat/VRChat/Avatars
 ```
 
-~/.steam/steam と Flatpak の Steam も探索します。WINEPREFIX 内の drive_c/users/$USER/AppData/LocalLow/VRChat/VRChat/Avatars が存在すれば優先します。別の Steam ライブラリなどでは Unity 起動前に環境変数 MOFURUN_AVATARS に Avatars ディレクトリの絶対パスを指定すると最優先になります。
+~/.steam/steam と Flatpak の Steam も探索します。WINEPREFIX 内の drive_c/users/$USER/AppData/LocalLow/VRChat/VRChat/Avatars が存在すれば優先します。Settings が空欄の場合、Unity 起動前に環境変数 `MOFURUN_AVATARS` に指定した絶対パスが自動検出より優先されます。
 
 ## Build And Upload（実験版）
 
 Unity 6000.0.67f1、Windows x64 ターゲット、VRChat SDK Base と Avatars が必要です。3.11.0-beta.1 と beta.3 で模擬送信を検証しています。信頼できるプロジェクトでのみ使用してください。
 
-1. SDK で投稿可能なアカウントにログインします。Hierarchy でシーン上のアバターのルートを右クリックし、**MofuRun → Build And Upload...** を選びます。
+1. SDK で投稿可能なアカウントにログインします。**Tools → MofuRun** を開き、Settings の「実験的機能」で **MofuRun Upload 機能の有効化** をオンにします。Hierarchy でアバターのルートを選択し、Upload タブを開きます。
 2. ID が空なら名前、説明、サムネイルを指定します。予約を承認すると名前と説明が VRChat に送信されます。所有者と非公開の予約を確認して、シーンの PipelineManager に ID を書き込みます。必要ならシーンを保存してください。元の Prefab には自動適用しません。途中で中止しても予約は残り、同じ ID で再試行できます。サムネイルは中央を 4:3 に切り抜いて 800 × 600 の PNG に変換します。
 3. MofuRun がシーンの一時 Prefab を `--avatar-build --surface-shaders` で処理します。SDK の Build を呼ばず、NDMF と互換前処理、Unilacrum Writer を通ったファイルをそのまま使用します。簡易シェーダーへの置換は許可しません。
-4. **Unity Editor で AssetBundle を読み戻して検査する** は画面を開くたびにオフになります。有効にした場合だけ同じ Editor で Bundle を読み戻し、コンテナ、ID、リグ、メッシュ、テストマーカー、禁止コンポーネント、Missing Script と同期容量を検査します。SDK の全バリデーションを網羅していません。
+4. **Unity Editor で AssetBundle を読み戻して検査する** は初期状態でオフです。アップロード対象を変更するとオフに戻ります。有効にした場合だけ同じ Editor で Bundle を読み戻し、コンテナ、ID、リグ、メッシュ、テストマーカー、禁止コンポーネント、Missing Script と同期容量を検査します。SDK の全バリデーションを網羅していません。
 5. 名前、ID、公開範囲、サイズを確認してから送信します。SDK の権利確認を通り、ビルド後のファイル変更と送信先の変更を確認して SDK の公開 API に渡します。既存アバターは公開範囲や画像を維持して Windows 版だけを更新します。公開中なら更新後も公開されます。
 
 SDK の応答または再取得で Windows 版の更新を確認します。送信中に中断やエラーがあれば、再試行前に SDK で反映状況を確認してください。一時ファイルは終了時に削除します。強制終了後に残る `Temp/MofuRun-*` は非公開データとして扱ってください。
@@ -45,11 +89,11 @@ SDK の応答または再取得で Windows 版の更新を確認します。送�
 ./build-unity-integration.sh
 ```
 
-TexTransTool を使う場合は `./build-unity-integration.sh --with-ttce` を実行します。完了時の `ln -sT` または `cp -aT` の例で、プロジェクトのパスを置き換えてください。リンクなら再ビルドがそのまま反映されます。コピーした場合は更新後に再度コピーしてください。
+配布版と開発版の本体には TTCE-Wgpu と DXC が標準で入ります。開発版で省く場合は `./build-unity-integration.sh --without-ttce` を実行します。どちらもソースからの生成には Python 3.11 以降、Rust と Cargo が必要です。完了時の `ln -sT` または `cp -aT` の例で、プロジェクトのパスを置き換えてください。リンクなら再ビルドがそのまま反映されます。コピーした場合は更新後に再度コピーしてください。
 
 このスクリプトは [ネイティブビルド環境](../README.md#vrchat-の-local-test-で確認する) を使い、CLI と Linux 用シェーダーコンパイラ `mofurun-shader` を `Binary~/Linux-x86_64/` に配置します。Local Test とアップロードの両方で、`Unilacrum/native/vkd3d` の `SV_InstanceID` 修正版とパッケージ内の `BuiltinShaders~/Shaders/CGIncludes` を使います。Wine や Windows の DLL は不要です。
 
-シェーダー生成時に `Native vkd3d:` で始まる行が出れば、C# 側のキャッシュと Linux 版コンパイラが使われています。`shader_cache.py` や `wine compile.exe` が出る場合は、パッケージを再ビルドし、Unity が参照するパスを確認してください。コピーで導入した場合はプロジェクト側のパッケージも更新します。
+シェーダー生成後の診断に `Native vkd3d:` で始まる行が出れば、C# 側のキャッシュと Linux 版コンパイラが使われています。`shader_cache.py` や `wine compile.exe` が出る場合は、パッケージを再ビルドし、Unity が参照するパスを確認してください。コピーで導入した場合はプロジェクト側のパッケージも更新します。
 
 ビルド後に MofuRun のルートで `./src/tests/vkd3d.sh` を実行すると、Unity を起動せずに頂点・ジオメトリ・ピクセルシェーダーのコンパイルを確認できます。lilToon Fur で使う条件分岐を含むストリーム出力と `SV_InstanceID` の受け渡しも検査します。
 

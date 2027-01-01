@@ -4,20 +4,112 @@ name: CI
 on:
   push:
     branches: [main]
+  workflow_call:
   pull_request:
   workflow_dispatch:
+    inputs:
+      without_ttce:
+        description: Omit the native TTCE-Wgpu backend
+        type: boolean
+        default: false
+
+env:
+  MOFU_TTCE: ${{ !inputs.without_ttce && 'true' || 'false' }}
 
 permissions:
   contents: read
 
 jobs:
+  unity-integration:
+    if: github.event_name != 'push' || github.ref_type != 'tag'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash .github/release.sh ui
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MofuRun-UnityIntegration
+          path: artifacts/*-UnityIntegration-*.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash .github/release.sh version
+
+  # Build on the target OS so Windows uses the native MSVC toolchain even
+  # though the CLI's other Windows libraries are cross-compiled on Linux.
+  ttce:
+    needs: version
+    if: ${{ !inputs.without_ttce }}
+    name: TTCE-Wgpu ${{ matrix.rid }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, rid: linux-x64 }
+          - { runner: ubuntu-24.04-arm, rid: linux-arm64 }
+          - { runner: windows-2025, rid: win-x64 }
+          - { runner: windows-11-arm, rid: win-arm64 }
+          - { runner: macos-15-intel, rid: osx-x64 }
+          - { runner: macos-15, rid: osx-arm64 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare native toolchain
+        shell: bash
+        run: |
+          git submodule update --init -- upstream/TTCE-Wgpu
+          if [[ "${{ matrix.rid }}" == win-arm64 ]]; then
+            rustup toolchain install stable-aarch64-pc-windows-msvc --profile minimal
+            echo "RUSTUP_TOOLCHAIN=stable-aarch64-pc-windows-msvc" >> "$GITHUB_ENV"
+          fi
+          if [[ "${{ matrix.rid }}" == linux-arm64 ]]; then
+            sudo apt-get update
+            sudo apt-get install -y ninja-build
+          elif [[ "$RUNNER_OS" == macOS ]]; then
+            command -v ninja || brew install ninja
+          fi
+      - uses: actions/cache@v4
+        if: runner.os == 'macOS' || matrix.rid == 'linux-arm64'
+        with:
+          path: obj/ttt/dxc-build
+          key: dxc-${{ matrix.rid }}-${{ hashFiles('src/ttce/dxc.py') }}
+      - name: Build TTCE-Wgpu and prepare DXC
+        shell: bash
+        env:
+          MOFU_RID: ${{ matrix.rid }}
+        run: bash build-ttce.sh --prepared
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ttce-${{ matrix.rid }}
+          path: obj/ttt/bin/
+          if-no-files-found: error
+
   build-and-test:
+    needs: ttce
+    if: ${{ !cancelled() && (needs.ttce.result == 'success' || inputs.without_ttce) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 11.0.x
@@ -25,15 +117,31 @@ jobs:
         run: ./fetch.sh
       - name: Build FBX importer
         run: ./build-ufbx.sh
+      - uses: actions/download-artifact@v4
+        if: env.MOFU_TTCE == 'true'
+        with:
+          name: ttce-linux-x64
+          path: obj/ttt/bin
       - run: dotnet build MofuRun.slnx -c Release
+      - name: Test TTCE-Wgpu and TexTransTool on Lavapipe
+        if: env.MOFU_TTCE == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+          ./with-lavapipe.sh dotnet run -c Release --no-build --project src/tests -- --ttce
+          ./with-lavapipe.sh dotnet run -c Release --no-build --project src/tests -- --ttt
       - name: Run round-trip tests
         run: dotnet run -c Release --no-build --project src/tests
+      - name: Test shared build service
+        run: dotnet run -c Release --no-build --project src/tests -- --service
       - name: Test Unilacrum integration
         run: dotnet run -c Release --no-build --project src/integration
       - name: Run upstream tests
         run: dotnet run -c Release --no-build --project src/verification -- --noheader
 
   package:
+    needs: ttce
+    if: ${{ !cancelled() && (needs.ttce.result == 'success' || inputs.without_ttce) }}
     name: Package ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -41,17 +149,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-24.04, rid: linux-x64, target: Linux-x86_64, unity: true }
-          - { runner: ubuntu-24.04-arm, rid: linux-arm64, target: Linux-Arm64, unity: false }
+          - { runner: ubuntu-24.04, rid: linux-x64, target: Linux-x86_64 }
+          - { runner: ubuntu-24.04-arm, rid: linux-arm64, target: Linux-Arm64 }
           # Build the Windows native libraries and shader compiler with MinGW.
-          - { runner: ubuntu-24.04, rid: win-x64, target: Win-x86_64, unity: true }
-          - { runner: ubuntu-24.04, rid: win-arm64, target: Win-Arm64, unity: false }
-          - { runner: macos-15-intel, rid: osx-x64, target: Mac-x86_64, unity: true }
-          - { runner: macos-15, rid: osx-arm64, target: Mac-Arm64, unity: true }
+          - { runner: ubuntu-24.04, rid: win-x64, target: Win-x86_64 }
+          - { runner: ubuntu-24.04, rid: win-arm64, target: Win-Arm64 }
+          - { runner: macos-15-intel, rid: osx-x64, target: Mac-x86_64 }
+          - { runner: macos-15, rid: osx-arm64, target: Mac-Arm64 }
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 11.0.x
@@ -60,7 +171,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y autoconf automake libtool flex bison libjson-perl libvulkan-dev spirv-headers
+          sudo apt-get install -y libarchive-tools jq autoconf automake libtool flex bison libjson-perl libvulkan-dev spirv-headers
           if [[ '${{ matrix.rid }}' == win-x64 ]]; then
             sudo apt-get install -y gcc-mingw-w64-x86-64-posix
           elif [[ '${{ matrix.rid }}' == linux-arm64 ]]; then
@@ -80,7 +191,7 @@ jobs:
       - name: Install macOS build dependencies
         if: runner.os == 'macOS'
         run: |
-          brew install bash coreutils make autoconf automake libtool bison flex vulkan-headers spirv-headers cpanminus
+          brew install bash jq coreutils make autoconf automake libtool bison flex vulkan-headers spirv-headers cpanminus
           cpanm --local-lib-contained "$RUNNER_TEMP/perl" --notest JSON
           echo "PERL5LIB=$RUNNER_TEMP/perl/lib/perl5" >> "$GITHUB_ENV"
           echo "CPPFLAGS=-I$(brew --prefix)/include" >> "$GITHUB_ENV"
@@ -92,19 +203,17 @@ jobs:
           for tool in bison flex; do
             echo "$(brew --prefix "$tool")/bin" >> "$GITHUB_PATH"
           done
+      - uses: actions/download-artifact@v4
+        if: env.MOFU_TTCE == 'true'
+        with:
+          name: ttce-${{ matrix.rid }}
+          path: obj/ttt/bin
       - name: Build release packages
-        run: bash .github/package.sh ${{ matrix.rid }} ${{ matrix.target }} ${{ matrix.unity }}
+        run: bash .github/package.sh ${{ matrix.rid }}
       - uses: actions/upload-artifact@v4
         with:
           name: MofuRun-CLI-${{ matrix.target }}
-          path: artifacts/*-CLI-*.tar.gz
-          if-no-files-found: error
-          compression-level: 0
-      - uses: actions/upload-artifact@v4
-        if: matrix.unity
-        with:
-          name: MofuRun-UnityIntegration-${{ matrix.target }}
-          path: artifacts/*-UnityIntegration-*.tar.gz
+          path: artifacts/MofuRun-*-${{ matrix.rid }}.zip
           if-no-files-found: error
           compression-level: 0
 
@@ -122,12 +231,31 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
       - uses: actions/download-artifact@v4
         with:
           name: MofuRun-CLI-${{ matrix.target }}
       - name: Verify Windows CLI and shader compiler
         shell: bash
         run: |
-          tar -xzf MofuRun-CLI-${{ matrix.target }}.tar.gz
+          unzip -q MofuRun-*.zip -d MofuRun
           ./MofuRun/MofuRun.exe --help
           bash src/tests/vkd3d.sh "$PWD/MofuRun/mofurun-shader.exe"
+
+  check-archives:
+    needs: [build-and-test, windows-smoke]
+    # Tag pushes check the same archives in the publish job.
+    if: github.event_name != 'push' || github.ref_type != 'tag'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: MofuRun-CLI-*
+          merge-multiple: true
+          path: artifacts
+      - run: bash .github/release.sh index

@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using MofuRun.Unity.Editor;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using VRC.Core;
 using VRC.SDK3.Avatars.Components;
@@ -49,6 +50,118 @@ public static class UploadSmoke
         if (!success) throw new Exception("MofuRun upload assertion failed.");
     }
 
+    static async Task CheckSceneSave(GameObject root)
+    {
+        Assert(!MofuRunSettings.UploadEnabled);
+        MofuRunSettings.UploadEnabled = true;
+        Assert(MofuRunSettings.UploadEnabled && MofuRunWindow.CreateUpload?.Invoke() is UploadPanel);
+        MofuRunSettings.UploadEnabled = false;
+        Assert(!MofuRunSettings.UploadEnabled);
+        Assert(MofuRunSettings.BuildOnSave);
+        Selection.activeGameObject = root;
+        Assert(BuildAndTest.SelectedAvatar(root.scene) == root);
+        Assert(!BuildAndTest.SelectedAvatar(default));
+        var child = root.transform.GetChild(0).gameObject;
+        root.SetActive(false);
+        Selection.activeGameObject = child;
+        Assert(BuildAndTest.TestBuildCandidate() == root);
+        Assert(BuildAndTest.SelectedAvatar(root.scene) == root);
+        root.SetActive(true);
+        var other = new GameObject("Other");
+        Selection.activeGameObject = other;
+        Assert(BuildAndTest.SelectedAvatar(root.scene) == root);
+        other.AddComponent<VRCAvatarDescriptor>();
+        Assert(BuildAndTest.SelectedAvatar(root.scene) == other);
+        // Unity batches selection changes within one editor update.
+        var changed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Selected() => changed.TrySetResult(true);
+        Selection.selectionChanged += Selected;
+        try
+        {
+            Selection.activeGameObject = child;
+            Assert(await Task.WhenAny(changed.Task, Task.Delay(3000)) == changed.Task);
+        }
+        finally { Selection.selectionChanged -= Selected; }
+        Selection.activeObject = null;
+        Assert(BuildAndTest.TestBuildCandidate() == root);
+        Assert(BuildAndTest.SelectedAvatar(root.scene) == root);
+        UnityEngine.Object.DestroyImmediate(other);
+
+        Assert(MofuRunSettings.SceneSaveFile() == "00-MFR-TestBuild.vrca");
+        MofuRunSettings.SceneSaveName = "Custom.vrca";
+        Assert(MofuRunSettings.SceneSaveFile() == "Custom.vrca");
+        Assert(!MofuRunSettings.ValidName("../escape"));
+        MofuRunSettings.SceneSaveName = "";
+
+        var directory = Path.GetFullPath("Temp/LocalTest");
+        Environment.SetEnvironmentVariable("MOFURUN_AVATARS", directory);
+        Assert(BuildAndTest.DefaultDirectory() == directory);
+        MofuRunSettings.BuildOnSave = false;
+        Assert(!MofuRunSettings.BuildOnSave);
+        var before = BuildProgress.Status;
+        Assert(EditorSceneManager.SaveScene(root.scene, "Assets/SaveTest.unity"));
+        await Task.Delay(200);
+        Assert(!BuildAndTest.Running && BuildProgress.Status == before);
+        MofuRunSettings.BuildOnSave = true;
+        // Never write to an existing user override during a smoke test.
+        if (!string.IsNullOrEmpty(MofuRunSettings.AvatarPath))
+        {
+            Debug.LogWarning("Skipping automatic Local Test because an output override is configured.");
+            return;
+        }
+        Assert(BuildAndTest.OutputDirectory() == directory);
+        Directory.CreateDirectory(directory);
+        var output = Path.Combine(directory, "00-MFR-TestBuild.vrca");
+        File.WriteAllText(output, "old");
+        // Simulate a busy builder and save two different targets. Only the last
+        // save should run, even if selection changes again before the builder exits.
+        var first = new GameObject("Superseded");
+        first.AddComponent<VRCAvatarDescriptor>();
+        BuildAndTest.Running = true;
+        try
+        {
+            Selection.activeGameObject = first;
+            Assert(EditorSceneManager.SaveScene(root.scene));
+            Selection.activeGameObject = child;
+            Assert(EditorSceneManager.SaveScene(root.scene));
+            Assert(EditorSceneManager.SaveScene(root.scene));
+            Selection.activeGameObject = first;
+            await Task.Delay(200);
+            Assert(BuildProgress.Status == before);
+        }
+        finally
+        {
+            BuildAndTest.Running = false;
+            UnityEngine.Object.DestroyImmediate(first);
+        }
+        var stages = new HashSet<string>();
+        var fractions = new List<float>();
+        void Observe()
+        {
+            stages.Add(BuildProgress.Status.Split(' ')[0]);
+            fractions.Add(BuildProgress.Fraction);
+        }
+        BuildProgress.Changed += Observe;
+        try
+        {
+            for (int i = 0; i < 100 && BuildProgress.Status == before; i++) await Task.Delay(50);
+            while (BuildAndTest.Running) await Task.Delay(100);
+        }
+        finally { BuildProgress.Changed -= Observe; }
+        if (BuildProgress.Fraction != 1)
+            throw new Exception(BuildProgress.Status + "\n" + BuildProgress.LastResult?.Diagnostics);
+        Assert(stages.IsSupersetOf(new[] { "Import", "NDMF", "Materials", "Shaders", "Write" }));
+        Assert(fractions[0] == 0 && BuildProgress.Fraction == 1);
+        for (int i = 1; i < fractions.Count; i++) Assert(fractions[i] >= fractions[i - 1]);
+        Assert(Directory.GetFiles(directory, "*.vrca").Length == 1 && new FileInfo(output).Length > 3);
+        var result = BuildProgress.LastResult;
+        Assert(result.Avatar == root.name && result.Outcome == "Success" && result.TotalMs > 0);
+        Assert(result.Stages.Exists(stage => stage.name == "NDMF" && stage.ms > 0));
+        Assert(result.Tools.Length > 0 && result.Tools[0].milliseconds > 0);
+        Assert(result.Log.Contains("NDMF / " + result.Tools[0].name + " / "));
+        Debug.Log("MFR_SCENE_SAVE_OK");
+    }
+
     // A domain reload during SDK initialization drops pending async continuations.
     const string Starting = "MofuRun.UploadSmoke.Starting";
 
@@ -79,6 +192,8 @@ public static class UploadSmoke
             var renderer = root.GetComponentInChildren<Renderer>();
             renderer.sharedMaterial = material;
             PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+            await ProgressSmoke.Verify();
+            await CheckSceneSave(root);
             var sdk = new Fake();
             var token = CancellationToken.None;
             var first = await Publication.Prepare(sdk, root, "Test", "", token);
@@ -105,6 +220,8 @@ public static class UploadSmoke
             try { await Publication.Prepare(sdk, root, "", "", token); Assert(false); }
             catch (InvalidOperationException) { }
             Assert(sdk.uploads == 2 && sdk.reservations == 1);
+            Assert(await RuntimeManager.ServerStatus() == "MofuRun Server : 起動中 : 同梱版");
+            await ServiceClient.Stop(RuntimeManager.BundledFolder);
             Debug.Log("MFR_UPLOAD_OFFLINE_OK");
             EditorApplication.Exit(0);
         }

@@ -9,12 +9,15 @@ namespace MofuRun;
 
 internal static class CommandLine
 {
+    sealed record ToolTiming(string name, int passes, double milliseconds);
+
     const string Usage="""
         MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [OPTIONS]
         MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --local-test [OPTIONS]
         MofuRun INPUT.prefab OUTPUT.vrca --project PROJECT --avatar-check [OPTIONS]
         MofuRun --batch-local-test DIRECTORY OUTPUT [OPTIONS]  (see --batch-local-test --help)
         MofuRun --scan-local-test PROJECT INVENTORY.jsonl [--include-sdk-avatars] [--scan-workers N] [--full-scan]
+        MofuRun --service INSTANCE  (user-local JSON Lines pipe)
         MofuRun --list-components
         MofuRun --print-trace-settings
 
@@ -29,6 +32,7 @@ internal static class CommandLine
         --trace-and-optimize    Add AAO Trace and Optimize if absent on the root
         --trace-settings FILE   Add or override Trace and Optimize settings using JSON
         --print-trace-settings  Print AAO component defaults as editable JSON
+        --progress-jsonl        Stream stage, detail and estimated progress (0..1) on stdout
         --timings FILE          Write stage start times in milliseconds to a new file
         --local-test-root ID    Select a scanned avatar in a project prefab or .unity scene
         --local-test            Build a Win64 Humanoid .vrca or .ulac for Local Test (requires --project)
@@ -50,6 +54,12 @@ internal static class CommandLine
 
     public static int Main(string[] args)
     {
+        if(args is ["--runtime-info"])
+        {
+            Console.WriteLine($"{Environment.Version} {System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture}");
+            return 0;
+        }
+        if(args is ["--service",var instance])return BuildService.Run(instance,TimeSpan.FromMinutes(10));
         if(args is ["--inventory-import",var sourcePath,var sourceGuid])return InventoryImporter.Write(sourcePath,sourceGuid);
         if(args is ["--batch-local-test",.. var batch])return BatchLocalTest.MainCommand(batch);
         if(args is ["--help"] or ["-h"])
@@ -90,7 +100,7 @@ internal static class CommandLine
             catch(Exception ex) { Console.Error.WriteLine(ex); return 1; }
         }
         string localRoot=null,timings=null;
-        bool trace=false,projection=false,dump=false,dumpAao=false,project=false,localTest=false,previewShaders=false;
+        bool progress=false,trace=false,projection=false,dump=false,dumpAao=false,project=false,localTest=false,previewShaders=false;
         bool? surfaceShaders=null;
         bool? check=null;
         string areas=null;
@@ -102,6 +112,7 @@ internal static class CommandLine
             switch(args[i])
             {
                 case "--trace-and-optimize" when !trace:trace=true;break;
+                case "--progress-jsonl" when !progress:progress=true;break;
                 case "--timings" when timings==null && i+1<args.Length:timings=args[++i];break;
                 case "--local-test-root" when localRoot==null && i+1<args.Length:localRoot=args[++i];break;
                 case "--local-test" when !localTest:localTest=true;break;
@@ -149,6 +160,7 @@ internal static class CommandLine
             }
         }
         if(paths.Count is <2 or >3 || surfaceShaders==false && !localTest)return InvalidArguments();
+        if(progress && (dump || dumpAao))return InvalidArguments();
         AvatarBundleOptions avatar=null;
         try
         {
@@ -189,23 +201,56 @@ internal static class CommandLine
             return 2;
         }
 
+        return Execute(paths[0],paths[1],options,progress,timings,Console.Out);
+    }
+
+    internal static int Execute(string input,string destination,AvatarBuildOptions options,bool progress,
+        string timings,System.IO.TextWriter stdout)
+    {
+        var previous=Console.Out;
+        var elapsed=System.Diagnostics.Stopwatch.StartNew();
+        var tools=new Dictionary<string,ToolTiming>();
+        void RecordPass(string name,double milliseconds)
+        {
+            var prior=tools.GetValueOrDefault(name);
+            tools[name]=new ToolTiming(name,(prior?.passes??0)+1,(prior?.milliseconds??0)+milliseconds);
+        }
+
+        float last=0;
+        void Report(string stage,string detail,float progress)
+        {
+            last=progress;
+            double elapsedMs=elapsed.Elapsed.TotalMilliseconds;
+            stdout.WriteLine(stage is "Complete" or "Failed"
+                ? System.Text.Json.JsonSerializer.Serialize(new {stage,detail,progress,elapsedMs,tools=tools.Values})
+                : System.Text.Json.JsonSerializer.Serialize(new {stage,detail,progress,elapsedMs}));
+            stdout.Flush();
+        }
         try
         {
+            if(progress)
+            {
+                // Reserve stdout for the event stream even when a plugin writes to Console.
+                Console.SetOut(Console.Error);
+                options=options with { Progress=Report, NdmfPassCompleted=RecordPass };
+            }
             using var output=timings==null ? null : new System.IO.StreamWriter(
                 System.IO.File.Open(timings,System.IO.FileMode.CreateNew,System.IO.FileAccess.Write)) { AutoFlush=true };
             var timer=System.Diagnostics.Stopwatch.StartNew();
             void Mark(string stage)=>output?.WriteLine(FormattableString.Invariant($"{stage} {timer.ElapsedMilliseconds}"));
             if(output!=null)options=options with { StageStarted=Mark };
             string json;
-            try { json=AvatarBuilder.Build(paths[0],paths[1],options); }
+            try { json=AvatarBuilder.Build(input,destination,options); }
             finally { Mark("end"); }
             if(json!=null)Console.WriteLine(json);
             return 0;
         }
         catch (Exception ex)
         {
+            if(progress)Report("Failed",ex.Message,last);
             Console.Error.WriteLine(Environment.GetEnvironmentVariable("MOFURUN_DEBUG") == "1" ? ex.ToString() : ex.Message);
             return 1;
         }
+        finally { if(progress)Console.SetOut(previous); }
     }
 }
