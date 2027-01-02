@@ -31,7 +31,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: MofuRun-UnityIntegration
-          path: artifacts/*-UnityIntegration-*.zip
+          path: |
+            artifacts/*-UnityIntegration-*.zip
+            artifacts/package.json
           if-no-files-found: error
           compression-level: 0
 

@@ -38,13 +38,14 @@ publish() {
 out="$PWD/artifacts"
 mkdir -p "$out"
 if [[ $component == ui ]]; then
-    unity="$out/MofuRun-UnityIntegration-$version.zip"
+    unity="$out/MofuRun-UnityIntegration-ui-v$version.zip"
     package=$(jq --arg version "$version" '.version = $version' unityeditor-integration/package.json)
     git archive --format=zip -o "$unity" --add-virtual-file="package.json:$package" \
         HEAD:unityeditor-integration -- . ':(exclude,glob)**/*~/**' ':!package.json'
     unzip -tq "$unity"
-    unzip -p "$unity" package.json | jq -e --arg version "$version" '.version == $version' >/dev/null
-    if [[ $1 == publish-ui ]]; then publish "$unity"; fi
+    unzip -p "$unity" package.json > "$out/package.json"
+    jq -e --arg version "$version" '.version == $version' "$out/package.json" >/dev/null
+    if [[ $1 == publish-ui ]]; then publish "$unity" "$out/package.json"; fi
     exit 0
 fi
 

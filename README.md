@@ -8,15 +8,15 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 [Releases](https://github.com/ReinaS-64892/MofuRun/releases) では CLI を `MofuRun-<version>-<rid>.zip` で配布します。対象は linux-x64、linux-arm64、win-x64、win-arm64、osx-x64、osx-arm64 です。Release 構成で ReadyToRun と Server GC を有効にし、シェーダーコンパイラ、インクルードとライセンスを同梱します。実行には同じアーキテクチャの .NET 11 Runtime が必要です。TTCE-Wgpu の Rust コアと DXC は本体に標準で同梱します。手動 CI で省く場合は `without_ttce` をオンにしてください。
 
-Unity 連携は全環境共通の `MofuRun-UnityIntegration-<version>.zip` を展開し、直下の `package.json` を Unity から開きます。本体は別途インストールします。[Unity 連携の説明](unityeditor-integration/README.md) を参照してください。
+Unity 連携は全環境共通の `MofuRun-UnityIntegration-ui-v<version>.zip` を展開し、直下の `package.json` を Unity から開きます。本体は別途インストールします。[Unity 連携の説明](unityeditor-integration/README.md) を参照してください。
 
 [Release](.github/workflows/release.yaml) は push したタグに応じて Unity 連携と CLI を個別に公開します。両者のバージョンは独立しています。
 
-- `ui-v0.3.0` は Unity 連携の ZIP だけを作成し、収録する `package.json` のバージョンを `0.3.0` に設定します。CLI のビルドは実行しません。
+- `ui-v0.3.0` は Unity 連携の ZIP と、その直下に収録したバージョン `0.3.0` の `package.json` を公開します。CLI のビルドは実行しません。
 - `cli-v1.2.0` は [CI](.github/workflows/ci.yml) のビルドとテストを経て、6環境の CLI と SHA-256・サイズ・サービスのプロトコル番号を含む `manifest.json` を公開します。
 - どちらも接頭辞に続けて99文字以内の SemVer を指定します。`ui-v0.3.0-beta.1` や `cli-v1.2.0-rc.1` はプレリリースになります。`+build.7` などのビルド情報はバージョンの比較やプレリリース判定に影響しません。
 
-main、プルリクエスト、手動実行では両方の ZIP を Artifacts に保存します。Unity 連携には開発版の `0.0.0-dev`、CLI には `0.0.0-dev.g<コミットID>` を使います。リポジトリの `package.json` は開発版のままにし、タグのバージョンは配布用 ZIP にだけ反映します。
+main、プルリクエスト、手動実行では両方の ZIP と Unity 連携の `package.json` を Artifacts に保存します。Unity 連携には開発版の `0.0.0-dev`、CLI には `0.0.0-dev.g<コミットID>` を使います。リポジトリの `package.json` は開発版のままにし、タグのバージョンは配布物にだけ反映します。
 
 CI は環境ごとに [TTCE-Wgpu の Rust コアと DXC](.github/workflows/ttce.yml) を別々にキャッシュし、配布用の FBX ライブラリとシェーダーコンパイラも再利用します。固定したソースやビルドスクリプトが変わると該当分を作り直します。Linux x64 のテストは他の環境の DXC ビルドを待たずに開始します。
 

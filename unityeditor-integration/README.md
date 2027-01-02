@@ -2,7 +2,7 @@
 
 Unity Editor から外部 CLI を呼び、Humanoid アバターの Local Test と Windows・Android・iOS 版のアップロードを行います。
 
-[GitHub Releases](https://github.com/ReinaS-64892/MofuRun/releases) の `ui-v*` リリースから `MofuRun-UnityIntegration-<version>.zip` を展開し、UPM の Add package from disk で package.json を選ぶか、VPM のローカルパッケージとしてこのフォルダーを追加します。全 OS 共通で、MofuRun 本体はユーザー単位で管理します。Local Test だけなら VRChat SDK は不要です。
+[GitHub Releases](https://github.com/ReinaS-64892/MofuRun/releases) の `ui-v*` リリースから `MofuRun-UnityIntegration-ui-v<version>.zip` を展開し、UPM の Add package from disk で package.json を選ぶか、VPM のローカルパッケージとしてこのフォルダーを追加します。全 OS 共通で、MofuRun 本体はユーザー単位で管理します。Local Test だけなら VRChat SDK は不要です。
 
 ## 初回セットアップ
 
