@@ -2,13 +2,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageDir>../../upstream/TexStackEditor</PackageDir>
-    <DefineConstants>$(DefineConstants);TSE_CONTAINS_TEX_TRANS_TOOL</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
     <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
-    <ProjectReference Include="../TTT/Runtime/MofuRun.TexTransTool.Runtime.csproj" />
-    <ProjectReference Include="../ttce/MofuRun.TTCE.csproj" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <InternalsVisibleTo Include="MofuRun.Core" />
   </ItemGroup>
@@ -17,10 +14,9 @@
     <EmbeddedResource Include="$(PackageDir)/Runtime/**/*.cs.meta" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <None Include="$(PackageDir)/THIRD_PARTY_LICENSES" Link="licenses/TexStackEditor-Third-Party.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(PackageDir)/Editor/Localization/locales/*.json" Link="Packages/net.puk06.tex-stack-editor/Editor/Localization/locales/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="$(PackageDir)/Editor/ComputeShaders/TTCE/*.ttcomp" Link="TexTransCore/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="$(PackageDir)/Runtime/**/*.cs" />
-    <Compile Include="$(PackageDir)/Editor/Config/*.cs;$(PackageDir)/Editor/Extensions/*.cs;$(PackageDir)/Editor/Ndmf/*.cs;$(PackageDir)/Editor/Localization/Localizer.cs" />
-    <Compile Include="$(PackageDir)/Editor/Services/**/*.cs" Exclude="$(PackageDir)/Editor/Services/*.cs;$(PackageDir)/Editor/Services/Graphics/TSEGraphicsBackendGUI.cs" />
+    <Compile Include="$(PackageDir)/Editor/Extensions/*.cs;$(PackageDir)/Editor/Ndmf/*.cs;$(PackageDir)/Editor/Localization/Localizer.cs" />
+    <Compile Include="$(PackageDir)/Editor/Services/**/*.cs" Exclude="$(PackageDir)/Editor/Services/*.cs" />
   </ItemGroup>
   <Import Project="../Upstream.targets" />
 </Project>

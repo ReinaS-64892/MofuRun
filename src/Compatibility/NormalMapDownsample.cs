@@ -24,7 +24,7 @@ public partial class RenderTexture
     }
 }
 
-// Only the VQT kernel loaded by BuildPackages is supported.
+// VQT uses the CPU kernel. Other bundled shaders supply their own dispatch.
 public sealed partial class ComputeShader : Object
 {
     internal ComputeShader() { }
@@ -38,20 +38,23 @@ public sealed partial class ComputeShader : Object
     public void SetTexture(int kernel, string name, Texture texture)
     {
         if (kernel != 0) throw new ArgumentOutOfRangeException(nameof(kernel));
-        if (name == "_Input") input = texture;
+        if (RunKernel != null) Bind(name, texture);
+        else if (name == "_Input") input = texture;
         else if (name == "_Result") output = (RenderTexture)texture;
         else throw new NotSupportedException(name);
     }
 
     public void SetBool(string name, bool value)
     {
+        if (RunKernel != null) { Bind(name, value ? 1f : 0f); return; }
         if (name != "_InputRGB") throw new NotSupportedException(name);
         rgb = value;
     }
 
     public void SetInts(string name, int x, int y)
     {
-        if (name == "_InputSize") inputSize = new(x,y);
+        if (RunKernel != null) Bind(name, new[] { x, y });
+        else if (name == "_InputSize") inputSize = new(x,y);
         else if (name == "_OutputSize") outputSize = new(x,y);
         else throw new NotSupportedException(name);
     }
@@ -59,6 +62,12 @@ public sealed partial class ComputeShader : Object
     public void Dispatch(int kernel, int x, int y, int z)
     {
         if (kernel != 0 || z != 1 || x < 0 || y < 0) throw new NotSupportedException("Expected a 2D CSMain dispatch.");
+        if (RunKernel != null)
+        {
+            try { RunKernel(this, x, y); }
+            finally { Parameters.Clear(); }
+            return;
+        }
         if (!input || !output || input == output || inputSize != new Vector2Int(input.width,input.height)
             || outputSize != new Vector2Int(output.width,output.height) || input.isDataSRGB || output.sRGB)
             throw new InvalidOperationException("NormalMapDownsample requires two linear textures matching the specified sizes.");

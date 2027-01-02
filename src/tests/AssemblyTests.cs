@@ -129,7 +129,7 @@ internal static class AssemblyTests
         Dependencies(textureSupport, api, ttce);
         Dependencies(tttRuntime, api, ttce, textureSupport);
         Dependencies(wgpuSupport, api, ttce, ndmf, tttRuntime);
-        Dependencies(tse, api, ndmf, ttce, tttRuntime);
+        Dependencies(tse, api, ndmf);
         Dependencies(ttt, api, ndmf, ma, aao, ttce, tttRuntime, textureSupport, wgpuSupport);
         Dependencies(ttce);
         Dependencies(scene);

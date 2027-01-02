@@ -239,9 +239,8 @@ internal sealed class BuildPackages : EditorPackages
             if (!normal.LoadImage(buffer.ToArray())) throw new InvalidDataException("Invalid LNU default normal map.");
             return normal;
         }
-        // TSE falls back to Unity compute shaders if Wgpu fails. Do not save a build with the stack silently discarded.
         if (type == typeof(ComputeShader) && guid is "9dc07817fec58924b8d721b894a1d3e9" or "8e84498de768c184db955801fe3e6df8")
-            throw new NotSupportedException("TexStackEditor requires TTCE-Wgpu. Unity compute shader fallback is unavailable.");
+            return TexStackShaders.Create(guid == "9dc07817fec58924b8d721b894a1d3e9");
         if (type == typeof(LocalizationAsset)) return LoadLocalization(path);
         if (type == typeof(VisualTreeAsset) || type == typeof(StyleSheet))
         {

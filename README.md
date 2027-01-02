@@ -180,7 +180,7 @@ Blend Shape Modifier と Blink Suppressor の設定をアニメーションす�
 | [lilOutlineSmoother](https://github.com/lilxyzw/lilOutlineSmoother) | 1.1.0 | Zlib | 近接頂点の法線を使った輪郭線の平滑化、マスクからの幅設定 |
 | [Shader Fallback Overwriter](https://github.com/Rerigferl/shader-fallback-overwriter) | 1.0.0-beta.1 | MIT | シェーダー情報を持つマテリアルへの `VRCFallback` タグの設定 |
 | [Texture Replacer](https://github.com/puk06/Texture-Replacer) | 2.0.9 | MIT | `ReplacementDefinitions` に従い Renderer のマテリアルを複製してテクスチャを置換 |
-| [TexStackEditor](https://github.com/puk06/TexStackEditor/tree/2cfcabace569ccec2f6c61bd0263ebbfb67fad3f) | 1.6.0（`tse-ttce`） | MIT | TTCE-Wgpu でフォルダー内のレイヤーを合成し、Renderer のマテリアルに反映 |
+| [TexStackEditor](https://github.com/puk06/TexStackEditor/tree/507e230221692eaa0018ad5f63beee0b2d6d898b) | 1.6.0（`main`） | MIT | TTCE-Wgpu でフォルダー内のレイヤーを合成し、Renderer のマテリアルに反映 |
 
 ### NDMF の実行と Core の役割
 
@@ -240,7 +240,7 @@ TTT の Inspector、プレビュー、Unity 用の描画バックエンド、旧
 
 `TSELayerStack` の `TargetTexture` に置換対象を指定し、子階層に `TSETextureLayer` と `TSELayerFolder` を配置します。TTT のコンポーネントがなくても TSE は上記の TTCE-Wgpu を使います。上流の Transforming パスで MA・TTT の後に合成し、Optimizing パスで AAO より前にコンポーネントを除去します。
 
-合成結果の幅と高さは有効なレイヤーの各辺の最大値です。TSE の Wgpu 読み戻しには縦横とも 64 ピクセル以上、かつ RGBA8 の行境界に合わせて幅が 64 の倍数である必要があります。条件を満たさない場合はビルドを停止します。Unity 内蔵の描画処理と `TSEExternalToolLayer` 用の外部プロバイダーは同梱しません。
+TSE の main にある TextureBuilder が呼び出す `Graphics.Blit` と 2 本の ComputeShader を TTCE で実行します。シェーダーは [TSE の TTCE 版](https://github.com/puk06/TexStackEditor/tree/2cfcabace569ccec2f6c61bd0263ebbfb67fad3f/Editor/ComputeShaders/TTCE) の MIT ライセンスの `.ttcomp` を [TexTransSupport](src/TexTransSupport/Editor/) に同梱しています。合成結果の幅と高さは有効なレイヤーの各辺の最大値です。小さい画像や行境界のそろわない画像は読み戻し時だけ余白を追加します。`TSEExternalToolLayer` 用の外部プロバイダーは同梱しません。
 
 `--ttt` の[往復テスト](src/tests/MaterialToolTests.cs)では、フォルダーの不透明度を指定した合成結果とコンポーネントの除去を Trace and Optimize の有無の両方で確認します。
 

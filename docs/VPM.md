@@ -23,7 +23,7 @@ NDMF のビルドパスを持ち、上流ソースをそのライセンスに従
 | [nadena プレリリース](https://vpm.nadena.dev/vpm-prerelease.json) | 4 | | 通常版と同じ ID。ソースの取得先は共通 |
 | [ramtype0](https://ramtype0.github.io/VpmRepository/index.json) | 2 | Meshia.MeshSimplification | |
 | [nekobako](https://vpm.nekobako.net/index.json) | 6 | Blend Shape Modifier、Bone Weight Modifier、Blink Suppressor、Gesture Weight Smoothing | |
-| [pukosrv](https://vpm.pukosrv.net/) | 13 | Texture Replacer、TexStackEditor、Material Property Sync、Material Shadow Sync | TexStackEditor は Git の `tse-ttce` ブランチを固定 |
+| [pukosrv](https://vpm.pukosrv.net/) | 13 | Texture Replacer、TexStackEditor、Material Property Sync、Material Shadow Sync | TexStackEditor は Git の `main` の v1.6.0 を固定 |
 | [Narazaka](https://vpm.narazaka.net/index.json) | 90 | Set Active on Build、Add PB Collider、Exclude Child Bones、Add Material Slots、Change Render Queue、Floor Adjuster | |
 | [FaceTune](https://tliks.github.io/facetune-release/index.json) | 1 | FaceTune | |
 | [kb10uy](https://kb10uy.github.io/vrc-repository/index.json) | 9 | | Declavatar |

@@ -112,7 +112,8 @@ internal sealed class NdmfBuildSteps(SceneBinding binding, BuildContext context,
             ? new MeshJobScope() : null;
         var instance = pass.InstantiatedPass;
         if (Debug.Verbose) Debug.Log($"{step.PhaseName} / {pass.Description}");
-        if (instance is net.puk06.TexStackEditor.Editor.Ndmf.BuildTextures) TexStack.Prepare(binding.Root);
+        using var rendering = instance is net.puk06.TexStackEditor.Editor.Ndmf.BuildTextures
+            ? TexStack.Prepare(binding.Root) : null;
         if (instance is KRT.VRCQuestTools.Ndmf.BuildTargetConfigurationPass)
             QuestEditorComponents.ApplyEditorComponents(binding.Root);
         if (instance is KRT.VRCQuestTools.Ndmf.AvatarConverterResolvingPass)

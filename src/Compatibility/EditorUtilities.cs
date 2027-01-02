@@ -34,10 +34,17 @@ namespace UnityEngine
     }
     public sealed partial class ComputeShader : UnityEngine.Object
     {
-        public void SetInt(string name, int value) => throw new NotSupportedException();
-        public void SetInts(string name, params int[] values) => throw new NotSupportedException();
-        public void SetFloat(string name, float value) => throw new NotSupportedException();
-        public void SetVector(string name, Vector4 value) => throw new NotSupportedException();
+        internal Action<ComputeShader,int,int> RunKernel;
+        internal readonly Dictionary<string,object> Parameters = new();
+        internal void Bind(string name, object value)
+        {
+            if (RunKernel == null) throw new NotSupportedException(name);
+            Parameters[name] = value;
+        }
+        public void SetInt(string name, int value) => Bind(name, (float)value);
+        public void SetInts(string name, params int[] values) => Bind(name, values);
+        public void SetFloat(string name, float value) => Bind(name, value);
+        public void SetVector(string name, Vector4 value) => Bind(name, value);
     }
 }
 

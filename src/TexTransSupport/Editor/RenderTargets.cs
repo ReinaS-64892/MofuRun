@@ -14,9 +14,12 @@ internal sealed class RenderTargets : RenderPass
     readonly RenderPass previous;
     readonly RenderTexture active;
 
-    internal RenderTargets(ITexTransCoreEngine engine)
+    readonly IDisposable owner;
+
+    internal RenderTargets(ITexTransCoreEngine engine, bool ownEngine = false)
     {
         this.engine = engine;
+        if (ownEngine) owner = (IDisposable)engine;
         active = RenderTexture.active;
         previous = EditorPackages.Rendering;
         EditorPackages.Rendering = this;
@@ -34,12 +37,15 @@ internal sealed class RenderTargets : RenderPass
         return result;
     }
 
-    internal ITTRenderTexture Upload(Texture texture)
+    internal ITTRenderTexture UploadLinear(Texture texture) => Upload(texture, true);
+
+    ITTRenderTexture Upload(Texture texture, bool linear = false)
     {
         var result = engine.CreateRenderTexture(texture.width, texture.height);
         try
         {
             engine.UploadTexture<Color32>(result, texture.ReadPixelsSpan[..(texture.width * texture.height)], Format.Byte);
+            if (linear && texture.isDataSRGB) engine.GammaToLinear(result);
             return result;
         }
         catch
@@ -84,5 +90,6 @@ internal sealed class RenderTargets : RenderPass
         RenderTexture.active = active;
         foreach (var resource in targets.Values) resource.Dispose();
         targets.Clear();
+        owner?.Dispose();
     }
 }

@@ -54,11 +54,14 @@ internal static class MaterialToolTests
 
         foreach (int width in new[] { 32, 95 })
         {
-            var scene = TexTransTests.Avatar(width, 64);
-            var stack = scene.Roots.Single().CreateChild("Unsupported");
+            var scene = TexTransTests.Avatar(width, 17);
+            var stack = scene.Roots.Single().CreateChild("Unaligned");
             stack.AddMonoBehaviour(Script<TSELayerStack>(), ("TargetTexture", From));
             stack.CreateChild("Layer").AddMonoBehaviour(Script<TSETextureLayer>(), ("LayerTexture", From));
-            run(scene, false, []);
+            var result = TexTransTests.Surface(run(scene, true, []));
+            check(result.Width == width && result.Height == 17 &&
+                result.Rgba32.ToArray().Chunk(4).All(p => p is [>= 125 and <= 129, 0, 0, 255]),
+                $"TexStackEditor reads back {width}x17 without resizing");
         }
     }
 

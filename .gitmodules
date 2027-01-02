@@ -108,7 +108,7 @@
 [submodule "upstream/TexStackEditor"]
 	path = upstream/TexStackEditor
 	url = https://github.com/puk06/TexStackEditor.git
-	branch = tse-ttce
+	branch = main
 	shallow = true
 [submodule "upstream/hide-on-upload"]
 	path = upstream/hide-on-upload

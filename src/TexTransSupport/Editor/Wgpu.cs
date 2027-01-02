@@ -27,6 +27,7 @@ internal sealed class MofuDevice : TTCEWgpuDeviceWithTTT4Unity
     internal MofuDevice() : base(Environment.GetEnvironmentVariable("MFR_PREFER_GPU") == "1"
         ? RequestDevicePreference.DiscreteGPU : RequestDevicePreference.Auto) { }
 
+    internal RenderTargets BeginRenderPass() => new(CreateContext<MofuContext>(), ownEngine: true);
     MofuContext active;
     public new MofuContext GetTTCEWgpuContext() => active = CreateContext<MofuContext>();
     internal void EndBuild()
