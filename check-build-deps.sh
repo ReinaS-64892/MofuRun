@@ -1,6 +1,16 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Normal builds treat this check as advisory, e.g. when reusing a cached compiler.
+# Sourced by build scripts. Keep the original report even if the build changes
+# directory or compiler flags. Leave EXIT available for the builder's cleanup.
+if [[ ${2:-} == --advisory ]]; then
+    if ! mofu_dependency_report=$(bash "${BASH_SOURCE[0]}" "$1" --quiet 2>&1); then
+        printf '%s\n' "$mofu_dependency_report" >&2
+        trap 'printf "\\n%s\\n" "$mofu_dependency_report" >&2' ERR
+    fi
+    return 0
+fi
+
 set -euo pipefail
 if [[ $OSTYPE != linux* ]]; then
     if [[ ${2:-} == --quiet ]]; then exit 0; fi

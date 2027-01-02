@@ -31,7 +31,7 @@ Linux で .NET 11 SDK、Git、Bash、C コンパイラ、curl、Python 3.11 以�
 | CLI | `./build-cli.sh` | `src/cli` で `dotnet run -c Release --no-build -- --help` |
 | [Unity 連携](unityeditor-integration/README.md#ソースからの準備) | `./build-unity-integration.sh` | 表示されたリンクまたはコピーの例で Unity プロジェクトの `Packages/` に配置 |
 
-Linux ではビルド開始時にコマンドやヘッダーなどを確認し、不足分を表示します。Arch Linux では不足分に対応する `sudo pacman -S --needed ...` も表示します。自動インストールは行いません。キャッシュを利用できる場合もあるため、通常のビルドは警告後も続行します。次のコマンドは確認だけを行い、不足があれば終了コード 1 を返します。
+Linux ではビルド開始時にコマンドやヘッダーなどを確認し、不足分を表示します。Arch Linux では不足分に対応する `sudo pacman -S --needed ...` も表示します。自動インストールは行いません。キャッシュを利用できる場合もあるため、通常のビルドは警告後も続行します。ビルドに失敗した場合は、開始時に検出した不足分と導入方法をログの末尾に再表示します。次のコマンドは確認だけを行い、不足があれば終了コード 1 を返します。
 
 ```sh
 ./build-cli.sh --check-deps

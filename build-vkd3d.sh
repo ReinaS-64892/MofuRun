@@ -47,7 +47,7 @@ if [[ -x $compiler && $compiler -nt $0 && $compiler -nt $driver ]]; then
 fi
 
 if [[ ${MOFU_DEPS_CHECKED:-} != 1 ]]; then
-    bash ./check-build-deps.sh vkd3d --quiet || true
+    source ./check-build-deps.sh vkd3d --advisory
 fi
 # Stage the executable on the cache filesystem for an atomic rename.
 stage=$(mktemp -d "$out/build.XXXXXXXX")
