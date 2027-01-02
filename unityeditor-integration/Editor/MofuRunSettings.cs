@@ -59,7 +59,7 @@ namespace MofuRun.Unity.Editor
 
         internal static bool AllowUnsupportedComponents
         {
-            get => bool.TryParse(EditorUserSettings.GetConfigValue(UnsupportedKey), out var enabled) && enabled;
+            get => !bool.TryParse(EditorUserSettings.GetConfigValue(UnsupportedKey), out var enabled) || enabled;
             set => EditorUserSettings.SetConfigValue(UnsupportedKey, value.ToString());
         }
 
