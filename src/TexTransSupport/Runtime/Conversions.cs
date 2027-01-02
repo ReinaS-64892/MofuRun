@@ -12,7 +12,6 @@ using N = System.Numerics;
 namespace net.rs64.TexTransCoreEngineForUnity
 {
     // ExternalToolAsLayer tests these types to select its Unity-only path.
-    // A Wgpu device must take TTT's own warning and empty-layer branch.
     internal abstract class TTCEUnity { }
     internal abstract class UnityRenderTexture { public abstract RenderTexture RenderTexture { get; } }
 

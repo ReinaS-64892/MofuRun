@@ -8,6 +8,7 @@ namespace MofuRun;
 internal abstract class RenderPass : IDisposable
 {
     internal abstract void Blit(Texture source, RenderTexture target, bool copy);
+    internal abstract void Clear(RenderTexture target, Color32 color);
     internal abstract void Read(RenderTexture source, Span<Color32> destination);
     internal abstract void Release(RenderTexture target);
     public abstract void Dispose();

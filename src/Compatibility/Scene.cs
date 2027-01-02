@@ -22,7 +22,7 @@ namespace UnityEngine
         public static void DestroyImmediate(Object obj)
         {
             if (!obj) return;
-            if (obj is RenderTexture rt) MofuRun.EditorPackages.Rendering?.Release(rt);
+            if (obj is RenderTexture rt) rt.Pass?.Release(rt);
             if (obj is UnityEditor.Editor editor) editor.Release();
             if (obj is UnityEngine.UIElements.UIDocument document) document.panelSettings = null;
             obj.destroyed = true;

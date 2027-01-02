@@ -247,7 +247,7 @@ namespace UnityEngine
             InvalidateEncoding();
             InvalidateReadback();
             var source=RenderTexture.active;
-            EditorPackages.Rendering?.Read(source,source.pixels.AsSpan(0,source.width*source.height));
+            source.Pass?.Read(source,source.pixels.AsSpan(0,source.width*source.height));
             var destination=PixelStorage;
             if(recalculateMipMaps && CanDeferWrites && TextureWork.Current is {} work &&
                 source.pendingPixels is {} blit && source.width==width && source.height==height &&
@@ -277,11 +277,19 @@ namespace UnityEngine
     public partial class RenderTexture:Texture
     {
         public static RenderTexture active;
+        internal RenderTexture(int width, int height, RenderPass owner)
+        {
+            Allocate(width,height,defer:true);
+            Owner=owner;
+            enableRandomWrite=true;
+        }
+        internal RenderPass Owner;
+        internal RenderPass Pass => Owner ?? EditorPackages.Rendering;
         public bool enableRandomWrite;
         public void DiscardContents() { }
         public void Release()
         {
-            EditorPackages.Rendering?.Release(this);
+            Pass?.Release(this);
             Allocate(width,height,mipmapCount,defer:true);
             Surface=null;
         }
@@ -323,7 +331,7 @@ namespace UnityEngine
         // AAO's atlas passes only draw a scaled rectangle with a UV transform.
         public static void Blit(Texture source,RenderTexture target,Material material)
         {
-            if(EditorPackages.Rendering!=null) throw new NotSupportedException($"Unsupported texture pass shader {material.shader.name}");
+            if(target.Pass!=null || source is RenderTexture { Owner: not null }) throw new NotSupportedException($"Unsupported texture pass shader {material.shader.name}");
             if(BlitBaker(source,target,material)) return;
             bool v2=material.shader.name=="MergeTextureHelperV2";
             if(!v2 && material.shader.name!="MergeTextureHelper") throw new NotSupportedException(material.shader.name);
@@ -382,7 +390,7 @@ namespace UnityEngine
     {
         public static void Blit(Texture source,RenderTexture target)
         {
-            if(EditorPackages.Rendering is {} pass)
+            if((target.Pass ?? (source as RenderTexture)?.Owner) is {} pass)
             {
                 pass.Blit(source,target,copy:false);
                 return;

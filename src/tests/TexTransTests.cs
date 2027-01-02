@@ -176,13 +176,13 @@ internal static class TexTransTests
         var screen=Avatar(64,64);
         var post=screen.Roots.Single().CreateChild("Canvas");
         post.AddMonoBehaviour(Canvas,("TargetTexture",Selector()));
-        post.CreateChild("UnityOnly").AddMonoBehaviour(ExternalTool);
+        post.CreateChild("MissingProvider").AddMonoBehaviour(ExternalTool);
         post.CreateChild("Screen").AddMonoBehaviour(ClipPostScreen);
         post.CreateChild("Bottom").AddMonoBehaviour(Solid,("Opacity",Text("0.5")),("Color",Mapping(("b",Text("1")))));
         var postBuild=run(screen,true,["--trace-and-optimize"]);
         var rgba=Surface(run(postBuild,true,[])).Rgba32;
         check(Math.Abs(rgba[0]-128)<=1 && Math.Abs(rgba[1]-128)<=1 && rgba[2]==255 && Math.Abs(rgba[3]-128)<=1,
-            $"TTT ClipPostScreen and empty Unity-only layer on Wgpu: {rgba[0]}, {rgba[1]}, {rgba[2]}, {rgba[3]}");
+            $"TTT ClipPostScreen and empty layer without a provider: {rgba[0]}, {rgba[1]}, {rgba[2]}, {rgba[3]}");
         check(!postBuild.Nodes.SelectMany(n=>n.Components).Any(c=>c.ScriptReference?["guid"].Scalar==ExternalTool),
             "TTT consumed the external layer tag");
 

@@ -226,7 +226,7 @@ dotnet build MofuRun.slnx -c Release
 ./with-lavapipe.sh ./src/cli/bin/Release/net11.0/MofuRun avatar.ulac built.ulac --project ./Project
 ```
 
-上流の TTCE-Wgpu は Cargo.lock を追跡していないため、[src/ttce/Cargo.lock](src/ttce/Cargo.lock) で Rust コアとバインディング生成の依存関係を固定します。`build-ttce.sh` は Rust コアをビルドし、ネイティブビルド時の C# バインディングが、[バインディング単体の生成処理](src/ttce/bindings/generate.py) の出力と一致することを確認します。両方で同じ上流の `build.rs` を実行します。`dotnet build` 単独でも `obj/ttt/bindings/` に `TTCEWgpuRustCore.g.cs` を生成します。DXC は Linux x64 と Windows では Microsoft のアーカイブをハッシュ検証して取得し、Linux Arm64 と macOS では固定コミットからビルドします。ネイティブライブラリを追加・更新したら .NET プロジェクトを再ビルドしてください。ドライバーの JSON を直接指定する場合は環境変数 `LAVAPIPE_ICD` を使えます。`--ttce` テストはアダプター情報を標準エラーに出し、`AlphaMultiply` と TTC 0.3 系の `ClipPostScreen` を上流の Wgpu コンテキストで実行して、全画素の RGBA 値を検査します。
+上流の TTCE-Wgpu は Cargo.lock を追跡していないため、[src/ttce/Cargo.lock](src/ttce/Cargo.lock) で Rust コアとバインディング生成の依存関係を固定します。`build-ttce.sh` は Rust コアをビルドし、ネイティブビルド時の C# バインディングが、[バインディング単体の生成処理](src/ttce/bindings/generate.py) の出力と一致することを確認します。両方で同じ上流の `build.rs` を実行します。`dotnet build` 単独でも `obj/ttt/bindings/` に `TTCEWgpuRustCore.g.cs` を生成します。DXC は Linux x64 と Windows では Microsoft のアーカイブをハッシュ検証して取得し、Linux Arm64 と macOS では固定コミットからビルドします。ネイティブライブラリを追加・更新したら .NET プロジェクトを再ビルドしてください。ドライバーの JSON を直接指定する場合は環境変数 `LAVAPIPE_ICD` を使えます。`--ttce` テストはアダプター情報を標準エラーに出し、`AlphaMultiply` と TTC 0.3 系の `ClipPostScreen` を上流の Wgpu コンテキストで実行して、全画素の RGBA 値を検査します。さらに `RenderTexture` の拡大、sRGB 変換、コピー、読み戻しを 3×1 の出力で確認します。
 
 [TexTransTool](https://github.com/ReinaS-64892/TexTransTool)（TTT）のビルド用コンポーネントがあるときだけ NDMF のプラグインを有効にし、TTCE-Wgpu を使います。通常の MA・AAO のみのビルドには Vulkan や Rust は不要です。TTT のコンポーネントは上流の探索規則に従い、アバタールートの子以下に配置してください。
 
@@ -234,7 +234,9 @@ dotnet build MofuRun.slnx -c Release
 
 小画像と行のバイト数が 256 の倍数でない画像は、読み戻し時だけ領域を広げてから元の範囲を切り出します。グラデーションは色と透明度を別々に評価し、[Fixed](https://docs.unity3d.com/ja/6000.0/ScriptReference/GradientMode.Fixed.html) と [PerceptualBlend](https://docs.unity3d.com/ja/2023.1/ScriptReference/GradientMode.PerceptualBlend.html) にも対応します。
 
-TTT の Inspector、プレビュー、Unity 用の描画バックエンド、旧セーブデータの移行は対象外です。Unity 専用の [ExternalToolAsLayer](https://github.com/ReinaS-64892/TexTransTool/blob/v1.1.0-beta.9/Runtime/MultiLayerImage/SpecialLayer/ExternalToolAsLayer.cs) は、上流の処理に従って Wgpu では警告を出し、空のレイヤーになります。`--list-components` は GUID から識別できる型の一覧です。各コンポーネントで使える設定と検証範囲は異なります。
+TTT の Inspector、プレビュー、Unity 用の描画バックエンド、旧セーブデータの移行は対象外です。`--list-components` は GUID から識別できる型の一覧です。各コンポーネントで使える設定と検証範囲は異なります。
+
+[ExternalToolAsLayer](https://github.com/ReinaS-64892/TexTransTool/blob/v1.1.0-beta.9/Runtime/MultiLayerImage/SpecialLayer/ExternalToolAsLayer.cs) の Image と Grab には TTCE の描画先を共有する Linear な `RenderTexture` を渡します。通常の `Graphics.Blit`、レベル 0 の `Graphics.CopyTexture`、`GL.Clear`、`ReadPixels` に対応します。任意の Material や ComputeShader は実行できません。外部レイヤーの実装はビルドに組み込んだものだけが対象で、入力のスクリプトや DLL は読み込みません。対応する実装がない場合は上流が警告し、空のレイヤーになります。[外部レイヤーの往復テスト](src/tests/ExternalLayerTests.cs) はテスト専用のコンポーネントを使い、Grab が受け取る画素と合成後のアルファ値を確認します。
 
 ### TexStackEditor（TSE）
 

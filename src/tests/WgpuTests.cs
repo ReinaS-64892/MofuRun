@@ -13,7 +13,7 @@ internal static class WgpuTests
         var original = Environment.CurrentDirectory;
         using var device = WgpuRuntime.Open(() => new MofuDevice());
         if (Environment.CurrentDirectory != original) throw new Exception("TTCE working directory");
-        using var context = device.GetTTCEWgpuContext();
+        using var context = ((TTCEWgpuDeviceWidthShaderDictionary)device).GetTTCEWgpuContext();
         using var texture = context.CreateRenderTexture(64, 64);
         byte[] source = new byte[64 * 64 * 4];
         for (int i = 0; i < source.Length; i++) source[i] = (byte)(i * 7 & 254);
@@ -44,7 +44,7 @@ internal static class WgpuTests
         Console.WriteLine("PASS TTCE-Wgpu ClipPostScreen");
 
         var originalTarget = RenderTexture.active;
-        using (new RenderTargets(context))
+        using (device.BeginRenderPass())
         {
             var input = new Texture2D(2, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             input.SetPixels32([new(0, 0, 0, 0), new(255, 128, 0, 255)]);

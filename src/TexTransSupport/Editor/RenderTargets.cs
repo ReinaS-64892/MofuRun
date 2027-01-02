@@ -14,15 +14,28 @@ internal sealed class RenderTargets : RenderPass
     readonly RenderPass previous;
     readonly RenderTexture active;
 
+    readonly HashSet<RenderTexture> borrowed = new();
     readonly IDisposable owner;
+    readonly bool scoped;
 
-    internal RenderTargets(ITexTransCoreEngine engine, bool ownEngine = false)
+    internal RenderTargets(ITexTransCoreEngine engine, bool ownEngine = false, bool scoped = true)
     {
         this.engine = engine;
         if (ownEngine) owner = (IDisposable)engine;
         active = RenderTexture.active;
         previous = EditorPackages.Rendering;
-        EditorPackages.Rendering = this;
+        this.scoped = scoped;
+        if (scoped) EditorPackages.Rendering = this;
+    }
+
+    // TTT owns this texture. The Unity view can be used between NDMF passes
+    // without routing unrelated tools through this engine.
+    internal RenderTexture Borrow(ITTRenderTexture texture)
+    {
+        var view = new RenderTexture(texture.Width, texture.Hight, this) { name = texture.Name };
+        borrowed.Add(view);
+        targets.Add(view, texture);
+        return view;
     }
 
     internal ITTComputeHandler Shader(string name) =>
@@ -30,10 +43,15 @@ internal sealed class RenderTargets : RenderPass
 
     internal ITTRenderTexture Target(RenderTexture texture)
     {
+        if (texture.Owner != null && texture.Owner != this)
+            throw new InvalidOperationException("RenderTexture belongs to another context.");
         if (texture.mipmapCount != 1 || texture.volumeDepth != 1)
             throw new NotSupportedException("TTCE requires a single 2D render surface.");
         if (!targets.TryGetValue(texture, out var result))
+        {
             targets.Add(texture, result = engine.CreateRenderTexture(texture.width, texture.height));
+            texture.Owner = this;
+        }
         return result;
     }
 
@@ -59,7 +77,8 @@ internal sealed class RenderTargets : RenderPass
     {
         if (ReferenceEquals(source, target)) throw new ArgumentException("Cannot blit a surface onto itself.");
         var output = Target(target);
-        using var upload = source is RenderTexture ? null : Upload(source);
+        // A temporary produced outside a TTCE pass still has CPU pixels.
+        using var upload = source is RenderTexture rt && (rt.Owner != null || scoped) ? null : Upload(source);
         var input = upload ?? Target((RenderTexture)source);
         if (copy || (source.width == target.width && source.height == target.height && source.isDataSRGB == target.sRGB))
         {
@@ -76,20 +95,34 @@ internal sealed class RenderTargets : RenderPass
         shader.DispatchWithTextureSize(output);
     }
 
+    internal override void Clear(RenderTexture target, Color32 color) =>
+        engine.ColorFill(Target(target), new(color.r / 255f, color.g / 255f, color.b / 255f, color.a / 255f));
+
     internal override void Read(RenderTexture source, Span<Color32> destination) =>
         engine.DownloadTexture<Color32>(destination, Format.Byte, Target(source));
 
     internal override void Release(RenderTexture target)
     {
-        if (targets.Remove(target, out var resource)) resource.Dispose();
+        if (!targets.Remove(target, out var resource)) return;
+        target.Owner = null;
+        if (!borrowed.Remove(target)) resource.Dispose();
     }
 
     public override void Dispose()
     {
-        EditorPackages.Rendering = previous;
-        RenderTexture.active = active;
-        foreach (var resource in targets.Values) resource.Dispose();
+        if (scoped)
+        {
+            EditorPackages.Rendering = previous;
+            RenderTexture.active = active;
+        }
+        foreach (var (target, resource) in targets)
+        {
+            target.Owner = null;
+            if (borrowed.Contains(target)) UnityEngine.Object.DestroyImmediate(target);
+            else resource.Dispose();
+        }
         targets.Clear();
+        borrowed.Clear();
         owner?.Dispose();
     }
 }

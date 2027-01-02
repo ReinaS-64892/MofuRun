@@ -9,6 +9,8 @@ public static class GL
     {
         if (!clearColor) return;
         var target = RenderTexture.active ?? throw new InvalidOperationException("No render target");
-        Array.Fill(target.pixels, target.Encode(backgroundColor));
+        var pixel = target.Encode(backgroundColor);
+        if (target.Pass is {} pass) pass.Clear(target, pixel);
+        else Array.Fill(target.pixels, pixel);
     }
 }

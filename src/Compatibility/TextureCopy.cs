@@ -7,11 +7,25 @@ namespace UnityEngine
     public partial class Texture { public TextureWrapMode wrapModeW; }
     public static partial class Graphics
     {
+        static bool CopySurface(Texture source, Texture target)
+        {
+            var pass = (target as RenderTexture)?.Pass ?? (source as RenderTexture)?.Pass;
+            if (pass == null) return false;
+            if (target is RenderTexture rt)
+            {
+                pass.Blit(source, rt, copy: true);
+                return true;
+            }
+            if (source is RenderTexture input) pass.Read(input, input.pixels);
+            return false;
+        }
+
         public static void CopyTexture(Texture source, int element, int mip, Texture destination, int dstElement, int dstMip)
         {
             if (element != 0 || dstElement != 0 || (uint)mip >= source.mipmapCount || (uint)dstMip >= destination.mipmapCount ||
                 Math.Max(1,source.width >> mip) != Math.Max(1,destination.width >> dstMip) ||
                 Math.Max(1,source.height >> mip) != Math.Max(1,destination.height >> dstMip)) throw new NotSupportedException();
+            if (mip == 0 && dstMip == 0 && CopySurface(source, destination)) return;
             if (destination is Texture2D texture)
             {
                 texture.CopyLevel(source, mip, dstMip);

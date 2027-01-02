@@ -2,6 +2,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../Runtime/MofuRun.TexTrans.RuntimeSupport.csproj" />
     <ProjectReference Include="../../ttce/MofuRun.TTCE.csproj" />
     <ProjectReference Include="../../NDMF/MofuRun.NDMF.csproj" />
     <ProjectReference Include="../../TTT/Runtime/MofuRun.TexTransTool.Runtime.csproj" />

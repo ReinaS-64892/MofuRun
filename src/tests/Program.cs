@@ -62,6 +62,7 @@ try
     {
         cliSmoke=false;
         MaterialToolTests.VerifyTexStack(RunOptions,Check);
+        ExternalLayerTests.Verify(Check);
         TexTransTests.Verify(RunOptions,Check);
         PsdTests.Verify(dir,RunOptions,Check);
         Console.WriteLine("PASS TexTransTool and TexStackEditor");
