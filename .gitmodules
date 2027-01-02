@@ -162,3 +162,7 @@
 	path = upstream/VRCQuestTools
 	url = https://github.com/kurotu/VRCQuestTools.git
 	shallow = true
+[submodule "upstream/FbxUVTextureTransferForUnity"]
+	path = upstream/FbxUVTextureTransferForUnity
+	url = https://github.com/gokoukotori/FbxUVTextureTransferForUnity.git
+	shallow = true
