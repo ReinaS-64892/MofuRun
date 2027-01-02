@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using net.rs64.TexTransCore;
 using UnityEngine;
+using Color = UnityEngine.Color;
 using Format = net.rs64.TexTransCore.TexTransCoreTextureFormat;
 
 namespace MofuRun;
@@ -15,13 +16,11 @@ internal sealed class RenderTargets : RenderPass
     readonly RenderTexture active;
 
     readonly HashSet<RenderTexture> borrowed = new();
-    readonly IDisposable owner;
     readonly bool scoped;
 
-    internal RenderTargets(ITexTransCoreEngine engine, bool ownEngine = false, bool scoped = true)
+    internal RenderTargets(ITexTransCoreEngine engine, bool scoped)
     {
         this.engine = engine;
-        if (ownEngine) owner = (IDisposable)engine;
         active = RenderTexture.active;
         previous = EditorPackages.Rendering;
         this.scoped = scoped;
@@ -45,8 +44,8 @@ internal sealed class RenderTargets : RenderPass
     {
         if (texture.Owner != null && texture.Owner != this)
             throw new InvalidOperationException("RenderTexture belongs to another context.");
-        if (texture.mipmapCount != 1 || texture.volumeDepth != 1)
-            throw new NotSupportedException("TTCE requires a single 2D render surface.");
+        if (texture.width > 8192 || texture.height > 8192 || texture.mipmapCount != 1 || texture.volumeDepth != 1)
+            throw new NotSupportedException("TTCE requires a single 2D surface up to 8192 pixels per side.");
         if (!targets.TryGetValue(texture, out var result))
         {
             targets.Add(texture, result = engine.CreateRenderTexture(texture.width, texture.height));
@@ -59,10 +58,17 @@ internal sealed class RenderTargets : RenderPass
 
     ITTRenderTexture Upload(Texture texture, bool linear = false)
     {
+        if (texture.width > 8192 || texture.height > 8192)
+            throw new NotSupportedException($"TTCE input too large: {texture.width}x{texture.height}");
         var result = engine.CreateRenderTexture(texture.width, texture.height);
         try
         {
-            engine.UploadTexture<Color32>(result, texture.ReadPixelsSpan[..(texture.width * texture.height)], Format.Byte);
+            UploadCount++;
+            if (texture is Texture2D { HighPrecisionRead: true } image)
+                engine.UploadTexture<Color>(result, image.GetPixels(), Format.Float);
+            else if (texture is RenderTexture { Surface: {} surface })
+                engine.UploadTexture<Color>(result, surface.AsSpan(0, texture.width * texture.height), Format.Float);
+            else engine.UploadTexture<Color32>(result, texture.ReadPixelsSpan[..(texture.width * texture.height)], Format.Byte);
             if (linear && texture.isDataSRGB) engine.GammaToLinear(result);
             return result;
         }
@@ -73,30 +79,84 @@ internal sealed class RenderTargets : RenderPass
         }
     }
 
+    // AAO draws one atlas island at a time. Keep only the last immutable
+    // source resident. Mutable arrays can be edited through escaped views.
+    ITTRenderTexture cached, white;
+    object cachedPixels;
+    internal int UploadCount { get; private set; }
+
+    ITTRenderTexture Input(Texture source, out ITTRenderTexture temporary)
+    {
+        temporary = null;
+        if (!source)
+        {
+            if (white == null)
+            {
+                white = engine.CreateRenderTexture(1, 1);
+                engine.ColorFill(white, new(1, 1, 1, 1));
+            }
+            return white;
+        }
+        if (source is RenderTexture rt && (rt.Owner != null || scoped)) return Target(rt);
+        if (source is Texture2D { HighPrecisionRead: false } image) image.RefreshPreview();
+        if (source is Texture2D { HighPrecisionRead: true } || source.ImmutablePixels is not {} pixels) return temporary = Upload(source);
+        if (!ReferenceEquals(cachedPixels, pixels) || cached.Width != source.width || cached.Hight != source.height)
+        {
+            cached?.Dispose();
+            cached = Upload(source);
+            cachedPixels = pixels;
+        }
+        return cached;
+    }
+
     internal override void Blit(Texture source, RenderTexture target, bool copy)
     {
         if (ReferenceEquals(source, target)) throw new ArgumentException("Cannot blit a surface onto itself.");
-        var output = Target(target);
-        // A temporary produced outside a TTCE pass still has CPU pixels.
-        using var upload = source is RenderTexture rt && (rt.Owner != null || scoped) ? null : Upload(source);
-        var input = upload ?? Target((RenderTexture)source);
         if (copy || (source.width == target.width && source.height == target.height && source.isDataSRGB == target.sRGB))
         {
-            engine.CopyRenderTexture(output, input);
-            return;
+            var input = Input(source, out var temporary);
+            using (temporary) engine.CopyRenderTexture(Target(target), input);
         }
+        else Draw(source, target, BlitRegion.Full(target));
+    }
+
+    internal override void Draw(Texture source, RenderTexture target, BlitRegion region)
+    {
+        var input = Input(source, out var temporary);
+        using var lifetime = temporary;
+        // Preserve a clear or previous CPU draw when starting a partial atlas.
+        if (target.Owner == null && target.HasStorage && (region.Clip ||
+            region.Width != target.width || region.Height != target.height))
+        {
+            targets.Add(target, Upload(target));
+            target.Owner = this;
+        }
+        var output = Target(target);
         using var shader = Shader("MofuBlit");
         shader.SetTexture(shader.NameToID("Source"), input);
         shader.SetTexture(shader.NameToID("Destination"), output);
-        shader.UploadConstantsBuffer<int>(shader.NameToID("Region"),
-            [source.width, source.height, target.width, target.height,
-             source.isDataSRGB ? 1 : 0, target.sRGB ? 1 : 0, source.filterMode == FilterMode.Point ? 1 : 0,
-             (source.wrapModeU == TextureWrapMode.Repeat ? 1 : 0) | (source.wrapModeV == TextureWrapMode.Repeat ? 2 : 0)]);
-        shader.DispatchWithTextureSize(output);
+        var r = region.Rect;
+        var u = region.U;
+        var v = region.V;
+        var scale = region.Scale;
+        var bias = region.Bias;
+        shader.UploadConstantsBuffer<float>(shader.NameToID("Region"),
+            [input.Width, input.Hight, target.width, target.height,
+             region.X, region.Y, region.Width, region.Height,
+             r.x, r.y, r.z, r.w,
+             u.x, u.y, u.z, region.Clip ? 1 : 0,
+             v.x, v.y, v.z, source?.filterMode == FilterMode.Point ? 1 : 0,
+             source?.isDataSRGB == true ? 1 : 0, target.sRGB ? 1 : 0,
+             (int)(source?.wrapModeU ?? TextureWrapMode.Clamp), (int)(source?.wrapModeV ?? TextureWrapMode.Clamp),
+             scale.x, scale.y, scale.z, scale.w, bias.x, bias.y, bias.z, bias.w]);
+        shader.DispatchWithSize((region.Width, region.Height));
     }
 
     internal override void Clear(RenderTexture target, Color32 color) =>
         engine.ColorFill(Target(target), new(color.r / 255f, color.g / 255f, color.b / 255f, color.a / 255f));
+
+    internal override void Read(RenderTexture source, Span<Color> destination) =>
+        engine.DownloadTexture<Color>(destination, Format.Float, Target(source));
 
     internal override void Read(RenderTexture source, Span<Color32> destination) =>
         engine.DownloadTexture<Color32>(destination, Format.Byte, Target(source));
@@ -123,6 +183,7 @@ internal sealed class RenderTargets : RenderPass
         }
         targets.Clear();
         borrowed.Clear();
-        owner?.Dispose();
+        cached?.Dispose();
+        white?.Dispose();
     }
 }

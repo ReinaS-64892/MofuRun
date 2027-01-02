@@ -297,26 +297,19 @@ namespace UnityEngine
             discarded |= makeNoLongerReadable;
             RefreshPreview();
             if(!updateMipmaps || mipmapCount==1) return;
-            if(DirectPixels) { GenerateMips(null,true); return; }
             // Compressed images already contain their authored blocks. There
             // may be no encoder for this layout, even for the first mip.
-            if(encoded!=null)return;
+            if(!DirectPixels && encoded!=null)return;
             // ReadPixels defaults to rebuilding the entire chain. MA immediately
             // calls Apply again before compressing each menu icon.
             if(pixelState==PixelState.ReadbackMipsCurrent)return;
-            GenerateMips(null);
-        }
 
-        void GenerateMips(Color32[] output,bool native=false)
-        {
             int offset=0,w=width,h=height;
             for(int i=1;i<mipmapCount;i++)
             {
                 int dest=offset+w*h, dw=Math.Max(1,w/2),dh=Math.Max(1,h/2);
-                // Background jobs already parallelize across icons.
-                if(native)ResampleRows(default,w,h,default,dw,dh,false,0,dh,NativeBytes.AsSpan(offset*directStride),dest);
-                else if(output==null)Resample(null,offset,w,h,dest,dw,dh);
-                else ResampleRows(output.AsSpan(offset,w*h),w,h,output.AsSpan(dest,dw*dh),dw,dh,false,0,dh);
+                if(DirectPixels)ResampleRows(default,w,h,default,dw,dh,false,0,dh,NativeBytes.AsSpan(offset*directStride),dest);
+                else Resample(null,offset,w,h,dest,dw,dh);
                 offset=dest;
                 w=dw;
                 h=dh;

@@ -16,7 +16,17 @@ namespace UnityEngine
                 pass.Blit(source, rt, copy: true);
                 return true;
             }
-            if (source is RenderTexture input) pass.Read(input, input.pixels);
+            if (source is RenderTexture input)
+            {
+                if (target is Texture2D { DirectPixels: true })
+                {
+                    input.ResolveForCpu();
+                    return false;
+                }
+                pass.Read(input, target.pixels.AsSpan(0, input.width * input.height));
+                if (target is Texture2D image) image.InvalidateEncoding();
+                return true;
+            }
             return false;
         }
 

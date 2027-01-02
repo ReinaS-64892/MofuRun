@@ -71,36 +71,22 @@ namespace UnityEngine
     {
         Color32[] writable;
         ByteString frozen;
+        // A writable view detaches from frozen storage before it can mutate it.
+        internal object ImmutablePixels => frozen;
+        internal bool HasStorage => writable != null || frozen != null;
         internal int PixelCount {get;private set;}
-        internal System.Threading.Tasks.Task pendingPixels;
-        internal void FinishPixels()
-        {
-            pendingPixels?.GetAwaiter().GetResult();
-            pendingPixels=null;
-        }
         internal ReadOnlySpan<Color32> ReadPixelsSpan
         {
             get
             {
-                if(pendingPixels!=null)FinishPixels();
+                if(this is RenderTexture rt)
+                {
+                    rt.ResolveForCpu();
+                    return PixelStorage;
+                }
                 return frozen==null ? writable : MemoryMarshal.Cast<byte,Color32>(frozen.Span);
             }
         }
-
-        // Workers sample the original filter and wrap modes. Frozen imports
-        // share immutable storage. Copy only level zero for mutable sources.
-        internal Texture SamplingSnapshot()
-        {
-            FinishPixels();
-            var copy=(Texture)MemberwiseClone();
-            if(copy is Texture2D image)image.CopyNativeStorage();
-            if(frozen==null)copy.writable=writable.AsSpan(0,width*height).ToArray();
-            return copy;
-        }
-        internal bool CanQueueBlit=>frozen!=null || width*height<=1024*1024;
-        internal bool CanDeferWrites=>pixelState!=PixelState.Borrowed;
-        internal Color32[] OutputBuffer=>PixelStorage;
-        internal Color32[] PendingOutput=>writable;
 
         // Only a fresh, unpublished import can transfer ownership. Raw native
         // views always borrow writable storage, so they cannot mutate the scene.
@@ -118,13 +104,17 @@ namespace UnityEngine
         protected PixelState pixelState;
         internal Color32[] pixels
         {
-            get { pixelState=PixelState.Borrowed; return PixelStorage; }
+            get
+            {
+                if(this is RenderTexture { Owner: not null } rt)rt.ResolveForCpu();
+                pixelState=PixelState.Borrowed;
+                return PixelStorage;
+            }
         }
         protected Color32[] PixelStorage
         {
             get
             {
-                FinishPixels();
                 if(writable==null && PixelCount!=0)
                 {
                     writable=frozen==null ? new Color32[PixelCount] : ReadPixelsSpan.ToArray();
@@ -139,7 +129,6 @@ namespace UnityEngine
         public FilterMode filterMode=FilterMode.Bilinear;
         internal void Allocate(int w,int h,int levels=1,bool defer=false)
         {
-            FinishPixels();
             if(w<=0 || h<=0 || (long)w*h>67108864) throw new ArgumentOutOfRangeException(nameof(w),$"Invalid texture size {w}x{h}");
             width=w;
             height=h;
@@ -191,7 +180,7 @@ namespace UnityEngine
                     var value=image.ReadColor(index);
                     return !rawBilinear && isDataSRGB ? value.linear : value;
                 }
-                if(this is RenderTexture { Surface: {} surface })return surface[index];
+                if(this is RenderTexture { Surface: not null } rt)return rt.ReadColor(index);
                 var p=ReadPixelsSpan[index];
                 if(rawBilinear)return p;
                 return new Color((float)Decode(p.r),(float)Decode(p.g),(float)Decode(p.b),p.a/255f);
@@ -247,25 +236,17 @@ namespace UnityEngine
             InvalidateEncoding();
             InvalidateReadback();
             var source=RenderTexture.active;
-            source.Pass?.Read(source,source.pixels.AsSpan(0,source.width*source.height));
             var destination=PixelStorage;
-            if(recalculateMipMaps && CanDeferWrites && TextureWork.Current is {} work &&
-                source.pendingPixels is {} blit && source.width==width && source.height==height &&
+            if(source.Pass is {} pass && source.width==width && source.height==height &&
                 x==0 && y==0 && rect.x==0 && rect.y==0 && rect.width==width && rect.height==height)
+                pass.Read(source,destination.AsSpan(0,width*height));
+            else
             {
-                // Protect both arrays until the copy completes. Metadata-only
-                // operations such as CompressTexture can proceed immediately.
-                var input=source.PendingOutput;
-                pendingPixels=source.pendingPixels=work.Submit(()=>
-                {
-                    Array.Copy(input,destination,width*height);
-                    GenerateMips(destination);
-                },blit);
-                pixelState=PixelState.ReadbackMipsCurrent;
-                return;
+                var input=source.pixels;
+                source.Pass?.Read(source,input.AsSpan(0,source.width*source.height));
+                for(int row=0;row<(int)rect.height;row++)
+                    Array.Copy(input,((int)rect.y+row)*source.width+(int)rect.x,destination,(y+row)*width+x,(int)rect.width);
             }
-            for(int row=0;row<(int)rect.height;row++)
-                Array.Copy(source.pixels,((int)rect.y+row)*source.width+(int)rect.x,destination,(y+row)*width+x,(int)rect.width);
             if(recalculateMipMaps)
             {
                 Apply();
@@ -284,6 +265,20 @@ namespace UnityEngine
             enableRandomWrite=true;
         }
         internal RenderPass Owner;
+        // Leave GPU residency when a CPU-only kernel samples this surface.
+        // Borrowed TTT surfaces and scoped TSE targets remain owned by their pass.
+        internal void ResolveForCpu()
+        {
+            if(Owner is not {} pass || pass!=EditorContext.Active?.Blits)return;
+            if(Surface!=null)
+            {
+                pass.Read(this,Surface.AsSpan(0,width*height));
+                var preview=PixelStorage;
+                for(int i=0;i<width*height;i++)preview[i]=Surface[i];
+            }
+            else pass.Read(this,PixelStorage.AsSpan(0,width*height));
+            pass.Release(this);
+        }
         internal RenderPass Pass => Owner ?? EditorPackages.Rendering;
         public bool enableRandomWrite;
         public void DiscardContents() { }
@@ -300,7 +295,11 @@ namespace UnityEngine
             if(SurfaceFormat is not (GraphicsFormat.R8G8B8A8_UNorm or GraphicsFormat.R8G8B8A8_SRGB or GraphicsFormat.None))
                 Surface=new Color[PixelCount];
         }
-        internal Color ReadColor(int index)=>Surface==null ? (Color)ReadPixelsSpan[index] : Surface[index];
+        internal Color ReadColor(int index)
+        {
+            ResolveForCpu();
+            return Surface==null ? (Color)ReadPixelsSpan[index] : Surface[index];
+        }
         internal void CopySurface(Texture source,int count)
         {
             if(Surface==null)return;
@@ -317,10 +316,9 @@ namespace UnityEngine
             if(Surface!=null)Surface[index]=color;
             output[index]=Encode(color);
         }
-        internal bool temporary;
         public RenderTexture(int w,int h,int depth,GraphicsFormat format)
         {
-            Allocate(w,h,defer:EditorPackages.Rendering!=null);
+            Allocate(w,h,defer:EditorPackages.Rendering!=null || EditorContext.Active?.Blits!=null);
             SurfaceFormat=SystemInfo.GetCompatibleFormat(format,FormatUsage.Render);
             AllocateSurface();
             isDataSRGB=SurfaceFormat==GraphicsFormat.R8G8B8A8_SRGB;
@@ -328,13 +326,19 @@ namespace UnityEngine
     }
     public static partial class Graphics
     {
+        static RenderPass BlitPass(Texture source, RenderTexture target) =>
+            target.Pass ?? (source as RenderTexture)?.Owner ?? EditorContext.Active?.Blits ??
+            throw new InvalidOperationException("Graphics.Blit requires a TTCE render pass.");
+
         // AAO's atlas passes only draw a scaled rectangle with a UV transform.
         public static void Blit(Texture source,RenderTexture target,Material material)
         {
-            if(target.Pass!=null || source is RenderTexture { Owner: not null }) throw new NotSupportedException($"Unsupported texture pass shader {material.shader.name}");
-            if(BlitBaker(source,target,material)) return;
             bool v2=material.shader.name=="MergeTextureHelperV2";
-            if(!v2 && material.shader.name!="MergeTextureHelper") throw new NotSupportedException(material.shader.name);
+            if(!v2 && material.shader.name!="MergeTextureHelper")
+            {
+                if(BlitBaker(source,target,material)) return;
+                throw new NotSupportedException(material.shader.name);
+            }
             Vector4 r=material.GetVector("_Rect");
             Vector4 src=material.HasVector("_SrcRect") ? material.GetVector("_SrcRect") : new(0,0,1,1);
             bool clip=material.GetInt("_NoClip")==0;
@@ -343,14 +347,10 @@ namespace UnityEngine
             int y0=Math.Max(0,(int)MathF.Ceiling(r.y*target.height-.5f));
             int x1=Math.Min(target.width,(int)MathF.Ceiling((r.x+r.z)*target.width-.5f));
             int y1=Math.Min(target.height,(int)MathF.Ceiling((r.y+r.w)*target.height-.5f));
-            for(int y=y0;y<y1;y++)
-            for(int x=x0;x<x1;x++)
-            {
-                float u=((x+.5f)/target.width-r.x)/r.z, v=((y+.5f)/target.height-r.y)/r.w;
-                var uv=v2 ? matrix.MultiplyVector(new(u,v,1)) : new Vector3(src.z*u+src.x,src.w*v+src.y,0);
-                var color=source ? source.Sample(uv.x,uv.y) : Color.white;
-                if(!clip || color.a>=.0001f) target.WriteSurface(target.pixels,y*target.width+x,color);
-            }
+            if(x1<=x0 || y1<=y0)return;
+            Vector3 u=v2 ? new(matrix.m00,matrix.m01,matrix.m02) : new(src.z,0,src.x);
+            Vector3 v=v2 ? new(matrix.m10,matrix.m11,matrix.m12) : new(0,src.w,src.y);
+            BlitPass(source,target).Draw(source,target,new(x0,y0,x1-x0,y1-y0,r,u,v,clip,new(1,1,1,1),default));
         }
     }
 }
@@ -384,37 +384,11 @@ namespace UnityEngine
             RenderTextureReadWrite read=RenderTextureReadWrite.Default)
             :this(width,height,depth,GraphicsFormatUtility.GetGraphicsFormat(format,read)) { }
         public static RenderTexture GetTemporary(int width,int height,int depth=0,RenderTextureFormat format=RenderTextureFormat.Default,RenderTextureReadWrite read=RenderTextureReadWrite.Default)
-            =>new(width,height,depth,format,read){temporary=true};
+            =>new(width,height,depth,format,read);
     }
     public static partial class Graphics
     {
-        public static void Blit(Texture source,RenderTexture target)
-        {
-            if((target.Pass ?? (source as RenderTexture)?.Owner) is {} pass)
-            {
-                pass.Blit(source,target,copy:false);
-                return;
-            }
-            int w=target.width,h=target.height;
-            var output=target.OutputBuffer;
-            bool background=TextureWork.Current!=null && source is Texture2D && target.temporary &&
-                target.CanDeferWrites && w*h>=4096 && w<=256 && h<=256 && source.CanQueueBlit;
-            int jobs=background || ReferenceEquals(source,target) ? 1 :
-                Math.Min(Math.Min(ImportWorkers.Count,h),Math.Max(1,w*h/4096));
-            void Rows(int i)
-            {
-                int end=(i+1)*h/jobs;
-                for(int y=i*h/jobs;y<end;y++)
-                    for(int x=0;x<w;x++)
-                        target.WriteSurface(output,y*w+x,source.Sample((x+.5f)/w,(y+.5f)/h));
-            }
-            if(background)
-            {
-                source=source.SamplingSnapshot();
-                target.pendingPixels=TextureWork.Current.Submit(()=>Rows(0));
-            }
-            else if(jobs==1)Rows(0);
-            else System.Threading.Tasks.Parallel.For(0,jobs,Rows);
-        }
+        public static void Blit(Texture source,RenderTexture target) =>
+            BlitPass(source,target).Blit(source,target,copy:false);
     }
 }

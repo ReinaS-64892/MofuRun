@@ -4,14 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 if [[ ${1:-} == --check-deps ]]; then exec bash ./check-build-deps.sh unity; fi
 if [[ ${1:-} == --without-ttce ]]; then
-    shift
-    export MOFU_TTCE=false
-else
-    if [[ ${1:-} == --with-ttce ]]; then shift; fi
-    export MOFU_TTCE=true
+    echo "Avatar builds require TTCE-Wgpu. Remove --without-ttce." >&2
+    exit 2
 fi
+if [[ ${1:-} == --with-ttce ]]; then shift; fi
 source ./check-build-deps.sh unity --advisory
-if [[ $MOFU_TTCE == true ]]; then ./build-ttce.sh; else ./fetch.sh; fi
+./build-ttce.sh
 ./build-ufbx.sh
 ./build-openexr.sh
 export Uni="${Uni:-$(realpath Unilacrum)}"
@@ -20,13 +18,6 @@ out="$PWD/unityeditor-integration/Binary~/Linux-x86_64"
 compiler=$(MOFU_DEPS_CHECKED=1 ./build-vkd3d.sh)
 metal=$(bash "$Uni/native/metal/build.sh")
 dotnet publish src/cli/MofuRun.csproj -c Release --no-self-contained -o "$out" "$@"
-# dotnet publish does not prune a previous publication in the same folder.
-if [[ $MOFU_TTCE == false ]]; then
-    for file in "$out/libttce_wgpu_rust_core.so" "$out/TexTransCore/libdxcompiler.so" \
-        "$out/licenses/TTCE-Rust.txt" "$out/licenses"/DXC-*.txt; do
-        if [[ -f $file ]]; then unlink "$file"; fi
-    done
-fi
 mkdir -p "$out/checks/LocalAvatar"
 cp "$tools/local-test.json" "$out/checks/LocalAvatar/"
 install -m755 "$compiler" "$out/mofurun-shader"

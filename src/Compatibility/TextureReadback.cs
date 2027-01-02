@@ -58,7 +58,13 @@ namespace UnityEngine.Rendering
             }
             var session = MofuRun.EditorContext.Current;
             int id = ++session.NextReadback;
-            if (format == TextureFormat.RGBA32)
+            if (format == TextureFormat.RGBA32 && source.Pass is {} pass)
+            {
+                var bytes = new byte[width * height * 4];
+                pass.Read(source, MemoryMarshal.Cast<byte,Color32>(bytes));
+                session.Readbacks.Add(id, bytes);
+            }
+            else if (format == TextureFormat.RGBA32)
                 session.Readbacks.Add(id, MemoryMarshal.AsBytes(source.ReadPixelsSpan.Slice(offset, width * height)).ToArray());
             else
             {
@@ -128,7 +134,6 @@ namespace UnityEngine
             bool high = info.BitsPerChannel == 16;
             var data = high ? MofuRun.TexturePixels.Decode16(input, info.Width, info.Height)
                 : ImageResult.FromStream(input, ColorComponents.RedGreenBlueAlpha).Data;
-            FinishPixels();
             mipmapCount = mipmapCount == 1 ? 1 : 1 + System.Numerics.BitOperations.Log2((uint)Math.Max(info.Width, info.Height));
             Allocate(info.Width, info.Height, mipmapCount, defer: high);
             AttachEncoding(high ? TextureFormat.RGBA64 : TextureFormat.RGBA32, null);

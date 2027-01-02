@@ -17,6 +17,7 @@ internal sealed partial class BatchLocalTest
 {
     static readonly (string Text,string Category)[] categories=[
         ("No Vulkan device.","vulkan_unavailable"),
+        ("Avatar builds require TTCE-Wgpu","ttce_unavailable"),
         ("TexTransTool requires TTCE-Wgpu","ttce_unavailable"),
         ("Install Mesa Lavapipe (vulkan-swrast","lavapipe_unavailable"),
         ("Duplicate asset GUID","duplicate_guid"),

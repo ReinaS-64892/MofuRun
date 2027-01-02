@@ -20,7 +20,7 @@
     <None Include="../../upstream/TexTransCore/LICENSE.md" Link="licenses/TexTransCore.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../upstream/TTCE-Wgpu/LICENSE" Link="licenses/TTCE-Wgpu.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <ItemGroup Condition="'$(MOFU_TTCE)' != 'false'">
+  <ItemGroup>
     <None Include="$(Native)/*ttce_wgpu_rust_core.*"
           Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(Native)/*dxcompiler.*"

@@ -214,14 +214,17 @@ static class MeshTests
                 ? ("material",Mapping(("$snapshot",Text(index==0?"red":"blue"))))
                 : ("materialIndex",Text(index.ToString())),
                 ("targetRect",Mapping(("x",Text(x)),("y",Text("0")),("width",Text("0.5")),("height",Text("1")))));
+            int width=target=="pc" ? 1024 : 4, height=width/2;
             var atlas=Mapping(("source",Sequence(Half(0,"0"),Half(1,"0.5"))),("textureConfigOverrides",Sequence()),
                 ("mergedFormat",Text(requested.ToString())),
-                ("textureSize",Mapping(("x",Text("4")),("y",Text("2")))));
+                ("textureSize",Mapping(("x",Text(width.ToString())),("y",Text(height.ToString())))));
             skin.AddMonoBehaviour(general?"9c47a2477e3743d48a58cab026e1416d":"885785ecaa724d6d8bb45dd0d62241f7",("merges",Sequence(atlas)));
             var result=runOptions(root.Scene,true,["--build-target",target]);
             var clothes=result.Roots.Single().Find("Clothes");
             var texture=result.Textures[result.Materials[clothes.MaterialIds.Single()].Textures.Single().Id];
-            check(texture.Width==4 && texture.Height==2 && texture.Rgba32[0]==255 && texture.Rgba32[14]==255 &&
+            check(texture.Width==width && texture.Height==height &&
+                texture.Rgba32[0]==255 && texture.Rgba32[(width/2-1)*4]==255 &&
+                texture.Rgba32[(width/2)*4+2]==255 && texture.Rgba32[width*height*4-2]==255 &&
                 result.Meshes[clothes.MeshId].SubMeshIndexCounts.Single()==6,"texture atlas, MergeMaterial="+general);
             var format=result.Roots.Single().Snapshots["AvatarTexture."+texture.Id].Fields.IntOf("m_TextureFormat");
             check(format==(int)expected,$"AAO atlas format on {target}, MergeMaterial={general}, expected {expected}");

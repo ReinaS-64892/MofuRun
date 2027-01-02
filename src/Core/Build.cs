@@ -27,6 +27,9 @@ internal class Build
         public string DisplayName => QualifiedName;
     }
 
+    // The upstream device and its command encoders are shared by builds in
+    // this process. Serialize NDMF execution, leaving import workers independent.
+    static readonly System.Threading.Lock BuildGate = new();
     readonly SceneBinding binding;
     internal SceneBinding Binding => binding;
     internal Action<string,double> NdmfPassCompleted { get; init; }
@@ -98,17 +101,20 @@ internal class Build
         }
         if(PlatformRegistry.GetPrimaryPlatformForAvatar(binding.Root)==null)binding.Root.AddComponent<NDMFAvatarRoot>();
         var provider=PlatformRegistry.PlatformProviders.GetValueOrDefault(platform)??new NamedPlatform(platform);
+        using var gate = BuildGate.EnterScope();
+        using var blits = net.rs64.TexTransTool.TTCEWgpuDeviceWithTTT4UnityHolder.BeginBlits();
         using var scope=new AmbientPlatform.Scope(provider);
         bool ttt=binding.Root.GetComponentsInChildren<net.rs64.TexTransTool.ITexTransToolTag>(true).Length!=0;
         try
         {
-            using var textureWork=new TextureWork();
+            binding.Blits = blits;
             binding.Enter();
             if(ttt)TexTrans.BeginBuild();
             Execute(provider,projectComponents,syncFrom,ttt,localTest || preview,progress);
         }
         finally
         {
+            binding.Blits = null;
             try { if(ttt)TexTrans.EndBuild(); }
             finally { binding.Exit(); }
         }

@@ -10,6 +10,15 @@ internal static class TextureSamplingTests
 {
     internal static void Verify(Action<bool,string> check)
     {
+        var binding=new MofuRun.SceneBinding(TexTransTests.Avatar(1,1));
+        using var pass=net.rs64.TexTransTool.TTCEWgpuDeviceWithTTT4UnityHolder.BeginBlits();
+        binding.Blits=pass;
+        try { binding.Enter(); VerifySampling(check); }
+        finally { binding.Exit(); }
+    }
+
+    static void VerifySampling(Action<bool,string> check)
+    {
         Color32 clear=new(0,0,0,0),white=new(255,255,255,255);
         var imported=new Texture2D(2,1,TextureFormat.RGBA32,2,false,defer:true);
         imported.AdoptPixels([1,2,3,4,5,6,7,8,9,10,11,12]);
@@ -123,24 +132,20 @@ internal static class TextureSamplingTests
         var target=new RenderTexture(256,192,0,RenderTextureFormat.ARGB32);
         var icon=new Texture2D(256,192);
         var reference=new Texture2D(256,192);
-        string workers=Environment.GetEnvironmentVariable("MFR_IMPORT_WORKERS");
         var active=RenderTexture.active;
         try
         {
             RenderTexture.active=target;
-            Environment.SetEnvironmentVariable("MFR_IMPORT_WORKERS","1");
             Graphics.Blit(source,target);
             reference.SetPixels32(target.pixels);
             reference.Apply();
             Array.Clear(target.pixels);
-            Environment.SetEnvironmentVariable("MFR_IMPORT_WORKERS","4");
             Graphics.Blit(source,target);
             var bounds=new Rect(0,0,256,192);
             icon.ReadPixels(bounds,0,0);
-            check(icon.ReadPixelsSpan.SequenceEqual(reference.ReadPixelsSpan),"parallel menu icon and mip chain");
+            check(icon.ReadPixelsSpan.SequenceEqual(reference.ReadPixelsSpan),"TTCE menu icon and mip chain");
             icon.Apply();
             check(icon.ReadPixelsSpan.SequenceEqual(reference.ReadPixelsSpan),"repeated menu icon Apply");
-            using(var work=new MofuRun.TextureWork())
             {
                 var tmp=RenderTexture.GetTemporary(256,192,0,RenderTextureFormat.ARGB32);
                 var result=new Texture2D(256,192);
@@ -152,9 +157,8 @@ internal static class TextureSamplingTests
                 result.Apply();
                 RenderTexture.active=target;
                 RenderTexture.ReleaseTemporary(tmp);
-                check(result.pendingPixels!=null,"icon readback stays queued through Apply and release");
-                check(result.ReadPixelsSpan.SequenceEqual(reference.ReadPixelsSpan) && result.pendingPixels==null,
-                    "deferred icon observes blit-time pixels and sampler state");
+                check(result.ReadPixelsSpan.SequenceEqual(reference.ReadPixelsSpan),
+                    "icon observes blit-time pixels and sampler state");
             }
             Array.Clear(target.pixels);
             icon.ReadPixels(bounds,0,0,false);
@@ -169,7 +173,6 @@ internal static class TextureSamplingTests
         finally
         {
             RenderTexture.active=active;
-            Environment.SetEnvironmentVariable("MFR_IMPORT_WORKERS",workers);
         }
     }
 

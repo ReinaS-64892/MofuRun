@@ -86,13 +86,9 @@ licenses=("$root"/licenses/DXC-*.txt)
 required=("$root/${prefix}ttce_wgpu_rust_core.$suffix" "$root/TexTransCore/${prefix}dxcompiler.$suffix"
           "$root/licenses/TTCE-Rust.txt" "${licenses[@]}")
 for path in "${required[@]}"; do
-    if [[ ${MOFU_TTCE:-true} == false ]]; then
-        [[ ! -e $path ]] || fail "Unexpected TTCE-Wgpu file $path"
-    else
-        [[ -f $path && -s $path ]] || fail "Missing or empty $path"
-    fi
+    [[ -f $path && -s $path ]] || fail "Missing or empty $path"
 done
-[[ ${MOFU_TTCE:-true} == false || ${#licenses[@]} -gt 0 ]] || fail "Missing DXC license"
+[[ ${#licenses[@]} -gt 0 ]] || fail "Missing DXC license"
 
 jq --arg rid "$rid" '. + {$rid}' <<< "$metadata" > "$root/manifest.json"
 # Unity expects paths relative to the ZIP root, without directory entries.

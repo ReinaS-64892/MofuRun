@@ -7,14 +7,6 @@ on:
   workflow_call:
   pull_request:
   workflow_dispatch:
-    inputs:
-      without_ttce:
-        description: Omit the native TTCE-Wgpu backend
-        type: boolean
-        default: false
-
-env:
-  MOFU_TTCE: ${{ !inputs.without_ttce && 'true' || 'false' }}
 
 permissions:
   contents: read
@@ -48,7 +40,6 @@ jobs:
   # Linux tests can start even while another runner is building DXC.
   ttce-linux:
     needs: version
-    if: ${{ !inputs.without_ttce }}
     uses: ./.github/workflows/ttce.yml
     with:
       runner: ubuntu-24.04
@@ -56,7 +47,6 @@ jobs:
 
   ttce:
     needs: version
-    if: ${{ !inputs.without_ttce }}
     strategy:
       fail-fast: false
       matrix:
@@ -73,7 +63,7 @@ jobs:
 
   build-and-test:
     needs: [version, ttce-linux]
-    if: ${{ !cancelled() && needs.version.result == 'success' && (inputs.without_ttce || needs.ttce-linux.result == 'success') }}
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.ttce-linux.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -93,31 +83,29 @@ jobs:
           ./build-ufbx.sh
           ./build-openexr.sh
       - uses: actions/download-artifact@v4
-        if: env.MOFU_TTCE == 'true'
         with:
           name: ttce-linux-x64
           path: obj/ttt/bin
       - run: dotnet build MofuRun.slnx -c Release
       - name: Test TTCE-Wgpu and TexTransTool on Lavapipe
-        if: env.MOFU_TTCE == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
           ./with-lavapipe.sh dotnet run -c Release --no-build --project src/tests -- --ttce
           ./with-lavapipe.sh dotnet run -c Release --no-build --project src/tests -- --ttt
       - name: Run round-trip tests
-        run: dotnet run -c Release --no-build --project src/tests
+        run: ./with-lavapipe.sh dotnet run -c Release --no-build --project src/tests
       - name: Test shared build service
-        run: dotnet run -c Release --no-build --project src/tests -- --service
+        run: ./with-lavapipe.sh dotnet run -c Release --no-build --project src/tests -- --service
       - name: Test Unilacrum integration
-        run: dotnet run -c Release --no-build --project src/integration
+        run: ./with-lavapipe.sh dotnet run -c Release --no-build --project src/integration
       - name: Run upstream tests
-        run: dotnet run -c Release --no-build --project src/verification -- --noheader
+        run: ./with-lavapipe.sh dotnet run -c Release --no-build --project src/verification -- --noheader
 
   package:
     needs: [version, ttce-linux, ttce]
     if: ${{ !cancelled() && needs.version.result == 'success' &&
-          (inputs.without_ttce || (needs.ttce-linux.result == 'success' && needs.ttce.result == 'success')) }}
+          needs.ttce-linux.result == 'success' && needs.ttce.result == 'success' }}
     name: Package ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -206,7 +194,6 @@ jobs:
             echo "$(brew --prefix "$tool")/bin" >> "$GITHUB_PATH"
           done
       - uses: actions/download-artifact@v4
-        if: env.MOFU_TTCE == 'true'
         with:
           name: ttce-${{ matrix.rid }}
           path: obj/ttt/bin

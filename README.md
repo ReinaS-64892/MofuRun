@@ -6,7 +6,7 @@ UnityEngine・UnityEditor の互換 API と VRCSDK スタブは、上流のソ�
 
 ## GitHub Actions の配布物
 
-[Releases](https://github.com/ReinaS-64892/MofuRun/releases) では CLI を `MofuRun-<version>-<rid>.zip` で配布します。対象は linux-x64、linux-arm64、win-x64、win-arm64、osx-x64、osx-arm64 です。Release 構成で ReadyToRun と Server GC を有効にし、シェーダーコンパイラ、インクルードとライセンスを同梱します。実行には同じアーキテクチャの .NET 11 Runtime が必要です。TTCE-Wgpu の Rust コアと DXC は本体に標準で同梱します。手動 CI で省く場合は `without_ttce` をオンにしてください。
+[Releases](https://github.com/ReinaS-64892/MofuRun/releases) では CLI を `MofuRun-<version>-<rid>.zip` で配布します。対象は linux-x64、linux-arm64、win-x64、win-arm64、osx-x64、osx-arm64 です。Release 構成で ReadyToRun と Server GC を有効にし、シェーダーコンパイラ、インクルードとライセンスを同梱します。実行には同じアーキテクチャの .NET 11 Runtime が必要です。TTCE-Wgpu の Rust コアと DXC は本体に標準で同梱します。
 
 Unity 連携は全環境共通の `MofuRun-UnityIntegration-ui-v<version>.zip` を展開し、直下の `package.json` を Unity から開きます。本体は別途インストールします。[Unity 連携の説明](unityeditor-integration/README.md) を参照してください。
 
@@ -40,7 +40,7 @@ Linux ではビルド開始時にコマンドやヘッダーなどを確認し�
 ./build-unity-integration.sh --check-deps  # vkd3d の依存関係も確認
 ```
 
-Unity 連携には [vkd3d のビルド環境](#vrchat-の-local-test-で確認する) も必要です。どちらのコマンドも [TTCE-Wgpu](#textranstooltextranscore-と-ttce-wgpu) を標準でビルドします。第1引数に `--without-ttce` を指定するとネイティブの Rust コアと DXC を省けます。C# バインディングの生成にはこの場合も Rust、Cargo、Python 3.11 以降が必要です。従来の `--with-ttce` も引き続き使えます。
+Unity 連携には [vkd3d のビルド環境](#vrchat-の-local-test-で確認する) も必要です。どちらのコマンドも [TTCE-Wgpu](#textranstooltextranscore-と-ttce-wgpu) を標準でビルドします。アバタービルドには TTCE-Wgpu が必要です。Linux で物理 GPU を使わない場合は Mesa Lavapipe を用意し、実行コマンドの先頭に `./with-lavapipe.sh` を付けます。
 
 両方のスクリプトが `./fetch.sh` で Unilacrum と `upstream/` の各サブモジュールを固定コミットに揃え、`./build-ufbx.sh` で FBX・OBJ インポーターをビルドします。さらに `./build-openexr.sh` で公式 OpenEXR と Imath のソースを取得し、SHA-256 を照合してから CMake と Ninja でビルドします。Unilacrum のみ再帰的に取得します。別の Unilacrum を使う場合は環境変数 `Uni` に絶対パスを指定します。`dotnet msbuild src/cli/MofuRun.csproj -getProperty:Uni` で参照先を確認できます。
 
@@ -188,7 +188,7 @@ Blend Shape Modifier と Blink Suppressor の設定をアニメーションす�
 
 上流の `AvatarProcessor.ProcessAvatar` は、読み込み済みの全アセンブリからプラグインを探し、拡張の切り替えとパスの本体をまとめて実行します。Core がステップごとに呼び出す理由は主に次の 2 点です。
 
-- **プラグインの選択**　[BuildPackages](src/Core/BuildPackages.cs) はプラグインを生成する前に同梱アセンブリに絞ります。TTT のコンポーネントがない場合は、空のセッションで Vulkan デバイスが作られないよう TTT を除外します。
+- **プラグインの選択**　[BuildPackages](src/Core/BuildPackages.cs) はプラグインを生成する前に同梱アセンブリに絞ります。TTT のコンポーネントがない場合は、TTT を除外します。
 - **シーン参照の保存**　NDMF の `AnimatorServicesContext` は終了時にパス変換表を破棄します。AAO の `ObjectMappingContext` は Unity オブジェクトを更新しますが、`.ulac` 内だけにある参照は処理できません。Core は終了直前に対応関係を取得し、アニメーションやレンダラーの参照に反映します。上流の `BuildEvent` はビルド開始、パス実行後、ビルド終了を通知するため、このタイミングは取得できません。
 
 このほか、Core はコントローラーの変更検出、MA によるルート Animator 削除時の復元、AAO の診断記録などをパスの前後で行います。[実行テスト](src/tests/NdmfExecutionTests.cs) は NDMF が通知した実行順と上流の解決結果を照合し、ホストが公開した別のプラグインが生成されないことも検査します。
@@ -228,7 +228,9 @@ dotnet build MofuRun.slnx -c Release
 
 上流の TTCE-Wgpu は Cargo.lock を追跡していないため、[src/ttce/Cargo.lock](src/ttce/Cargo.lock) で Rust コアとバインディング生成の依存関係を固定します。`build-ttce.sh` は Rust コアをビルドし、ネイティブビルド時の C# バインディングが、[バインディング単体の生成処理](src/ttce/bindings/generate.py) の出力と一致することを確認します。両方で同じ上流の `build.rs` を実行します。`dotnet build` 単独でも `obj/ttt/bindings/` に `TTCEWgpuRustCore.g.cs` を生成します。DXC は Linux x64 と Windows では Microsoft のアーカイブをハッシュ検証して取得し、Linux Arm64 と macOS では固定コミットからビルドします。ネイティブライブラリを追加・更新したら .NET プロジェクトを再ビルドしてください。ドライバーの JSON を直接指定する場合は環境変数 `LAVAPIPE_ICD` を使えます。`--ttce` テストはアダプター情報を標準エラーに出し、`AlphaMultiply` と TTC 0.3 系の `ClipPostScreen` を上流の Wgpu コンテキストで実行して、全画素の RGBA 値を検査します。さらに `RenderTexture` の拡大、sRGB 変換、コピー、読み戻しを 3×1 の出力で確認します。
 
-[TexTransTool](https://github.com/ReinaS-64892/TexTransTool)（TTT）のビルド用コンポーネントがあるときだけ NDMF のプラグインを有効にし、TTCE-Wgpu を使います。通常の MA・AAO のみのビルドには Vulkan や Rust は不要です。TTT のコンポーネントは上流の探索規則に従い、アバタールートの子以下に配置してください。
+初回のアバタービルド開始時に TTCE-Wgpu デバイスを作り、同じプロセスの後続ビルドで再利用します。デバイスのない環境ではビルドを開始できません。MA のアイコン縮小などの通常の `Graphics.Blit` と、AAO の `MergeTextureHelper`・`MergeTextureHelperV2` は TTCE で実行します。AAO のアトラスは矩形ごとに描画し、直前の入力が同じ不変の画素データなら再転送を省きます。ビルドスレッドから順にコマンドを記録し、CPU に画素が必要になったときに読み戻します。
+
+[TexTransTool](https://github.com/ReinaS-64892/TexTransTool)（TTT）の NDMF プラグインは、ビルド用コンポーネントがあるときだけ有効にします。TTT のコンポーネントは上流の探索規則に従い、アバタールートの子以下に配置してください。
 
 `--ttt` は合成データを使って NDMF の各パスを実行し、出力を再読込して画素値や参照を検査します。[テスト](src/tests/TexTransTests.cs) には、MA Material Setter と Material Swap が参照するマテリアルへの描画、Tile Atlas Breaker による 2×2 のタイルからの UV・サブメッシュ復元、Modification Only Tag の付いたオブジェクトの除去、Photoshop Gradation Map と Clip Post Screen の描画も含みます。
 
@@ -306,8 +308,7 @@ var expanded = resolver.Flatten("Assets/Avatar.prefab");
   同じプレハブから直接参照する FBX・Prefab はメモリ使用量を考慮して最大 4 件ずつ処理します。
   アニメーション関連の YAML は参照をたどりながら独立したファイルを最大 8 件ずつ先読みします。
   シーンへの登録、TTT のインポーター実行と NDMF のパスは元の順序を維持します。
-  MA のメニューアイコンなど、一時 RenderTexture への縮小とミップマップ生成にも同じ並列数を使います。
-  対象の画素を読み書きするときにその画像の完了を待ち、残った処理はビルド終了時に回収します。
+  TTCE の描画処理にはこの並列数を使いません。
 
 ### ビルド中のジョブ
 
@@ -554,9 +555,9 @@ mfr=./src/cli/bin/Release/net11.0/MofuRun
 
 ファイル名には `MFR-`、ケース番号、アバター名を使い、同名ファイルがある場合は連番を付けます。既存のアバターは上書きしません。再実行で古い版が残ります。配置だけが失敗した場合は `private/` に成果物を残し、次の候補に進みます。`summary.json` の `installed`、`install_failed`、`install_ms` は配置件数、配置失敗数、配置時間です。ビルド時間には配置時間を含めません。実際の配置先や失敗理由は `private/results.jsonl` に記録します。
 
-既定の `--vulkan gpu` はシステムの Vulkan 設定を引き継ぎ、TexTransTool（TTT）で専用 GPU を優先します。対象が見つからない場合、TTCE-Wgpu は利用可能なアダプターを選び直します。特定のドライバーを使う場合は `VK_DRIVER_FILES` と `VK_ICD_FILENAMES` に同じ ICD JSON の絶対パスを指定できます。CPU での比較には `--vulkan lavapipe` を指定してください。こちらは Lavapipe の設定ファイルが見つからなければ探索前に終了します。`--scan-only` はこの確認を省略します。
+既定の `--vulkan gpu` はシステムの Vulkan 設定を引き継ぎ、TTCE-Wgpu で専用 GPU を優先します。対象が見つからない場合、TTCE-Wgpu は利用可能なアダプターを選び直します。特定のドライバーを使う場合は `VK_DRIVER_FILES` と `VK_ICD_FILENAMES` に同じ ICD JSON の絶対パスを指定できます。CPU での比較には `--vulkan lavapipe` を指定してください。こちらは Lavapipe の設定ファイルが見つからなければ探索前に終了します。`--scan-only` はこの確認を省略します。
 
-`summary.json` の `vulkan` は要求した設定です。実際の選択は `results.jsonl` の `adapter.device`（`DiscreteGpu`、`IntegratedGpu`、`Cpu` など）と `adapter.backend`（`Vulkan` など）で確認します。デバイス名は非公開ログに残します。選択ログがない場合は `adapter` が `null` になります。TTT を使わない候補は Vulkan なしでもビルドできます。TTT の初期化で Vulkan デバイスが見つからない場合は `vulkan_unavailable`、TTCE-Wgpu が不足する場合は `ttce_unavailable` と記録します。
+`summary.json` の `vulkan` は要求した設定です。実際の選択は `results.jsonl` の `adapter.device`（`DiscreteGpu`、`IntegratedGpu`、`Cpu` など）と `adapter.backend`（`Vulkan` など）で確認します。デバイス名は非公開ログに残します。選択ログがない場合は `adapter` が `null` になります。ビルド開始時に Vulkan デバイスが見つからない場合は `vulkan_unavailable`、TTCE-Wgpu が不足する場合は `ttce_unavailable` と記録します。
 
 プロジェクトの探索と GUID 索引では、プロジェクト内で見える名前を使って[Unity の除外規則](https://docs.unity3d.com/6000.0/Documentation/Manual/SpecialFolders.html)を適用します。`.` で始まる名前、`~` で終わる名前（`UnitTests~`、`Samples~` など）、`CVS`、拡張子が `.tmp` のファイルを除きます。例えば `Assets/Shared` が外部の `.hidden` を指す場合は読み込み、`Assets/Shared~` なら読み込みません。`--full-scan` も同じ範囲です。
 

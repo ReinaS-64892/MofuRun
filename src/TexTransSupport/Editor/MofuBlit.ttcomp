@@ -15,31 +15,42 @@ RWTexture2D<float4> Source;
 RWTexture2D<float4> Destination;
 cbuffer Region
 {
-    int2 InputSize;
-    int2 OutputSize;
-    int Decode;
-    int Encode;
-    int Nearest;
-    int RepeatAxes;
+    float4 Sizes;       // source xy, destination zw
+    float4 Bounds;      // first pixel xy, dispatch extent zw
+    float4 Rect;        // normalized destination
+    float4 U;           // source transform row, alpha clip
+    float4 V;           // source transform row, point sampling
+    float4 Modes;       // sRGB decode/encode, wrap U/V
+    float4 Scale;
+    float4 Bias;
 };
+
+// UnityEngine.TextureWrapMode, including negative tiled UVs.
+int Wrap(int i, int size, int mode)
+{
+    if (mode == 1) return clamp(i, 0, size - 1);
+    if (mode == 3) return min(i < 0 ? -1-i : i, size - 1);
+    int period = mode == 2 ? 2 * size : size;
+    int j = ((i % period) + period) % period;
+    return j < size ? j : period - 1 - j;
+}
 
 float4 ReadPixel(int2 p)
 {
-    int2 wrapped = (p + InputSize) % InputSize;
-    p = clamp(p, 0, InputSize - 1);
-    if (RepeatAxes & 1) p.x = wrapped.x;
-    if (RepeatAxes & 2) p.y = wrapped.y;
+    p = int2(Wrap(p.x, (int)Sizes.x, (int)Modes.z), Wrap(p.y, (int)Sizes.y, (int)Modes.w));
     float4 c = Source[p];
-    return Decode ? GammaToLinearSpaceExact(c) : c;
+    return Modes.x ? GammaToLinearSpaceExact(c) : c;
 }
 
 [numthreads(16,16,1)]
 void CSMain(uint3 id : SV_DispatchThreadID)
 {
-    if (any(id.xy >= (uint2)OutputSize)) return;
-    float2 pos = (id.xy + 0.5) * InputSize / OutputSize;
+    if (any(id.xy >= (uint2)Bounds.zw)) return;
+    uint2 dest = id.xy + (uint2)Bounds.xy;
+    float3 local = float3(((dest + 0.5) / Sizes.zw - Rect.xy) / Rect.zw, 1);
+    float2 pos = float2(dot(local, U.xyz), dot(local, V.xyz)) * Sizes.xy;
     float4 c;
-    if (Nearest) c = ReadPixel((int2)pos);
+    if (V.w) c = ReadPixel((int2)floor(pos));
     else
     {
         int2 p = (int2)floor(pos - 0.5);
@@ -47,5 +58,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         c = lerp(lerp(ReadPixel(p), ReadPixel(p + int2(1,0)), t.x),
                  lerp(ReadPixel(p + int2(0,1)), ReadPixel(p + 1), t.x), t.y);
     }
-    Destination[id.xy] = Encode ? LinearToGammaSpaceExact(c) : c;
+    if (U.w && c.a < 0.0001) return;
+    c = c * Scale + Bias;
+    Destination[dest] = Modes.y ? LinearToGammaSpaceExact(c) : c;
 }

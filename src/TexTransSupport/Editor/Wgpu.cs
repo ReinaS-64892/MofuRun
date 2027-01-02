@@ -19,15 +19,24 @@ internal static class TTCEWgpuDeviceWithTTT4UnityHolder
     internal static MofuDevice Device() => device ??= WgpuRuntime.Open(() => new MofuDevice());
     static TTCEWgpuDeviceWithTTT4UnityHolder() =>
         AppDomain.CurrentDomain.ProcessExit += (_, _) => device?.Dispose();
+    // TTCE-Wgpu tracks mutable resources in HashSets and records commands
+    // in one encoder per context. Keep context creation, use and disposal on
+    // the build thread. Import workers never receive these handles.
+    internal static RenderTargets BeginBlits() => Device().BeginRenderPass(scoped: false);
+
     internal static void EndBuild() => device?.EndBuild();
 }
 
 internal sealed class MofuDevice : TTCEWgpuDeviceWithTTT4Unity
 {
     internal MofuDevice() : base(Environment.GetEnvironmentVariable("MFR_PREFER_GPU") == "1"
-        ? RequestDevicePreference.DiscreteGPU : RequestDevicePreference.Auto) { }
+        ? RequestDevicePreference.DiscreteGPU : RequestDevicePreference.Auto, Format.Float) { }
 
-    internal RenderTargets BeginRenderPass() => new(CreateContext<MofuContext>(), ownEngine: true);
+    // The upstream device retains contexts until shutdown. Reuse the drawing
+    // context but release targets and cached uploads at each scope boundary.
+    MofuContext drawing;
+    internal RenderTargets BeginRenderPass(bool scoped = true) =>
+        new(drawing ??= CreateContext<MofuContext>(), scoped);
     UnitySurfaces active;
     public new UnitySurfaces GetTTCEWgpuContext() => active = new UnitySurfaces(CreateContext<MofuContext>());
     internal void EndBuild()
@@ -45,12 +54,12 @@ internal sealed class MofuContext : TTCEWgpuWithTTT4Unity, ITexTransToolForUnity
     {
         var target = CreateRenderTexture(texture.width, texture.height);
         target.Name = texture.name;
-        if (texture.DirectPixels)
+        if (texture.HighPrecisionRead)
             UploadTexture<UnityEngine.Color>(target, texture.GetPixels(), Format.Float);
         else
         {
             texture.RefreshPreview();
-            UploadTexture<Color32>(target, texture.ReadPixelsSpan.Slice(0, texture.width * texture.height), Format.Byte);
+            UploadBytes(target, texture.ReadPixelsSpan.Slice(0, texture.width * texture.height));
         }
         if (!texture.isDataSRGB) this.LinearToGamma(target);
         return new RenderTextureAsDiskTexture(target);
@@ -62,8 +71,28 @@ internal sealed class MofuContext : TTCEWgpuWithTTT4Unity, ITexTransToolForUnity
         var references = ((MofuDevice)_device)._referenceRenderTexture;
         var source = references.FirstOrDefault(pair => pair.Value == texture).Key;
         if (source != null) CopyRenderTexture(target, source);
-        else UploadTexture<Color32>(target, texture.ReadPixelsSpan.Slice(0, texture.width * texture.height), Format.Byte);
+        else UploadBytes(target, texture.ReadPixelsSpan.Slice(0, texture.width * texture.height));
         return target;
+    }
+
+    // TTCE-Wgpu's format converter dispatches whole 16x16 groups only.
+    // Use native float uploads when conversion would skip the last row or column.
+    void UploadBytes(ITTRenderTexture target, ReadOnlySpan<Color32> pixels)
+    {
+        if ((target.Width > 16 && target.Width % 16 != 0) || (target.Hight > 16 && target.Hight % 16 != 0))
+        {
+            var colors = new UnityEngine.Color[pixels.Length];
+            for (int i = 0; i < pixels.Length; i++) colors[i] = pixels[i];
+            UploadTexture<UnityEngine.Color>(target, colors, Format.Float);
+        }
+        else UploadTexture<Color32>(target, pixels, Format.Byte);
+    }
+
+    void ITexTransRenderTextureIO.UploadTexture<T>(ITTRenderTexture target, ReadOnlySpan<T> data, Format format)
+    {
+        if (format == Format.Byte && target.ContainsChannel == Channel.RGBA)
+            UploadBytes(target, MemoryMarshal.Cast<T, Color32>(data));
+        else UploadTexture(target, data, format);
     }
 
     void ITexTransRenderTextureIO.DownloadTexture<T>(Span<T> data, Format format, ITTRenderTexture source)
@@ -72,14 +101,14 @@ internal sealed class MofuContext : TTCEWgpuWithTTT4Unity, ITexTransToolForUnity
         // 256-byte row alignment. Pad, never resize, then strip each row.
         int width = source.Width, height = source.Hight;
         int bytes = EnginUtil.GetPixelParByte(format, source.ContainsChannel);
-        if (width >= 64 && height >= 64 && width * bytes % 256 == 0)
+        if (width >= 64 && height >= 64 && width * bytes % 256 == 0 && height % 16 == 0)
         {
             DownloadTexture(data, format, source);
             return;
         }
         if (source.ContainsChannel != Channel.RGBA) throw new NotSupportedException("Unaligned single/dual-channel TTCE readback");
         int stride = (width + 63) & ~63;
-        using var padded = CreateRenderTexture(stride, Math.Max(height, 64));
+        using var padded = CreateRenderTexture(stride, Math.Max((height + 15) & ~15, 64));
         using (var shader = GetComputeHandler(GenealCompute["MofuReadback"]))
         {
             shader.SetTexture(shader.NameToID("Source"), source);

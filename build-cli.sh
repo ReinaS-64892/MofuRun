@@ -4,14 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")"
 if [[ ${1:-} == --check-deps ]]; then exec bash ./check-build-deps.sh cli; fi
 if [[ ${1:-} == --without-ttce ]]; then
-    shift
-    export MOFU_TTCE=false
-else
-    if [[ ${1:-} == --with-ttce ]]; then shift; fi
-    export MOFU_TTCE=true
+    echo "Avatar builds require TTCE-Wgpu. Remove --without-ttce." >&2
+    exit 2
 fi
+if [[ ${1:-} == --with-ttce ]]; then shift; fi
 source ./check-build-deps.sh cli --advisory
-if [[ $MOFU_TTCE == true ]]; then ./build-ttce.sh; else ./fetch.sh; fi
+./build-ttce.sh
 ./build-ufbx.sh
 ./build-openexr.sh
 dotnet build src/cli/MofuRun.csproj -c Release "$@"
