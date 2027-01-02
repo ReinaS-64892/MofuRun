@@ -93,11 +93,12 @@ namespace UnityEngine
 
         // Only a fresh, unpublished import can transfer ownership. Raw native
         // views always borrow writable storage, so they cannot mutate the scene.
-        internal void AdoptPixels(byte[] owned)
+        internal void AdoptPixels(byte[] owned)=>SharePixels(UnsafeByteOperations.UnsafeWrap(owned));
+        internal void SharePixels(ByteString owned)
         {
             if(writable!=null || frozen!=null || owned.Length!=PixelCount*4)
                 throw new InvalidOperationException();
-            frozen=UnsafeByteOperations.UnsafeWrap(owned);
+            frozen=owned;
         }
         internal ByteString SnapshotPixels()=>frozen??ByteString.CopyFrom(MemoryMarshal.AsBytes(ReadPixelsSpan));
         // A raw array or NativeArray can be written long after it was borrowed.

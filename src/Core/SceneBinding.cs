@@ -90,9 +90,11 @@ internal sealed partial class SceneBinding : EditorContext
         }
     }
     readonly IReadOnlyDictionary<string,Type> extraBehaviours;
+    readonly AvatarImportCache imports;
     internal SceneBinding(SceneDocument scene,string assets=null,IReadOnlyDictionary<string,Type> behaviours=null,
-        IReadOnlyDictionary<string,Type> components=null,bool project=false,bool captureCubemapReferences=false,string localTestRoot=null,bool tolerateMissing=false)
+        IReadOnlyDictionary<string,Type> components=null,bool project=false,bool captureCubemapReferences=false,string localTestRoot=null,bool tolerateMissing=false,AvatarImportCache imports=null)
     {
+        this.imports=imports;
         Build.EnsureInitialized();
         this.captureCubemapReferences=captureCubemapReferences;
         this.tolerateMissing=tolerateMissing;

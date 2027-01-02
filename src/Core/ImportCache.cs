@@ -12,7 +12,8 @@ internal sealed class ImportCache
 {
     internal static YamlAssetCache Yaml=>new(Environment.GetEnvironmentVariable("MFR_IMPORT_CACHE")!="0");
     readonly ImportCacheEntry entry;
-    ImportCache(ImportCacheEntry entry)=>this.entry=entry;
+    internal readonly string Key;
+    ImportCache(ImportCacheEntry entry,string key)=>(this.entry,Key)=(entry,key);
 
     internal static string Root=>ImportCacheEntry.UserCache is {} dir?Path.Combine(dir,"MofuRun","imports","v1"):null;
 
@@ -27,7 +28,7 @@ internal sealed class ImportCache
         try { digest=SHA256.HashData(source); }
         finally { source.Position=0; }
         string version=$"{kind}\0{settings}\0{revision}\0{Environment.Version}\0";
-        return new(new ImportCacheEntry(Path.Combine(root,kind),version,digest));
+        return new(new ImportCacheEntry(Path.Combine(root,kind),version,digest),version+Convert.ToHexString(digest));
     }
 
     internal static ImportCache FileAsset(string kind,int revision,string settings,string file)

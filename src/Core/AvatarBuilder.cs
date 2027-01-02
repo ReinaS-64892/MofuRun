@@ -20,6 +20,7 @@ public sealed record AvatarBuildOptions
     public string? Platform { get; init; }
     public AvatarBuildTarget Target { get; init; }
     public string? ProjectDirectory { get; init; }
+    public AvatarImportCache? Imports { get; init; }
     public string? AssetDirectory { get; init; }
     public string? SyncFrom { get; init; }
     public bool TraceAndOptimize { get; init; }
@@ -136,7 +137,7 @@ public static class AvatarBuilder
         bool export = options.AvatarBundle != null;
         progress?.Invoke("Import", "Resolve assets and bind components", .05f);
         var build = new Build(scene, options.ProjectDirectory ?? options.AssetDirectory, project,
-            captureCubemapReferences: captureCubemaps, localTestRoot: options.LocalTestRoot, tolerateMissing: options.LocalTest)
+            captureCubemapReferences: captureCubemaps, localTestRoot: options.LocalTestRoot, tolerateMissing: options.LocalTest, imports: options.Imports)
         {
             NdmfPassCompleted = options.NdmfPassCompleted
         };

@@ -82,6 +82,7 @@ internal sealed partial class SceneBinding
         Dictionary<string,int> Options,string Group)
     {
         internal byte[] HalfPixels;
+        internal ImportCache PixelCache;
     }
 
     static ImageJob PrepareImage(string guid,string path,Stream stream)
@@ -122,7 +123,7 @@ internal sealed partial class SceneBinding
         image.importedNormalMap=options.GetValueOrDefault("textureType")==1;
         if (options.TryGetValue("mobileAstcFormat",out int astc))
             image.mobileOverride=(options.GetValueOrDefault("mobileAstcLimit"),(TextureFormat)astc);
-        AddImage(image);
+        AddImage(job);
         int format=options.GetValueOrDefault("textureFormat",-1);
         if(format<0 && options.GetValueOrDefault("textureCompression",1)==0)format=(int)TextureFormat.RGBA32;
         // Build passes always have access to decoded RGBA. Readability here
@@ -144,7 +145,7 @@ internal sealed partial class SceneBinding
     {
         var job=CreateImage(id,path,stream,options,mipBias,"");
         FillPixels(job);
-        AddImage(job.Image);
+        AddImage(job);
     }
 
     static ImageJob CreateImage(string id,string path,Stream stream,Dictionary<string,int> options,float mipBias,string group,bool cube=false)
@@ -194,7 +195,7 @@ internal sealed partial class SceneBinding
         return new(texture,path,stream,info.Width,info.Height,options,group);
     }
 
-    static void FillPixels(ImageJob job)
+    void FillPixels(ImageJob job)
     {
         var (texture,_,stream,w,h,options,_)=job;
         if(IsHdr(job.Path))
@@ -210,6 +211,12 @@ internal sealed partial class SceneBinding
         bool psd=PsdComposite.Matches(job.Path);
         if(psd)settings+=":composite:"+typeof(PsdComposite).Module.ModuleVersionId+":"+typeof(net.rs64.PSDParser.PSDLowLevelParser).Module.ModuleVersionId;
         var cache=ImportCache.Open("texture",ImportCache.TexturePixelsVersion,settings,stream);
+        if(imports?.Pixels(cache) is {} frozen)
+        {
+            texture.SharePixels(frozen);
+            return;
+        }
+        job.PixelCache=cache;
         if(cache?.Read(texture.PixelCount*4) is {} bytes)
         {
             texture.AdoptPixels(bytes);
@@ -229,10 +236,13 @@ internal sealed partial class SceneBinding
         cache?.Write(MemoryMarshal.AsBytes(texture.ReadPixelsSpan));
     }
 
-    void AddImage(Texture2D texture)
+    void AddImage(ImageJob job)
     {
+        var texture=job.Image;
+        var pixels=texture.SnapshotPixels();
+        if(job.PixelCache!=null)imports?.Remember(job.PixelCache,pixels);
         string id=texture.Id;
-        Scene.AddFrozenTexture(id,texture.name,texture.width,texture.height,texture.SnapshotPixels(),texture.mipmapCount,!texture.isDataSRGB,
+        Scene.AddFrozenTexture(id,texture.name,texture.width,texture.height,pixels,texture.mipmapCount,!texture.isDataSRGB,
             (TextureWrap)texture.wrapModeU,(TextureWrap)texture.wrapModeV,(TextureFilter)texture.filterMode,texture.anisoLevel,texture.mipMapBias);
         inputTextures.Add(id);
         textures.Add(id,texture);

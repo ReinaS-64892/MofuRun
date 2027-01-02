@@ -28,23 +28,34 @@ internal sealed partial class SceneBinding
 
     static bool IsModel(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".fbx" or ".obj";
 
-    static SceneDocument ImportModel(string path,bool meshSource)
+    SceneDocument ImportModel(string path,bool meshSource)
     {
         var cache=bridgeVersion.Value is {} version
             ? ImportCache.FileAsset("fbx",ImportCache.FbxVersion,$"{typeof(UfbxBackend).Module.ModuleVersionId}:{version}:{meshSource}",path)
             : null;
         // The backend creates a default manifest. Reconstruct a fresh document
         // on every hit; links to external materials are still resolved later.
+        static SceneDocument Restore(Unilacrum.Wire.Scene data)=>new(new Unilacrum.Wire.Manifest { Major=1,Kind="scene" },data);
+        if(imports?.Model(cache) is {} cached)return Restore(cached);
         if(cache?.Read() is {} bytes)
         {
-            try { return new SceneDocument(new Unilacrum.Wire.Manifest { Major=1,Kind="scene" },
-                Unilacrum.Wire.Scene.Parser.ParseFrom(bytes)); }
+            try
+            {
+                var data=Unilacrum.Wire.Scene.Parser.ParseFrom(bytes);
+                var result=Restore(data);
+                imports?.Remember(cache,data,bytes.Length);
+                return result;
+            }
             catch(InvalidProtocolBufferException) { }
         }
         var backend=new UfbxBackend();
         var scene=meshSource?backend.ImportMeshSource(path):backend.Import(path);
         if(cache!=null && scene.Data.CalculateSize()<=ScenePackage.ExtendedAvatarSceneLimit)
-            cache.Write(scene.Data.ToByteArray());
+        {
+            var encoded=scene.Data.ToByteArray();
+            cache.Write(encoded);
+            imports?.Remember(cache,scene.Data,encoded.Length);
+        }
         return scene;
     }
 

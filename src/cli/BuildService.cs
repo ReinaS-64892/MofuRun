@@ -131,7 +131,16 @@ internal sealed class BuildService
         catch (Exception e) when (e is IOException or JsonException or OperationCanceledException or ObjectDisposedException) { }
     }
 
-    static void Build(Job job)
+    readonly AvatarImportCache imports = ImportMemory();
+
+    static AvatarImportCache ImportMemory()
+    {
+        if (!int.TryParse(Environment.GetEnvironmentVariable("MFR_IMPORT_MEMORY_MB"), out var mb) || mb < 0)
+            return new AvatarImportCache();
+        return mb == 0 ? null : new AvatarImportCache((long)mb << 20);
+    }
+
+    void Build(Job job)
     {
         var (r, writer, _) = job;
         writer.WriteLine(JsonSerializer.Serialize(new { type = "started", r.id, protocol = Protocol }));
@@ -147,6 +156,7 @@ internal sealed class BuildService
             var options = new AvatarBuildOptions
             {
                 ProjectDirectory = r.project,
+                Imports = imports,
                 Target = target,
                 LocalTest = r.mode == "local-test",
                 AvatarBundle = r.mode switch
