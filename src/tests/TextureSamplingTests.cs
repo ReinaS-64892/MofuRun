@@ -312,6 +312,62 @@ internal static class TextureSamplingTests
         Reject(Bind());
     }
 
+    static void HdrFormats(string directory,Action<bool,string> check)
+    {
+        const string guid="34343434343434343434343434343434";
+        string path=Path.Combine(directory,"radiance.hdr");
+        using(var file=File.Create(path))
+        {
+            file.Write("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 16 +X 16\n"u8);
+            for(int y=0;y<16;y++)file.Write([2,2,0,16,144,128,144,16,144,64,144,131]);
+        }
+        MofuRun.SceneBinding Import(int compression,int format=-1)
+        {
+            File.WriteAllText(path+".meta",$$"""
+                guid: {{guid}}
+                TextureImporter:
+                  textureFormat: 1
+                  mipmaps: {enableMipMap: 1, sRGBTexture: 0}
+                  platformSettings:
+                  - {buildTarget: DefaultTexturePlatform, textureFormat: -1, textureCompression: {{compression}}}
+                  - {buildTarget: Standalone, overridden: {{(format<0?0:1)}}, textureFormat: {{format}}}
+                """);
+            var scene=new SceneDocument();
+            scene.CreateGameObject("Avatar");
+            return new MofuRun.SceneBinding(scene,directory);
+        }
+        var binding=Import(1);
+        var image=binding.LoadTexture(guid);
+        var raw=image.GetRawTextureData();
+        check(image.format==TextureFormat.BC6H && image.graphicsFormat==GraphicsFormat.RGB_BC6H_UFloat &&
+            raw.Length==368 && image.GetPixelData<byte>(4).Length==16 &&
+            Math.Abs(image.GetPixel(0,0).r-4)<.1f && Math.Abs(image.GetPixels(4).Single().r-4)<.1f,
+            "Standalone HDR auto compression keeps HDR in all BC6H mips");
+        using var stream=new MemoryStream();
+        ScenePackage.Write(stream,binding.Scene);
+        stream.Position=0;
+        var scene=ScenePackage.Read(stream);
+        var restored=new MofuRun.SceneBinding(scene).LoadTexture(guid);
+        check(restored.format==TextureFormat.BC6H && restored.GetRawTextureData().SequenceEqual(raw) &&
+            BitConverter.ToSingle(scene.Roots.Single().Snapshots["AvatarTexture."+guid]["sourceFloat"].GetValue<ReadOnlyMemory<byte>>().Span)==4,
+            "BC6H blocks and the full precision source survive .ulac");
+        check(Import(0,24).LoadTexture(guid).GetRawTextureData().SequenceEqual(raw) &&
+            Import(0).LoadTexture(guid).format==TextureFormat.RGBAHalf &&
+            Import(1,17).LoadTexture(guid).format==TextureFormat.RGBAHalf &&
+            Import(1,20).LoadTexture(guid).format==TextureFormat.RGBAFloat,"Standalone HDR format overrides");
+        var previous=UnityEditor.EditorUserBuildSettings.activeBuildTarget;
+        try
+        {
+            foreach(var mobile in new[]{UnityEditor.BuildTarget.Android,UnityEditor.BuildTarget.iOS})
+            {
+                UnityEditor.EditorUserBuildSettings.activeBuildTarget=mobile;
+                check(Import(1,24).LoadTexture(guid).format==TextureFormat.RGBAFloat,
+                    "Standalone BC6H override does not affect "+mobile);
+            }
+        }
+        finally { UnityEditor.EditorUserBuildSettings.activeBuildTarget=previous; }
+    }
+
     static void Hdr(string directory,Action<bool,string> check)
     {
         const string guid="33333333333333333333333333333333";
@@ -340,6 +396,7 @@ internal static class TextureSamplingTests
         PrecisionImport(directory,check);
         CubeLayouts(directory,check);
         Hdr(directory,check);
+        HdrFormats(directory,check);
         Exr(directory,check,".hdr");
         Exr(directory,check,".exr");
         const string texture="78147814781478147814781478147814";

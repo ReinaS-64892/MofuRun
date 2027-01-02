@@ -84,6 +84,8 @@ internal sealed partial class SceneBinding
         Dictionary<string,int> Options,string Group)
     {
         internal ImportCache PixelCache;
+        internal byte[] SourceFloat,SourceHalf;
+        internal TextureFormat Target;
     }
 
     static ImageJob PrepareImage(string guid,string path,Stream stream)
@@ -130,6 +132,10 @@ internal sealed partial class SceneBinding
             ..(cube ? new[]{I("generateCubemap",options.GetValueOrDefault("generateCubemap",6))} : Array.Empty<SnapshotField>()),
             I("m_TextureFormat",image.format==TextureFormat.RGBA32?format:(int)image.format),
             ..NativeTextureFields(image.format,image.StoredBytes,!image.isDataSRGB),
+            ..(job.SourceFloat==null ? [] : new[]{SnapshotField.Scalar("sourceFloat","bytes",job.SourceFloat)}),
+            ..(job.SourceHalf==null ? [] : new[]{SnapshotField.Scalar("rgbaHalf","bytes",job.SourceHalf)}),
+            ..(cube && image.format is TextureFormat.RGBAHalf or TextureFormat.RGBAFloat
+                ? new[]{I("bundleTextureFormat",format)} : []),
             B("normalMap",options.GetValueOrDefault("textureType")==1),
             B("m_IsReadable",options.GetValueOrDefault("isReadable",1)!=0),
             B("m_IgnoreMipmapLimit",options.GetValueOrDefault("ignoreMipmapLimit",1)!=0),
@@ -207,7 +213,10 @@ internal sealed partial class SceneBinding
             wrapModeU=(TextureWrapMode)Get("wrapU",0,3),wrapModeV=(TextureWrapMode)Get("wrapV",0,3),
             filterMode=(FilterMode)Get("filterMode",1,2),anisoLevel=Get("aniso",1,16),mipMapBias=mipBias
         };
-        return new(texture,path,stream,info.Width,info.Height,options,group);
+        // Resolve the thread-local build target before dispatching image workers.
+        var target=cube ? format : HdrTarget(texture,options.GetValueOrDefault("textureFormat",-1),
+            options.GetValueOrDefault("textureCompression",1));
+        return new(texture,path,stream,info.Width,info.Height,options,group) { Target=target };
     }
 
     void FillPixels(ImageJob job)
@@ -225,6 +234,7 @@ internal sealed partial class SceneBinding
             var data=Decode();
             ConvertChannels(data,texture.format,swizzle,alpha,flip);
             texture.ImportNativeImage(data,w,h);
+            ImportHdrFormat(job);
             return;
         }
         if(psd)settings+=":composite:"+typeof(PsdComposite).Module.ModuleVersionId+":"+typeof(net.rs64.PSDParser.PSDLowLevelParser).Module.ModuleVersionId;

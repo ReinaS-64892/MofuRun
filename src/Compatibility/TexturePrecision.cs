@@ -80,10 +80,22 @@ namespace UnityEngine
             if (encoded != null) encoded = (byte[])encoded.Clone();
             rawBorrowed = false;
         }
+        internal bool HighPrecisionRead => DirectPixels || format==TextureFormat.BC6H;
         internal Color ReadColor(int index)
         {
+            if(format==TextureFormat.BC6H)
+            {
+                int x=index%width,y=index/width;
+                int offset=16*((y/4)*((width+3)/4)+x/4);
+                Span<Color> block=stackalloc Color[16];
+                DecodeBc6(NativeBytes.AsSpan(offset,16),4,4,block);
+                return block[(y%4)*4+x%4];
+            }
             return MofuRun.TexturePixels.ReadColor(NativeBytes.AsSpan(index * directStride, directStride), format);
         }
+        static void DecodeBc6(ReadOnlySpan<byte> bytes,int width,int height,Span<Color> destination) =>
+            AssetRipper.TextureDecoder.Bc.Bc6h.Decompress<AssetRipper.TextureDecoder.Rgb.Formats.ColorRGBA<float>,float>(
+                bytes,width,height,false,MemoryMarshal.AsBytes(destination));
         internal void WriteColor(int index, Color color)
         {
             var pixel = NativeBytes.AsSpan(index * directStride, directStride);
@@ -117,7 +129,7 @@ namespace UnityEngine
                 SetPixelBytes(src.NativeBytes.AsSpan(offset, src.ByteOffset(srcMip + 1) - offset), dstMip);
                 return;
             }
-            if (source is Texture2D image && image.DirectPixels && DirectPixels)
+            if (source is Texture2D image && image.HighPrecisionRead && DirectPixels)
             {
                 SetPixels(image.GetPixels(srcMip), dstMip);
                 return;

@@ -101,10 +101,13 @@ namespace UnityEngine
         }
         public Color[] GetPixels(int level=0)
         {
-            if(!DirectPixels)return Array.ConvertAll(GetPixels32(level),p=>(Color)p);
+            if(!HighPrecisionRead)return Array.ConvertAll(GetPixels32(level),p=>(Color)p);
             var (start,count)=LevelRange(level).GetOffsetAndLength(PixelCount);
             var result=new Color[count];
-            for(int i=0;i<count;i++)result[i]=ReadColor(start+i);
+            if(format==TextureFormat.BC6H)
+                DecodeBc6(NativeBytes.AsSpan(ByteOffset(level),ByteOffset(level+1)-ByteOffset(level)),
+                    Math.Max(1,width>>level),Math.Max(1,height>>level),result);
+            else for(int i=0;i<count;i++)result[i]=ReadColor(start+i);
             return result;
         }
         Span<Color32> Level(int level)=>pixels.AsSpan()[LevelRange(level)];

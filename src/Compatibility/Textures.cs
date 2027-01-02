@@ -186,7 +186,7 @@ namespace UnityEngine
             Color Pixel(int x,int y)
             {
                 int index=PixelIndex(x,y);
-                if(this is Texture2D image && image.DirectPixels)
+                if(this is Texture2D image && image.HighPrecisionRead)
                 {
                     var value=image.ReadColor(index);
                     return !rawBilinear && isDataSRGB ? value.linear : value;
@@ -210,7 +210,7 @@ namespace UnityEngine
         public Color GetPixel(int x,int y)
         {
             int index=PixelIndex(x,y);
-            return DirectPixels ? ReadColor(index) : (Color)ReadPixelsSpan[index];
+            return HighPrecisionRead ? ReadColor(index) : (Color)ReadPixelsSpan[index];
         }
         public Color GetPixelBilinear(float u,float v)=>Sample(u,v,rawBilinear:true);
         public bool streamingMipmaps;
@@ -297,7 +297,7 @@ namespace UnityEngine
             for(int i=0;i<count;i++)
                 Surface[i]=source switch
                 {
-                    Texture2D image when image.DirectPixels=>image.ReadColor(i),
+                    Texture2D image when image.HighPrecisionRead=>image.ReadColor(i),
                     RenderTexture rt=>rt.ReadColor(i),
                     _=>(Color)source.ReadPixelsSpan[i]
                 };

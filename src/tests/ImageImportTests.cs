@@ -72,7 +72,13 @@ internal static class ImageImportTests
         check(Load(half).format==TextureFormat.RGBAHalf && Load(half).GetPixel(1,0)==new Color(-1.75f,-1.75f,-1.75f,1),
             "HALF EXR luminance import");
         if(bundled)
-            check(Load(tiled).GetPixel(0,0)==new Color(float.BitIncrement(1),-2,100000,1),"bundled Zstd EXR");
+        {
+            var compressed=Load(tiled);
+            var source=scene.Roots.Single().Snapshots["AvatarTexture."+tiled]["sourceFloat"].GetValue<ReadOnlyMemory<byte>>().Span;
+            check(compressed.format==TextureFormat.BC6H && BitConverter.ToSingle(source)==float.BitIncrement(1) &&
+                BitConverter.ToSingle(source[4..])==-2 && BitConverter.ToSingle(source[8..])==100000,
+                "bundled Zstd EXR retains full precision before BC6H conversion");
+        }
         else Console.Error.WriteLine("SKIP Zstd EXR (build-openexr.sh has not been run)");
         var red=new Color32(255,0,0,255);
         check(Load(gif).GetPixels32().All(p=>p==red),"GIF imports its first frame");
