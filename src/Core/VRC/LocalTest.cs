@@ -49,9 +49,12 @@ internal sealed partial class SceneBinding
             throw new InvalidDataException($"{mode} requires at least one material.");
         if(localTest && root.Snapshots.TryGetValue("PipelineManager",out var pipeline))root.RemoveSnapshot(pipeline);
         string licenses=null;
+        var snapshots=Scene.Nodes.SelectMany(n=>n.Snapshots.Values).ToArray();
+        var lilInputs=new System.Collections.Generic.List<(string Path,V Fields)>();
         var invalidVariants=localTest && previewShaders ? new System.Collections.Generic.HashSet<int>() : null;
         void Compile(string folder,int count)
         {
+            if(lilInputs.Count!=0)OptimizeLilToonInputs(folder,lilInputs,snapshots);
             void Report(int done)=>progress("Shaders",$"D3D11 variants {done}/{count}",.75f+.14f*done/count);
             Console.Error.WriteLine($"Compiling {count} D3D11 variants.");
             licenses=NativeShaderCompiler.Compile(folder,count,invalidVariants,progress==null?null:Report);
@@ -75,7 +78,6 @@ internal sealed partial class SceneBinding
                 file.EndsWith(".renderTexture",StringComparison.OrdinalIgnoreCase)?ProjectRenderTarget(file,link):null;
         }
         var shaderCompiler=new ShaderLabCompiler(Scene,guid=>resourceFiles[guid],TextureId,Compile,RenderTargetId);
-        var snapshots=Scene.Nodes.SelectMany(n=>n.Snapshots.Values).ToArray();
         var particles=snapshots.Where(s=>s.TypeName=="ParticleSystemRenderer")
             .SelectMany(s=>s.Fields.Rows("m_Materials")).Select(f=>f.GetValue<string>()).ToHashSet();
         particles.ExceptWith(Scene.Nodes.SelectMany(n=>n.MaterialIds));
@@ -160,6 +162,7 @@ internal sealed partial class SceneBinding
             else if((surfaceShaders || packaged) && path!=null &&
                 shaderCompiler.TryAuthoredMaterial(material.Id,fields,guid,out bool geometry))
             {
+                if(packaged && !localTest)lilInputs.Add((path,fields));
                 if(!packaged)authored++;
                 else if(geometry)fur++;
             }

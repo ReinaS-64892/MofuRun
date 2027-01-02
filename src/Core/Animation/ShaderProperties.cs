@@ -21,7 +21,7 @@ internal sealed partial class SceneBinding
         \G(?:(?:\s+|//[^\n]*|/\*.*?\*/)*)(?:"(?<str>(?:[^"\\]|\\.)*)"|(?<id>\w+)|(?<other>.))
         """,RegexOptions.Singleline|RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
 
-    static ObjectSnapshot ReadShaderProperties(string path,string guid)
+    static ObjectSnapshot ReadShaderProperties(string path,string guid,Shader metadata=null)
     {
         string text=File.ReadAllText(path);
         int offset=0;
@@ -41,9 +41,10 @@ internal sealed partial class SceneBinding
             if(token!=expected)throw new InvalidDataException("Unsupported ShaderLab property declaration");
             Advance();
         }
-        void Skip(string start,string end)
+        string Skip(string start,string end)
         {
             Expect(start);
+            string first=token;
             int depth=1;
             while(depth>0)
             {
@@ -51,6 +52,7 @@ internal sealed partial class SceneBinding
                 if(token==end)depth--;
                 Advance();
             }
+            return first;
         }
         Advance();
         Expect("Shader");
@@ -74,7 +76,13 @@ internal sealed partial class SceneBinding
         var declarations=new Dictionary<string,F>(StringComparer.Ordinal);
         while(token!="}")
         {
-            while(token=="[")Skip("[","]");
+            var flags=ShaderPropertyFlags.None;
+            while(token=="[")
+            {
+                var attribute=Skip("[","]");
+                if(attribute=="Gamma")flags|=ShaderPropertyFlags.Gamma;
+                if(attribute=="HDR")flags|=ShaderPropertyFlags.HDR;
+            }
             string key=Advance();
             if(!key.All(c=>c=='_' || char.IsAsciiLetterOrDigit(c)))return null;
             Expect("(");
@@ -91,6 +99,11 @@ internal sealed partial class SceneBinding
                 "2d" or "3d" or "cube" or "2darray" or "cubearray"=>ShaderPropertyType.Texture,
                 _=>throw new InvalidDataException("Unsupported ShaderLab property type")
             };
+            if(metadata!=null)
+            {
+                metadata.Declare(key,type);
+                metadata.Flags[key]=flags;
+            }
             if(type==ShaderPropertyType.Range)Skip("(",")");
             Expect(")");
             Expect("=");

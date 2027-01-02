@@ -41,6 +41,7 @@
     <ProjectReference Include="../Narazaka/AddMaterialSlots/MofuRun.AddMaterialSlots.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../Narazaka/ChangeRenderQueue/MofuRun.ChangeRenderQueue.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../Narazaka/FloorAdjuster/MofuRun.FloorAdjuster.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../LilToon/MofuRun.LilToon.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../LNU/MofuRun.LilToonUtility.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../FaceTune/MofuRun.FaceTune.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../PASU/MofuRun.PASU.csproj" PrivateAssets="compile" />

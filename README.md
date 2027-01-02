@@ -412,6 +412,17 @@ PC 用の Humanoid と `--project`、次節と同じコンパイラ環境が必�
   `.vrca` の場合は Unilacrum がブロック圧縮、LZMA 圧縮と容量の検査を行います。
   同名の出力やライセンスファイルは上書きしません。
 
+PC の `--avatar-build` と `--avatar-check` は、NDMF の処理後に lilToon の
+`lilOptimizer.GetOptimizedText` を実行します。アニメーションで切り替える材質も含め、
+対象の全材質に同じ型と属性で保存された値を渡し、アニメーションで変わる値は変数として残します。
+コンパイル用の一時ディレクトリだけで入力ヘッダーを差し替えます。
+診断の `lilToon: optimized` に対象の材質数と定数定義数が出ます。
+最適化処理のエラーや非対応の入力ヘッダー構成ではビルドを停止します。
+
+この処理は通常の lilToon の HLSL 入力を定数化します。Multi、Lite、FakeShadow、
+モバイル向け出力と Local Test は対象外です。Unity 上でのシェーダーコンテナの再生成や、
+未使用機能の設定の書き換えは行いません。
+
 CLI は SDK のビルド済みフラグを新たに設定しません。SDK の公開条件の検査、
 アップロードやクライアントの起動も行いません。
 Linux の Unity Editor から生成物を VRChat SDK の公開 API で送信する手順は

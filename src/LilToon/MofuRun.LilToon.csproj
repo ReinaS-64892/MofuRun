@@ -9,6 +9,8 @@
     <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
     <None Include="$(PackageDir)/LICENSE" Link="licenses/lilToon.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(PackageDir)/package.json" Link="lilToon/package.json" CopyToOutputDirectory="PreserveNewest" />
+    <InternalsVisibleTo Include="MofuRun.Core" />
+    <Compile Include="$(PackageDir)/Editor/lilOptimizer.cs" />
     <Compile Include="$(PackageDir)/Editor/lilConstants.cs" />
     <Compile Include="$(PackageDir)/Editor/lilEnumeration.cs" />
     <Compile Include="$(PackageDir)/Editor/lilMaterialUtils.cs" />

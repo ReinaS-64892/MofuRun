@@ -17,6 +17,7 @@ internal abstract class EditorPackages
     internal static EditorPackages Current { get; set; }
     internal abstract IReadOnlyList<Assembly> Assemblies { get; }
 
+    internal virtual Shader FindShader(string name)=>null;
     internal abstract string PackagePath(string guid);
     internal abstract Object LoadAsset(Type type, string path, string guid);
     internal abstract void InitializeComponent(Component component);

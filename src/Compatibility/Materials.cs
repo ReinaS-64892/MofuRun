@@ -35,6 +35,8 @@ namespace UnityEngine
         internal readonly Dictionary<int,float> DefaultFloats=new();
         internal readonly Dictionary<int,Vector4> DefaultVectors=new();
         internal bool HasDeclarations=>properties.Count!=0;
+        internal readonly Dictionary<string,Rendering.ShaderPropertyFlags> Flags=new(StringComparer.Ordinal);
+        public Rendering.ShaderPropertyFlags GetPropertyFlags(int index)=>Flags.GetValueOrDefault(GetPropertyName(index));
         internal void Declare(string key,Property type)
         {
             if(indices.TryAdd(key,properties.Count)) properties.Add((key,type));
@@ -91,6 +93,7 @@ namespace UnityEngine
         internal bool SavedPropertiesOnly;
         public static Shader Find(string id)
         {
+            if(MofuRun.EditorPackages.Current?.FindShader(id) is {} declared)return declared;
             if(shaders.TryGetValue(id,out var s))return s;
             s=new Shader{name=id};
             if(id is "Standard" or "VRChat/Mobile/Toon Lit" or "Mobile/VertexLit")
@@ -248,6 +251,22 @@ namespace UnityEditor
             };
         }
     }
+}
+namespace UnityEngine.Rendering
+{
+    [Flags] public enum ShaderPropertyFlags { None=0, HDR=16, Gamma=32 }
+}
+namespace UnityEngine
+{
+    public enum ColorSpace { Gamma, Linear }
+    public static partial class Mathf
+    {
+        public static float GammaToLinearSpace(float value)=>new Color(value,0,0).linear.r;
+    }
+}
+namespace UnityEditor
+{
+    public static class PlayerSettings { public static ColorSpace colorSpace=>ColorSpace.Linear; }
 }
 namespace UnityEngine.Rendering { public enum ShaderPropertyType { Color,Vector,Float,Range,Texture,Int } }
 namespace UnityEngine

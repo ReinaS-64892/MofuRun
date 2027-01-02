@@ -114,6 +114,7 @@ internal static class NativeShaderTests
         File.WriteAllText(bad,"#error broken shader");
         MustFail(invalid);
 
+        LilToonUploadTests.Verify(root,check);
         var plain=root.CreateSubdirectory("plain");
         File.WriteAllText(Path.Combine(plain.FullName,"0.hlsl"),"""
             float4 vert(float4 pos : POSITION) : SV_Position { return pos; }

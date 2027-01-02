@@ -103,7 +103,7 @@ internal static class AssemblyTests
                 $"Unexpected dependencies of {owner.GetName().Name} ({string.Join(", ", names)})");
         }
         Dependencies(cli, core);
-        Dependencies(core, [api, editor, scene, ndmf, ma, aao, sets, tttRuntime, ttt, tse, ttce, wgpuSupport, pasu, faceEmo, faceTune, lnu, meshia, overall, materialEditor, light, mmd, shadow, prefabulousVRChat, vqt, vqtPlugin, ..ndmfOnly]);
+        Dependencies(core, [api, editor, lilToon, scene, ndmf, ma, aao, sets, tttRuntime, ttt, tse, ttce, wgpuSupport, pasu, faceEmo, faceTune, lnu, meshia, overall, materialEditor, light, mmd, shadow, prefabulousVRChat, vqt, vqtPlugin, ..ndmfOnly]);
         foreach (var tool in ndmfOnly) Dependencies(tool, api, ndmf);
         Dependencies(materialEditor, api, editor, ndmf, ma);
         Dependencies(overall, api, ndmf, meshia);

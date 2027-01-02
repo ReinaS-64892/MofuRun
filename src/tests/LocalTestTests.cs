@@ -494,8 +494,20 @@ internal static class LocalTestTests
         string strictInput=Path.Combine(offline.FullName,"source.ulac");
         using(var f=File.Create(strictInput))ScenePackage.Write(f,scene);
         string strictOutput=Path.Combine(offline.FullName,"assigned.vrca");
-        MofuRun.AvatarBuilder.Build(strictInput,strictOutput,new MofuRun.AvatarBuildOptions{
-            ProjectDirectory=project.FullName,AvatarBundle=MofuRun.AvatarBundleOptions.Assigned(assigned)});
+        var previous=Console.Error;
+        using var diagnostics=new StringWriter();
+        try
+        {
+            Console.SetError(diagnostics);
+            MofuRun.AvatarBuilder.Build(strictInput,strictOutput,new MofuRun.AvatarBuildOptions{
+                ProjectDirectory=project.FullName,AvatarBundle=MofuRun.AvatarBundleOptions.Assigned(assigned)});
+        }
+        finally { Console.SetError(previous); }
+        check(diagnostics.ToString().Contains("lilToon: optimized 1 material(s), 2 constant definition(s)") &&
+            new[]{"lil_common_input.hlsl","lil_common_input_opt.hlsl"}.All(name=>
+                File.ReadAllBytes(Path.Combine(shader,"Includes",name)).SequenceEqual(
+                    File.ReadAllBytes(Path.Combine(target.FullName,"Shader","Includes",name)))),
+            "Assigned PC builds optimize only the staged lilToon headers");
         check(new FileInfo(strictOutput).Length>0,"matching assigned ID with a supported shader");
         string baseMaterial=File.ReadAllText(mat);
         string variantSource=baseMaterial.Replace("  m_SavedProperties:",
@@ -703,7 +715,7 @@ internal static class LocalTestTests
             Console.Error.Write(log);
             p.WaitForExit();
             if(p.ExitCode==0)
-                check((expectedWarning==null || log.Contains(expectedWarning)) &&
+                check(!log.Contains("lilToon: optimized") && (expectedWarning==null || log.Contains(expectedWarning)) &&
                     log.Contains("0 missing Texture2D, 1 unsupported cubemap") && log.Contains("resolved 1 Texture2D slot(s) to null") &&
                     log.Contains("geometry passes for 1 Fur material") && log.Contains(standardParticles ?
                         "compiled Particles/Standard Unlit for 1 material" : "particle preview for 1 material") &&

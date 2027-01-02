@@ -142,12 +142,35 @@ internal sealed class BuildPackages : EditorPackages
         return nadena.dev.ndmf.PluginResolver.FindPluginTypes().Where(type => active.Contains(type.Assembly));
     }
 
+    // lilOptimizer reads the base file via AssetDatabase even when returning
+    // text. Resolve both GUIDs against the private compiler staging directory.
+    string lilInput,lilOptimized;
+    Shader lilProperties;
+    internal override Shader FindShader(string name)=>name=="Hidden/ltspass_proponly"?lilProperties:null;
+    internal string OptimizeLilToon(string input,string optimized,Shader properties,Material[] materials,AnimationClip clip)
+    {
+        try
+        {
+            lilInput=input;
+            lilOptimized=optimized;
+            lilProperties=properties;
+            return lilToon.lilOptimizer.GetOptimizedText(materials,[clip]);
+        }
+        finally
+        {
+            lilInput=lilOptimized=null;
+            lilProperties=null;
+        }
+    }
+
     const string FaceTuneLocale = "a9a14ed168f25bc4dabf54f2e630fd78";
     internal override string PackagePath(string guid) => guid switch
     {
         "488c994003974b3ab2796371cf627bca" => Path.Combine(AppContext.BaseDirectory, "Localization", "MA"),
         "28b1340a11795724997e5bcda57804da" => Path.Combine(AppContext.BaseDirectory, "Localization", "MakeItMmd"),
         FaceTuneLocale => FaceTuneLocale,
+        "8ff7f7d9c86e1154fb3aac5a8a8681bb" => lilInput,
+        "571051a232e4af44a98389bda858df27" => lilOptimized,
         _ => null
     };
 

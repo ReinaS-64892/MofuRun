@@ -177,14 +177,30 @@ namespace UnityEditor
                 if(key=="first")return new SerializedProperty {serializedObject=serializedObject,name=key,read=()=>Shader.IDToProperty(properties[index])};
                 if(key=="second" && name=="m_SavedProperties.m_TexEnvs")
                     return new SerializedProperty {serializedObject=serializedObject,parent=this,name=key};
+                if(key=="second")
+                {
+                    var source=(Material)serializedObject.targetObject;
+                    int id=properties[index];
+                    if(name=="m_SavedProperties.m_Floats")
+                        return new SerializedProperty {serializedObject=serializedObject,parent=this,name=key,
+                            propertyType=SerializedPropertyType.Float,read=()=>source.GetFloat(id),write=v=>source.SetFloat(id,(float)v)};
+                    if(name=="m_SavedProperties.m_Colors")
+                        return new SerializedProperty {serializedObject=serializedObject,parent=this,name=key,
+                            propertyType=SerializedPropertyType.Color,read=()=>source.GetColor(id),write=v=>source.SetColor(id,(Color)v)};
+                }
                 return null;
             }
             // NDMF VisitAssets walks through each material texture slot when
             // collecting generated assets for serialization.
-            if(name=="second" && parent?.name=="m_SavedProperties.m_TexEnvs" && key=="m_Texture")
+            if(name=="second" && parent?.name=="m_SavedProperties.m_TexEnvs" && key is "m_Texture" or "m_Scale" or "m_Offset")
             {
                 int id=parent.properties[parent.index];
                 var material=(Material)serializedObject.targetObject;
+                if(key=="m_Scale" || key=="m_Offset")
+                    return new SerializedProperty {serializedObject=serializedObject,parent=this,name=key,
+                        propertyType=SerializedPropertyType.Vector2,
+                        read=()=>key=="m_Scale"?material.GetTextureScale(id):material.GetTextureOffset(id),
+                        write=v=>{if(key=="m_Scale")material.SetTextureScale(id,(Vector2)v);else material.SetTextureOffset(id,(Vector2)v);}};
                 return new SerializedProperty {serializedObject=serializedObject,parent=this,name=key,
                     propertyType=SerializedPropertyType.ObjectReference,read=()=>material.GetTexture(id),
                     write=v=>material.SetTexture(id,(Texture)v)};
