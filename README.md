@@ -482,6 +482,8 @@ Linux では `$XDG_CACHE_HOME/MofuRun/d3d11/v1`（既定は `~/.cache/MofuRun/d3
 lilToon がビルド時に書き換える `lil_common_input_opt.hlsl` は、コンパイラが全ステージで未使用と確認したジョブに限り、内容が変わってもキャッシュを再利用します。
 読み込んだジョブはヘッダーの内容ごとに保存します。`.shader` の書き換えで生成する HLSL 自体が変わった場合は別のジョブとして扱います。
 Local Test は既定で非圧縮の UnityFS を出力します（`ULAC_LOCAL_LZMA=none`）。圧縮時間を省けますが、出力サイズは大きくなります。
+PC の非圧縮 Local Test では、メッシュ、アニメーションクリップ、シェーダーの書き出しを最大 6 並列で処理します。
+全テクスチャを RGBA8 のまま出力できる場合は、画素をシーンから出力先に直接書き込みます。
 LZMA 圧縮を使うには `ULAC_LOCAL_LZMA=fast` を指定します。7-Zip を使う場合は `compact` で圧縮率を優先し、`classic` で従来設定に戻せます。
 
 テクスチャの圧縮は UnityFS の圧縮と別に選択できます。既定は `ULAC_LOCAL_TEXTURES=rgba` です。
