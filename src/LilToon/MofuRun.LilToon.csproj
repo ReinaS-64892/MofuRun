@@ -2,15 +2,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <PackageDir>../../upstream/lilToon/Assets/lilToon</PackageDir>
-    <DefineConstants>$(DefineConstants);LILTOON_VRCSDK3_AVATARS</DefineConstants>
+    <DefineConstants>$(DefineConstants);LILTOON_VRCSDK3_AVATARS;LILTOON_DISABLE_ASSET_MODIFICATION;UNITY_2020_2_OR_NEWER;UNITY_2019_4_OR_NEWER</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
     <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
     <None Include="$(PackageDir)/LICENSE" Link="licenses/lilToon.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(PackageDir)/package.json" Link="lilToon/package.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PackageDir)/BaseShaderResources/*.lilinternal;$(PackageDir)/BaseShaderResources/*.lilblock"
+          Link="lilToon/BaseShaderResources/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(PackageDir)/CustomShaderResources/**/*.lilblock"
+          Link="lilToon/CustomShaderResources/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <InternalsVisibleTo Include="MofuRun.Core" />
     <Compile Include="$(PackageDir)/Editor/lilOptimizer.cs" />
+    <Compile Include="$(PackageDir)/Editor/lilToonSetting.cs" />
+    <Compile Include="$(PackageDir)/Editor/lilShaderContainerImporter.cs" />
     <Compile Include="$(PackageDir)/Editor/lilConstants.cs" />
     <Compile Include="$(PackageDir)/Editor/lilEnumeration.cs" />
     <Compile Include="$(PackageDir)/Editor/lilMaterialUtils.cs" />

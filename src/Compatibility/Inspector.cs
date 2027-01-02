@@ -61,10 +61,12 @@ namespace UnityEngine
 namespace UnityEngine {public class TextAreaAttribute:Attribute {}}
 namespace UnityEngine
 {
+    public class Font : Object {}
     public static class Application
     {
         [ThreadStatic] internal static string ProjectDirectory;
         public static string dataPath=>System.IO.Path.GetFullPath("Assets",ProjectDirectory??Environment.CurrentDirectory);
+        public static string unityVersion=>"6000.0.67f1";
         public static bool isBatchMode=>true;
         public static bool isPlaying => false;
         public static void OpenURL(string url)=>throw new NotSupportedException("Inspector UI");

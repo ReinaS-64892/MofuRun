@@ -33,8 +33,13 @@ namespace UnityEngine.SceneManagement
         }
     }
 
+    public static class SceneUtility
+    {
+        public static string GetScenePathByBuildIndex(int index)=>throw new ArgumentOutOfRangeException(nameof(index));
+    }
     public static class SceneManager
     {
+        public static int sceneCountInBuildSettings=>0;
         public static int sceneCount=>EditorContext.Active?.OpenScenes.Count??0;
         public static Scene GetSceneAt(int index)=>EditorContext.Current.OpenScenes[index];
         public static Scene GetActiveScene()=>EditorContext.Active?.ActiveScene??default;
@@ -61,6 +66,7 @@ namespace UnityEditor.SceneManagement
 
     public static class EditorSceneManager
     {
+        public static Scene OpenScene(string path)=>throw new NotSupportedException("Opening project scenes");
         public static Action<Scene,string> sceneSaving;
         public static Action<Scene,NewSceneMode> sceneOpened;
         public static Action<Scene> sceneClosed;

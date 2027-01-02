@@ -64,6 +64,15 @@ namespace UnityEngine
             return resolver;
         }
         public static string ToJson(object data) => JsonSerializer.Serialize(data, options);
+        static readonly JsonSerializerOptions indented=new(options){WriteIndented=true};
+        public static string ToJson(object data,bool prettyPrint)=>JsonSerializer.Serialize(data,prettyPrint?indented:options);
+        public static void FromJsonOverwrite(string text,object target)
+        {
+            using var document=JsonDocument.Parse(text);
+            foreach(var field in UnityEditor.AssetGraph.Fields(target.GetType()))
+                if(!field.IsInitOnly && document.RootElement.TryGetProperty(field.Name,out var value))
+                    field.SetValue(target,value.Deserialize(field.FieldType,options));
+        }
         public static T FromJson<T>(string text) => JsonSerializer.Deserialize<T>(text, options);
     }
 }

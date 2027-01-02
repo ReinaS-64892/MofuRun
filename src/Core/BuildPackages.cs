@@ -169,6 +169,8 @@ internal sealed class BuildPackages : EditorPackages
         "488c994003974b3ab2796371cf627bca" => Path.Combine(AppContext.BaseDirectory, "Localization", "MA"),
         "28b1340a11795724997e5bcda57804da" => Path.Combine(AppContext.BaseDirectory, "Localization", "MakeItMmd"),
         FaceTuneLocale => FaceTuneLocale,
+        "1acd4e79a7d2c6c44aa8b97a1e33f20b" when lilToon.lilDirectoryManager.BuildDirectory!=null =>
+            Path.Combine(AppContext.BaseDirectory,"lilToon","CustomShaderResources"),
         "8ff7f7d9c86e1154fb3aac5a8a8681bb" => lilInput,
         "571051a232e4af44a98389bda858df27" => lilOptimized,
         _ => null

@@ -50,11 +50,11 @@ internal sealed partial class SceneBinding
         if(localTest && root.Snapshots.TryGetValue("PipelineManager",out var pipeline))root.RemoveSnapshot(pipeline);
         string licenses=null;
         var snapshots=Scene.Nodes.SelectMany(n=>n.Snapshots.Values).ToArray();
-        var lilInputs=new System.Collections.Generic.List<(string Path,V Fields)>();
+        LilToonUpload upload=null;
         var invalidVariants=localTest && previewShaders ? new System.Collections.Generic.HashSet<int>() : null;
         void Compile(string folder,int count)
         {
-            if(lilInputs.Count!=0)OptimizeLilToonInputs(folder,lilInputs,snapshots);
+            upload?.OptimizeInputs(folder);
             void Report(int done)=>progress("Shaders",$"D3D11 variants {done}/{count}",.75f+.14f*done/count);
             Console.Error.WriteLine($"Compiling {count} D3D11 variants.");
             licenses=NativeShaderCompiler.Compile(folder,count,invalidVariants,progress==null?null:Report);
@@ -85,6 +85,8 @@ internal sealed partial class SceneBinding
             .SelectMany(s=>s.Fields.Rows("m_Materials")).Select(f=>f.GetValue<string>()));
         int stale=0,previews=0,surfaces=0,fur=0,missing=0,cubemaps=0,authored=0,standardParticles=0,standard=0,mobileLit=0,mobileAdd=0;
         var materials=Scene.Materials.Values.ToArray();
+        bool previewMaterial=localTest && previewShaders;
+        var resolved=new System.Collections.Generic.List<(SceneMaterial Material,ObjectSnapshot Data,string Guid,string Path,V Fields,bool Packaged)>();
         int index=0;
         foreach(var material in materials)
         {
@@ -93,12 +95,6 @@ internal sealed partial class SceneBinding
             root.Snapshots.TryGetValue("AvatarMaterial."+material.Id,out var data);
             string guid=data!=null && root.Snapshots.TryGetValue(data.Fields.TextOf("shader"),out var shader)
                 ? shader.Fields.TextOf("guid") : "";
-            bool particle=particles.Contains(material.Id);
-            void ReportPreview(string kind)
-            {
-                var key=Guid.TryParseExact(guid,"N",out var shaderId)?shaderId.ToString("N"):"unknown";
-                Console.Error.WriteLine($"{mode} shader preview {kind} GUID {key} material {material.Id}");
-            }
             string Resolve(F link)
             {
                 string asset=link.Children.TextOf("guid");
@@ -111,7 +107,6 @@ internal sealed partial class SceneBinding
                 else missing++;
                 return "";
             }
-            bool previewMaterial=localTest && previewShaders;
             string materialError=null;
             var fields=data!=null ? LocalMaterialFields(data,guid,Resolve) :
                 material.External is { Guid:BuiltinExtra, FileId:10308 } ? ShaderLabCompiler.DefaultParticleMaterial() :
@@ -132,6 +127,22 @@ internal sealed partial class SceneBinding
                 guid=shaderGuid;
             resourceFiles.TryGetValue(guid,out var path);
             bool packaged=ShaderLabCompiler.IsLilToonShader(path);
+            resolved.Add((material,data,guid,path,fields,packaged));
+        }
+        // The feature set must include every material before the first pass is parsed.
+        if(!mobile && !localTest && resolved.Any(m=>m.Packaged))
+            upload=PrepareLilToonUpload(resolved.Where(m=>m.Packaged).Select(m=>(m.Path,m.Fields)),snapshots);
+        using var scope=upload;
+        if(upload!=null)shaderCompiler.GeneratedShaderSource=upload.Generate;
+        foreach(var (material,data,guid,path,originalFields,packaged) in resolved)
+        {
+            var fields=originalFields;
+            bool particle=particles.Contains(material.Id);
+            void ReportPreview(string kind)
+            {
+                var key=Guid.TryParseExact(guid,"N",out var shaderId)?shaderId.ToString("N"):"unknown";
+                Console.Error.WriteLine($"{mode} shader preview {kind} GUID {key} material {material.Id}");
+            }
             Scene.DetachMaterial(material);
             if(data!=null)root.RemoveSnapshot(data);
             if(mobile)
@@ -162,7 +173,6 @@ internal sealed partial class SceneBinding
             else if((surfaceShaders || packaged) && path!=null &&
                 shaderCompiler.TryAuthoredMaterial(material.Id,fields,guid,out bool geometry))
             {
-                if(packaged && !localTest)lilInputs.Add((path,fields));
                 if(!packaged)authored++;
                 else if(geometry)fur++;
             }

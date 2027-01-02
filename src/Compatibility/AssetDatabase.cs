@@ -120,7 +120,7 @@ namespace MofuRun
 
 namespace UnityEditor
 {
-    public enum ImportAssetOptions { Default, ForceUpdate }
+    public enum ImportAssetOptions { Default, ForceUpdate, ForceSynchronousImport=8, ImportRecursive=256 }
     public static partial class AssetDatabase
     {
         // The in-memory editor has no persistent Unity local file IDs.

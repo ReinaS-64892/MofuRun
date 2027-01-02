@@ -412,16 +412,22 @@ PC 用の Humanoid と `--project`、次節と同じコンパイラ環境が必�
   `.vrca` の場合は Unilacrum がブロック圧縮、LZMA 圧縮と容量の検査を行います。
   同名の出力やライセンスファイルは上書きしません。
 
-PC の `--avatar-build` と `--avatar-check` は、NDMF の処理後に lilToon の
-`lilOptimizer.GetOptimizedText` を実行します。アニメーションで切り替える材質も含め、
-対象の全材質に同じ型と属性で保存された値を渡し、アニメーションで変わる値は変数として残します。
-コンパイル用の一時ディレクトリだけで入力ヘッダーを差し替えます。
-診断の `lilToon: optimized` に対象の材質数と定数定義数が出ます。
-最適化処理のエラーや非対応の入力ヘッダー構成ではビルドを停止します。
+PC の `--avatar-build` と `--avatar-check` は、NDMF の処理後に通常の lilToon を自動で最適化します。
+Multi、Lite、FakeShadow、モバイル向け出力と Local Test は対象外です。
 
-この処理は通常の lilToon の HLSL 入力を定数化します。Multi、Lite、FakeShadow、
-モバイル向け出力と Local Test は対象外です。Unity 上でのシェーダーコンテナの再生成や、
-未使用機能の設定の書き換えは行いません。
+1. lilToon の `lilToonSetting` で全材質とアニメーションの使用機能を集計します。
+   アニメーションで切り替える材質や、特定の材質だけで有効な機能も含めます。
+2. 同梱の lilToon 2.4.1 のテンプレートと `lilShaderContainer` を使い、材質と
+   `UsePass` 参照先のシェーダーをメモリ上で再生成します。未使用機能の定義を省き、
+   `lilToon: regenerated` にコンテナ数と再生成前後の `LIL_FEATURE_*` 定義名の種類数を出します。
+3. `lilOptimizer.GetOptimizedText` に対象の全材質に同じ型と属性で保存された値を渡し、
+   共通の値を定数化します。アニメーションで変わる値は変数として残します。
+   `lilToon: optimized` に対象の材質数と定数定義数が出ます。
+
+設定と入力ヘッダーの変更はビルド用の一時ディレクトリに限定します。
+プロジェクトのシェーダーや設定ファイルは変更しません。再生成対象の
+`_lilToonVersion` の既定値が 45 と異なる場合や、対応するテンプレートがない場合、
+入力ヘッダーが非対応の場合はビルドを停止します。
 
 CLI は SDK のビルド済みフラグを新たに設定しません。SDK の公開条件の検査、
 アップロードやクライアントの起動も行いません。

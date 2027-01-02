@@ -15,6 +15,10 @@ internal static class LilToonUploadTests
         File.WriteAllText(path,"""
             Shader "lilToon" {
                 Properties {
+                    _lilToonVersion ("Version", Int) = 45
+                    _UseShadow ("shadow", Float) = 0
+                    _UseBumpMap ("normal", Float) = 1
+                    _EmissionMap ("emission", 2D) = "white" {}
                     _Fixed ("fixed", Float) = 1
                     _Missing ("missing", Float) = 1
                     _Animated ("animated", Float) = 1
@@ -49,14 +53,32 @@ internal static class LilToonUploadTests
         var uv=Mapping(("m_Scale",Mapping(("x",Text("2")),("y",Text("3")))),
             ("m_Offset",Mapping(("x",Text("0")),("y",Text("1")))));
         ComponentValue Fields(bool first)=>Mapping(("m_SavedProperties",Mapping(
-            ("m_Floats",Sequence(Mapping(("_Fixed",Text("2"))),Mapping(("_Animated",Text("1"))),
+            ("m_Floats",Sequence(Mapping(("_UseShadow",Text(first?"0":"1"))),Mapping(("_Fixed",Text("2"))),Mapping(("_Animated",Text("1"))),
                 Mapping((first?"_Missing":"_Other",Text("1"))),Mapping(("_LightMinLimit",Text("0"))),
                 Mapping(("_Gamma",Text("0.5"))),Mapping(("_Different",Text(first?"0":"1"))))),
             ("m_Colors",Sequence(Mapping(("_Glow",color)),Mapping(("_Tint",color)))),
-            ("m_TexEnvs",Sequence(Mapping(("_MainTex",uv)))))));
+            ("m_TexEnvs",Sequence(Mapping(("_MainTex",uv)),
+                Mapping(("_EmissionMap",Mapping(("m_Texture",Mapping(("fileID",Text(first?"0":"1"))))))))))));
         var clip=new ObjectSnapshot("clip","AnimationClip",[Vec("curves","Curve",[
+            Row("Curve",S("property","material._UseEmission")),
             Row("Curve",S("property","material._Animated")),Row("Curve",S("property","material._Tint.r"))])]);
-        SceneBinding.OptimizeLilToonInputs(dir,[(path,Fields(true)),(path,Fields(false))],[clip]);
+        using var upload=SceneBinding.PrepareLilToonUpload([(path,Fields(true)),(path,Fields(false))],[clip]);
+        string library=Path.Combine(dir,"ltspass_opaque.shader");
+        File.WriteAllText(library,"// original");
+        check(upload.Generate(path).Contains("UsePass"),"Regenerate the material container");
+        string pass=upload.Generate(library);
+        foreach(string feature in new[]{"NORMAL_1ST","SHADOW","EMISSION_1ST","EmissionMap"})
+            check(pass.Contains("#define LIL_FEATURE_"+feature),"Keep used feature "+feature);
+        check(!pass.Contains("#define LIL_FEATURE_GLITTER"),"Strip unused features");
+        using(var next=SceneBinding.PrepareLilToonUpload([(path,Fields(true))],[]))
+        {
+            next.Generate(path);
+            string minimal=next.Generate(library);
+            check(!minimal.Contains("#define LIL_FEATURE_SHADOW") && !minimal.Contains("#define LIL_FEATURE_EMISSION_1ST") &&
+                !minimal.Contains("#define LIL_FEATURE_EmissionMap") && File.ReadAllText(library)=="// original",
+                "Isolate generated features between builds and preserve the library");
+        }
+        upload.OptimizeInputs(dir);
         string text=File.ReadAllText(opt);
         check(text.Contains("#define _Fixed (2)") && text.Contains("#define _Gamma (0.214") &&
             text.Contains("#define _Glow float4(0.5,1,0,1)") && text.Contains("#define _MainTex_ST float4(2,3,0,1)") &&
