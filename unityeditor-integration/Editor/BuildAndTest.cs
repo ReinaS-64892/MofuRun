@@ -85,9 +85,9 @@ namespace MofuRun.Unity.Editor
             if (avatar) QueueSceneBuild(avatar, automatic: true);
         }
 
-        static void QueueSceneBuild(GameObject avatar, bool automatic)
+        internal static void QueueSceneBuild(GameObject avatar, bool automatic)
         {
-            // Saves and Hierarchy requests share one slot. Selection changes leave it alone.
+            // Scene saves and manual builds share one slot. Selection changes leave it alone.
             pendingSceneBuild = (avatar.scene, avatar, automatic);
             if (!Running) SchedulePendingSceneBuild();
         }

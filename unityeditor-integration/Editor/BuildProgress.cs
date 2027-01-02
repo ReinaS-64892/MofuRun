@@ -58,7 +58,7 @@ namespace MofuRun.Unity.Editor
             Status = text;
             Fraction = Mathf.Clamp(fraction, Fraction, 1);
             // Unity can remove the item while the CLI is still writing progress.
-            // Keep the Status tab live without touching the retired ID again.
+            // Keep the Main tab live without touching the retired ID again.
             if (UnityId >= 0)
             {
                 if (UnityProgress.Exists(UnityId)) UnityProgress.Report(UnityId, Fraction, text);

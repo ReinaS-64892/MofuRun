@@ -17,9 +17,9 @@ namespace MofuRun.Unity.Editor
         }
 
         internal static Func<IUpload> CreateUpload;
-        enum Tab { Status, Upload, Settings }
-        static readonly string[] Tabs = { "Status", "Settings" };
-        static readonly string[] TabsWithUpload = { "Status", "Upload", "Settings" };
+        enum Tab { Main, Upload, Settings }
+        static readonly string[] Tabs = { "Main", "Settings" };
+        static readonly string[] TabsWithUpload = { "Main", "Upload", "Settings" };
         [SerializeField] Tab tab;
         IUpload upload;
         Vector2 scroll;
@@ -59,7 +59,7 @@ namespace MofuRun.Unity.Editor
 
         async void OnInspectorUpdate()
         {
-            if (tab != Tab.Status || checkingServer || EditorApplication.timeSinceStartup < nextServerCheck) return;
+            if (tab != Tab.Main || checkingServer || EditorApplication.timeSinceStartup < nextServerCheck) return;
             checkingServer = true;
             nextServerCheck = EditorApplication.timeSinceStartup + 2;
             try
@@ -76,7 +76,7 @@ namespace MofuRun.Unity.Editor
         {
             bool enabled = MofuRunSettings.UploadEnabled;
             // Keep serialized tab values stable when the middle tab is hidden.
-            int selected = !enabled && tab != Tab.Status ? 1 : (int)tab;
+            int selected = !enabled && tab != Tab.Main ? 1 : (int)tab;
             int index = GUILayout.Toolbar(selected, enabled ? TabsWithUpload : Tabs, EditorStyles.toolbarButton);
             var next = !enabled && index == 1 ? Tab.Settings : (Tab)index;
             if (next != tab)
@@ -92,8 +92,8 @@ namespace MofuRun.Unity.Editor
                 EditorGUILayout.Space();
                 switch (tab)
                 {
-                    case Tab.Status:
-                        DrawStatus();
+                    case Tab.Main:
+                        DrawMain();
                         break;
                     case Tab.Upload:
                         upload ??= CreateUpload?.Invoke();
@@ -107,7 +107,7 @@ namespace MofuRun.Unity.Editor
             }
         }
 
-        void DrawStatus()
+        void DrawMain()
         {
             EditorGUILayout.LabelField(serverStatus);
             if (BuildAndTest.Running)
@@ -120,7 +120,15 @@ namespace MofuRun.Unity.Editor
             else
             {
                 var candidate = BuildAndTest.TestBuildCandidate();
-                EditorGUILayout.LabelField($"待機中 : TestBuild 候補 : {(candidate ? candidate.name : "なし")}");
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    using (new EditorGUI.DisabledScope(!candidate || EditorApplication.isPlayingOrWillChangePlaymode))
+                    {
+                        if (GUILayout.Button("TestBuild", GUILayout.ExpandWidth(false)))
+                            BuildAndTest.QueueSceneBuild(candidate, automatic: false);
+                    }
+                    EditorGUILayout.LabelField($": 待機中 : 候補 : {(candidate ? candidate.name : "なし")}");
+                }
             }
 
             var result = BuildProgress.LastResult;
@@ -243,7 +251,7 @@ namespace MofuRun.Unity.Editor
             if (!MofuRunSettings.ValidName(MofuRunSettings.SceneSaveName))
                 EditorGUILayout.HelpBox("フォルダーを含まないファイル名を指定してください。", MessageType.Warning);
             else
-                EditorGUILayout.HelpBox($"シーン保存時と Hierarchy からのビルド時に {MofuRunSettings.SceneSaveFile()} を上書きします。", MessageType.Info);
+                EditorGUILayout.HelpBox($"シーン保存時と Main・Hierarchy からのビルド時に {MofuRunSettings.SceneSaveFile()} を上書きします。", MessageType.Info);
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("実験的機能", EditorStyles.boldLabel);
             using (new EditorGUI.DisabledScope(upload?.IsUploading == true))
