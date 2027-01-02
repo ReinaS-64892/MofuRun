@@ -62,9 +62,13 @@ namespace UnityEditor
         public static void LabelField(string label) => throw new NotSupportedException("Inspector UI");
     }
     public enum TextureImporterType { Default, NormalMap }
+    public enum TextureImporterAlphaSource { None, FromInput, FromGrayScale }
     public partial class TextureImporter
     {
         public TextureImporterType textureType;
+        public TextureImporterAlphaSource alphaSource;
+        internal bool SourceHasAlpha;
+        public bool DoesSourceTextureHaveAlpha()=>SourceHasAlpha;
         public int compressionQuality = 50;
     }
 }

@@ -15,6 +15,7 @@ namespace MofuRun;
 // Backend handlers must always receive their original ITTRenderTexture.
 internal sealed class UnitySurfaces(ITexTransToolForUnity engine) : TTCEUnity, ITexTransToolForUnity, IDisposable
 {
+    internal static bool SupportsExternalLayers => typeof(TTCEUnity).IsAssignableFrom(typeof(UnitySurfaces));
     readonly RenderTargets targets = new(engine, scoped: false);
     bool disposed;
 

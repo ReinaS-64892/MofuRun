@@ -11,15 +11,23 @@ public struct RenderTextureDescriptor(int width, int height, RenderTextureFormat
         : this(width,height,colorFormat) => this.depthBufferBits = depthBufferBits;
     public int width = width, height = height, depthBufferBits;
     public RenderTextureFormat colorFormat = colorFormat;
+    public int msaaSamples = 1, volumeDepth = 1;
+    public Rendering.TextureDimension dimension;
+    public bool autoGenerateMips;
     public bool sRGB = true, useMipMap, enableRandomWrite;
 }
 
 public partial class RenderTexture
 {
+    public int depth => 0;
+    public int antiAliasing => 1;
+    public bool IsCreated() => Owner != null || HasStorage;
+    public RenderTextureDescriptor descriptor => new(width,height,Surface == null ? RenderTextureFormat.ARGB32 : RenderTextureFormat.ARGBFloat)
+        { sRGB = sRGB, enableRandomWrite = enableRandomWrite, useMipMap = useMipMap };
     public static RenderTexture GetTemporary(RenderTextureDescriptor d)
     {
-        if (d.colorFormat != RenderTextureFormat.ARGB32 || d.useMipMap || d.depthBufferBits != 0)
-            throw new NotSupportedException("Expected a single-level ARGB32 render texture without depth.");
+        if (d.colorFormat is not (RenderTextureFormat.ARGB32 or RenderTextureFormat.ARGBFloat) || d.useMipMap || d.depthBufferBits != 0)
+            throw new NotSupportedException("Expected a single-level color render texture without depth.");
         return GetTemporary(d.width,d.height,0,d.colorFormat,d.sRGB ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear);
     }
 }
@@ -33,11 +41,18 @@ public sealed partial class ComputeShader : Object
     Vector2Int inputSize, outputSize;
     bool rgb;
 
-    public int FindKernel(string kernel) => kernel == "CSMain" ? 0 : throw new NotSupportedException(kernel);
+    internal string[] Kernels = ["CSMain"];
+    internal string ActiveKernel;
+    public bool HasKernel(string name) => Array.IndexOf(Kernels,name)>=0;
+    public int FindKernel(string kernel)
+    {
+        int index = Array.IndexOf(Kernels,kernel);
+        return index >= 0 ? index : throw new NotSupportedException(kernel);
+    }
 
     public void SetTexture(int kernel, string name, Texture texture)
     {
-        if (kernel != 0) throw new ArgumentOutOfRangeException(nameof(kernel));
+        if ((uint)kernel >= Kernels.Length) throw new ArgumentOutOfRangeException(nameof(kernel));
         if (RunKernel != null) Bind(name, texture);
         else if (name == "_Input") input = texture;
         else if (name == "_Result") output = (RenderTexture)texture;
@@ -61,11 +76,21 @@ public sealed partial class ComputeShader : Object
 
     public void Dispatch(int kernel, int x, int y, int z)
     {
-        if (kernel != 0 || z != 1 || x < 0 || y < 0) throw new NotSupportedException("Expected a 2D CSMain dispatch.");
+        if ((uint)kernel >= Kernels.Length || z != 1 || x < 0 || y < 0) throw new NotSupportedException("Expected a 2D CSMain dispatch.");
         if (RunKernel != null)
         {
+            ActiveKernel = Kernels[kernel];
             try { RunKernel(this, x, y); }
-            finally { Parameters.Clear(); }
+            finally
+            {
+                if (Kernels.Length == 1) Parameters.Clear();
+                else
+                {
+                    // PixelProcess shares scalar settings across dispatches and rebinds each texture.
+                    foreach (var pair in Parameters)
+                        if (pair.Value is Texture) Parameters.Remove(pair.Key);
+                }
+            }
             return;
         }
         if (!input || !output || input == output || inputSize != new Vector2Int(input.width,input.height)

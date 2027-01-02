@@ -195,6 +195,7 @@ namespace UnityEngine
     }
     public partial class Texture2D
     {
+        internal UnityEditor.TextureImporter SourceImporter;
         public TextureFormat format {get;private set;}
         public Color GetPixel(int x,int y)
         {
@@ -279,7 +280,7 @@ namespace UnityEngine
             else pass.Read(this,PixelStorage.AsSpan(0,width*height));
             pass.Release(this);
         }
-        internal RenderPass Pass => Owner ?? EditorPackages.Rendering;
+        internal RenderPass Pass => Owner ?? EditorPackages.Rendering ?? EditorContext.Active?.External;
         public bool enableRandomWrite;
         public void DiscardContents() { }
         public void Release()

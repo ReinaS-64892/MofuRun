@@ -44,6 +44,8 @@ namespace UnityEngine
             dest.AddRange(GetTriangles(index, applyBaseVertex));
         }
         public bool HasVertexAttribute(VertexAttribute attribute) => GetVertexAttributeDimension(attribute)>0;
+        public void SetVertices(System.Collections.Generic.List<Vector3> values)=>vertices=values.ToArray();
+        public void SetIndices(System.Collections.Generic.List<int> indices,MeshTopology topology,int index,bool calculateBounds=true,int baseVertex=0) => SetIndices(indices.ToArray(),topology,index,calculateBounds,baseVertex);
         public void SetVertices(Vector3[] values)=>vertices=values.ToArray();
         public void SetNormals(Vector3[] values)=>normals=values.ToArray();
         public void SetTangents(Vector4[] values)=>tangents=values.ToArray();

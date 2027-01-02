@@ -46,6 +46,7 @@ namespace UnityEditor
 
         static Component[] Components(GameObject root)=>root.GetComponentsInChildren<Component>(true);
         static int Index(Component c)=>Array.IndexOf(Components(c.transform.root.gameObject),c);
+        public static GameObject GetNearestPrefabInstanceRoot(GameObject obj)=>IsPartOfPrefabInstance(obj) ? obj.transform.root.gameObject : null;
         public static bool IsPartOfAnyPrefab(Object obj)=>Find(obj) is {Editing:false};
         public static bool IsPartOfPrefabAsset(Object obj)=>Find(obj) is {Asset:true};
         public static bool IsPartOfPrefabInstance(Object obj)=>Find(obj) is {Asset:false,Editing:false};

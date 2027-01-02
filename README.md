@@ -78,6 +78,7 @@ CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 | [LilAnythingReplacer](src/LilAnythingReplacer/)・[LilOutlineSmoother](src/LilOutlineSmoother/) | 参照の置換と輪郭線用の頂点カラー |
 | [ShaderFallbackOverwriter](src/ShaderFallbackOverwriter/)・[TextureReplacer](src/TextureReplacer/) | VRChat 用のフォールバック設定とテクスチャの置換 |
 | [MofuRun.TexStackEditor](src/TSE/MofuRun.TexStackEditor.csproj) | TexStackEditor のレイヤー合成、テクスチャの置換、ビルド用コンポーネントの除去 |
+| [MofuRun.FBXUV](src/FBXUV/MofuRun.FBXUV.csproj) | FBX UV Texture Transfer の外部レイヤーと NDMF の検証パス |
 | [MofuRun.TTCE](src/ttce/MofuRun.TTCE.csproj) | TexTransCore、TTCE-Wgpu、Rust ビルドで生成される C# バインディング |
 | [MofuRun.TexTrans.RuntimeSupport](src/TexTransSupport/Runtime/MofuRun.TexTrans.RuntimeSupport.csproj) | 互換 API と TexTransCore の間の型・テクスチャ変換 |
 | [MofuRun.TexTrans.EditorSupport](src/TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj) | TTT のプレビュー代替、TTCE-Wgpu の初期化・解放、テクスチャ入出力 |
@@ -183,6 +184,7 @@ Blend Shape Modifier と Blink Suppressor の設定をアニメーションす�
 | [Shader Fallback Overwriter](https://github.com/Rerigferl/shader-fallback-overwriter) | 1.0.0-beta.1 | MIT | シェーダー情報を持つマテリアルへの `VRCFallback` タグの設定 |
 | [Texture Replacer](https://github.com/puk06/Texture-Replacer) | 2.0.9 | MIT | `ReplacementDefinitions` に従い Renderer のマテリアルを複製してテクスチャを置換 |
 | [TexStackEditor](https://github.com/puk06/TexStackEditor/tree/507e230221692eaa0018ad5f63beee0b2d6d898b) | 1.6.0（`main`） | MIT | TTCE-Wgpu でフォルダー内のレイヤーを合成し、Renderer のマテリアルに反映 |
+| [FBX UV Texture Transfer](https://github.com/gokoukotori/FbxUVTextureTransferForUnity/tree/9e169b0c190e3073efa5c897dfee7d838d9a9e23) | 0.2.0-beta.14 | MPL-2.0 | TSE・TTT の外部レイヤーとして通常・メイク・目・ボディの転写を実行 |
 
 ### NDMF の実行と Core の役割
 
@@ -246,9 +248,20 @@ TTT の Inspector、プレビュー、Unity 用の描画バックエンド、旧
 
 `TSELayerStack` の `TargetTexture` に置換対象を指定し、子階層に `TSETextureLayer` と `TSELayerFolder` を配置します。TTT のコンポーネントがなくても TSE は上記の TTCE-Wgpu を使います。上流の Transforming パスで MA・TTT の後に合成し、Optimizing パスで AAO より前にコンポーネントを除去します。
 
-TSE の main にある TextureBuilder が呼び出す `Graphics.Blit` と 2 本の ComputeShader を TTCE で実行します。シェーダーは [TSE の TTCE 版](https://github.com/puk06/TexStackEditor/tree/2cfcabace569ccec2f6c61bd0263ebbfb67fad3f/Editor/ComputeShaders/TTCE) の MIT ライセンスの `.ttcomp` を [TexTransSupport](src/TexTransSupport/Editor/) に同梱しています。合成結果の幅と高さは有効なレイヤーの各辺の最大値です。小さい画像や行境界のそろわない画像は読み戻し時だけ余白を追加します。`TSEExternalToolLayer` 用の外部プロバイダーは同梱しません。
+TSE の main にある TextureBuilder が呼び出す `Graphics.Blit` と 2 本の ComputeShader を TTCE で実行します。シェーダーは [TSE の TTCE 版](https://github.com/puk06/TexStackEditor/tree/2cfcabace569ccec2f6c61bd0263ebbfb67fad3f/Editor/ComputeShaders/TTCE) の MIT ライセンスの `.ttcomp` を [TexTransSupport](src/TexTransSupport/Editor/) に同梱しています。合成結果の幅と高さは有効なレイヤーの各辺の最大値です。小さい画像や行境界のそろわない画像は読み戻し時だけ余白を追加します。
 
 `--ttt` の[往復テスト](src/tests/MaterialToolTests.cs)では、フォルダーの不透明度を指定した合成結果とコンポーネントの除去を Trace and Optimize の有無の両方で確認します。
+
+### FBX UV Texture Transfer
+
+Unity で保存済みの転写設定を使います。通常・メイク・目・ボディのいずれかの転写コンポーネントと、次のどちらかの外部レイヤーを同じ GameObject に配置します。
+
+- TSE では `TSELayerStack` 配下の `TSEExternalToolLayer` を使います。
+- TTT では `MultiLayerImageCanvas` 配下の `ExternalToolAsLayer` を使います。
+
+外部のモデル、Prefab、メッシュや画像を参照する場合は、`--project` または `--assets` で元のアセットと `.meta` を参照できるようにします。保存後にメッシュが変わり、領域のハッシュが一致しない場合は、Unity 側で領域を設定し直してください。
+
+CLI では [TTT の互換性判定](src/EditorSupport/TexTransToolCompatibility.cs) に固定版のパッケージ情報と外部レイヤー用の描画先の対応状況を渡します。転写用シェーダーと PixelProcess は上流から移植した [MPL-2.0 の TTCE シェーダー](src/TexTransSupport/Editor/FBXUVRaster.ttcomp) で実行します。`--ttt` の[往復テスト](src/tests/TransferTests.cs)は合成した四角形メッシュと Prefab を使い、両ツールでの画素値、パス順、コンポーネントの除去、メッシュ不一致や PNG のアルファ無効時の失敗を確認します。
 
 ### TTT の PSD インポーター
 

@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: MPL-2.0
+// Adapted from gokoukotori/FbxUVTextureTransferForUnity (0.2.0-beta.14).
+/*
+BEGIN__TT_COMPUTE_SHADER_HEADER
+Language HLSL
+LanguageVersion 2018
+TTComputeType General
+END__TT_COMPUTE_SHADER_HEADER
+*/
+
+cbuffer Params
+{
+    int2 _TextureSize;
+    int2 _DestinationOffset;
+    int2 _DestinationSize;
+    int _Jump;
+    int _DecodeSRGB;
+};
+RWTexture2D<float4> _Source;
+RWTexture2D<float4> _Mask;
+RWTexture2D<float4> _Output;
+
+bool IsInside(int2 coordinate)
+{
+    return all(coordinate >= 0) && all(coordinate < _TextureSize);
+}
+
+[numthreads(8,8,1)]
+void CSMain(uint3 dispatchId : SV_DispatchThreadID)
+{
+    int2 coordinate = int2(dispatchId.xy);
+    if (!IsInside(coordinate)) return;
+    float4 current = _Source[coordinate];
+    if (_Mask[coordinate].r > 0.5 || current.a > 0.0)
+    {
+        _Output[coordinate] = current;
+        return;
+    }
+
+    float4 replacement = 0.0;
+    [unroll]
+    for (int offsetY = -1; offsetY <= 1; offsetY++)
+    {
+        [unroll]
+        for (int offsetX = -1; offsetX <= 1; offsetX++)
+        {
+            if (offsetX == 0 && offsetY == 0) continue;
+            int2 neighbor = coordinate + int2(offsetX, offsetY);
+            if (!IsInside(neighbor)) continue;
+            float4 candidate = _Source[neighbor];
+            if (candidate.a > 0.0 && replacement.a <= 0.0) replacement = candidate;
+        }
+    }
+    _Output[coordinate] = replacement;
+}

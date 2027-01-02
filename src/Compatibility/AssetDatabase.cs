@@ -104,6 +104,9 @@ namespace MofuRun
                 ? objectPaths.GetValueOrDefault(c.transform.root.gameObject) : null;
         }
         internal readonly Dictionary<string,Func<Object>> assetFactories=new(StringComparer.Ordinal);
+        internal UnityEditor.AssetImporter Importer(string path) =>
+            (mainAssets.GetValueOrDefault(path) as Texture2D)?.SourceImporter;
+
         internal Object MainAsset(string path)
         {
             if(!mainAssets.ContainsKey(path) && assetFactories.TryGetValue(path,out var load))

@@ -1,0 +1,377 @@
+// SPDX-License-Identifier: MPL-2.0
+// Adapted from gokoukotori/FbxUVTextureTransferForUnity (0.2.0-beta.14).
+/*
+BEGIN__TT_COMPUTE_SHADER_HEADER
+Language HLSL
+LanguageVersion 2018
+TTComputeType General
+END__TT_COMPUTE_SHADER_HEADER
+*/
+
+#include "GammaLinear.hlsl"
+
+RWStructuredBuffer<uint> Data;
+RWTexture2D<float4> Source;
+RWTexture2D<float4> Correspondence;
+RWTexture2D<float4> Islands;
+RWTexture2D<float4> Destination;
+cbuffer Params
+{
+    float4 _OutputSize; // width, height, shader, pass
+    float4 _SourceSize; // width, height, tile table, restore sRGB
+    float4 Mapping;
+    float4 Eye;
+    float4 Body;
+    float4 _SourceBounds, _Affine0, _AffineU, _AffineV;
+    float4 _IrisBounds, _PupilBounds, _OcclusionBounds, _TargetBounds, _PupilCenters, _PupilScale;
+};
+#define _SourceGridSize int(Mapping.x)
+#define _PointCount int(Mapping.y)
+#define _UseExactMapping Mapping.z
+#define _UseMouthMapping Mapping.w
+#define _SourceCount int(Eye.x)
+#define _TargetCount int(Eye.y)
+#define _ManualCount int(Eye.z)
+#define _HasPupil Eye.w
+#define _MapResolution int(Body.x)
+#define _SameSourceIslandPixels Body.y
+#define _RestoreSRGB _SourceSize.w
+
+float2 Pair(uint offset) { return asfloat(uint2(Data[offset], Data[offset+1])); }
+float4 Record(uint table, uint i)
+{
+    uint offset = Data[table] + i*4;
+    return float4(Pair(offset), Pair(offset+2));
+}
+int2 RangeAt(uint table, uint i)
+{
+    uint offset = Data[table] + i*2;
+    return int2(Data[offset], Data[offset+1]);
+}
+int IndexAt(uint table, uint i) { return Data[Data[table]+i]; }
+
+float4 Restore(float4 color)
+{
+    return _RestoreSRGB > 0.5 ? LinearToGammaSpaceExact(color) : color;
+}
+float4 Fetch(int2 p, bool eye)
+{
+    float4 c = Source[clamp(p,0,int2(_SourceSize.xy)-1)];
+    if (eye)
+    {
+        c = Restore(c);
+        c.rgb *= c.a;
+    }
+    return c;
+}
+float4 SampleLayer(float2 uv, bool eye)
+{
+    float2 p = saturate(uv) * _SourceSize.xy - .5;
+    int2 i = int2(floor(p));
+    float2 f = frac(p);
+    float4 c = lerp(lerp(Fetch(i,eye),Fetch(i+int2(1,0),eye),f.x),
+                    lerp(Fetch(i+int2(0,1),eye),Fetch(i+1,eye),f.x),f.y);
+    return eye ? c : Restore(c);
+}
+
+bool SourceContains(float2 uv)
+{
+    if (any(uv < 0.0) || any(uv > 1.0)) return false;
+    int2 cell = min(int2(uv * _SourceGridSize), _SourceGridSize - 1);
+    int2 range = RangeAt(1, cell.y * _SourceGridSize + cell.x);
+    [loop] for (int i = 0; i < range.y; i++)
+    {
+        int index = IndexAt(2, range.x + i) * 2;
+        float4 ab = Record(0, index);
+        float2 c = Record(0, index + 1).xy;
+        float2 ac = ab.xy - c;
+        float2 bc = ab.zw - c;
+        float2 pc = uv - c;
+        float denominator = ac.x * bc.y - ac.y * bc.x;
+        float edgeSquared = max(dot(ac, ac), max(dot(bc, bc), dot(ab.xy - ab.zw, ab.xy - ab.zw)));
+        if (abs(denominator) <= edgeSquared * 1e-12) continue;
+        float alpha = (pc.x * bc.y - pc.y * bc.x) / denominator;
+        float beta = (ac.x * pc.y - ac.y * pc.x) / denominator;
+        // A small barycentric tolerance keeps shared triangle edges closed;
+        // it matches FBXUVIslandExtractor.ContainsPoint rather than expanding a UV island by a texel.
+        if (alpha >= -1e-6 && beta >= -1e-6 && 1.0 - alpha - beta >= -1e-6) return true;
+    }
+    return false;
+}
+
+float4 LoadPremultiplied(int2 pixel)
+{
+    if (any(pixel < 0) || any(pixel >= int2(_SourceSize.xy))) return 0;
+    float2 uv = (float2(pixel) + 0.5) / _SourceSize.xy;
+    if (any(uv < _SourceBounds.xy) || any(uv > _SourceBounds.zw)) return 0;
+    if (!SourceContains(uv)) return 0;
+    float4 color = Restore(Source[pixel]);
+    color.rgb *= color.a;
+    return color;
+}
+
+// Bilinear filter of the premultiplied, masked source texels at source UV, returned as straight RGBA
+// because ExternalToolAsLayer consumes straight RGBA.
+float4 SampleSourceStraight(float2 source)
+{
+    float2 pixel = source * _SourceSize.xy - 0.5;
+    int2 origin = int2(floor(pixel));
+    float2 weight = frac(pixel);
+    float4 lower = lerp(LoadPremultiplied(origin), LoadPremultiplied(origin + int2(1, 0)), weight.x);
+    float4 upper = lerp(LoadPremultiplied(origin + int2(0, 1)), LoadPremultiplied(origin + int2(1, 1)), weight.x);
+    float4 color = lerp(lower, upper, weight.y);
+    return color.a > 0.0 ? float4(color.rgb / color.a, color.a) : 0;
+}
+
+bool TryMouth(float2 target, out float2 source)
+{
+    source = 0;
+    if (_UseMouthMapping == 0) return false;
+    int2 cell = min(int2(target * 32), 31);
+    int2 range = RangeAt(7, cell.y * 32 + cell.x);
+    [loop] for (int j = 0; j < range.y; j++)
+    {
+        int index = IndexAt(8, range.x + j) * 3;
+        float4 ab = Record(6, index);
+        float4 cs = Record(6, index + 1);
+        float4 uv = Record(6, index + 2);
+        float2 ac = ab.xy - cs.xy, bc = ab.zw - cs.xy, pc = target - cs.xy;
+        float den = ac.x * bc.y - ac.y * bc.x;
+        float x = (pc.x * bc.y - pc.y * bc.x) / den;
+        float y = (ac.x * pc.y - ac.y * pc.x) / den;
+        float z = 1.0 - x - y;
+        float tolerance = 1e-7 / abs(den);
+        if (x < -tolerance * length(bc) || y < -tolerance * length(ac)
+            || z < -tolerance * length(ab.xy - ab.zw)) continue;
+        source = cs.zw * x + uv.xy * y + uv.zw * z;
+        return true;
+    }
+    return false;
+}
+float4 Makeup(float2 uvTarget)
+{
+    float2 source = 0;
+    // All callers evaluate the same per-pixel base map. Mesh UV carries only a correction.
+    {
+        float2 target = uvTarget;
+        if (_UseExactMapping != 0)
+        {
+            if (any(target < 0.0) || any(target > 1.0)) return 0;
+            int2 cell = min(int2(target * 32), 31);
+            int2 range = RangeAt(4, cell.y * 32 + cell.x);
+            bool found = TryMouth(target, source);
+            [loop] for (int j = 0; j < range.y && !found; j++)
+            {
+                int index = IndexAt(5, range.x + j) * 3;
+                float4 ab = Record(3, index);
+                float4 cs = Record(3, index + 1);
+                float4 uv = Record(3, index + 2);
+                float2 ac = ab.xy - cs.xy, bc = ab.zw - cs.xy, pc = target - cs.xy;
+                float den = ac.x * bc.y - ac.y * bc.x;
+                float x = (pc.x * bc.y - pc.y * bc.x) / den;
+                float y = (ac.x * pc.y - ac.y * pc.x) / den;
+                float z = 1.0 - x - y;
+                if (min(x, min(y, z)) < -1e-6) continue;
+                source = cs.zw * x + uv.xy * y + uv.zw * z;
+                found = true; break;
+            }
+            if (!found) return 0;
+        }
+        else
+        {
+            source = _Affine0.xy + target.x * _AffineU.xy + target.y * _AffineV.xy;
+            [loop] for (int i = 0; i < _PointCount; i++)
+            {
+                float2 delta = target - Record(9, i).xy;
+                float r2 = dot(delta, delta);
+                float basis = r2 > 0.0 ? r2 * 0.5 * log(max(r2, 1e-30)) : 0.0;
+                source += basis * Record(9, i).zw;
+            }
+        }
+    }
+    if (any(source < 0.0) || any(source > 1.0)
+        || any(source < _SourceBounds.xy) || any(source > _SourceBounds.zw)) return 0;
+    if (!SourceContains(source)) return 0;
+    return SampleSourceStraight(source);
+}
+
+float Cross(float2 a, float2 b) { return a.x * b.y - a.y * b.x; }
+float Radius(float2 q, uint contour, int count)
+{
+    float2 d = dot(q, q) < 1e-16 ? float2(1, 0) : normalize(q);
+    float radius = 1e20;
+    [loop] for (int i = 0; i < count; i++)
+    {
+        float2 a = Record(contour, i).xy, edge = Record(contour, (i + 1) % count).xy - a;
+        float den = Cross(d, edge);
+        if (abs(den) < 1e-8) continue;
+        float t = Cross(a, edge) / den, u = Cross(a, d) / den;
+        if (t > 0 && u >= -1e-5 && u <= 1.00001) radius = min(radius, t);
+    }
+    return radius;
+}
+bool Locate(float2 q, uint triangles, uint ranges,
+    uint indices, float4 bounds, out float2 uv, out float depth)
+{
+    uv = 0; depth = -1e20;
+    float2 norm = (q - bounds.xy) * bounds.zw;
+    if (any(norm < 0) || any(norm > 1)) return false;
+    int2 cell = min(int2(norm * 32), 31); int2 range = RangeAt(ranges, cell.y * 32 + cell.x);
+    bool found = false;
+    [loop] for (int i = 0; i < range.y; i++)
+    {
+        int index = IndexAt(indices, range.x + i) * 5;
+        float3 a = Record(triangles, index).xyz, b = Record(triangles, index + 1).xyz, c = Record(triangles, index + 2).xyz;
+        float den = Cross(b.xy - a.xy, c.xy - a.xy);
+        float wb = Cross(q - a.xy, c.xy - a.xy) / den;
+        float wc = Cross(b.xy - a.xy, q - a.xy) / den; float wa = 1 - wb - wc;
+        if (min(wa, min(wb, wc)) < -1e-5) continue;
+        float z = wa * a.z + wb * b.z + wc * c.z;
+        if (z < depth) continue;
+        float4 ab = Record(triangles, index + 3);
+        uv = wa * ab.xy + wb * ab.zw + wc * Record(triangles, index + 4).xy;
+        depth = z; found = true;
+    }
+    return found;
+}
+float4 EyeColor(float2 q, float2 physical)
+{
+    if (_ManualCount > 0)
+    {
+        float2 p = physical;
+        [loop] for (int i = 0; i < _ManualCount; i++)
+        {
+            float4 pin = Record(10, i * 2);
+            float r = length(physical - pin.xy) / pin.z;
+            float a = max(0, 1 - r);
+            p += Record(10, i * 2 + 1).xy * a * a * a * a * (1 + 4 * r);
+        }
+        float depth;
+        if (!Locate(p, 22, 23, 24, _TargetBounds, q, depth)) return 0;
+    }
+    float2 source = q * Radius(q, 11, _SourceCount) / Radius(q, 12, _TargetCount);
+    float2 uv; float depth;
+    float4 color = 0;
+    if (Locate(source, 13, 14, 15, _IrisBounds, uv, depth)) color = SampleLayer(uv, true);
+    float2 pupilPoint = (physical - _PupilCenters.zw) / _PupilScale.xy + _PupilCenters.xy;
+    float2 pupilUv; float pupilDepth;
+    if (_HasPupil != 0 && Locate(pupilPoint, 16, 17, 18, _PupilBounds, pupilUv, pupilDepth))
+    {
+        bool hasIris = Locate(pupilPoint, 19, 20, 21, _OcclusionBounds, uv, depth);
+        if (!hasIris || pupilDepth >= depth - 1e-7)
+        {
+            float4 pupil = SampleLayer(pupilUv, true);
+            color = pupil + color * (1 - pupil.a);
+        }
+    }
+    if (color.a > 0) color.rgb /= color.a;
+    return color;
+}
+
+// Integer form of floor((pixel + 0.5) * R / size): the map is R x R in UV for every canvas shape.
+int2 NearestTexel(int2 pixel)
+{
+    uint2 size = uint2(_OutputSize.xy);
+    uint resolution = uint(_MapResolution);
+    return int2(min((uint2(pixel) * 2u + 1u) * resolution / (size * 2u), resolution - 1u));
+}
+
+bool LoadTexel(int2 texel, out float2 uv, out float island)
+{
+    uv = -1.0;
+    island = -1.0;
+    if (any(texel < 0) || any(texel >= _MapResolution)) return false;
+    island = Islands[texel].x;
+    uv = Correspondence[texel].xy;
+    return island >= 0.0 && uv.x > -0.5;
+}
+// A neighbour qualifies when it has a bilinear weight, is valid, lies on the nearest texel's target
+// island and on the same source island. Returns its weight (0 if it does not qualify).
+float Qualify(int2 texel, float weight, float island, float2 nearest, float limit, inout float2 sum)
+{
+    if (weight <= 0.0) return 0.0;
+    float2 uv;
+    float candidate;
+    if (!LoadTexel(texel, uv, candidate) || candidate != island) return 0.0;
+    float2 difference = uv - nearest;
+    if (dot(difference, difference) >= limit * limit) return 0.0;
+    sum += weight * uv;
+    return weight;
+}
+
+// Round to the nearest k/255 ourselves: k/255 is stored as k by every conforming UNORM8 conversion,
+// whereas D3D11 lets the hardware round an arbitrary float within 0.6 ULP (GPUs differ).
+float4 Quantize(float4 color)
+{
+    return round(saturate(color) * 255.0) / 255.0;
+}
+
+float4 BodyColor(int2 pixel)
+{
+    int2 nearest = NearestTexel(pixel);
+    float2 uv;
+    float island;
+    // Invalid or uncovered texels are transparent; FillAndBleed fills the uncovered ones.
+    if (!LoadTexel(nearest, uv, island)) return 0;
+    int resolution = _MapResolution;
+    if (_OutputSize.x > resolution || _OutputSize.y > resolution)
+    {
+        float2 t = (float2(pixel) + 0.5) * (float(resolution) / _OutputSize.xy) - 0.5;
+        float2 base = floor(t);
+        float2 f = t - base;
+        int2 origin = int2(base);
+        if (_OutputSize.x <= resolution) { origin.x = nearest.x; f.x = 0.0; }
+        if (_OutputSize.y <= resolution) { origin.y = nearest.y; f.y = 0.0; }
+        // Interpolate only among the qualifying neighbours, with their bilinear weights renormalised;
+        // the nearest texel always qualifies, so the result never mixes in another island.
+        float limit = _SameSourceIslandPixels / _SourceSize.x;
+        float2 sum = 0.0;
+        float total = Qualify(origin, (1.0 - f.x) * (1.0 - f.y), island, uv, limit, sum);
+        total += Qualify(origin + int2(1, 0), f.x * (1.0 - f.y), island, uv, limit, sum);
+        total += Qualify(origin + int2(0, 1), (1.0 - f.x) * f.y, island, uv, limit, sum);
+        total += Qualify(origin + int2(1, 1), f.x * f.y, island, uv, limit, sum);
+        if (total > 0.0) uv = sum / total;
+    }
+    return Quantize(SampleSourceStraight(uv));
+}
+
+[numthreads(16,16,1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= uint2(_OutputSize.xy))) return;
+    uint tile = asuint(_SourceSize.z) + (id.y/16)*((uint(_OutputSize.x)+15)/16) + id.x/16;
+    float2 p = id.xy + 0.5;
+    uint first = Data[tile];
+    for (uint k = Data[tile+1]; k > first; --k)
+    {
+        uint tri = Data[k-1];
+        uint a = Data[tri], b = Data[tri+1], c = Data[tri+2];
+        float2 origin = Pair(c);
+        float2 u = Pair(a)-origin, v = Pair(b)-origin, d = p-origin;
+        float det = Cross(u,v);
+        if (abs(det) < 1e-12) continue;
+        float x = Cross(d,v)/det, y = Cross(u,d)/det, z = 1-x-y;
+        if (min(x,min(y,z)) < -1e-6) continue;
+        int kind = int(_OutputSize.z), mode = int(_OutputSize.w);
+        if (mode != 0)
+        {
+            float4 mask = Destination[id.xy];
+            if (mode == 1) mask.r = 1;
+            else if (kind == 3) mask.g = Islands[NearestTexel(int2(id.xy))].x >= 0 ? 1 : 0;
+            else mask.g = 1;
+            Destination[id.xy] = mask;
+        }
+        else
+        {
+            float2 uv = x*Pair(a+2) + y*Pair(b+2) + z*Pair(c+2);
+            float2 physical = x*Pair(a+4) + y*Pair(b+4) + z*Pair(c+4);
+            float4 color;
+            if (kind == 0) color = SampleLayer(uv,false);
+            else if (kind == 1) color = Makeup(p/_OutputSize.xy);
+            else if (kind == 2) color = EyeColor(uv,physical);
+            else color = BodyColor(int2(id.xy));
+            Destination[id.xy] = color;
+        }
+        break;
+    }
+}

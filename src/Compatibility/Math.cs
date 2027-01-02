@@ -250,3 +250,37 @@ public partial record struct Quaternion
         return N.Quaternion.Normalize(new(axis.x,axis.y,axis.z,1+dot));
     }
 }
+
+public partial record struct Vector2
+{
+    public static Vector2 right => new(1,0);
+    public float this[int i]
+    {
+        get => i switch { 0 => x, 1 => y, _ => throw new IndexOutOfRangeException() };
+        set { if (i==0) x=value; else if (i==1) y=value; else throw new IndexOutOfRangeException(); }
+    }
+    public static float Dot(Vector2 a, Vector2 b) => a.x*b.x + a.y*b.y;
+    public static Vector2 Scale(Vector2 a, Vector2 b) => a*b;
+    public static Vector2 LerpUnclamped(Vector2 a, Vector2 b,float t) => a+(b-a)*t;
+    public static Vector2 operator *(float s, Vector2 v) => v*s;
+    public static Vector2 operator /(Vector2 v,float s) => new(v.x/s,v.y/s);
+    public float sqrMagnitude => Dot(this,this);
+    public float magnitude => MathF.Sqrt(sqrMagnitude);
+    public Vector2 normalized => magnitude > 1e-5f ? this/magnitude : default;
+}
+public partial record struct Vector3
+{
+    public float this[int i] => i switch { 0 => x, 1 => y, 2 => z, _ => throw new IndexOutOfRangeException() };
+}
+public partial record struct Matrix4x4
+{
+    public float this[int i]
+    {
+        get
+        {
+            var v=GetColumn(i/4);
+            return (i%4) switch { 0 => v.x, 1 => v.y, 2 => v.z, 3 => v.w, _ => throw new IndexOutOfRangeException() };
+        }
+    }
+}
+public static partial class Mathf { public const float PI = MathF.PI; }

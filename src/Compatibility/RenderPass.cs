@@ -17,6 +17,7 @@ internal abstract class RenderPass : IDisposable
 {
     internal abstract void Blit(Texture source, RenderTexture target, bool copy);
     internal abstract void Draw(Texture source, RenderTexture target, BlitRegion region);
+    internal abstract void DrawMesh(Mesh mesh, Material material, int pass);
     internal abstract void Clear(RenderTexture target, Color32 color);
     internal abstract void Read(RenderTexture source, Span<Color> destination);
     internal abstract void Read(RenderTexture source, Span<Color32> destination);

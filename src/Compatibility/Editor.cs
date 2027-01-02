@@ -62,6 +62,7 @@ namespace UnityEngine
     public enum FindObjectsSortMode { None, InstanceID }
     public static class Resources
     {
+        public static T Load<T>(string path) where T:Object => MofuRun.EditorPackages.Current?.LoadResource(typeof(T),path) as T;
         public static Object[] FindObjectsOfTypeAll(Type type) => FindObjectsOfTypeAll<Object>()
             .Where(type.IsInstanceOfType).ToArray();
         public static T[] FindObjectsOfTypeAll<T>() where T:Object =>
@@ -206,7 +207,8 @@ namespace UnityEditor
     }
     public class AssetImporter : Object
     {
-        public static AssetImporter GetAtPath(string path) => null;
+        public static AssetImporter GetAtPath(string path) =>
+            string.IsNullOrEmpty(path) ? null : MofuRun.EditorContext.Active?.Importer(path);
         public void SaveAndReimport() => throw new NotSupportedException("Asset import");
     }
     public partial class TextureImporter : AssetImporter { public bool isReadable, streamingMipmaps; }

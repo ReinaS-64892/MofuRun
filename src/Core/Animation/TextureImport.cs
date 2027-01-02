@@ -157,6 +157,7 @@ internal sealed partial class SceneBinding
     {
         (int Width,int Height) info;
         var extension=Path.GetExtension(path).ToLowerInvariant();
+        bool pngAlpha=false;
         var format=TextureFormat.RGBA32;
         if(PsdComposite.Matches(path))
         {
@@ -182,6 +183,7 @@ internal sealed partial class SceneBinding
             if(IsHdr(path))format=TextureFormat.RGBAFloat;
             else if(header.BitsPerChannel==16)format=TextureFormat.RGBA64;
             info=(header.Width,header.Height);
+            pngAlpha=(int)header.ColorComponents is 2 or 4;
         }
         if(info.Width<=0 || info.Height<=0 || (long)info.Width*info.Height>67108864)
             throw new InvalidDataException("Invalid texture dimensions in "+path);
@@ -213,6 +215,13 @@ internal sealed partial class SceneBinding
             wrapModeU=(TextureWrapMode)Get("wrapU",0,3),wrapModeV=(TextureWrapMode)Get("wrapV",0,3),
             filterMode=(FilterMode)Get("filterMode",1,2),anisoLevel=Get("aniso",1,16),mipMapBias=mipBias
         };
+        if(extension==".png" && !cube)
+            texture.SourceImporter=new UnityEditor.TextureImporter
+            {
+                SourceHasAlpha=pngAlpha,
+                alphaSource=(UnityEditor.TextureImporterAlphaSource)ChannelSettings(options).alpha,
+                isReadable=Get("isReadable",1,1)!=0, streamingMipmaps=texture.streamingMipmaps
+            };
         // Resolve the thread-local build target before dispatching image workers.
         var target=cube ? format : HdrTarget(texture,options.GetValueOrDefault("textureFormat",-1),
             options.GetValueOrDefault("textureCompression",1));

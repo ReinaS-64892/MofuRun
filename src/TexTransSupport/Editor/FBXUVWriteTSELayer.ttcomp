@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: MPL-2.0
+// Adapted from gokoukotori/FbxUVTextureTransferForUnity (0.2.0-beta.14).
+/*
+BEGIN__TT_COMPUTE_SHADER_HEADER
+Language HLSL
+LanguageVersion 2018
+TTComputeType General
+END__TT_COMPUTE_SHADER_HEADER
+*/
+
+cbuffer Params
+{
+    int2 _TextureSize;
+    int2 _DestinationOffset;
+    int2 _DestinationSize;
+    int _Jump;
+    int _DecodeSRGB;
+};
+RWTexture2D<float4> _Source;
+RWTexture2D<float4> _Destination;
+
+[numthreads(8,8,1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= (uint2)_DestinationSize)) return;
+    float4 color = _Source[id.xy];
+    if (_DecodeSRGB != 0)
+        color.rgb = lerp(color.rgb / 12.92, pow((color.rgb + 0.055) / 1.055, 2.4), step(0.04045, color.rgb));
+    _Destination[id.xy] = color;
+}

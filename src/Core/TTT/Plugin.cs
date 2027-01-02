@@ -12,6 +12,12 @@ internal static class TexTrans
 {
     static TexTrans()
     {
+        using var manifest = typeof(TexTrans).Assembly.GetManifestResourceStream("TTT.package.json");
+        using var json = System.Text.Json.JsonDocument.Parse(manifest);
+        string version = json.RootElement.GetProperty("version").GetString();
+        GokouKotori.FBXUVTextureTransfer.Editor.NDMF.TexTransToolCompatibility.Query = () =>
+            new(version, UnitySurfaces.SupportsExternalLayers &&
+                TTTProjectConfig.instance.TexTransCoreEngineBackend == TTTProjectConfig.TexTransCoreEngineBackendEnum.Wgpu);
         TTTProjectConfig.instance.TexTransCoreEngineBackend = TTTProjectConfig.TexTransCoreEngineBackendEnum.Wgpu;
         FrameMemoEvents.Init();
         YAxisFixedGradientLayer.Init();

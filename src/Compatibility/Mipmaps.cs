@@ -7,6 +7,7 @@ using UnityEngine.Experimental.Rendering;
 
 namespace UnityEngine.Rendering
 {
+    public enum CopyTextureSupport { None, Basic }
     public enum TextureDimension { Tex2D,Tex2DArray,Cube,CubeArray,Tex3D }
 }
 namespace UnityEngine.Experimental.Rendering

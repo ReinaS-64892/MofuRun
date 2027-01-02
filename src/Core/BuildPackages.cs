@@ -22,6 +22,7 @@ using Prefabulous.Universal.Common.Runtime;
 using Prefabulous.VRC.Runtime;
 using VQT = KRT.VRCQuestTools.Components;
 using FT = Aoyon.FaceTune;
+using GokouKotori.FBXUVTextureTransfer;
 using NarazakaVR = Narazaka.VRChat;
 using Nekobako = net.nekobako;
 
@@ -59,6 +60,8 @@ internal sealed class BuildPackages : EditorPackages
         typeof(VQT.NetworkIDAssigner), typeof(VQT.VertexColorRemover),
         typeof(VQT.ConvertedAvatar), typeof(VQT.FallbackAvatar),
         typeof(Numeira.ShaderFallbackSettings),
+        typeof(FBXUVTextureTransferLayer), typeof(FBXUVBodyOverlayTransferLayer),
+        typeof(FBXUVEyeTextureTransferLayer), typeof(FBXUVMakeupTransferLayer),
         typeof(net.puk06.TexStackEditor.TSELayerStack), typeof(net.puk06.TexStackEditor.TSELayerFolder),
         typeof(net.puk06.TexStackEditor.TSETextureLayer), typeof(net.puk06.TexStackEditor.TSEExternalToolLayer),
         typeof(net.puk06.TextureReplacer.PukoTextureReplacer),
@@ -217,8 +220,11 @@ internal sealed class BuildPackages : EditorPackages
         return icons;
     });
 
+    internal override Object LoadResource(Type type, string path) => TransferShaders.Load(type,path);
+
     internal override Object LoadAsset(Type type, string path, string guid)
     {
+        if (TransferShaders.Asset(type,guid) is {} transfer) return transfer;
         if (type == typeof(Texture2D) && guid != null && LightIcons.Value.TryGetValue(guid, out var icon))
         {
             using var source = OpenResource(icon);

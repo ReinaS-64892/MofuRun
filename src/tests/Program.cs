@@ -61,6 +61,8 @@ try
     if (args is ["--ttt"])
     {
         cliSmoke=false;
+        TransferTests.Verify(dir,RunOptions,Check);
+        Console.WriteLine("PASS FBX UV Texture Transfer with TexStackEditor and TexTransTool");
         MaterialToolTests.VerifyTexStack(RunOptions,Check);
         ExternalLayerTests.Verify(Check);
         TexTransTests.Verify(RunOptions,Check);

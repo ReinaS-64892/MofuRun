@@ -10,6 +10,7 @@ namespace UnityEngine
         public void SetMinMax(Vector3 min,Vector3 max) => (center,size) = ((max+min)*.5f,max-min);
         public Vector3 min => center - extents;
         public Vector3 max => center + extents;
+        public void Encapsulate(Vector3 point) => Encapsulate(new Bounds(point,default));
         public void Encapsulate(Bounds other) =>
             SetMinMax(N.Vector3.Min(min,other.min),N.Vector3.Max(max,other.max));
         internal Bounds Transform(Matrix4x4 matrix)

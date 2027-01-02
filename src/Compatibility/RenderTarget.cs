@@ -5,6 +5,7 @@ namespace UnityEngine;
 
 public static class GL
 {
+    [ThreadStatic] public static bool sRGBWrite;
     public static void Clear(bool clearDepth, bool clearColor, Color backgroundColor)
     {
         if (!clearColor) return;

@@ -1,0 +1,20 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageDir>../../upstream/FbxUVTextureTransferForUnity</PackageDir>
+    <DefineConstants>$(DefineConstants);FBXUV_TTT_BETA_9;FBXUV_TSE;FBXUV_NDMF_1_14_4</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
+    <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
+    <ProjectReference Include="../TTT/Runtime/MofuRun.TexTransTool.Runtime.csproj" />
+    <ProjectReference Include="../TSE/MofuRun.TexStackEditor.csproj" />
+    <None Include="$(PackageDir)/LICENSE.md" Link="licenses/FBXUV.md" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="$(PackageDir)/Runtime/**/*.cs.meta" Link="Runtime/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <Compile Include="$(PackageDir)/Runtime/**/*.cs" />
+    <Compile Include="$(PackageDir)/Editor/*/*NDMFPlugin.cs;$(PackageDir)/Editor/*/*Validation.cs;$(PackageDir)/Editor/Common/NDMF/FBXUV*.cs" />
+    <Compile Include="$(PackageDir)/Editor/Common/FBXUVAvatarRootResolver.cs;$(PackageDir)/Editor/Common/FBXUVEditorNames.cs;$(PackageDir)/Editor/Common/FBXUVModelPrefabReferenceUtility.cs;$(PackageDir)/Editor/Common/Window/FBXUVTargetMeshCollector.cs" />
+    <ProjectReference Include="../EditorSupport/MofuRun.EditorSupport.csproj" />
+  </ItemGroup>
+  <Import Project="../Upstream.targets" />
+</Project>

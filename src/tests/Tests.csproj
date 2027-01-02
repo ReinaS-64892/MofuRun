@@ -19,6 +19,7 @@
     <ProjectReference Include="../LilOutlineSmoother/MofuRun.LilOutlineSmoother.csproj" />
     <ProjectReference Include="../ShaderFallbackOverwriter/MofuRun.ShaderFallbackOverwriter.csproj" />
     <ProjectReference Include="../TSE/MofuRun.TexStackEditor.csproj" />
+    <ProjectReference Include="../FBXUV/MofuRun.FBXUV.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../TextureReplacer/MofuRun.TextureReplacer.csproj" />
     <ProjectReference Include="../BlendShapeClamper/MofuRun.BlendShapeClamper.csproj" />
     <ProjectReference Include="../HideOnUpload/MofuRun.HideOnUpload.csproj" />

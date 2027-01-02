@@ -18,6 +18,7 @@ internal abstract partial class EditorContext
     internal static EditorContext Current => Active ?? throw new InvalidOperationException("No active scene");
 
     internal RenderPass Blits;
+    internal RenderPass External;
     internal abstract SceneDocument Scene { get; }
     internal abstract GameObject Root { get; }
     internal abstract IEnumerable<(GameObject Owner,int Id)> SourceNetworkIds();

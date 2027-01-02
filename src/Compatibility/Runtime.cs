@@ -85,7 +85,7 @@ namespace UnityEngine
             GetComponentsInChildren<T>(includeInactive).FirstOrDefault();
     }
     public partial class AnimationCurve { internal Unilacrum.ComponentValue Data; }
-    public record struct Vector2Int(int x, int y) { public static Vector2Int zero => default; }
+    public record struct Vector2Int(int x, int y) { public static Vector2Int one => new(1,1); public static Vector2Int zero => default; }
     public record struct Rect(float x,float y,float width,float height)
     {
         public readonly Vector2 center => new(x + width / 2, y + height / 2);

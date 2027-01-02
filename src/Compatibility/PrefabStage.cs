@@ -24,10 +24,12 @@ namespace UnityEditor.SceneManagement
 {
     public sealed class PrefabStage
     {
+        public string assetPath {get;internal set;}
         public UnityEngine.SceneManagement.Scene scene {get;internal set;}
     }
     public static class PrefabStageUtility
     {
+        public static PrefabStage GetPrefabStage(UnityEngine.GameObject obj)=>null;
         public static PrefabStage GetCurrentPrefabStage()=>null;
     }
 }

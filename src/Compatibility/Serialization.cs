@@ -418,5 +418,9 @@ namespace UnityEngine
         public static Vector3Int operator +(Vector3Int a,Vector3Int b)=>new(a.x+b.x,a.y+b.y,a.z+b.z);
     }
     public record struct BoundsInt(Vector3Int position,Vector3Int size);
-    public record struct RectInt(int x,int y,int width,int height);
+    public record struct RectInt(int x,int y,int width,int height)
+    {
+        public int xMin=>Math.Min(x,x+width); public int xMax=>Math.Max(x,x+width);
+        public int yMin=>Math.Min(y,y+height); public int yMax=>Math.Max(y,y+height);
+    }
 }

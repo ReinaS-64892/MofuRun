@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: MPL-2.0
+// Adapted from gokoukotori/FbxUVTextureTransferForUnity (0.2.0-beta.14).
+/*
+BEGIN__TT_COMPUTE_SHADER_HEADER
+Language HLSL
+LanguageVersion 2018
+TTComputeType General
+END__TT_COMPUTE_SHADER_HEADER
+*/
+
+cbuffer Params
+{
+    int2 _TextureSize;
+    int2 _DestinationOffset;
+    int2 _DestinationSize;
+    int _Jump;
+    int _DecodeSRGB;
+};
+RWTexture2D<float4> _SeedRead;
+RWTexture2D<float4> _SeedWrite;
+
+bool IsInside(int2 coordinate)
+{
+    return all(coordinate >= 0) && all(coordinate < _TextureSize);
+}
+
+[numthreads(8,8,1)]
+void CSMain(uint3 dispatchId : SV_DispatchThreadID)
+{
+    int2 coordinate = int2(dispatchId.xy);
+    if (!IsInside(coordinate)) return;
+
+    // Let seeds cross the scratch rectangle so concave target masks cannot block a jump.
+    // InitializeSeeds restricts seed origins; ResolveFill restricts the final output.
+
+    float4 bestSeed = _SeedRead[coordinate];
+    float bestDistance = bestSeed.z > 0.5
+        ? dot(bestSeed.xy - coordinate, bestSeed.xy - coordinate)
+        : 3.402823466e+38;
+
+    [unroll]
+    for (int offsetY = -1; offsetY <= 1; offsetY++)
+    {
+        [unroll]
+        for (int offsetX = -1; offsetX <= 1; offsetX++)
+        {
+            if (offsetX == 0 && offsetY == 0) continue;
+            int2 candidateCoordinate = coordinate + int2(offsetX, offsetY) * _Jump;
+            if (!IsInside(candidateCoordinate)) continue;
+            float4 candidate = _SeedRead[candidateCoordinate];
+            if (candidate.z <= 0.5) continue;
+            float2 difference = candidate.xy - coordinate;
+            float distance = dot(difference, difference);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                bestSeed = candidate;
+            }
+        }
+    }
+    _SeedWrite[coordinate] = bestSeed;
+}

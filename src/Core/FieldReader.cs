@@ -148,6 +148,12 @@ internal sealed partial class SceneBinding
                 if (value == null) continue;
                 try
                 {
+                    if(instance is GokouKotori.FBXUVTextureTransfer.FBXUVTransferLayerBase && field.FieldType==typeof(GameObject) &&
+                        Field(value,"guid")!=null && new ResourceReference(value) is { IsLocal:false, IsNull:false } model)
+                    {
+                        field.SetValue(instance,TransferModel(model));
+                        continue;
+                    }
                     if(field.FieldType==typeof(Transform) &&
                         instance is UnityEngine.Animations.ConstraintSource or UnityEngine.Animations.Constraint
                             or VRC.Dynamics.VRCConstraintSource or VRC.Dynamics.VRCConstraintBase &&
@@ -217,6 +223,7 @@ internal sealed partial class SceneBinding
             if (Field(value,"guid") is {} assetGuid)
             {
                 string assetId=assetGuid.Scalar;
+                if((type==typeof(Shader) || type==typeof(ComputeShader)) && TransferShaders.Asset(type,assetId) is {} baked)return baked;
                 if(type==typeof(Shader))return SourceShader(new ResourceReference(value));
                 if((type==typeof(net.rs64.TexTransTool.MultiLayerImage.TTTImportedImage) ||
                     type==typeof(net.rs64.TexTransTool.MultiLayerImage.TTTImportedCanvasDescription)) &&

@@ -101,6 +101,12 @@ namespace UnityEngine
     }
     public static class HumanTrait
     {
+        public static int GetParentBone(int bone) => bone switch
+        {
+            1 or 2 or 7 => 0, 3 or 4 or 5 or 6 or 13 or 14 or 15 or 16 or 17 or 18 => bone-2,
+            8 => 7, 9 or 11 or 12 => 54, 10 => 9, 19 or 20 => bone-14, 21 or 22 or 23 => 10,
+            >=24 and <=53 => bone%3 == 0 ? (bone < 39 ? 17 : 18) : bone-1, 54 => 8, _ => -1
+        };
         public static string[] BoneName=>Enum.GetNames<HumanBodyBones>()[..(int)HumanBodyBones.LastBone];
     }
     public struct HumanBone { public string humanName, boneName; public HumanLimit limit; }

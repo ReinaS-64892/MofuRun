@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: MPL-2.0
+// Adapted from gokoukotori/FbxUVTextureTransferForUnity (0.2.0-beta.14).
+/*
+BEGIN__TT_COMPUTE_SHADER_HEADER
+Language HLSL
+LanguageVersion 2018
+TTComputeType General
+END__TT_COMPUTE_SHADER_HEADER
+*/
+
+cbuffer Params
+{
+    int2 _TextureSize;
+    int2 _DestinationOffset;
+    int2 _DestinationSize;
+    int _Jump;
+    int _DecodeSRGB;
+};
+RWTexture2D<float4> _Source;
+RWTexture2D<float4> _Destination;
+
+bool IsInside(int2 coordinate)
+{
+    return all(coordinate >= 0) && all(coordinate < _TextureSize);
+}
+
+[numthreads(8,8,1)]
+void CSMain(uint3 dispatchId : SV_DispatchThreadID)
+{
+    int2 sourceCoordinate = int2(dispatchId.xy);
+    if (!IsInside(sourceCoordinate)) return;
+    // Scratch textures use image top-left rows. TTT's destination uses Texture2D/UV bottom-left rows.
+    int2 topLeftCoordinate = sourceCoordinate + _DestinationOffset;
+    int2 destinationCoordinate = int2(topLeftCoordinate.x, _DestinationSize.y - 1 - topLeftCoordinate.y);
+    if (any(destinationCoordinate < 0) || any(destinationCoordinate >= _DestinationSize)) return;
+    float4 add = _Source[sourceCoordinate];
+    if (add.a <= 0.0) return;
+    float4 base = _Destination[destinationCoordinate];
+    float alpha = add.a + base.a * (1.0 - add.a);
+    float3 premultiplied = add.rgb * add.a + base.rgb * base.a * (1.0 - add.a);
+    _Destination[destinationCoordinate] = alpha > 0.0
+        ? float4(premultiplied / alpha, alpha)
+        : 0.0;
+}

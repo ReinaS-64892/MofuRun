@@ -151,6 +151,7 @@ namespace UnityEngine
         }
         public void SetIndices(int[] indices,int start,int count,MeshTopology topology,int index,int baseVertex=0)
         {
+            if (index==0 && subMeshCount==0) subMeshCount=1;
             int[] values = indices.AsSpan(start,count).ToArray();
             if (baseVertex!=0) for(int i=0;i<count;i++) values[i]+=baseVertex;
             parts[index]=(topology,values);

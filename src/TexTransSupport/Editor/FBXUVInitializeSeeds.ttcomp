@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: MPL-2.0
+// Adapted from gokoukotori/FbxUVTextureTransferForUnity (0.2.0-beta.14).
+/*
+BEGIN__TT_COMPUTE_SHADER_HEADER
+Language HLSL
+LanguageVersion 2018
+TTComputeType General
+END__TT_COMPUTE_SHADER_HEADER
+*/
+
+cbuffer Params
+{
+    int2 _TextureSize;
+    int2 _DestinationOffset;
+    int2 _DestinationSize;
+    int _Jump;
+    int _DecodeSRGB;
+};
+RWTexture2D<float4> _Mask;
+RWTexture2D<float4> _SeedWrite;
+
+bool IsInside(int2 coordinate)
+{
+    return all(coordinate >= 0) && all(coordinate < _TextureSize);
+}
+
+[numthreads(8,8,1)]
+void CSMain(uint3 dispatchId : SV_DispatchThreadID)
+{
+    int2 coordinate = int2(dispatchId.xy);
+    if (!IsInside(coordinate)) return;
+    bool isTarget = _Mask[coordinate].r > 0.5;
+    bool isCovered = _Mask[coordinate].g > 0.5;
+    _SeedWrite[coordinate] = isTarget && isCovered
+        ? float4(coordinate, 1.0, 0.0)
+        : float4(-1.0, -1.0, 0.0, 0.0);
+}

@@ -8,7 +8,7 @@ using Format = net.rs64.TexTransCore.TexTransCoreTextureFormat;
 
 namespace MofuRun;
 
-internal sealed class RenderTargets : RenderPass
+internal sealed partial class RenderTargets : RenderPass
 {
     readonly ITexTransCoreEngine engine;
     readonly Dictionary<RenderTexture, ITTRenderTexture> targets = new();
@@ -33,6 +33,7 @@ internal sealed class RenderTargets : RenderPass
     {
         var view = new RenderTexture(texture.Width, texture.Hight, this) { name = texture.Name };
         borrowed.Add(view);
+        if (EditorContext.Active is {} scene) scene.External = this;
         targets.Add(view, texture);
         return view;
     }
@@ -166,6 +167,7 @@ internal sealed class RenderTargets : RenderPass
         if (!targets.Remove(target, out var resource)) return;
         target.Owner = null;
         if (!borrowed.Remove(target)) resource.Dispose();
+        else if (borrowed.Count == 0 && EditorContext.Active?.External == this) EditorContext.Active.External = null;
     }
 
     public override void Dispose()
@@ -181,6 +183,7 @@ internal sealed class RenderTargets : RenderPass
             if (borrowed.Contains(target)) UnityEngine.Object.DestroyImmediate(target);
             else resource.Dispose();
         }
+        if (EditorContext.Active?.External == this) EditorContext.Active.External = null;
         targets.Clear();
         borrowed.Clear();
         cached?.Dispose();

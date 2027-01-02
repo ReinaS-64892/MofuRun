@@ -8,6 +8,7 @@
   <ItemGroup>
     <None Include="$(OpenExrPath)/*mofurun_openexr.*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(OpenExrPath)/*-LICENSE" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../../upstream/TexTransTool/package.json" LogicalName="TTT.package.json" />
     <PackageReference Include="TinyEXR.NET" Version="1.3.0" />
     <PackageReference Include="QuickDraw.Pict" Version="0.1.0" />
     <PackageReference Include="BitMiracle.LibTiff.NET" Version="2.4.660" />
@@ -28,6 +29,7 @@
     <ProjectReference Include="../LilOutlineSmoother/MofuRun.LilOutlineSmoother.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../ShaderFallbackOverwriter/MofuRun.ShaderFallbackOverwriter.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../TSE/MofuRun.TexStackEditor.csproj" PrivateAssets="compile" />
+    <ProjectReference Include="../FBXUV/MofuRun.FBXUV.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../TextureReplacer/MofuRun.TextureReplacer.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../BlendShapeClamper/MofuRun.BlendShapeClamper.csproj" PrivateAssets="compile" />
     <ProjectReference Include="../HideOnUpload/MofuRun.HideOnUpload.csproj" PrivateAssets="compile" />

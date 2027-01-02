@@ -19,6 +19,7 @@ internal abstract class EditorPackages
     internal static RenderPass Rendering { get; set; }
     internal abstract IReadOnlyList<Assembly> Assemblies { get; }
 
+    internal virtual Object LoadResource(Type type,string path)=>null;
     internal virtual Shader FindShader(string name)=>null;
     internal abstract string PackagePath(string guid);
     internal abstract Object LoadAsset(Type type, string path, string guid);
