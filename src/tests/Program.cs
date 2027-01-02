@@ -93,6 +93,7 @@ try
         Check(MofuRun.CommandLine.Main(["--list-components"])==0 && text.ToString().Contains(trace+"\tAnatawa12.AvatarOptimizer.TraceAndOptimize") &&
             text.ToString().Contains("ModularAvatarMergeArmature"),"CLI script catalog");
         Check(MofuRun.CommandLine.Main(["in","out","--assets","--project-components"])==2 &&
+            MofuRun.CommandLine.Main(["in","out","--allow-unsupported-components"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--local-test"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--avatar-check"])==2 &&
             MofuRun.CommandLine.Main(["in","out","--project",".","--avatar-check","--local-test"])==2 &&

@@ -29,6 +29,8 @@ namespace MofuRun.Unity.Editor
         internal sealed class Request
         {
             public int protocol = Protocol;
+            public bool allowUnsupportedComponents;
+            internal string ComponentOptions => allowUnsupportedComponents ? " --allow-unsupported-components" : "";
             public string type, project, input, output, blueprint, mode, id;
         }
 

@@ -92,7 +92,8 @@ internal sealed partial class SceneBinding : EditorContext
     readonly IReadOnlyDictionary<string,Type> extraBehaviours;
     readonly AvatarImportCache imports;
     internal SceneBinding(SceneDocument scene,string assets=null,IReadOnlyDictionary<string,Type> behaviours=null,
-        IReadOnlyDictionary<string,Type> components=null,bool project=false,bool captureCubemapReferences=false,string localTestRoot=null,bool tolerateMissing=false,AvatarImportCache imports=null)
+        IReadOnlyDictionary<string,Type> components=null,bool project=false,bool captureCubemapReferences=false,string localTestRoot=null,bool tolerateMissing=false,
+        AvatarImportCache imports=null,bool allowUnsupportedComponents=false)
     {
         this.imports=imports;
         Build.EnsureInitialized();
@@ -146,7 +147,7 @@ internal sealed partial class SceneBinding : EditorContext
             {
                 try
                 {
-                    var type = ScriptCatalog.Resolve(source,schemas.GetValueOrDefault(source));
+                    var type = ScriptCatalog.Resolve(source,schemas.GetValueOrDefault(source),allowUnsupportedComponents);
                     // A host can supply already compiled component types for
                     // .cs script IDs. Never discover or load code from --assets.
                     if(type==typeof(StoredComponent) && source.ClassId==114 && components!=null &&
@@ -158,14 +159,29 @@ internal sealed partial class SceneBinding : EditorContext
                             throw new ArgumentException("Expected a concrete behaviour type");
                         type=known;
                     }
+                    // Use NDMF's normal missing-script pass on the build copy. Never
+                    // downgrade failures while binding or executing a supported tool.
+                    bool missing = allowUnsupportedComponents && (source.ClassId == 114
+                        ? type == typeof(StoredComponent) || type == typeof(VRC.SDK3.Avatars.Components.VRCImpostorEnvironment)
+                            || type == typeof(VRC.SDK3.Avatars.Components.VRCImpostorSettings)
+                        : Unilacrum.AssetBundle.ComponentLayout.Native(source.ClassId) == null);
+                    if (missing)
+                    {
+                        var identity = type == typeof(StoredComponent)
+                            ? Field(source.ScriptReference,"guid")?.Scalar ?? $"class {source.ClassId}"
+                            : type.Name;
+                        WarnMissing($"{node.Name}: treating unsupported component {identity} (fileID {source.FileId}) as a missing script.");
+                        type = typeof(StoredComponent);
+                    }
                     if(type==typeof(MergeSkinnedMesh) && !obj.GetComponent<Renderer>()) obj.AddComponent<SkinnedMeshRenderer>();
                     Component component = source.ClassId==137
                         ? obj.GetComponent<SkinnedMeshRenderer>() ?? obj.AddComponent<SkinnedMeshRenderer>()
                         : obj.AddComponent(type);
                     Local.Add(source.FileId,component);
                     component.Source = source;
-                    if(component is StoredComponent placeholder && source.ClassId==114)
-                        placeholder.MissingScript=Field(source.ScriptReference,"fileID")?.Scalar is null or "0";
+                    if(component is StoredComponent placeholder)
+                        placeholder.MissingScript=missing || (source.ClassId==114 &&
+                            Field(source.ScriptReference,"fileID")?.Scalar is null or "0");
                 }
                 catch (NotSupportedException e) { throw new NotSupportedException($"{node.Name}: {e.Message}"); }
             }

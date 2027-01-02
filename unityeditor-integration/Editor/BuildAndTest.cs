@@ -177,7 +177,11 @@ namespace MofuRun.Unity.Editor
                 var output = Path.Combine(avatars, file);
                 var stage = Path.Combine(avatars, ".mofurun-" + Guid.NewGuid().ToString("N"));
                 var bundle = Path.Combine(stage, "avatar.vrca");
-                var request = new ServiceClient.Request { project = project, input = prefab, output = bundle, mode = "local-test" };
+                var request = new ServiceClient.Request
+                {
+                    project = project, input = prefab, output = bundle, mode = "local-test",
+                    allowUnsupportedComponents = MofuRunSettings.AllowUnsupportedComponents
+                };
                 Directory.CreateDirectory(stage);
                 try
                 {
@@ -262,7 +266,7 @@ namespace MofuRun.Unity.Editor
             var blueprint = request.blueprint;
             var mode = blueprint == null ? "--local-test" : "--avatar-build --surface-shaders";
             var info = new ProcessStartInfo(cli,
-                $"{Quote(prefab)} {Quote(bundle)} --project {Quote(project)} {mode} --progress-jsonl")
+                $"{Quote(prefab)} {Quote(bundle)} --project {Quote(project)} {mode}{request.ComponentOptions} --progress-jsonl")
             {
                 WorkingDirectory = project,
                 UseShellExecute = false

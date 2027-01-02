@@ -51,7 +51,8 @@ static class ServiceTests
             check(Send(new {protocol=2,type="heartbeat"}).Result.GetProperty("type").GetString()=="incompatible","Reject protocol mismatch");
             var input = Path.Combine(temp.FullName, "avatar.ulac");
             var root = HumanoidTests.Model();
-            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242);
+            root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",542108242,
+                ("ViewPosition",ComponentValue.Mapping(("y",ComponentValue.Text("1.5")))));
             using (var file = File.Create(input)) ScenePackage.Write(file, root.Scene);
             Task<JsonElement> Build(string id, string mode, string target = null) => Send(new {
                 protocol=1, type="build", id, mode, target, input, output=Path.Combine(temp.FullName,id+".ulac"),
@@ -68,6 +69,19 @@ static class ServiceTests
                 using var output = File.OpenRead(Path.Combine(temp.FullName,result.GetProperty("id").GetString()+".ulac"));
                 check(ScenePackage.Read(output).Roots.Single().Find("Pelvis") != null,"Service preserves the avatar hierarchy");
             }
+            string blueprint="avtr_"+Guid.NewGuid().ToString("D");
+            root.AddMonoBehaviour("4ecd63eff847044b68db9453ce219299",-1427037861,("blueprintId",ComponentValue.Text(blueprint)));
+            root.AddMonoBehaviour("88db121b9ca3f4245a63b3de7c28fa18");
+            using (var file = File.Create(input)) ScenePackage.Write(file, root.Scene);
+            var permissive = Send(new {
+                protocol=1, type="build", id="permissive", mode="avatar-build", target="android", blueprint, allowUnsupportedComponents=true,
+                input, output=Path.Combine(temp.FullName,"permissive.ulac"), project=temp.CreateSubdirectory("Assets").Parent.FullName
+            }).Result;
+            check(permissive.GetProperty("code").GetInt32()==0 &&
+                permissive.GetProperty("diagnostics").GetString().Contains("as a missing script"),
+                "Service reports unsupported components on an opted-in build: "+permissive.GetProperty("diagnostics").GetString());
+            check(Build("strict","local-test").Result.GetProperty("diagnostics").GetString().Contains("Unsupported script"),
+                "Service does not reuse the previous request's component policy");
             check(Send(new {protocol=1,type="stop"}).Result.GetProperty("stop").GetBoolean() && service.WaitForExit(5000),
                 "Stop idle service");
         }

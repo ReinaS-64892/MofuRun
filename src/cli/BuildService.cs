@@ -15,7 +15,8 @@ namespace MofuRun;
 internal sealed class BuildService
 {
     const int Protocol = 1;
-    sealed record Request(int protocol, string type, string id, string project, string input, string output, string mode, string blueprint, string target = null);
+    sealed record Request(int protocol, string type, string id, string project, string input, string output, string mode, string blueprint, string target = null,
+        bool allowUnsupportedComponents = false);
     sealed record Job(Request Request, StreamWriter Writer, TaskCompletionSource Done);
     readonly BlockingCollection<Job> jobs = new(64);
     readonly CancellationTokenSource stopping = new();
@@ -158,6 +159,7 @@ internal sealed class BuildService
                 ProjectDirectory = r.project,
                 Imports = imports,
                 Target = target,
+                AllowUnsupportedComponents = r.allowUnsupportedComponents,
                 LocalTest = r.mode == "local-test",
                 AvatarBundle = r.mode switch
                 {

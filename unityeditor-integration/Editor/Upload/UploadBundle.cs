@@ -108,7 +108,8 @@ namespace MofuRun.Unity.Editor
             var request = new ServiceClient.Request
             {
                 project = Directory.GetParent(Application.dataPath).FullName, input = prefab,
-                output = output, mode = "avatar-build", blueprint = id
+                output = output, mode = "avatar-build", blueprint = id,
+                allowUnsupportedComponents = MofuRunSettings.AllowUnsupportedComponents
             };
             string image = null;
             if (thumbnail != null)
@@ -135,7 +136,7 @@ namespace MofuRun.Unity.Editor
             string Quote(string value) => "\"" + value.Replace("\"", "\\\"") + "\"";
             var info = new System.Diagnostics.ProcessStartInfo(RuntimeStore.Executable(binary),
                 $"{Quote(request.input)} {Quote(request.output)} --project {Quote(request.project)} " +
-                $"--avatar-build --build-target {target.Platform} --progress-jsonl")
+                $"--avatar-build --build-target {target.Platform}{request.ComponentOptions} --progress-jsonl")
             {
                 WorkingDirectory = request.project,
                 UseShellExecute = false,

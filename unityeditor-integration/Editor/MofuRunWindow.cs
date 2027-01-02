@@ -25,7 +25,7 @@ namespace MofuRun.Unity.Editor
         Vector2 scroll;
         bool showTimings = true, showTools = true, showDiagnostics, showLog;
         Vector2 diagnosticScroll, logScroll;
-        GUIStyle durationStyle;
+        GUIStyle durationStyle, componentToggleStyle;
         string serverStatus = "MofuRun Server : 確認中";
         double nextServerCheck;
         bool checkingServer;
@@ -242,6 +242,15 @@ namespace MofuRun.Unity.Editor
                 EditorGUIUtility.systemCopyBuffer = watchAvatars;
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("プロジェクト設定", EditorStyles.boldLabel);
+            using (new EditorGUI.DisabledScope(BuildAndTest.Running))
+            {
+                bool allow = MofuRunSettings.AllowUnsupportedComponents;
+                componentToggleStyle ??= new GUIStyle(EditorStyles.toggle) { wordWrap = true, fixedHeight = 0 };
+                if (GUILayout.Toggle(allow, "未対応コンポーネント を MissingComponent として扱いビルド時に許容する", componentToggleStyle) != allow)
+                    MofuRunSettings.AllowUnsupportedComponents = !allow;
+                if (MofuRunSettings.AllowUnsupportedComponents)
+                    EditorGUILayout.HelpBox("TestBuild と Upload で未対応コンポーネントを除外します。未対応の非破壊ツールの処理は反映されません。", MessageType.Warning);
+            }
             bool enabled = MofuRunSettings.BuildOnSave;
             if (EditorGUILayout.ToggleLeft("シーン保存時に Build And Test", enabled) != enabled)
                 MofuRunSettings.BuildOnSave = !enabled;

@@ -740,7 +740,7 @@ jq '.stages[] | select(.stage == "AfterAutoMergeSkinnedMesh" or .stage == "After
 ミップを含む非圧縮の画像が多いビルドでは、ScenePackage のシーン本体が大きくなります。CLI は読み書きに `ScenePackage.ExtendedAvatarSceneLimit`（1 GiB）を使用します。別のプログラムで大きな出力を読むときもこの上限を明示してください。
 
 ```text
-MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY | --project DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--local-test | --avatar-check | --avatar-build] [--preview-shaders [--surface-shaders]] [--aao-trace AREAS] [--dump-reactive | --dump-aao | --progress-jsonl] [--build-target TARGET] [--sync-from PRIMARY]
+MofuRun INPUT.ulac OUTPUT.ulac [PLATFORM] [--assets DIRECTORY | --project DIRECTORY] [--trace-and-optimize] [--trace-settings FILE] [--aao-settings FILE] [--project-components] [--local-test | --avatar-check | --avatar-build] [--allow-unsupported-components] [--preview-shaders [--surface-shaders]] [--aao-trace AREAS] [--dump-reactive | --dump-aao | --progress-jsonl] [--build-target TARGET] [--sync-from PRIMARY]
 MofuRun --list-components
 MofuRun --help
 ```
@@ -758,6 +758,7 @@ MofuRun --help
 - アバターのルートは 1 つです。出力先は新規ファイルに限ります。入力や既存の出力は上書きしません。入力の隣に Unilacrum のシェーダー表記ファイル `入力名.ulac.licenses.txt` がある場合は `出力名.ulac.licenses.txt` にもコピーします。このファイルが既にある場合も書き出しを中止します。
 - プラットフォームは入力コンポーネントから自動選択します。明示する場合は第 3 引数に `nadena.dev.ndmf.generic` または `nadena.dev.ndmf.vrchat.avatar3` を指定します。
 - `--build-target` でビルド時の SDK 向け処理に渡す端末を指定します。`pc` が既定で、`android` と `ios` も選べます。通常の出力は ScenePackage です。
+- `--allow-unsupported-components` は `--local-test`、`--avatar-check`、`--avatar-build` でのみ指定できます。未対応のスクリプトや出力できない未知のコンポーネントをビルド用の複製上で Missing Script として扱い、NDMF の初期パスで除外します。除外対象は標準エラーに警告します。未対応の非破壊ツールは実行されず、そのコンポーネントだけが参照していたオブジェクトは最適化で削除されることがあります。対応済みツールのエラーや必須アセットの検証には影響しません。
 - 既定では元のコンポーネント形式を維持し、ビルド済みのアニメーション等は Unilacrum のスナップショットとして保存します。`--project-components` は対応する残存コンポーネントも Unilacrum のプレイヤー向けスキーマに変換します。スキーマにない型や解決できない参照がある場合は失敗します。出力形式はどちらも `.ulac` です。
 - メニューのアイコン画像がない場合、通常出力では警告を出し、アイコンの参照に `MofuRun.MenuIcon.<GUID>:<fileID>:<type>` を保持します。画像と `.meta` を後から `--assets` に渡すと再解決します。`--project-components` を指定した場合は未解決のアイコンが残ると失敗します。
 - VRChat のアバタールートで MA Merge Animator が元の Animator を削除した場合は、AAO が統合済みレイヤーを解析できるよう同じリグの Animator を補います。元のコントローラーは再追加しません。
@@ -798,7 +799,7 @@ dotnet run --project src/cli -c Legacy --no-build -- android.ulac built-android.
 | AAO | Trace and Optimize、Merge Skinned Mesh、Merge Bone、Merge PhysBone、各種メッシュ除去、BlendShape 固定・改名、マテリアル統合、テクスチャ制限、Make Children |
 | VRCSDK スタブ | Avatar Descriptor、表情とパラメーター、Animator の振る舞い、PhysBone、Contact、Constraint、[Station](https://creators.vrchat.com/worlds/components/vrc_station/) の乗降位置と専用コントローラー、Head Chop、Raycast、Face Tracking などのビルド時データと参照 |
 
-ビルド専用コンポーネントは処理後に除去します。認識できない外部スクリプトは実行せず、フィールドとローカル参照を保持します。固定した上流パッケージ内の未対応スクリプトはエラーにします。
+ビルド専用コンポーネントは処理後に除去します。認識できない外部スクリプトは実行せず、フィールドとローカル参照を保持します。固定した上流パッケージ内の未対応スクリプトは既定でエラーにします。
 
 ### 制約
 

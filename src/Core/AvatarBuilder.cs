@@ -36,6 +36,8 @@ public sealed record AvatarBuildOptions
     public Action<string, double>? NdmfPassCompleted { get; init; }
     public string? LocalTestRoot { get; init; }
     public bool LocalTest { get; init; }
+    /// <summary>Let NDMF remove unsupported components as missing scripts during avatar export.</summary>
+    public bool AllowUnsupportedComponents { get; init; }
     public AvatarBundleOptions? AvatarBundle { get; init; }
     public bool PreviewShaders { get; init; }
     bool? surfaceShaders;
@@ -61,6 +63,8 @@ public sealed record AvatarBuildOptions
         if (ProjectDirectory != null && AssetDirectory != null)
             throw new ArgumentException("Specify only one of ProjectDirectory and AssetDirectory.");
         if (LocalTestRoot != null && !LocalTest) throw new ArgumentException("Root selection requires Local Test.");
+        if (AllowUnsupportedComponents && !LocalTest && AvatarBundle == null)
+            throw new ArgumentException("AllowUnsupportedComponents requires Local Test or an avatar export.");
         if (LocalTest && AvatarBundle != null)
             throw new ArgumentException("Choose either Local Test or an avatar bundle.");
         if (PreviewShaders && !LocalTest && AvatarBundle?.Anonymous != true)
@@ -137,7 +141,8 @@ public static class AvatarBuilder
         bool export = options.AvatarBundle != null;
         progress?.Invoke("Import", "Resolve assets and bind components", .05f);
         var build = new Build(scene, options.ProjectDirectory ?? options.AssetDirectory, project,
-            captureCubemapReferences: captureCubemaps, localTestRoot: options.LocalTestRoot, tolerateMissing: options.LocalTest, imports: options.Imports)
+            captureCubemapReferences: captureCubemaps, localTestRoot: options.LocalTestRoot, tolerateMissing: options.LocalTest,
+            imports: options.Imports, allowUnsupportedComponents: options.AllowUnsupportedComponents)
         {
             NdmfPassCompleted = options.NdmfPassCompleted
         };

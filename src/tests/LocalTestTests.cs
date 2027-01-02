@@ -52,6 +52,42 @@ internal static class LocalTestTests
         VerifySurface(check);
     }
 
+    static void UnsupportedComponents(DirectoryInfo project,SceneNode root,Action<bool,string> check)
+    {
+        var id="avtr_"+Guid.NewGuid().ToString("D");
+        root.AddMonoBehaviour("4ecd63eff847044b68db9453ce219299",-1427037861,("blueprintId",Text(id)));
+        root.AddMonoBehaviour(Script,("joint",root.Find("Pelvis").TransformReference));
+        root.AddMonoBehaviour("67cc4cb7839cd3741b63733d5adf0442",798808286);
+        root.AddComponent(99999,"UnknownNative");
+        root.AddComponent(111,"Animation"); // Bound for dependency tracking, no player layout.
+        root.AddMonoBehaviour("88db121b9ca3f4245a63b3de7c28fa18"); // Unsupported MA script
+        var input=Path.Combine(project.FullName,"unsupported.ulac");
+        using(var stream=File.Create(input))ScenePackage.Write(stream,root.Scene);
+        var options=new MofuRun.AvatarBuildOptions { ProjectDirectory=project.FullName,
+            Target=MofuRun.AvatarBuildTarget.Android, AvatarBundle=MofuRun.AvatarBundleOptions.Assigned(id) };
+        var output=Path.Combine(project.FullName,"assigned.ulac");
+        try { MofuRun.AvatarBuilder.Build(input,output,options);check(false,"Unsupported scripts fail by default"); }
+        catch(NotSupportedException e) when(e.Message.Contains("Unsupported script")) {}
+        foreach(bool trace in new[]{false,true})
+        {
+            var path=Path.Combine(project.FullName,$"assigned-{trace}.ulac");
+            MofuRun.AvatarBuilder.Build(input,path,options with { AllowUnsupportedComponents=true,TraceAndOptimize=trace });
+            using var stream=File.OpenRead(path);
+            var avatar=ScenePackage.Read(stream).Roots.Single();
+            check(!avatar.Scene.Nodes.SelectMany(n=>n.Components).Any() && avatar.Find("Pelvis")!=null &&
+                avatar.Snapshots.ContainsKey("AvatarDescriptor") &&
+                avatar.Snapshots["PipelineManager"].Fields.TextOf("blueprintId")==id,
+                "Missing components removed without losing the assigned avatar or humanoid");
+        }
+        check(MofuRun.CommandLine.Main([input,output,"--project",project.FullName,"--local-test",
+            "--build-target","android","--allow-unsupported-components"])==0,"Local Test accepts unsupported components on request");
+        var bundle=Path.Combine(project.FullName,"unsupported.vrca");
+        MofuRun.AvatarBuilder.Build(input,bundle,options with { AllowUnsupportedComponents=true });
+        check(new FileInfo(bundle).Length>0,"Assigned export accepts missing components");
+        using var local=File.OpenRead(output);
+        check(ScenePackage.Read(local).Roots.Single().Snapshots.ContainsKey("AvatarDescriptor"),"Local Test descriptor");
+    }
+
     static void MobileTargets(Action<bool,string> check)
     {
         var project=Directory.CreateTempSubdirectory();
@@ -175,6 +211,9 @@ internal static class LocalTestTests
             }
             check(Run(".android.vrca")==0 && new FileInfo(preview+".android.vrca").Length>0,
                 "Android Local Test bundle");
+
+            using(var file=File.OpenRead(input))
+                UnsupportedComponents(project,ScenePackage.Read(file).Roots.Single(),check);
 
             // Only VQT references the mobile .mat. The original desktop material
             // must be gone from the player bundle, including its shader dependency.

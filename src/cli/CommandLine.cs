@@ -44,6 +44,7 @@ internal static class CommandLine
         --preview-shaders       Allow shader approximations for --local-test or --avatar-check
         --surface-shaders       Compile trusted project shaders (default for Local Test)
         --no-surface-shaders    Disable generic project shader compilation for Local Test
+        --allow-unsupported-components  Treat unsupported avatar components as missing scripts
         --project-components    Convert supported raw components to player snapshots
         --aao-settings FILE     Use ignored script references from AvatarOptimizerSettings.asset
         --aao-trace AREAS       Log AAO decisions on stderr (All or comma-separated names)
@@ -104,6 +105,7 @@ internal static class CommandLine
         }
         string localRoot=null,timings=null;
         bool progress=false,trace=false,projection=false,dump=false,dumpAao=false,project=false,localTest=false,previewShaders=false;
+        bool allowUnsupportedComponents=false;
         bool? surfaceShaders=null;
         bool? check=null;
         string areas=null;
@@ -124,6 +126,7 @@ internal static class CommandLine
                 case "--preview-shaders" when !previewShaders:previewShaders=true;break;
                 case "--surface-shaders" when surfaceShaders==null:surfaceShaders=true;break;
                 case "--no-surface-shaders" when surfaceShaders==null:surfaceShaders=false;break;
+                case "--allow-unsupported-components" when !allowUnsupportedComponents:allowUnsupportedComponents=true;break;
                 case "--project-components" when !projection:projection=true;break;
                 case "--dump-aao" when !dump && !dumpAao:dumpAao=true;break;
                 case "--dump-reactive" when !dump && !dumpAao:dump=true;break;
@@ -182,6 +185,7 @@ internal static class CommandLine
             TraceAreas = areas,
             ProjectComponents = projection,
             LocalTest = localTest,
+            AllowUnsupportedComponents = allowUnsupportedComponents,
             LocalTestRoot = localRoot,
             AvatarBundle = avatar,
             PreviewShaders = previewShaders,

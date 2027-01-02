@@ -82,7 +82,7 @@ internal static class ScriptCatalog
         source.ClassId==114 && SceneBinding.Field(source.ScriptReference,"guid") is {} guid &&
         Scripts.TryGetValue(guid.Scalar,out var entry) && entry.Type!=null;
 
-    internal static Type Resolve(SceneComponent source,string schema)
+    internal static Type Resolve(SceneComponent source,string schema,bool allowUnsupportedComponents)
     {
         if(source.ClassId==23)return typeof(MeshRenderer);
         if(source.ClassId==33)return typeof(MeshFilter);
@@ -92,7 +92,11 @@ internal static class ScriptCatalog
         if (source.ClassId != 114) return typeof(StoredComponent);
         var script = SceneBinding.Field(source.ScriptReference,"guid")?.Scalar.ToLowerInvariant();
         if (script != null && Scripts.TryGetValue(script,out var entry))
-            return entry.Type ?? throw new NotSupportedException($"Unsupported script {entry.Name}");
+        {
+            if (entry.Type != null) return entry.Type;
+            if (!allowUnsupportedComponents) throw new NotSupportedException($"Unsupported script {entry.Name}");
+            return typeof(StoredComponent);
+        }
         return ResolveSdk(source,schema) ?? typeof(StoredComponent);
     }
 
