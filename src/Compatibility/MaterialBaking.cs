@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System;
+using MofuRun;
 
 namespace UnityEngine;
 
@@ -8,6 +9,15 @@ public static partial class Graphics
     // The caller chooses inputs and target size. Work in linear light, encoding once on output.
     static bool BlitBaker(Texture source, RenderTexture target, Material material)
     {
+        bool Transform(Texture texture, Vector4 scale, float bias = 0)
+        {
+            BlitPass(texture, target).Draw(texture, target, BlitRegion.Full(target) with
+            {
+                Scale = scale, Bias = new(bias, bias, bias, bias)
+            });
+            return true;
+        }
+
         Func<float, float, Color> pixel;
         switch (material.shader.name)
         {
@@ -15,6 +25,10 @@ public static partial class Graphics
                 pixel = ShadowRamp(material);
                 break;
             case "Hidden/ltsother_baker":
+                if (material.GetInt("_UseMain2ndTex") == 0 && material.GetInt("_UseMain3rdTex") == 0 &&
+                    material.GetFloat("_MainGradationStrength") == 0 &&
+                    (!material.HasVector("_MainTexHSVG") || material.GetVector("_MainTexHSVG").Equals(new Vector4(0,1,1,1))))
+                    return Transform(source, material.HasColor("_Color") ? LinearTint(material) : Color.white);
                 pixel = MainBaker(source, material, target);
                 break;
             case "Hidden/LNU/ColorNormalizer":
@@ -23,31 +37,31 @@ public static partial class Graphics
                 var texture = material.GetTexture("_ColorTex");
                 var background = material.shader.name == "Hidden/LNU/ColorNormalizer" ? Color.white : Color.black;
                 var color = material.GetInt("_Use") != 0 ? LinearTint(material) : Color.clear;
-                pixel = (u, v) => Multiply(texture ? texture.Sample(u, v) : background, color);
-                break;
+                return Transform(texture, texture ? color : Multiply(background, color));
             }
             case "Hidden/LNU/FloatNormalizer":
             {
                 var texture = material.GetTexture("_MaskTex");
                 float factor = material.GetInt("_Use") == 0 ? 0 : material.GetFloat("_Value") / material.GetFloat("_MaxValue");
-                pixel = (u, v) => (Vector4)(texture ? texture.Sample(u, v) : Color.white) * factor;
-                break;
+                return Transform(texture, new(factor, factor, factor, factor));
             }
             case "Hidden/LNU/AlphaMaskNormalizer":
             {
                 var texture = material.GetTexture("_AlphaMask");
                 bool enabled = material.GetInt("_AlphaMaskMode") != 0;
                 float scale = material.GetFloat("_AlphaMaskScale"), bias = material.GetFloat("_AlphaMaskValue");
-                pixel = (u, v) => enabled
-                    ? (Vector4)(texture ? texture.Sample(u, v) : Color.white) * scale + new Vector4(bias, bias, bias, bias)
-                    : Color.white;
-                break;
+                return enabled ? Transform(texture, new(scale, scale, scale, scale), bias) : Transform(null, Color.white);
             }
             default:
                 pixel = QuestToolsBaking.Pass(source, material);
                 if (pixel == null) return false;
                 break;
         }
+        // CPU-only bakers cannot detach a surface borrowed from TTT or TSE.
+        static bool Borrowed(Texture texture) => texture is RenderTexture { Pass: {} pass } &&
+            pass != EditorContext.Active?.Blits;
+        if (Borrowed(target) || Borrowed(source) || System.Linq.Enumerable.Any(material.textures.Values, Borrowed))
+            throw new NotSupportedException($"Cannot run {material.shader.name} on a borrowed TTCE surface.");
         var output = target.pixels;
         for (int y = 0; y < target.height; y++)
         for (int x = 0; x < target.width; x++)

@@ -110,11 +110,31 @@ public static class TextureUtility
     public static AsyncCallbackRequest RequestReadbackRenderTexture(RenderTexture rt,bool mip,bool linear,Action<Texture2D> completion)
     {
         var t = new Texture2D(rt.width,rt.height,TextureFormat.RGBA32,mip,linear);
-        rt.ReadPixelsSpan[..(rt.width*rt.height)].CopyTo(t.pixels);
+        Graphics.CopyTexture(rt,0,0,t,0,0);
         t.Apply();
         return new ResultRequest<Texture2D>(t,completion);
     }
-    public static void DownscaleBlit(Texture input,bool srgb,RenderTexture output) => Graphics.Blit(input,output);
+    public static void DownscaleBlit(Texture input,bool srgb,RenderTexture output)
+    {
+        // VQT halves both dimensions together. Keep only the two adjacent levels alive.
+        var mode = srgb ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear;
+        var current = RenderTexture.GetTemporary(input.width,input.height,0,RenderTextureFormat.ARGB32,mode);
+        try
+        {
+            Graphics.Blit(input,current);
+            while (current.width > output.width || current.height > output.height)
+            {
+                int w = current.width / 2, h = current.height / 2;
+                if (w < output.width || h < output.height || (w == output.width && h == output.height)) break;
+                var previous = current;
+                current = RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.ARGB32,mode);
+                try { Graphics.Blit(previous,current); }
+                finally { RenderTexture.ReleaseTemporary(previous); }
+            }
+            Graphics.Blit(current,output);
+        }
+        finally { RenderTexture.ReleaseTemporary(current); }
+    }
     public static AsyncCallbackRequest BakeTexture(Texture source,bool srgb,int width,int height,bool mip,Material baker,Action<Texture2D> complete) =>
         BakeTexture(source,srgb,width,height,mip,baker,false,complete);
     public static AsyncCallbackRequest BakeTexture(Texture source,bool srgb,int width,int height,bool mip,Material baker,bool clearRenderTarget,Action<Texture2D> complete)

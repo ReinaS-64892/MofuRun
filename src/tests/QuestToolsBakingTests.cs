@@ -36,6 +36,24 @@ internal static class QuestToolsBakingTests
 
         var first = Map(new Color32(128,64,32,128));
         var second = Map(new Color32(32,255,0,255));
+        var mask = new Material(Shader.Find("Hidden/LNU/AlphaMaskNormalizer"));
+        mask.SetInt("_AlphaMaskMode",1);
+        mask.SetTexture("_AlphaMask",first);
+        mask.SetFloat("_AlphaMaskScale",.5f);
+        mask.SetFloat("_AlphaMaskValue",.25f);
+        Expect(mask,null,new(128,96,80,128),"LNU mask scale and bias");
+        mask.SetInt("_AlphaMaskMode",0);
+        Expect(mask,null,new(255,255,255,255),"LNU disabled mask");
+        var tint = new Material(Shader.Find("Hidden/ltsother_baker"));
+        tint.SetColor("_Color",new(1,0,1,.5f));
+        Expect(tint,first,new(128,0,32,64),"lilToon tint");
+        var corner = new Texture2D(4,4,TextureFormat.RGBA32,false,true);
+        var pixels = new Color32[16];
+        pixels[0] = new(255,0,0,255);
+        corner.SetPixels32(pixels);
+        Formats.DownscaleBlit(corner,false,output);
+        check(output.Owner != null && Near(output.pixels[0],new(16,0,0,16)),"VQT successive bilinear reductions");
+
         var multiply = Pass("Multiply");
         multiply.SetTexture("_Texture0",first);
         multiply.SetTexture("_Texture1",second);

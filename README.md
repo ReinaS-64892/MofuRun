@@ -144,7 +144,9 @@ Meshia の簡略化には上流の C# コードを使います。Unity.Mathemati
 
 Android のバンドル作成には、プロジェクトの VRCSDK に対応するシェーダーが必要です。SDK の Toon Standard を使った自作アバターの出力検査は `dotnet run -c Release --project src/tests -- --vqt-android /path/to/UnityProject` で実行できます。プロジェクトのアバターやシーンは使用しません。
 
-[CPU 版 Graphics.Blit](src/Compatibility/QuestToolsBaking.cs) は VQT 3.0.4 の `Standard`、`lilToon`、`lilToon/Emission`、`Multiply`、`Swizzle`、`MetallicSmoothnes` を実装しています。[画素比較テスト](src/tests/QuestToolsBakingTests.cs) では Unity 6000.0.67f1（Linear、Vulkan）で元のシェーダーを実行した結果を使います。CPU 版では異方性フィルタリングを再現しないため、縮小時などに画素値が異なる場合があります。
+VQT の通常の縮小は TTCE 上で段階的に縦横を半分にします。LNU の色・数値・アルファマスクの正規化と、lilToon の単純な色乗算にも TTCE を使います。
+
+[CPU で実行する専用のベイク処理](src/Compatibility/QuestToolsBaking.cs) は VQT 3.0.4 の `Standard`、`lilToon`、`lilToon/Emission`、`Multiply`、`Swizzle`、`MetallicSmoothnes` を実装しています。[画素比較テスト](src/tests/QuestToolsBakingTests.cs) では Unity 6000.0.67f1（Linear、Vulkan）で元のシェーダーを実行した結果を使います。CPU 版では異方性フィルタリングを再現しないため、縮小時などに画素値が異なる場合があります。
 
 lilToon の `Hidden/ltsother_baker` は[第2・第3レイヤーの合成](src/Compatibility/LilToonLayers.cs)に対応します。アニメーションは先頭フレームを使用し、デカールの境界と MSDF の微分は隣接画素から近似します。[法線マップ縮小](src/Compatibility/NormalMapDownsample.cs)は VQT の `NormalMapDownsample.compute` 専用で、RGB または DXT5nm の入力から線形 RGB を生成します。影ランプは CPU 版の `Hidden/ltsother_bakeramp` で生成します。影を使用せず SDK の Flat ランプも利用できない場合は白いテクスチャを使用します。
 
