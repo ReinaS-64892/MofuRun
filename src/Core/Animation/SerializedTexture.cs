@@ -53,6 +53,7 @@ internal sealed partial class SceneBinding
             Int(settings,"m_Aniso",1),Number(settings,"m_MipBias"));
         Store(new("AvatarTexture."+id,"Texture2D",[
             I("m_TextureFormat",(int)format),
+            ..NativeTextureFields(format,pixels),
             B("m_IsAlphaChannelOptional",Flag(data,"m_IsAlphaChannelOptional")),
             B("m_IsReadable",Flag(data,"m_IsReadable",true)),
             B("m_IgnoreMipmapLimit",Flag(data,"m_IgnoreMipmapLimit",Flag(data,"m_IgnoreMasterTextureLimit",true))),
@@ -61,10 +62,7 @@ internal sealed partial class SceneBinding
             B("m_StreamingMipmaps",Flag(data,"m_StreamingMipmaps")),
             I("m_StreamingMipmapsPriority",Int(data,"m_StreamingMipmapsPriority"))]));
         inputTextures.Add(id);
-        var texture=TextureAsset(id);
-        // AAO can pack an atlas by copying independent blocks without
-        // resampling. PVRTC blocks rely on their neighbors, so keep RGBA there.
-        if(TexturePixels.PixelLayout(format).IndependentBlocks)texture.AttachEncoding(format,pixels);
+        var texture=TextureAsset(id,pixels);
         string logical=LogicalAssetPath(path);
         if(MainAsset(logical)==null)RegisterAssetPath(guid,logical,texture);
         else objectPaths[texture]=logical;

@@ -66,5 +66,6 @@ internal sealed partial class SceneBinding
             dw=Math.Max(1,w/2);dh=Math.Max(1,h/2);
         }
         image.AdoptPixels(rgba);
+        image.AttachEncoding(UnityEngine.TextureFormat.RGBAHalf,job.HalfPixels);
     }
 }

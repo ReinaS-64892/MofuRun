@@ -368,8 +368,22 @@ internal static class SerializedAssetTests
         File.WriteAllBytes(path+".resS",rgba);
         run(Model(),false,["--assets",directory]);
 
+        var assetYaml=File.ReadAllText(path);
+        var floats=Enumerable.Range(0,20).Select(i=>i/3f-1).SelectMany(BitConverter.GetBytes).ToArray();
+        File.WriteAllBytes(path+".resS",floats);
+        File.WriteAllText(path,assetYaml.Replace("m_TextureFormat: 4\n","m_TextureFormat: 20\n")
+            .Replace("offset: 3, size: 20","offset: 0, size: 80"));
+        var high=run(Model(),true,["--assets",directory]);
+        foreach(var saved in new[]{high,run(high,true,["--trace-and-optimize"])})
+        {
+            var floatImage=new MofuRun.SceneBinding(saved).LoadTexture(guid+":-7911244053");
+            check(floatImage.format==TextureFormat.RGBAFloat && floatImage.GetRawTextureData().SequenceEqual(floats),
+                "All float channels and authored mips survive a build and reload without source assets");
+        }
+        File.WriteAllText(path,assetYaml);
+
         // Feed a non-readable ASTC texture to the real AAO passes. A second
-        // run has only the RGBA snapshot produced by the first build.
+        // run has only the scene package produced by the first build.
         foreach(var resize in new[]{false,true})
         {
             byte[] grid=Enumerable.Range(0,64*64).SelectMany(i=>Block((byte)(4*(i%64)),(byte)(4*(i/64)),51,255)).ToArray();
@@ -418,8 +432,12 @@ internal static class SerializedAssetTests
             {
                 var dress=built.Roots.Single().Find("Dress");
                 var map=built.Textures[built.Materials[dress.MaterialId].Textures.Single().Id];
+                var raw=new MofuRun.SceneBinding(built).LoadTexture(map.Id);
+                check(raw.format==TextureFormat.ASTC_4x4 && raw.GetRawTextureData().Length==map.Width*map.Height,
+                    "AAO output keeps its native ASTC layout");
                 if(resize)
                 {
+                    check(raw.GetRawTextureData().SequenceEqual(levels.TakeLast(4096)),"AAO retains the exact last mip");
                     check(map.Width==64 && map.Height==64 && map.MipCount==1 && map.Rgba32[1]==73,
                         "AAO skips complete compressed mip levels");
                     continue;
@@ -441,8 +459,15 @@ internal static class SerializedAssetTests
 
     static void PixelFormats(Action<bool,string> check)
     {
-        void Pixel(TextureFormat format,byte[] bytes,params byte[] rgba)=>
+        void Pixel(TextureFormat format,byte[] bytes,params byte[] rgba)
+        {
             check(MofuRun.TexturePixels.Decode(1,1,1,format,bytes).SequenceEqual(rgba),"pixel format "+format);
+            var image=new UnityEngine.Texture2D(1,1,format,false);
+            image.LoadRawTextureData(bytes);
+            image.Apply(false);
+            check(image.format==format && image.GetPixelData<byte>(0).SequenceEqual(bytes) &&
+                image.GetRawTextureData().SequenceEqual(bytes),"native pixel layout "+format);
+        }
         Pixel(TextureFormat.RGB565,[0,248],255,0,0,255);
         Pixel(TextureFormat.ARGB4444,[0x23,0x41],17,34,51,68);
         Pixel(TextureFormat.RGBA4444,[0x34,0x12],17,34,51,68);

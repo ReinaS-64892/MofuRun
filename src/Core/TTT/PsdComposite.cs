@@ -19,13 +19,14 @@ internal static class PsdComposite
         return checked((int)ReadUInt64BigEndian(buffer));
     }
 
-    internal static (int Width,int Height) Header(Stream input)
+    internal static (int Width,int Height) Header(Stream input,out int depth)
     {
         Span<byte> header=stackalloc byte[26];
         input.ReadExactly(header);
         if(!header[..4].SequenceEqual(PSDLowLevelParser.OctBPSSignature) ||
             ReadUInt16BigEndian(header[4..]) is not (1 or 2))
             throw new InvalidDataException("Invalid PSD header.");
+        depth=ReadUInt16BigEndian(header[22..]);
         return (ReadInt32BigEndian(header[18..]),ReadInt32BigEndian(header[14..]));
     }
 
@@ -38,7 +39,7 @@ internal static class PsdComposite
         if(Number(input,4)!=height || Number(input,4)!=width)throw new InvalidDataException("PSD dimensions changed.");
         int depth=Number(input,2),mode=Number(input,2);
         int colors=mode==1?1:3;
-        if(mode is not (1 or 3) || depth is not (8 or 16) || channels<colors || channels>56)
+        if(mode is not (1 or 3) || depth is not (8 or 16 or 32) || channels<colors || channels>56)
             throw new NotSupportedException($"Unsupported PSD composite mode {mode}, depth {depth}, channels {channels}.");
         for(int i=0;i<3;i++)
         {
@@ -78,9 +79,27 @@ internal static class PsdComposite
         }
         else throw new NotSupportedException($"Unsupported PSD composite compression {compression}.");
 
-        if(depth==16)
-            for(int i=0;i<count*used;i++)planes[i]=(byte)((ReadUInt16BigEndian(planes.AsSpan(2*i))+128)/257);
-        var rgba=new byte[checked(count*4)];
+        var rgba=new byte[checked(count*4*bytes)];
+        if(depth>8)
+        {
+            for(int i=0;i<count;i++)
+            for(int c=0;c<4;c++)
+            {
+                int plane=c==3?colors:colors==1?0:c;
+                var target=rgba.AsSpan((4*i+c)*bytes,bytes);
+                if(plane==used)
+                {
+                    if(depth==16)target.Fill(255);
+                    else WriteSingleLittleEndian(target,1);
+                }
+                else
+                {
+                    planes.AsSpan((plane*count+i)*bytes,bytes).CopyTo(target);
+                    target.Reverse();
+                }
+            }
+            return rgba;
+        }
         var data=new PSDLowLevelParser.PSDImageDataSectionData {Width=(uint)width,Height=(uint)height,Channels=(ushort)used};
         if(colors==1)
         {

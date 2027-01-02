@@ -42,6 +42,7 @@ internal static class TextureSamplingTests
                 "update one mip without regeneration");
         }
 
+        VerifyPrecision(check);
         QuestToolsBakingTests.Verify(check);
         VerifyMenuIcon(check);
         foreach(var (width,height) in new[]{(1,5),(5,1),(3,3),(7,5)})
@@ -53,6 +54,64 @@ internal static class TextureSamplingTests
             check(Math.Abs(last-255f/(width*height))<=1,"preserve fractional edge coverage "+width+"x"+height);
             if(width*height==5)
                 check(odd.GetPixels32(1).Select(p=>p.r).SequenceEqual(new byte[]{0,102}),"fractional mip footprint");
+        }
+    }
+
+    static void VerifyPrecision(Action<bool,string> check)
+    {
+        foreach(var format in new[]{TextureFormat.RGBA64,TextureFormat.RGBAHalf,TextureFormat.RGBAFloat})
+        {
+            var texture=new Texture2D(1,1,format,false,true);
+            // Just above TTT's threshold. Quantizing to 8 bits would drop below it.
+            texture.SetPixel(0,0,new(0,0,0,.9901f));
+            check(!net.rs64.TexTransTool.TextureCompressionData.HasAlphaChannel(texture).GetResult(),
+                "TTT reads native alpha above its threshold "+format);
+            texture.SetPixel(0,0,new(0,0,0,.98f));
+            check(net.rs64.TexTransTool.TextureCompressionData.HasAlphaChannel(texture).GetResult(),
+                "TTT reads native alpha below its threshold "+format);
+        }
+        var image=new Texture2D(2,1,TextureFormat.RGBAFloat,true,true);
+        image.SetPixelData(new float[]{99,-2,.1234567f,8,1,6,0,4,1},0,1);
+        var raw=image.GetRawTextureData<float>();
+        var mip=image.GetPixelData<Color>(1);
+        mip[0]=new(9,8,7,6);
+        image.Apply(false);
+        check(raw.Length==12 && raw[8]==9 && image.GetPixel(0,0).g==.1234567f &&
+            image.GetPixelBilinear(.5f,.5f).b==6,"typed mip views preserve float samples");
+        var bits=image.GetRawTextureData<uint>();
+        bits[6]=0x7fc01234;
+        image.SetPixel(0,0,new(-2,.1234567f,8,1));
+        image.Apply(false);
+        check(bits[6]==0x7fc01234 && BitConverter.ToUInt32(image.GetRawTextureData(),24)==bits[6],
+            "editing one float pixel leaves other raw bit patterns intact");
+        raw[6]=4;
+        var previous=RenderTexture.active;
+        try
+        {
+            var target=RenderTexture.active=new RenderTexture(2,1,0,image.graphicsFormat);
+            Graphics.Blit(image,target);
+            var readback=new Texture2D(2,1,TextureFormat.RGBAFloat,false,true);
+            readback.ReadPixels(new Rect(0,0,2,1),0,0);
+            check(readback.GetRawTextureData<float>().SequenceEqual(raw.Take(8)),"float atlas blit and readback");
+        }
+        finally { RenderTexture.active=previous; }
+        raw[0]=-4;
+        image.Apply();
+        check(mip[0].r==1 && mip[0].b==6 && image.GetPixels32()[0].r==0,"unclipped mip generation");
+        var copy=new Texture2D(1,1,TextureFormat.RGBAFloat,false,true);
+        Graphics.CopyTexture(image,0,1,copy,0,0);
+        raw[8]=2;
+        check(copy.GetPixel(0,0).r==1 && image.GetPixels(1)[0].r==2,"float mip copy isolation");
+        foreach(var format in new[]{TextureFormat.R16,TextureFormat.RG32,TextureFormat.RGB48,TextureFormat.RGBA64,
+            TextureFormat.RHalf,TextureFormat.RGHalf,TextureFormat.RGBAHalf,TextureFormat.RFloat,TextureFormat.RGFloat})
+        {
+            var t=new Texture2D(1,1,format,false,true);
+            t.SetPixel(0,0,new(.1234567f,2,-1,1));
+            var bytes=t.GetRawTextureData();
+            var clone=new Texture2D(1,1,format,false,true);
+            clone.LoadRawTextureData(t.GetRawTextureData<byte>());
+            check(clone.format==format && Math.Abs(clone.GetPixel(0,0).r-.1234567f)<.00005f &&
+                clone.GetPixelData<byte>(0).SequenceEqual(bytes),"native color write "+format);
         }
     }
 
@@ -164,6 +223,38 @@ internal static class TextureSamplingTests
             "Read OpenEXR by signature and limit highlights before generating mipmaps");
     }
 
+    static void PrecisionImport(string directory,Action<bool,string> check)
+    {
+        const string png="cc13456789abcdef0123456789abcde0",psd="cc13456789abcdef0123456789abcde1";
+        var path=Path.Combine(directory,"precise.png");
+        File.WriteAllBytes(path,Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABEAYAAABPhRjKAAAAEUlEQVR4nGMQMll9loHx/38ADQgDvjXNIhgAAAAASUVORK5CYII="));
+        File.WriteAllText(path+".meta",$"guid: {png}\nTextureImporter:\n  isReadable: 1\n");
+        path=Path.Combine(directory,"precise.psd");
+        File.WriteAllBytes(path,Convert.FromHexString("3842505300010000000000000003000000010000000100200003"+
+            "0000000000000000000000000000"+"3F800001C000000040800000"));
+        File.WriteAllText(path+".meta",$"guid: {psd}\nTextureImporter:\n  isReadable: 1\n");
+        var scene=new SceneDocument();
+        scene.CreateGameObject("Avatar");
+        var binding=new MofuRun.SceneBinding(scene,directory);
+        var image=binding.LoadTexture(png);
+        check(image.format==TextureFormat.RGBA64 && image.GetRawTextureData<ushort>().SequenceEqual(
+            new ushort[]{0x1234,0xabcd,1,65535}),"16-bit PNG keeps the low bytes");
+        var composite=binding.LoadTexture(psd);
+        var values=composite.GetPixelData<float>(0);
+        check(composite.format==TextureFormat.RGBAFloat && values.SequenceEqual(new[]{float.BitIncrement(1),-2,4,1}),
+            "32-bit PSD composite keeps float channels");
+        values[1]=.5f;
+        binding.CommitTexturePixels();
+        using var stream=new MemoryStream();
+        ScenePackage.Write(stream,binding.Scene);
+        stream.Position=0;
+        var saved=ScenePackage.Read(stream);
+        var restored=new MofuRun.SceneBinding(saved).LoadTexture(psd);
+        check(restored.GetRawTextureData().SequenceEqual(composite.GetRawTextureData()) &&
+            saved.Textures[psd].Rgba32[1]==128,"native view edit updates both the saved data and preview");
+    }
+
     static void CubeLayouts(string directory,Action<bool,string> check)
     {
         const string guid="89123456789abcdef0123456789abcde";
@@ -249,6 +340,7 @@ internal static class TextureSamplingTests
         using(var metadata=new MemoryStream("fileFormatVersion: 2\nguid: 1234567890abcdef1234567890abcdef\n  TextureImporter:\n  maxTextureSize: 512\n"u8.ToArray()))
             check(MofuRun.SceneBinding.ImporterMetadata(metadata).Documents.Single().RootNode["TextureImporter"]["maxTextureSize"].ToString()=="512",
                 "Repair only a misplaced TextureImporter header");
+        PrecisionImport(directory,check);
         CubeLayouts(directory,check);
         Hdr(directory,check);
         Exr(directory,check,".hdr");

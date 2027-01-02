@@ -9,8 +9,17 @@ namespace UnityEngine
     {
         public static void CopyTexture(Texture source, int element, int mip, Texture destination, int dstElement, int dstMip)
         {
-            if (element != 0 || mip != 0 || dstElement != 0 || dstMip != 0 ||
-                source.width != destination.width || source.height != destination.height) throw new NotSupportedException();
+            if (element != 0 || dstElement != 0 || (uint)mip >= source.mipmapCount || (uint)dstMip >= destination.mipmapCount ||
+                Math.Max(1,source.width >> mip) != Math.Max(1,destination.width >> dstMip) ||
+                Math.Max(1,source.height >> mip) != Math.Max(1,destination.height >> dstMip)) throw new NotSupportedException();
+            if (destination is Texture2D texture)
+            {
+                texture.CopyLevel(source, mip, dstMip);
+                return;
+            }
+            if (mip != 0 || dstMip != 0) throw new NotSupportedException();
+            if (source is Texture2D image) image.RefreshPreview();
+            if (destination is RenderTexture rt) rt.CopySurface(source, source.width * source.height);
             source.ReadPixelsSpan.Slice(0, source.width * source.height).CopyTo(destination.pixels);
         }
     }

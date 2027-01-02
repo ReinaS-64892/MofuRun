@@ -92,6 +92,13 @@ internal static class TexTransTests
                 pixels[i+3]=255;
             }
             scene.AddTexture(Source,"Overlay",w,h,pixels);
+            if(w==64)
+            {
+                var raw=pixels.SelectMany(channel=>BitConverter.GetBytes(channel/255f)).ToArray();
+                scene.Roots.Single().AddSnapshot(new("AvatarTexture."+Source,"Texture2D",[
+                    SnapshotField.Scalar("m_TextureFormat","int",(int)Format.RGBAFloat),
+                    SnapshotField.Scalar("rawTextureData","bytes",raw)]));
+            }
             scene.Roots.Single().CreateChild("Blend").AddMonoBehaviour(Blender,("TargetTexture",Selector()),
                 ("BlendTexture",Reference(2800000,Source,3)),("BlendTypeKey",Text("Normal")));
             var result=run(scene,true,[]);

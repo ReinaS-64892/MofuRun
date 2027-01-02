@@ -108,36 +108,10 @@ internal static partial class TexturePixels
             case TextureFormat.RGB24: bytes[0] = p.r; bytes[1] = p.g; bytes[2] = p.b; break;
             case TextureFormat.ARGB32: bytes[0] = p.a; bytes[1] = p.r; bytes[2] = p.g; bytes[3] = p.b; break;
             case TextureFormat.BGRA32: bytes[0] = p.b; bytes[1] = p.g; bytes[2] = p.r; bytes[3] = p.a; break;
-            case TextureFormat.R16: WriteUInt16LittleEndian(bytes, (ushort)(p.r * 257)); break;
-            case TextureFormat.RG32:
-            case TextureFormat.RGB48:
-            case TextureFormat.RGBA64:
-            case TextureFormat.RHalf:
-            case TextureFormat.RGHalf:
-            case TextureFormat.RGBAHalf:
-            case TextureFormat.RFloat:
-            case TextureFormat.RGFloat:
-            case TextureFormat.RGBAFloat:
-                ReadOnlySpan<byte> channels = [p.r, p.g, p.b, p.a];
-                bool single = format is TextureFormat.RFloat or TextureFormat.RGFloat or TextureFormat.RGBAFloat;
-                int stride = single ? 4 : 2;
-                for (int i = 0; i < bytes.Length; i += stride)
-                {
-                    byte channel = channels[i / stride];
-                    if (single) WriteSingleLittleEndian(bytes[i..], channel / 255f);
-                    else if (format is TextureFormat.RHalf or TextureFormat.RGHalf or TextureFormat.RGBAHalf)
-                        WriteHalfLittleEndian(bytes[i..], (System.Half)(channel / 255f));
-                    else WriteUInt16LittleEndian(bytes[i..], (ushort)(channel * 257));
-                }
-                break;
-            case TextureFormat.RGB9e5Float:
-                // https://registry.khronos.org/OpenGL/extensions/EXT/EXT_texture_shared_exponent.txt
-                int largest = Math.Max(p.r, Math.Max(p.g, p.b));
-                int exponent = largest == 0 ? 0 : MathF.ILogB(largest / 255f) + 16;
-                int Mantissa(byte value) => (int)(MathF.ScaleB(value / 255f, 24 - exponent) + .5f);
-                if (Mantissa((byte)largest) == 512) exponent++;
-                WriteUInt32LittleEndian(bytes, (uint)(Mantissa(p.r) | Mantissa(p.g) << 9 |
-                    Mantissa(p.b) << 18 | exponent << 27));
+            case TextureFormat.R16 or TextureFormat.RG32 or TextureFormat.RGB48 or TextureFormat.RGBA64:
+            case TextureFormat.RHalf or TextureFormat.RGHalf or TextureFormat.RGBAHalf:
+            case TextureFormat.RFloat or TextureFormat.RGFloat or TextureFormat.RGBAFloat or TextureFormat.RGB9e5Float:
+                WriteColor(p, bytes, format);
                 break;
             case TextureFormat.RGB565:
                 WriteUInt16LittleEndian(bytes, (ushort)(((p.r * 31 + 127) / 255 << 11) |

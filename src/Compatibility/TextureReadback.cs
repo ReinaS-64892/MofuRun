@@ -9,11 +9,30 @@ using UnityEngine;
 
 namespace MofuRun
 {
+    internal static partial class TexturePixels
+    {
+        // ImageResult only exposes the byte decoder. Use the same stb loader
+        // before its final 16-to-8 conversion (StbImageSharp allocates HGlobal).
+        internal static unsafe byte[] Decode16(Stream stream,int width,int height)
+        {
+            int w,h,channels;
+            var context=new StbImage.stbi__context(stream);
+            var pixels=StbImage.stbi__load_and_postprocess_16bit(context,&w,&h,&channels,4);
+            if(pixels==null)throw new InvalidDataException("Invalid 16-bit image");
+            try
+            {
+                if(w!=width || h!=height)throw new InvalidDataException("Texture dimensions changed");
+                return new ReadOnlySpan<byte>(pixels,checked(w*h*8)).ToArray();
+            }
+            finally { Marshal.FreeHGlobal((IntPtr)pixels); }
+        }
+    }
+
     internal abstract partial class EditorContext
     {
         internal Texture2D WhiteTexture;
         internal int NextReadback;
-        internal readonly Dictionary<int, Color32[]> Readbacks = new();
+        internal readonly Dictionary<int, byte[]> Readbacks = new();
     }
 }
 
@@ -24,9 +43,10 @@ namespace UnityEngine.Rendering
     // and use a blittable handle, including when several mips are pending.
     public static class AsyncGPUReadback
     {
-        public static AsyncGPUReadbackRequest Request(RenderTexture source,int mipIndex,TextureFormat format)=>
-            format==TextureFormat.RGBA32 ? Request(source,mipIndex) : throw new NotSupportedException(format.ToString());
-        public static AsyncGPUReadbackRequest Request(RenderTexture source, int mipIndex)
+        public static AsyncGPUReadbackRequest Request(RenderTexture source, int mipIndex) =>
+            Request(source, mipIndex, Experimental.Rendering.GraphicsFormatUtility.GetTextureFormat(source.graphicsFormat));
+
+        public static AsyncGPUReadbackRequest Request(RenderTexture source, int mipIndex, TextureFormat format)
         {
             if ((uint)mipIndex >= source.mipmapCount) throw new ArgumentOutOfRangeException(nameof(mipIndex));
             int width = source.width, height = source.height, offset = 0;
@@ -38,7 +58,17 @@ namespace UnityEngine.Rendering
             }
             var session = MofuRun.EditorContext.Current;
             int id = ++session.NextReadback;
-            session.Readbacks.Add(id, source.ReadPixelsSpan.Slice(offset, width * height).ToArray());
+            if (format == TextureFormat.RGBA32)
+                session.Readbacks.Add(id, MemoryMarshal.AsBytes(source.ReadPixelsSpan.Slice(offset, width * height)).ToArray());
+            else
+            {
+                var layout = MofuRun.TexturePixels.PixelLayout(format);
+                if (layout.Decode != null) throw new NotSupportedException(format.ToString());
+                var data = new byte[layout.Size(width, height)];
+                for (int i = 0; i < width * height; i++)
+                    MofuRun.TexturePixels.WriteColor(source.ReadColor(offset + i), data.AsSpan(i * layout.Bytes, layout.Bytes), format);
+                session.Readbacks.Add(id, data);
+            }
             return new(id);
         }
     }
@@ -75,18 +105,15 @@ namespace UnityEngine
         }
         public NativeArray<T> GetPixelData<T>(int mipLevel) where T : unmanaged
         {
-            if (!isReadable || format != TextureFormat.RGBA32)
-                throw new NotSupportedException("Pixel views require readable RGBA32 data.");
-            var level = Level(mipLevel);
-            int size = System.Runtime.CompilerServices.Unsafe.SizeOf<T>();
+            if (!isReadable) throw new NotSupportedException("Pixel views require readable texture data.");
+            _ = LevelRange(mipLevel);
             int offset = ByteOffset(mipLevel);
-            if (offset % size != 0 || level.Length * 4 % size != 0)
-                throw new ArgumentException("Pixel element size does not divide the mip level.");
-            return GetRawTextureData<T>().GetSubArray(offset / size, level.Length * 4 / size);
+            int length = ByteOffset(mipLevel + 1) - offset;
+            return GetRawTextureData<byte>().GetSubArray(offset, length).Reinterpret<T>(1);
         }
 
-        public void SetPixelData<T>(NativeArray<T> data, int mipLevel) where T : unmanaged =>
-            MemoryMarshal.AsBytes(data.AsReadOnlySpan()).CopyTo(MemoryMarshal.AsBytes(GetPixelData<T>(mipLevel).AsSpan()));
+        public void SetPixelData<T>(NativeArray<T> data, int mipLevel, int sourceDataStartIndex = 0) where T : unmanaged =>
+            SetPixelBytes(MemoryMarshal.AsBytes(data.AsReadOnlySpan()[sourceDataStartIndex..]), mipLevel);
 
         // Only referenced by PhotoshopGradationMapLayer's editor debug menu.
         public byte[] EncodeToPNG() => throw new NotSupportedException("Editor PNG export is unavailable during avatar builds.");
@@ -98,13 +125,20 @@ namespace UnityEngine
                 info.Width <= 0 || info.Height <= 0 || (long)info.Width * info.Height > 67108864)
                 return false;
             input.Position = 0;
-            var image = ImageResult.FromStream(input, ColorComponents.RedGreenBlueAlpha);
+            bool high = info.BitsPerChannel == 16;
+            var data = high ? MofuRun.TexturePixels.Decode16(input, info.Width, info.Height)
+                : ImageResult.FromStream(input, ColorComponents.RedGreenBlueAlpha).Data;
             FinishPixels();
-            mipmapCount = mipmapCount == 1 ? 1 : 1 + System.Numerics.BitOperations.Log2((uint)Math.Max(image.Width, image.Height));
-            Allocate(image.Width, image.Height, mipmapCount);
-            AttachEncoding(TextureFormat.RGBA32, null);
+            mipmapCount = mipmapCount == 1 ? 1 : 1 + System.Numerics.BitOperations.Log2((uint)Math.Max(info.Width, info.Height));
+            Allocate(info.Width, info.Height, mipmapCount, defer: high);
+            AttachEncoding(high ? TextureFormat.RGBA64 : TextureFormat.RGBA32, null);
             discarded = false;
-            ImportImage(image.Data, image.Width, image.Height);
+            if (high)
+            {
+                ImportNativeImage(data, info.Width, info.Height);
+                return true;
+            }
+            ImportImage(data, info.Width, info.Height);
             Apply();
             return true;
         }

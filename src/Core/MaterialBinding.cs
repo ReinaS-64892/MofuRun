@@ -15,7 +15,7 @@ internal sealed partial class SceneBinding
     readonly Dictionary<string,Texture2D> textures=new();
     readonly Dictionary<Texture,string> outputTextures=new();
 
-    Texture2D TextureAsset(string id)
+    Texture2D TextureAsset(string id,byte[] decodedSource=null)
     {
         if (textures.TryGetValue(id,out var tex)) return tex;
         var input=Scene.Textures[id];
@@ -23,14 +23,25 @@ internal sealed partial class SceneBinding
             name=input.Name,Id=id,wrapModeU=(TextureWrapMode)input.WrapU,wrapModeV=(TextureWrapMode)input.WrapV,
             filterMode=(FilterMode)input.Filter, anisoLevel=input.Aniso, mipMapBias=input.MipBias
         };
-        if(Root.Node.Snapshots.TryGetValue("AvatarTexture."+id,out var settings) && settings.TypeName=="Texture2D")
+        input.Rgba32.CopyTo(MemoryMarshal.AsBytes(tex.pixels.AsSpan()));
+        if(Root.Node.Snapshots.TryGetValue("AvatarTexture."+id,out var settings) && settings.TypeName is "Texture2D" or "Cubemap")
         {
+            if((settings.Fields.Find("rawTextureData")??settings.Fields.Find("rgbaHalf")) is {} raw)
+            {
+                var format=raw.Name=="rgbaHalf" ? TextureFormat.RGBAHalf : (TextureFormat)settings.Fields.IntOf("m_TextureFormat");
+                // A fresh serialized import has already validated and decoded every level.
+                if(decodedSource!=null)tex.AttachEncoding(format,decodedSource);
+                else
+                {
+                    tex.AttachEncoding(format,null);
+                    tex.LoadRawTextureData(raw.GetValue<ReadOnlyMemory<byte>>().Span);
+                }
+            }
             tex.importedNormalMap=settings.Fields.FlagOf("normalMap");
             if(!settings.Fields.FlagOf("m_IsReadable",true))tex.Apply(false,true);
             tex.streamingMipmaps=settings.Fields.FlagOf("m_StreamingMipmaps");
             tex.streamingMipmapsPriority=settings.Fields.IntOf("m_StreamingMipmapsPriority");
         }
-        input.Rgba32.CopyTo(MemoryMarshal.AsBytes(tex.pixels.AsSpan()));
         return textures[id]=tex;
     }
 
@@ -136,6 +147,37 @@ internal sealed partial class SceneBinding
         return mat;
     }
 
+    // The scene's RGBA8 preview stays consumable by older readers. Keep
+    // authoritative native levels alongside it, including block padding.
+    static IEnumerable<SnapshotField> NativeTextureFields(TextureFormat format,byte[] data)
+    {
+        if(format!=TextureFormat.RGBA32 && data!=null)
+            yield return SnapshotField.Scalar("rawTextureData","bytes",data);
+    }
+
+    internal void CommitTexturePixels()
+    {
+        foreach(var entry in Scene.Data.Textures)
+        {
+            if(!textures.TryGetValue(entry.Id,out var image) || !image)continue;
+            var key="AvatarTexture."+entry.Id;
+            Root.Node.Snapshots.TryGetValue(key,out var snapshot);
+            var raw=snapshot?.Fields.Find("rawTextureData")??snapshot?.Fields.Find("rgbaHalf");
+            var bytes=image.StoredBytes;
+            if(raw!=null && bytes!=null && snapshot.Fields.IntOf("m_TextureFormat")==(int)image.format &&
+                raw.GetValue<ReadOnlyMemory<byte>>().Span.SequenceEqual(bytes))continue;
+            image.RefreshPreview();
+            var rgba=MemoryMarshal.AsBytes(image.ReadPixelsSpan);
+            if(!rgba.SequenceEqual(entry.Rgba32.Span))entry.Rgba32=Google.Protobuf.ByteString.CopyFrom(rgba);
+            if(raw==null && bytes==null)continue;
+            var fields=snapshot?.Fields.Where(f=>f.Name is not ("rawTextureData" or "rgbaHalf" or "m_TextureFormat"))??[];
+            Store(new(key,snapshot?.TypeName??"Texture2D",[
+                ..fields,I("m_TextureFormat",(int)image.format),
+                ..(raw?.Name=="rgbaHalf" && image.format==TextureFormat.RGBAHalf && bytes!=null
+                    ? new[]{SnapshotField.Scalar("rgbaHalf","bytes",bytes)} : NativeTextureFields(image.format,bytes))]));
+        }
+    }
+
     string ExportTexture(Texture texture)
     {
         if(texture.Id!=null) return texture.Id;
@@ -143,7 +185,8 @@ internal sealed partial class SceneBinding
         string id;
         int next=1;
         do id="texture-mofu-"+next++; while(Scene.Textures.ContainsKey(id));
-        Scene.AddTexture(id,texture.name,texture.width,texture.height,MemoryMarshal.AsBytes(texture.pixels.AsSpan()),
+        if(texture is Texture2D source)source.RefreshPreview();
+        Scene.AddTexture(id,texture.name,texture.width,texture.height,MemoryMarshal.AsBytes(texture.ReadPixelsSpan),
             mipCount:(texture as Texture2D)?.mipmapCount ?? 1,linear:!texture.isDataSRGB,
             wrapU:(TextureWrap)texture.wrapModeU,wrapV:(TextureWrap)texture.wrapModeV,filter:(TextureFilter)texture.filterMode,
             aniso:texture.anisoLevel,mipBias:texture.mipMapBias);
@@ -151,6 +194,7 @@ internal sealed partial class SceneBinding
             image.format!=TextureFormat.RGBA32))
             Store(new("AvatarTexture."+id,"Texture2D",[
                 I("m_TextureFormat",image.format==TextureFormat.RGBA32 ? -1 : (int)image.format),
+                ..NativeTextureFields(image.format,image.StoredBytes),
                 B("m_StreamingMipmaps",image.streamingMipmaps),
                 I("m_StreamingMipmapsPriority",image.streamingMipmapsPriority)]));
         return outputTextures[texture]=id;

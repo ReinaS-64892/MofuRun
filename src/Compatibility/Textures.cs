@@ -44,7 +44,13 @@ namespace UnityEngine.Experimental.Rendering
     public static partial class GraphicsFormatUtility
     {
         public static GraphicsFormat GetGraphicsFormat(RenderTextureFormat format,RenderTextureReadWrite mode)=>
-            GetGraphicsFormat(TextureFormat.RGBA32,mode!=RenderTextureReadWrite.Linear);
+            format switch
+            {
+                RenderTextureFormat.ARGBFloat=>GraphicsFormat.R32G32B32A32_SFloat,
+                RenderTextureFormat.ARGBHalf=>GraphicsFormat.R16G16B16A16_SFloat,
+                RenderTextureFormat.R16=>GraphicsFormat.R16_UNorm,
+                _=>GetGraphicsFormat(TextureFormat.RGBA32,mode!=RenderTextureReadWrite.Linear)
+            };
     }
 }
 namespace UnityEngine
@@ -52,7 +58,11 @@ namespace UnityEngine
     public static partial class SystemInfo
     {
         public static GraphicsFormat GetCompatibleFormat(GraphicsFormat format,FormatUsage usage)=>
-            format==GraphicsFormat.None ? format : GraphicsFormatUtility.IsSRGBFormat(format) ?
+            format is GraphicsFormat.None or GraphicsFormat.R16_UNorm or GraphicsFormat.R16G16_UNorm or
+                GraphicsFormat.R16G16B16_UNorm or GraphicsFormat.R16G16B16A16_UNorm or GraphicsFormat.R16_SFloat or
+                GraphicsFormat.R16G16_SFloat or GraphicsFormat.R16G16B16_SFloat or GraphicsFormat.R16G16B16A16_SFloat or
+                GraphicsFormat.R32_SFloat or GraphicsFormat.R32G32_SFloat or GraphicsFormat.R32G32B32A32_SFloat
+                ? format : GraphicsFormatUtility.IsSRGBFormat(format) ?
                 GraphicsFormat.R8G8B8A8_SRGB : GraphicsFormat.R8G8B8A8_UNorm;
     }
     public enum RenderTextureReadWrite { Default, Linear, sRGB }
@@ -83,6 +93,7 @@ namespace UnityEngine
         {
             FinishPixels();
             var copy=(Texture)MemberwiseClone();
+            if(copy is Texture2D image)image.CopyNativeStorage();
             if(frozen==null)copy.writable=writable.AsSpan(0,width*height).ToArray();
             return copy;
         }
@@ -158,7 +169,7 @@ namespace UnityEngine
             return (byte)Math.Clamp(value*255+0.5,0,255);
         }
         internal Color32 Encode(Color c)=>new(Encode(c.r),Encode(c.g),Encode(c.b),(byte)Math.Clamp(c.a*255+0.5f,0,255));
-        protected Color32 PixelAt(int x,int y)
+        protected int PixelIndex(int x,int y)
         {
             static int Wrap(int i,int size,TextureWrapMode mode)
             {
@@ -168,13 +179,20 @@ namespace UnityEngine
                 int j=((i%period)+period)%period;
                 return j<size? j:period-1-j;
             }
-            return ReadPixelsSpan[width*Wrap(y,height,wrapModeV)+Wrap(x,width,wrapModeU)];
+            return width*Wrap(y,height,wrapModeV)+Wrap(x,width,wrapModeU);
         }
         internal Color Sample(float u,float v,bool rawBilinear=false)
         {
             Color Pixel(int x,int y)
             {
-                var p=PixelAt(x,y);
+                int index=PixelIndex(x,y);
+                if(this is Texture2D image && image.DirectPixels)
+                {
+                    var value=image.ReadColor(index);
+                    return !rawBilinear && isDataSRGB ? value.linear : value;
+                }
+                if(this is RenderTexture { Surface: {} surface })return surface[index];
+                var p=ReadPixelsSpan[index];
                 if(rawBilinear)return p;
                 return new Color((float)Decode(p.r),(float)Decode(p.g),(float)Decode(p.b),p.a/255f);
             }
@@ -188,8 +206,12 @@ namespace UnityEngine
     }
     public partial class Texture2D
     {
-        public TextureFormat format {get;internal set;}
-        public Color GetPixel(int x,int y)=>PixelAt(x,y);
+        public TextureFormat format {get;private set;}
+        public Color GetPixel(int x,int y)
+        {
+            int index=PixelIndex(x,y);
+            return DirectPixels ? ReadColor(index) : (Color)ReadPixelsSpan[index];
+        }
         public Color GetPixelBilinear(float u,float v)=>Sample(u,v,rawBilinear:true);
         public bool streamingMipmaps;
         public int streamingMipmapsPriority;
@@ -206,13 +228,22 @@ namespace UnityEngine
             if(mipCount==-1) mipCount=levels;
             if(mipCount<1 || mipCount>levels) throw new ArgumentOutOfRangeException(nameof(mipCount));
             Allocate(width,height,mipCount,defer);
-            this.format=format;
+            AttachEncoding(format,null);
             mipmapCount=mipCount;
             isDataSRGB=!linear;
         }
         public void Compress(bool highQuality)=>UnityEditor.EditorUtility.CompressTexture(this,TextureFormat.DXT5,highQuality?100:50);
         public void ReadPixels(Rect rect,int x,int y,bool recalculateMipMaps=true)
         {
+            if(DirectPixels)
+            {
+                var input=RenderTexture.active;
+                for(int row=0;row<(int)rect.height;row++)
+                for(int col=0;col<(int)rect.width;col++)
+                    SetPixel(x+col,y+row,input.ReadColor(((int)rect.y+row)*input.width+(int)rect.x+col));
+                Apply(recalculateMipMaps);
+                return;
+            }
             InvalidateEncoding();
             InvalidateReadback();
             var source=RenderTexture.active;
@@ -247,12 +278,42 @@ namespace UnityEngine
         public static RenderTexture active;
         public bool enableRandomWrite;
         public void DiscardContents() { }
-        public void Release() => Allocate(width, height, mipmapCount, defer: true);
+        public void Release()
+        {
+            Allocate(width,height,mipmapCount,defer:true);
+            Surface=null;
+        }
+        internal readonly GraphicsFormat SurfaceFormat;
+        internal Color[] Surface;
+        void AllocateSurface()
+        {
+            if(SurfaceFormat is not (GraphicsFormat.R8G8B8A8_UNorm or GraphicsFormat.R8G8B8A8_SRGB or GraphicsFormat.None))
+                Surface=new Color[PixelCount];
+        }
+        internal Color ReadColor(int index)=>Surface==null ? (Color)ReadPixelsSpan[index] : Surface[index];
+        internal void CopySurface(Texture source,int count)
+        {
+            if(Surface==null)return;
+            for(int i=0;i<count;i++)
+                Surface[i]=source switch
+                {
+                    Texture2D image when image.DirectPixels=>image.ReadColor(i),
+                    RenderTexture rt=>rt.ReadColor(i),
+                    _=>(Color)source.ReadPixelsSpan[i]
+                };
+        }
+        internal void WriteSurface(Color32[] output,int index,Color color)
+        {
+            if(Surface!=null)Surface[index]=color;
+            output[index]=Encode(color);
+        }
         internal bool temporary;
         public RenderTexture(int w,int h,int depth,GraphicsFormat format)
         {
             Allocate(w,h);
-            isDataSRGB=format==GraphicsFormat.R8G8B8A8_SRGB;
+            SurfaceFormat=SystemInfo.GetCompatibleFormat(format,FormatUsage.Render);
+            AllocateSurface();
+            isDataSRGB=SurfaceFormat==GraphicsFormat.R8G8B8A8_SRGB;
         }
     }
     public static partial class Graphics
@@ -277,7 +338,7 @@ namespace UnityEngine
                 float u=((x+.5f)/target.width-r.x)/r.z, v=((y+.5f)/target.height-r.y)/r.w;
                 var uv=v2 ? matrix.MultiplyVector(new(u,v,1)) : new Vector3(src.z*u+src.x,src.w*v+src.y,0);
                 var color=source ? source.Sample(uv.x,uv.y) : Color.white;
-                if(!clip || color.a>=.0001f) target.pixels[y*target.width+x]=target.Encode(color);
+                if(!clip || color.a>=.0001f) target.WriteSurface(target.pixels,y*target.width+x,color);
             }
         }
     }
@@ -291,7 +352,9 @@ namespace UnityEditor
         // Keep decoded pixels for export. Raw consumers encode on first access.
         public static void CompressTexture(Texture2D texture,TextureFormat format,TextureCompressionQuality quality)
         {
-            if(texture.format!=format)texture.AttachEncoding(format,null);
+            if(texture.format==format)return;
+            texture.RefreshPreview();
+            texture.AttachEncoding(format,null);
         }
     }
 }
@@ -310,7 +373,7 @@ namespace UnityEngine
             RenderTextureReadWrite read=RenderTextureReadWrite.Default)
             :this(width,height,depth,GraphicsFormatUtility.GetGraphicsFormat(format,read)) { }
         public static RenderTexture GetTemporary(int width,int height,int depth=0,RenderTextureFormat format=RenderTextureFormat.Default,RenderTextureReadWrite read=RenderTextureReadWrite.Default)
-            =>new(width,height,depth,read==RenderTextureReadWrite.Linear ? GraphicsFormat.R8G8B8A8_UNorm : GraphicsFormat.R8G8B8A8_SRGB){temporary=true};
+            =>new(width,height,depth,format,read){temporary=true};
     }
     public static partial class Graphics
     {
@@ -327,7 +390,7 @@ namespace UnityEngine
                 int end=(i+1)*h/jobs;
                 for(int y=i*h/jobs;y<end;y++)
                     for(int x=0;x<w;x++)
-                        output[y*w+x]=target.Encode(source.Sample((x+.5f)/w,(y+.5f)/h));
+                        target.WriteSurface(output,y*w+x,source.Sample((x+.5f)/w,(y+.5f)/h));
             }
             if(background)
             {

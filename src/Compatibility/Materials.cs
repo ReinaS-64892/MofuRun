@@ -19,10 +19,16 @@ namespace UnityEngine
         {
             var target=Level(level);
             if(!isReadable || values.Length!=target.Length)throw new ArgumentException("Invalid texture data");
+            if(DirectPixels)
+            {
+                int start=LevelRange(level).Start.Value;
+                for(int i=0;i<values.Length;i++)WriteColor(start+i,values[i]);
+                return;
+            }
             values.AsSpan().CopyTo(target);
             InvalidateEncoding();
         }
-        public Color32[] GetPixels32(int level=0)=>ReadPixelsSpan[LevelRange(level)].ToArray();
+        public Color32[] GetPixels32(int level=0) { RefreshPreview(); return ReadPixelsSpan[LevelRange(level)].ToArray(); }
     }
     public partial class Shader : Object
     {

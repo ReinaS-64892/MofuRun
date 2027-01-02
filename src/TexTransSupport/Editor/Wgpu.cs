@@ -44,7 +44,13 @@ internal sealed class MofuContext : TTCEWgpuWithTTT4Unity, ITexTransToolForUnity
     {
         var target = CreateRenderTexture(texture.width, texture.height);
         target.Name = texture.name;
-        UploadTexture<Color32>(target, texture.ReadPixelsSpan.Slice(0, texture.width * texture.height), Format.Byte);
+        if (texture.DirectPixels)
+            UploadTexture<UnityEngine.Color>(target, texture.GetPixels(), Format.Float);
+        else
+        {
+            texture.RefreshPreview();
+            UploadTexture<Color32>(target, texture.ReadPixelsSpan.Slice(0, texture.width * texture.height), Format.Byte);
+        }
         if (!texture.isDataSRGB) this.LinearToGamma(target);
         return new RenderTextureAsDiskTexture(target);
     }

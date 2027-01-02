@@ -14,11 +14,14 @@ namespace UnityEngine.Experimental.Rendering
     // AAO uses these strides when copying whole texture blocks and extracting mips.
     public static partial class GraphicsFormatUtility
     {
-        public static bool IsCrunchFormat(TextureFormat format)=>format is TextureFormat.DXT1Crunched or TextureFormat.DXT5Crunched;
+        public static bool IsCrunchFormat(TextureFormat format)=>format is TextureFormat.DXT1Crunched or TextureFormat.DXT5Crunched
+            or TextureFormat.ETC_RGB4Crunched or TextureFormat.ETC2_RGBA8Crunched;
         static TexturePixels.Layout Layout(TextureFormat format)=>TexturePixels.PixelLayout(format switch
         {
             TextureFormat.DXT1Crunched=>TextureFormat.DXT1,
             TextureFormat.DXT5Crunched=>TextureFormat.DXT5,
+            TextureFormat.ETC_RGB4Crunched=>TextureFormat.ETC_RGB4,
+            TextureFormat.ETC2_RGBA8Crunched=>TextureFormat.ETC2_RGBA8,
             _=>format
         });
         public static bool IsCompressedFormat(TextureFormat format)=>Layout(format).BlockHeight>1;
@@ -53,7 +56,7 @@ namespace UnityEngine
         public int anisoLevel=1;
         public float mipMapBias;
         public Rendering.TextureDimension dimension=>Rendering.TextureDimension.Tex2D;
-        public GraphicsFormat graphicsFormat=>GraphicsFormatUtility.GetGraphicsFormat(
+        public GraphicsFormat graphicsFormat=>this is RenderTexture rt ? rt.SurfaceFormat : GraphicsFormatUtility.GetGraphicsFormat(
             this is Texture2D image?image.format:TextureFormat.RGBA32,isDataSRGB);
     }
     public partial class RenderTexture
@@ -65,6 +68,7 @@ namespace UnityEngine
         {
             mipmapCount=useMipMap?1+System.Numerics.BitOperations.Log2((uint)Math.Max(width,height)):1;
             Allocate(width,height,mipmapCount);
+            AllocateSurface();
             return true;
         }
         public static RenderTexture GetTemporary(int width,int height,int depth,GraphicsFormat format,int aa,
@@ -74,31 +78,35 @@ namespace UnityEngine
     public partial class Texture2D
     {
 
-        // The renderer and Unilacrum use RGBA8. Keep a second, immutable view
-        // for AAO while the source byte layout is still valid. Pixel edits
-        // invalidate it because the CPU renderer does not re-encode blocks.
+        // Imported bytes and the RGBA8 preview have independent lifetimes.
         byte[] encoded;
         internal void AttachEncoding(TextureFormat encoding,byte[] bytes)
         {
+            directStride=encoding!=TextureFormat.RGBA32 && !GraphicsFormatUtility.IsCrunchFormat(encoding) &&
+                TexturePixels.PixelLayout(encoding) is { Decode:null } layout ? layout.Bytes : 0;
             format=encoding;
             encoded=bytes;
+            rawBorrowed=false;
         }
         internal void InvalidateEncoding()
         {
             if(encoded!=null)AttachEncoding(TextureFormat.RGBA32,null);
         }
-        internal void CopyEncoding(Texture2D original)
-        {
-            if(original==null || original.format!=format)InvalidateEncoding();
-            else encoded=original.encoded;
-        }
-
         public void SetPixel(int x,int y,Color c)
         {
+            if((uint)x>=width || (uint)y>=height)throw new ArgumentOutOfRangeException();
+            if(DirectPixels) { WriteColor(y*width+x,c); return; }
             pixels[y*width+x]=c;
             InvalidateEncoding();
         }
-        public Color[] GetPixels(int level=0)=>Array.ConvertAll(GetPixels32(level),p=>(Color)p);
+        public Color[] GetPixels(int level=0)
+        {
+            if(!DirectPixels)return Array.ConvertAll(GetPixels32(level),p=>(Color)p);
+            var (start,count)=LevelRange(level).GetOffsetAndLength(PixelCount);
+            var result=new Color[count];
+            for(int i=0;i<count;i++)result[i]=ReadColor(start+i);
+            return result;
+        }
         Span<Color32> Level(int level)=>pixels.AsSpan()[LevelRange(level)];
         Range LevelRange(int level)
         {
@@ -125,12 +133,18 @@ namespace UnityEngine
         {
             if(format==TextureFormat.RGBA32)return NativeArray<T>.Wrap(pixels);
             if(GraphicsFormatUtility.IsCrunchFormat(format))return default;
-            encoded??=TexturePixels.Encode(width,height,mipmapCount,format,pixels,isDataSRGB);
-            return NativeArray<T>.Wrap(encoded);
+            rawBorrowed=true;
+            return NativeArray<T>.Wrap(NativeBytes);
         }
 
         public void LoadRawTextureData<T>(NativeArray<T> data) where T:struct =>
             LoadRawTextureData(MemoryMarshal.AsBytes(data.AsReadOnlySpan()));
+        public void LoadRawTextureData(byte[] data)=>LoadRawTextureData(data.AsSpan());
+        public unsafe void LoadRawTextureData(IntPtr data,int size)
+        {
+            if(data==IntPtr.Zero)throw new ArgumentNullException(nameof(data));
+            LoadRawTextureData(new ReadOnlySpan<byte>((void*)data,size));
+        }
         public void LoadRawTextureData(ReadOnlySpan<byte> data)
         {
             if(format==TextureFormat.RGBA32)
@@ -142,28 +156,31 @@ namespace UnityEngine
             var raw=data.ToArray();
             var rgba=TexturePixels.Decode(width,height,mipmapCount,format,raw);
             rgba.CopyTo(MemoryMarshal.AsBytes(pixels.AsSpan()));
-            encoded=raw;
+            AttachEncoding(format,raw);
         }
 
-        public void SetPixelData(byte[] data,int level)
+        [System.Runtime.CompilerServices.OverloadResolutionPriority(1)]
+        public void SetPixelData(byte[] data,int level)=>SetPixelBytes(data,level);
+        public void SetPixelData<T>(T[] data,int level,int sourceDataStartIndex=0) where T:unmanaged =>
+            SetPixelBytes(MemoryMarshal.AsBytes(data.AsSpan(sourceDataStartIndex)),level);
+        void SetPixelBytes(ReadOnlySpan<byte> data,int level)
         {
             var destination=MemoryMarshal.AsBytes(Level(level));
             if(format==TextureFormat.RGBA32)
             {
-                data.AsSpan(0,destination.Length).CopyTo(destination);
+                data[..destination.Length].CopyTo(destination);
                 return;
             }
             var w=Math.Max(1,width>>level);
             var h=Math.Max(1,height>>level);
             var count=TexturePixels.PixelLayout(format).Size(w,h);
-            var raw=data.AsSpan(0,count).ToArray();
+            var raw=data[..count].ToArray();
             var rgba=TexturePixels.Decode(w,h,1,format,raw);
-            if(mipmapCount==1)encoded=raw;
+            if(encoded==null && mipmapCount==1)encoded=raw;
             else
             {
-                var copy=encoded==null?new byte[ByteOffset(mipmapCount)]:(byte[])encoded.Clone();
-                raw.CopyTo(copy,ByteOffset(level));
-                encoded=copy;
+                encoded??=new byte[ByteOffset(mipmapCount)];
+                raw.CopyTo(encoded,ByteOffset(level));
             }
             rgba.CopyTo(destination);
         }
@@ -201,7 +218,22 @@ namespace UnityEngine
             else System.Threading.Tasks.Parallel.For(0,jobs,Rows);
         }
 
-        void ResampleRows(ReadOnlySpan<Color32> source,int w,int h,Span<Color32> target,int dw,int dh,bool flipY,int start,int end)
+        internal void ImportNativeImage(byte[] data,int w,int h)
+        {
+            int stride=checked(w*directStride);
+            if(data.Length!=checked(stride*h))throw new ArgumentException("Invalid image size");
+            AttachEncoding(format,new byte[ByteOffset(mipmapCount)]);
+            if(w==width && h==height)
+            {
+                for(int y=0;y<h;y++)
+                    data.AsSpan((h-1-y)*stride,stride).CopyTo(encoded.AsSpan(y*stride));
+                AdoptPixels(TexturePixels.Decode(width,height,mipmapCount,format,encoded));
+            }
+            else ResampleRows(default,w,h,default,width,height,true,0,height,data);
+            Apply();
+        }
+
+        void ResampleRows(ReadOnlySpan<Color32> source,int w,int h,Span<Color32> target,int dw,int dh,bool flipY,int start,int end,ReadOnlySpan<byte> nativeSource=default,int nativeDest=0)
         {
             // Compute overlap in integer units (dw horizontally and
             // dh vertically per input texel). An odd edge contributes
@@ -221,12 +253,33 @@ namespace UnityEngine
                         {
                             long wx=Math.Min(right,(long)(sx+1)*dw)-Math.Max(left,(long)sx*dw);
                             double weight=wx*wy;
+                            if(!nativeSource.IsEmpty)
+                            {
+                                int index=(flipY?h-1-sy:sy)*w+sx;
+                                var p=TexturePixels.ReadColor(nativeSource.Slice(index*directStride,directStride),format);
+                                if(isDataSRGB)p=p.linear;
+                                r+=weight*p.r;
+                                g+=weight*p.g;
+                                b+=weight*p.b;
+                                a+=weight*p.a;
+                                continue;
+                            }
                             var color=source[(flipY ? h-1-sy : sy)*w+sx];
                             r+=weight*Decode(color.r);
                             g+=weight*Decode(color.g);
                             b+=weight*Decode(color.b);
                             a+=weight*color.a;
                         }
+                    }
+                    if(!nativeSource.IsEmpty)
+                    {
+                        float Channel(double sum)
+                        {
+                            double v=sum/area;
+                            return (float)(!isDataSRGB?v:v<=.0031308?12.92*v:1.055*Math.Pow(v,1/2.4)-.055);
+                        }
+                        WriteColor(nativeDest+y*dw+x,new(Channel(r),Channel(g),Channel(b),(float)(a/area)));
+                        continue;
                     }
                     target[y*dw+x]=new(Encode(r/area),Encode(g/area),Encode(b/area),(byte)(a/area+0.5));
                 }
@@ -236,22 +289,27 @@ namespace UnityEngine
         public void Apply(bool updateMipmaps=true,bool makeNoLongerReadable=false)
         {
             discarded |= makeNoLongerReadable;
+            RefreshPreview();
             if(!updateMipmaps || mipmapCount==1) return;
-            encoded=null;
+            if(DirectPixels) { GenerateMips(null,true); return; }
+            // Compressed images already contain their authored blocks. There
+            // may be no encoder for this layout, even for the first mip.
+            if(encoded!=null)return;
             // ReadPixels defaults to rebuilding the entire chain. MA immediately
             // calls Apply again before compressing each menu icon.
             if(pixelState==PixelState.ReadbackMipsCurrent)return;
             GenerateMips(null);
         }
 
-        void GenerateMips(Color32[] output)
+        void GenerateMips(Color32[] output,bool native=false)
         {
             int offset=0,w=width,h=height;
             for(int i=1;i<mipmapCount;i++)
             {
                 int dest=offset+w*h, dw=Math.Max(1,w/2),dh=Math.Max(1,h/2);
                 // Background jobs already parallelize across icons.
-                if(output==null)Resample(null,offset,w,h,dest,dw,dh);
+                if(native)ResampleRows(default,w,h,default,dw,dh,false,0,dh,NativeBytes.AsSpan(offset*directStride),dest);
+                else if(output==null)Resample(null,offset,w,h,dest,dw,dh);
                 else ResampleRows(output.AsSpan(offset,w*h),w,h,output.AsSpan(dest,dw*dh),dw,dh,false,0,dh);
                 offset=dest;
                 w=dw;
@@ -265,8 +323,24 @@ namespace UnityEngine
         {
             if(source.width!=target.width || source.height!=target.height || source.mipmapCount!=target.mipmapCount)
                 throw new ArgumentException("Texture dimensions must match");
+            if(ReferenceEquals(source,target))return;
+            if(target is Texture2D texture)
+            {
+                if(source is Texture2D src && texture.format==src.format && src.format!=TextureFormat.RGBA32)
+                {
+                    texture.LoadRawTextureData(src.NativeBytes);
+                    return;
+                }
+                if(texture.DirectPixels)
+                {
+                    for(int i=0;i<texture.mipmapCount;i++)texture.CopyLevel(source,i,i);
+                    return;
+                }
+                texture.InvalidateEncoding();
+            }
+            if(source is Texture2D input)input.RefreshPreview();
+            if(target is RenderTexture rt)rt.CopySurface(source,source.PixelCount);
             source.ReadPixelsSpan.CopyTo(target.pixels);
-            if(target is Texture2D texture)texture.CopyEncoding(source as Texture2D);
         }
     }
 }

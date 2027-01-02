@@ -150,6 +150,30 @@ internal sealed partial class SceneBinding
         return(swizzle,alpha,flip);
     }
 
+    static void ConvertChannels(Span<byte> data,TextureFormat format,int swizzle,int alpha,bool flip)
+    {
+        if(swizzle==identity && alpha==1 && !flip)return;
+        static float Component(int index,Color c)=>index switch
+        {
+            0=>c.r,1=>c.g,2=>c.b,3=>c.a,
+            4=>1-c.r,5=>1-c.g,6=>1-c.b,7=>1-c.a,
+            8=>0,9=>1,_=>throw new InvalidDataException("Unsupported texture swizzle "+index)
+        };
+        int size=TexturePixels.PixelLayout(format).Bytes;
+        for(int i=0;i<data.Length;i+=size)
+        {
+            var pixel=data.Slice(i,size);
+            var color=TexturePixels.ReadColor(pixel,format);
+            if(alpha==0)color.a=1;
+            if(alpha==2)color.a=(color.r+color.g+color.b)/3;
+            if(flip)color.g=1-color.g;
+            if(swizzle!=identity)
+                color=new(Component(swizzle&255,color),Component((swizzle>>8)&255,color),
+                    Component((swizzle>>16)&255,color),Component((swizzle>>24)&255,color));
+            TexturePixels.WriteColor(color,pixel,format);
+        }
+    }
+
     static void ConvertChannels(Span<Color32> pixels,int swizzle,int alpha,bool flip)
     {
         if(swizzle==identity && alpha==1 && !flip)return;

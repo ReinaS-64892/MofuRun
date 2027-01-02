@@ -136,6 +136,7 @@ internal class Build
         binding.RefreshAnimationHashes();
         binding.RefreshComponentOrder();
         binding.PruneReplacedResources();
+        binding.CommitTexturePixels();
         Unilacrum.AssetBundle.HumanoidRigBuilder.UpdateGeneric(binding.Scene,projectComponents);
     }
 }
