@@ -676,9 +676,11 @@ Texture2D の `.asset` は画像の向き、ミップマップ、サンプラー
 
 対応する Texture2D の元データはミップ単位の配置を保って `LoadRawTextureData`、`GetRawTextureData<T>`、`GetPixelData<T>`、`SetPixelData<T>` から読み書きできます。`.ulac` では SceneTexture に RGBA8 のプレビューを残し、他の形式のバイト列は `AvatarTexture.*` の `rawTextureData`（リニア RGBAHalf では `rgbaHalf`）に保存します。再ビルド時はこのデータを復元します。圧縮画像の `SetPixel` などによる画素編集は RGBA32 に展開します。PC 向けの Unilacrum は BC6H、RGBAHalf、RGBAFloat の Texture2D をこのデータから出力できます。
 
-Standalone 向けの浮動小数点画像は `.meta` のプラットフォーム設定を読み、自動圧縮では BC6H、非圧縮では RGBAHalf を選びます。BC6H（24）、RGBAHalf（17）、RGBAFloat（20）の明示指定にも対応します。BC6H は負値とアルファを保持できません。幅や高さが 4 の倍数でない場合は、Unity が RGB24 に変換する場合でも元の浮動小数点形式を保ちます。Android と iOS では BC6H を選ばず、HDR 用の自動圧縮は未対応です。
+Standalone 向けの浮動小数点画像は `.meta` のプラットフォーム設定を読み、自動圧縮では BC6H、非圧縮では RGBAHalf を選びます。BC6H（24）、RGBAHalf（17）、RGBAFloat（20）の明示指定にも対応します。BC6H は負値とアルファを保持できません。BC6H の Texture2D は NPOT Scale 適用後の幅・高さがともに 4 の倍数で、ミップありなら両方とも 2 の累乗の場合に圧縮します。自動・明示ともに条件外では RGB24 に変換し、1 を超える値とアルファを失います。
 
-BC6H に変換した Texture2D では `GetRawTextureData` は圧縮ブロックを返し、`GetPixel` と `GetPixels` は HDR 値を返します。変換前の単精度のミップ列は `sourceFloat`、半精度のミップ列は `rgbaHalf` に残し、テクスチャの編集後に古い原画像を再利用しません。半精度への変換時は ±65504 の範囲に収めます。
+Android と iOS のプラットフォーム設定で ASTC HDR（66〜71）を指定すると、リニアの RGBAHalf または RGBAFloat を astcenc で圧縮します。先に `bash Unilacrum/native/texture/build.sh` で ABI 2 のライブラリをビルドしてください。ミップなしではブロックに満たない端も圧縮し、ミップありで幅または高さが 2 の累乗でない Texture2D は RGBA32 に変換します。Unity 6000.0.67f1 で Android・iOS 向けの 6×8（ミップなし）、12×8・16×8（ミップあり）の ASTC HDR 6×6 指定を確認しました。端末での表示は未確認です。モバイルでの自動選択（ETC2 や LDR ASTC への変換）は未対応です。
+
+BC6H または ASTC HDR に変換した Texture2D では `GetRawTextureData` は圧縮ブロックを返し、`GetPixel` と `GetPixels` は HDR 値を返します。変換前の単精度のミップ列は `sourceFloat`、半精度のミップ列は `rgbaHalf`（RGB24・RGBA32 に変換した場合は `sourceHalf`）に残し、テクスチャの編集後に古い原画像を再利用しません。半精度への変換時は ±65504 の範囲に収めます。
 
 画像の [TextureImporter 設定](https://docs.unity3d.com/2022.3/Documentation/Manual/texture-type-default.html) から、2 のべき乗への変換、最大サイズ、アルファの生成、法線マップの緑チャンネル反転、[チャンネルの入れ替え](https://docs.unity3d.com/ja/2022.3/ScriptReference/TextureImporterSwizzle.html) を読み取ります。`--build-target` に対応する `Standalone`、`Android`、`iPhone` のサイズ上書きが有効な場合はその値を使います。拡大縮小は面積平均による近似です。.ulac は RGBA32 を保持し、モバイル向けバンドルの出力時に Unilacrum が自動設定の画像を ASTC 6×6 に圧縮します。
 

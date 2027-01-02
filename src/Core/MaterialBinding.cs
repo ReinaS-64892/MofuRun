@@ -173,9 +173,10 @@ internal sealed partial class SceneBinding
                 raw.GetValue<ReadOnlyMemory<byte>>().Span.SequenceEqual(bytes))continue;
             image.RefreshPreview();
             var rgba=MemoryMarshal.AsBytes(image.ReadPixelsSpan);
-            if(!rgba.SequenceEqual(entry.Rgba32.Span))entry.Rgba32=Google.Protobuf.ByteString.CopyFrom(rgba);
-            if(raw==null && bytes==null)continue;
-            var fields=snapshot?.Fields.Where(f=>f.Name is not ("rawTextureData" or "rgbaHalf" or "sourceFloat" or "m_TextureFormat"))??[];
+            bool changed=!rgba.SequenceEqual(entry.Rgba32.Span);
+            if(changed)entry.Rgba32=Google.Protobuf.ByteString.CopyFrom(rgba);
+            if(raw==null && bytes==null && !(changed && snapshot?.Fields.Any(f=>f.Name is "sourceFloat" or "sourceHalf")==true))continue;
+            var fields=snapshot?.Fields.Where(f=>f.Name is not ("rawTextureData" or "rgbaHalf" or "sourceFloat" or "sourceHalf" or "m_TextureFormat"))??[];
             Store(new(key,snapshot?.TypeName??"Texture2D",[
                 ..fields,I("m_TextureFormat",(int)image.format),
                 ..NativeTextureFields(image.format,bytes,snapshot?.Fields.Find("rgbaHalf")!=null)]));

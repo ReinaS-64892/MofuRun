@@ -130,10 +130,10 @@ internal sealed partial class SceneBinding
         // describes the texture written by Unilacrum's player bundle writer.
         Store(new("AvatarTexture."+guid,cube?"Cubemap":"Texture2D",[
             ..(cube ? new[]{I("generateCubemap",options.GetValueOrDefault("generateCubemap",6))} : Array.Empty<SnapshotField>()),
-            I("m_TextureFormat",image.format==TextureFormat.RGBA32?format:(int)image.format),
+            I("m_TextureFormat",image.format==TextureFormat.RGBA32 && job.SourceFloat==null && job.SourceHalf==null ? format :(int)image.format),
             ..NativeTextureFields(image.format,image.StoredBytes,!image.isDataSRGB),
             ..(job.SourceFloat==null ? [] : new[]{SnapshotField.Scalar("sourceFloat","bytes",job.SourceFloat)}),
-            ..(job.SourceHalf==null ? [] : new[]{SnapshotField.Scalar("rgbaHalf","bytes",job.SourceHalf)}),
+            ..(job.SourceHalf==null ? [] : new[]{SnapshotField.Scalar(image.format is TextureFormat.RGBA32 or TextureFormat.RGB24 ? "sourceHalf" : "rgbaHalf","bytes",job.SourceHalf)}),
             ..(cube && image.format is TextureFormat.RGBAHalf or TextureFormat.RGBAFloat
                 ? new[]{I("bundleTextureFormat",format)} : []),
             B("normalMap",options.GetValueOrDefault("textureType")==1),

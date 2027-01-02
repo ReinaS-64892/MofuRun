@@ -25,6 +25,29 @@ internal static partial class TexturePixels
         _ => throw new ArgumentOutOfRangeException(nameof(size))
     });
 
+    internal static Color[] DecodeAstcHdr(byte[] data,int offset,int width,int height,int size)
+    {
+        int count=checked(width*height);
+        using var input=new MemoryStream(data,offset,data.Length-offset,false);
+        using var output=new MemoryStream(checked(count*16));
+        AstcDecoder.DecompressHdrImage(input,output,width,height,AstcFootprint(size));
+        if(output.Length!=count*16)throw new InvalidDataException("Incomplete ASTC HDR image");
+        return MemoryMarshal.Cast<byte,Color>(output.GetBuffer().AsSpan(0,count*16)).ToArray();
+    }
+
+    // A NativeArray can edit the compressed bytes in place. Key the block cache
+    // by its contents, not by the identity of the texture.
+    [ThreadStatic] static (UInt128 Bits,int Size,Color[] Colors) lastHdrBlock;
+    internal static Color ReadAstcHdr(byte[] data,int width,int index,int size)
+    {
+        int x=index%width,y=index/width;
+        int offset=16*((y/size)*((width+size-1)/size)+x/size);
+        var bits=ReadUInt128LittleEndian(data.AsSpan(offset,16));
+        if(lastHdrBlock.Size!=size || lastHdrBlock.Bits!=bits)
+            lastHdrBlock=(bits,size,DecodeAstcHdr(data,offset,size,size,size));
+        return lastHdrBlock.Colors[(y%size)*size+x%size];
+    }
+
     static Layout AstcHdr(int size) => new(16, (data, width, height, rgba) =>
     {
         using var input = new MemoryStream(data.ToArray(), false);

@@ -12,12 +12,12 @@ internal static class ImageImportTests
     internal static void Verify(string directory,Action<bool,string> check)
     {
         int next=0;
-        string Add(string ext,byte[] data)
+        string Add(string ext,byte[] data,int format=-1)
         {
             string id=(++next).ToString("x32");
             string path=Path.Combine(directory,"additional"+next+ext);
             File.WriteAllBytes(path,data);
-            File.WriteAllText(path+".meta",$"guid: {id}\nTextureImporter:\n  isReadable: 1\n  textureShape: 1\n");
+            File.WriteAllText(path+".meta",$"guid: {id}\nTextureImporter:\n  isReadable: 1\n  textureShape: 1\n  textureFormat: {format}\n");
             return id;
         }
         // Two 2x2 GIF frames, red followed by blue.
@@ -31,7 +31,7 @@ internal static class ImageImportTests
         string tif=Add(".tif",Convert.FromBase64String(
             "SUkqAAgAAAAKAAABBAABAAAAAgAAAAEBBAABAAAAAgAAAAIBAwABAAAAEAAAAAMBAwABAAAAAQAAAAYBAwABAAAAAQAAABEBBAABAAAAhgAAABUBAwABAAAAAQAAABYBBAABAAAAAgAAABcBBAABAAAACAAAAFMBAwABAAAAAQAAAAAAAAARAOkA/v8BgA=="));
         string tiff=Add(".tiff",Convert.FromBase64String(
-            "SUkqAAgAAAAKAAABBAABAAAAAgAAAAEBBAABAAAAAgAAAAIBAwABAAAAIAAAAAMBAwABAAAAAQAAAAYBAwABAAAAAQAAABEBBAABAAAAhgAAABUBAwABAAAAAQAAABYBBAABAAAAAgAAABcBBAABAAAAEAAAAFMBAwABAAAAAwAAAAAAAAAAUMNHAABAwAEAgD8AAAA/"));
+            "SUkqAAgAAAAKAAABBAABAAAAAgAAAAEBBAABAAAAAgAAAAIBAwABAAAAIAAAAAMBAwABAAAAAQAAAAYBAwABAAAAAQAAABEBBAABAAAAhgAAABUBAwABAAAAAQAAABYBBAABAAAAAgAAABcBBAABAAAAEAAAAFMBAwABAAAAAwAAAAAAAAAAUMNHAABAwAEAgD8AAAA/"),20);
         // Word-aligned 1-bit ILBM with two palette entries and a ByteRun1 literal.
         string ilbm=Add(".iff",Convert.FromHexString("464F524D0000003A494C424D"+
             "424D4844000000140002000100000000010001000000010100020001"+
@@ -45,7 +45,7 @@ internal static class ImageImportTests
             "AGRhdGFXaW5kb3cAYm94MmkAEAAAAAAAAAAAAAAAAQAAAAAAAABkaXNwbGF5V2luZG93AGJveDJpABAAAAAAAAAAAAAAAAEAAAAA"+
             "AAAAbGluZU9yZGVyAGxpbmVPcmRlcgABAAAAAHBpeGVsQXNwZWN0UmF0aW8AZmxvYXQABAAAAAAAgD9zY3JlZW5XaW5kb3dDZW50"+
             "ZXIAdjJmAAgAAAAAAAAAAAAAAHNjcmVlbldpbmRvd1dpZHRoAGZsb2F0AAQAAAAAAIA/AB0BAAAAAAAAAAAAAAQAAAAAQAC/");
-        string half=Add(".exr",exr);
+        string half=Add(".exr",exr,17);
         using(var memory=new MemoryStream(exr))
         {
             var (w,h)=ExrImage.Header(memory,out var format);

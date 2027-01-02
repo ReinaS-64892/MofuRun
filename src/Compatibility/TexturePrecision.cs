@@ -80,9 +80,11 @@ namespace UnityEngine
             if (encoded != null) encoded = (byte[])encoded.Clone();
             rawBorrowed = false;
         }
-        internal bool HighPrecisionRead => DirectPixels || format==TextureFormat.BC6H;
+        bool AstcHdr => format is >=TextureFormat.ASTC_HDR_4x4 and <=TextureFormat.ASTC_HDR_12x12;
+        internal bool HighPrecisionRead => DirectPixels || format==TextureFormat.BC6H || AstcHdr;
         internal Color ReadColor(int index)
         {
+            if(AstcHdr)return MofuRun.TexturePixels.ReadAstcHdr(NativeBytes,width,index,MofuRun.TexturePixels.PixelLayout(format).Width);
             if(format==TextureFormat.BC6H)
             {
                 int x=index%width,y=index/width;

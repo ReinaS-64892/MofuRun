@@ -103,6 +103,8 @@ namespace UnityEngine
         {
             if(!HighPrecisionRead)return Array.ConvertAll(GetPixels32(level),p=>(Color)p);
             var (start,count)=LevelRange(level).GetOffsetAndLength(PixelCount);
+            if(AstcHdr)return TexturePixels.DecodeAstcHdr(NativeBytes,ByteOffset(level),
+                Math.Max(1,width>>level),Math.Max(1,height>>level),TexturePixels.PixelLayout(format).Width);
             var result=new Color[count];
             if(format==TextureFormat.BC6H)
                 DecodeBc6(NativeBytes.AsSpan(ByteOffset(level),ByteOffset(level+1)-ByteOffset(level)),

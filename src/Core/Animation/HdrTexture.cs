@@ -26,12 +26,16 @@ internal sealed partial class SceneBinding
     // Cubemaps keep their projection source until the writer has made each face.
     static TextureFormat HdrTarget(Texture2D image,int format,int compression)
     {
-        if(image.format is not (TextureFormat.RGBAHalf or TextureFormat.RGBAFloat) ||
-            EditorUserBuildSettings.activeBuildTarget is BuildTarget.Android or BuildTarget.iOS)return image.format;
+        if(image.format is not (TextureFormat.RGBAHalf or TextureFormat.RGBAFloat))return image.format;
+        bool mobile=EditorUserBuildSettings.activeBuildTarget is BuildTarget.Android or BuildTarget.iOS;
+        bool Supported(bool astc)=>TextureBlockEncoder.CanCompressHdr(image.width,image.height,image.mipmapCount,astc);
+        if(mobile && format is >=66 and <=71)
+            return Supported(true) ? (TextureFormat)format : TextureFormat.RGBA32;
+        if(mobile && format is not (17 or 20))return image.format;
         var target=format<0 ? (compression==0 ? TextureFormat.RGBAHalf : TextureFormat.BC6H) : (TextureFormat)format;
         return target switch
         {
-            TextureFormat.BC6H when (image.width|image.height)%4==0=>target,
+            TextureFormat.BC6H=>Supported(false) ? target : TextureFormat.RGB24,
             TextureFormat.RGBAHalf or TextureFormat.RGBAFloat=>target,
             _=>image.format
         };
@@ -52,6 +56,26 @@ internal sealed partial class SceneBinding
         }
 
         if(image.format==TextureFormat.RGBAFloat)job.SourceFloat=image.StoredBytes;
+        if(job.Target is TextureFormat.RGB24 or TextureFormat.RGBA32)
+        {
+            // Unity falls back to the clipped, normalized preview for unsupported dimensions.
+            if(job.SourceFloat==null)job.SourceHalf=image.StoredBytes;
+            byte[] rgb=null;
+            if(job.Target==TextureFormat.RGB24)
+            {
+                var pixels=image.ReadPixelsSpan;
+                rgb=new byte[checked(pixels.Length*3)];
+                for(int i=0;i<pixels.Length;i++)
+                {
+                    rgb[3*i]=pixels[i].r;
+                    rgb[3*i+1]=pixels[i].g;
+                    rgb[3*i+2]=pixels[i].b;
+                }
+            }
+            image.AttachEncoding(job.Target,null);
+            if(rgb!=null)image.LoadRawTextureData(rgb);
+            return;
+        }
         var half=job.SourceFloat==null ? image.StoredBytes : HalfPreview(job.SourceFloat);
         if(job.Target==TextureFormat.RGBAHalf)
         {
@@ -59,8 +83,9 @@ internal sealed partial class SceneBinding
             return;
         }
         job.SourceHalf=half;
-        var blocks=TextureBlockEncoder.Encode(half,image.width,image.height,image.mipmapCount,TextureBlockFormat.BC6H,false);
-        image.AttachEncoding(TextureFormat.BC6H,null);
+        var input=job.Target==TextureFormat.BC6H ? half : image.StoredBytes;
+        var blocks=TextureBlockEncoder.Encode(input,image.width,image.height,image.mipmapCount,(TextureBlockFormat)job.Target,false);
+        image.AttachEncoding(job.Target,null);
         image.LoadRawTextureData(blocks);
     }
 

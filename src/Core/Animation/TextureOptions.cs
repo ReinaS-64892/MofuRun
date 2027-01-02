@@ -99,9 +99,14 @@ internal sealed partial class SceneBinding
                 BuildTarget.iOS=>"iPhone",
                 _=>"Standalone"
             };
+            static string Platform(YamlMappingNode row)=>Scalar(row,"buildTarget") switch
+            {
+                "iOS"=>"iPhone",
+                var name=>name
+            };
             var rows=entries.OfType<YamlMappingNode>();
             // VQT considers explicit overrides for both mobile platforms together.
-            foreach (var row in rows.Where(r=>Scalar(r,"buildTarget") is "Android" or "iPhone" && Scalar(r,"overridden")=="1"))
+            foreach (var row in rows.Where(r=>Platform(r) is "Android" or "iPhone" && Scalar(r,"overridden")=="1"))
             {
                 if (!int.TryParse(Scalar(row,"textureFormat"),out int format)) continue;
                 if (format is >=66 and <=71) format-=18; // ASTC HDR to matching LDR block size
@@ -110,7 +115,7 @@ internal sealed partial class SceneBinding
                 if (int.TryParse(Scalar(row,"maxTextureSize"),out int limit))
                     options["mobileAstcLimit"]=Math.Max(limit,options.GetValueOrDefault("mobileAstcLimit"));
             }
-            var selected=rows.FirstOrDefault(row=>Scalar(row,"buildTarget")==target && Scalar(row,"overridden")=="1")
+            var selected=rows.FirstOrDefault(row=>Platform(row)==target && Scalar(row,"overridden")=="1")
                 ??rows.FirstOrDefault(row=>Scalar(row,"buildTarget")=="DefaultTexturePlatform");
             if(int.TryParse(Scalar(selected,"maxTextureSize"),NumberStyles.Integer,Invariant,out int max) && max>0)
                 options["maxTextureSize"]=max;

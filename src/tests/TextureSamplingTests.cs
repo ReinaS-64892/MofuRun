@@ -229,7 +229,7 @@ internal static class TextureSamplingTests
         path=Path.Combine(directory,"precise.psd");
         File.WriteAllBytes(path,Convert.FromHexString("3842505300010000000000000003000000010000000100200003"+
             "0000000000000000000000000000"+"3F800001C000000040800000"));
-        File.WriteAllText(path+".meta",$"guid: {psd}\nTextureImporter:\n  isReadable: 1\n");
+        File.WriteAllText(path+".meta",$"guid: {psd}\nTextureImporter:\n  textureFormat: 20\n  isReadable: 1\n");
         var scene=new SceneDocument();
         scene.CreateGameObject("Avatar");
         var binding=new MofuRun.SceneBinding(scene,directory);
@@ -368,6 +368,62 @@ internal static class TextureSamplingTests
         finally { UnityEditor.EditorUserBuildSettings.activeBuildTarget=previous; }
     }
 
+    static void HdrDimensions(string directory,Action<bool,string> check)
+    {
+        const string guid="35353535353535353535353535353535";
+        string path=Path.Combine(directory,"dimensions.hdr");
+        Texture2D Load(int w,bool mips,int format=-1,string platform="Standalone",int npot=0)
+        {
+            using(var file=File.Create(path))
+            {
+                file.Write(System.Text.Encoding.ASCII.GetBytes($"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 8 +X {w}\n"));
+                byte run=(byte)(128+w);
+                for(int y=0;y<8;y++)file.Write([2,2,0,(byte)w,run,128,run,16,run,64,run,131]);
+            }
+            File.WriteAllText(path+".meta",$$"""
+                guid: {{guid}}
+                TextureImporter:
+                  nPOTScale: {{npot}}
+                  mipmaps: {enableMipMap: {{(mips?1:0)}} }
+                  platformSettings:
+                  - {buildTarget: {{platform}}, overridden: 1, textureFormat: {{format}} }
+                """);
+            var scene=new SceneDocument();
+            scene.CreateGameObject("Avatar");
+            var binding=new MofuRun.SceneBinding(scene,directory);
+            var texture=binding.LoadTexture(guid);
+            using var stream=new MemoryStream();
+            ScenePackage.Write(stream,scene);
+            stream.Position=0;
+            var saved=ScenePackage.Read(stream);
+            var restored=new MofuRun.SceneBinding(saved).LoadTexture(guid);
+            check(restored.format==texture.format && restored.GetRawTextureData().SequenceEqual(texture.GetRawTextureData()),
+                "HDR format and bytes survive scene round trip "+texture.format);
+            return restored;
+        }
+        var rgb=Load(12,true);
+        check(rgb.format==TextureFormat.RGB24 && rgb.GetRawTextureData().Length==381 &&
+            rgb.GetPixel(0,0)==(Color)new Color32(255,128,255,255) && Load(12,true,24).format==TextureFormat.RGB24 &&
+            Load(12,false).format==TextureFormat.BC6H && Load(13,false).format==TextureFormat.RGB24 &&
+            Load(13,true,npot:1).format==TextureFormat.BC6H,"BC6H checks dimensions after NPOT scaling and mip selection");
+        var previous=UnityEditor.EditorUserBuildSettings.activeBuildTarget;
+        try
+        {
+            foreach(var mobile in new[]{UnityEditor.BuildTarget.Android,UnityEditor.BuildTarget.iOS})
+            {
+                UnityEditor.EditorUserBuildSettings.activeBuildTarget=mobile;
+                string platform=mobile.ToString();
+                check(Load(12,true,68,platform).format==TextureFormat.RGBA32,"ASTC HDR mip fallback "+mobile);
+                if(!Unilacrum.AssetBundle.TextureBlockEncoder.NativeHdrAvailable)continue;
+                var image=Load(16,true,68,platform);
+                check(image.format==TextureFormat.ASTC_HDR_6x6 && image.GetRawTextureData().Length==176 &&
+                    image.GetPixel(0,0).r==4 && image.GetPixels(4).Single().b==2 &&
+                    Load(13,false,68,platform).GetRawTextureData().Length==96,"ASTC HDR mip chain and partial blocks "+mobile);
+            }
+        }
+        finally { UnityEditor.EditorUserBuildSettings.activeBuildTarget=previous; }
+    }
+
     static void Hdr(string directory,Action<bool,string> check)
     {
         const string guid="33333333333333333333333333333333";
@@ -397,6 +453,7 @@ internal static class TextureSamplingTests
         CubeLayouts(directory,check);
         Hdr(directory,check);
         HdrFormats(directory,check);
+        HdrDimensions(directory,check);
         Exr(directory,check,".hdr");
         Exr(directory,check,".exr");
         const string texture="78147814781478147814781478147814";
