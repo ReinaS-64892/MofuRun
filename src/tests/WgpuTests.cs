@@ -1,4 +1,6 @@
 using System;
+using UnityEngine;
+using net.rs64.TexTransTool;
 using MofuRun;
 using net.rs64.TexTransCore;
 using net.rs64.TexTransCore.MultiLayerImageCanvas;
@@ -9,7 +11,7 @@ internal static class WgpuTests
     internal static void Run()
     {
         var original = Environment.CurrentDirectory;
-        using var device = WgpuRuntime.Open(() => new TTCEWgpuDeviceWidthShaderDictionary());
+        using var device = WgpuRuntime.Open(() => new MofuDevice());
         if (Environment.CurrentDirectory != original) throw new Exception("TTCE working directory");
         using var context = device.GetTTCEWgpuContext();
         using var texture = context.CreateRenderTexture(64, 64);
@@ -40,5 +42,30 @@ internal static class WgpuTests
             }
         }
         Console.WriteLine("PASS TTCE-Wgpu ClipPostScreen");
+
+        var originalTarget = RenderTexture.active;
+        using (new RenderTargets(context))
+        {
+            var input = new Texture2D(2, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            input.SetPixels32([new(0, 0, 0, 0), new(255, 128, 0, 255)]);
+            var linear = new RenderTexture(3, 1, 0);
+            var copy = new RenderTexture(3, 1, 0);
+            Graphics.Blit(input, linear);
+            Graphics.CopyTexture(linear, copy);
+            linear.Release();
+            var output = RenderTexture.GetTemporary(3, 1, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Graphics.Blit(copy, output);
+            RenderTexture.active = output;
+            var image = new Texture2D(3, 1, TextureFormat.RGBA32, false);
+            image.ReadPixels(new Rect(0, 0, 3, 1), 0, 0);
+            var pixels = image.GetPixels32();
+            if (pixels[0] != default || pixels[1] is not { r: >= 187 and <= 188, g: >= 91 and <= 94, a: 127 or 128 }
+                || pixels[2] is not { r: 255, g: 127 or 128, a: 255 })
+                throw new Exception($"TTCE bilinear blit and copy: {string.Join(", ", pixels)}");
+            RenderTexture.ReleaseTemporary(output);
+        }
+        if (RenderTexture.active != originalTarget || EditorPackages.Rendering != null)
+            throw new Exception("Leaked render pass");
+        Console.WriteLine("PASS TTCE RenderTexture Blit and CopyTexture");
     }
 }

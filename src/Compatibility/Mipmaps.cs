@@ -67,7 +67,8 @@ namespace UnityEngine
         public bool Create()
         {
             mipmapCount=useMipMap?1+System.Numerics.BitOperations.Log2((uint)Math.Max(width,height)):1;
-            Allocate(width,height,mipmapCount);
+            EditorPackages.Rendering?.Release(this);
+            Allocate(width,height,mipmapCount,defer:EditorPackages.Rendering!=null);
             AllocateSurface();
             return true;
         }
@@ -328,6 +329,15 @@ namespace UnityEngine
         {
             if(source.width!=target.width || source.height!=target.height || source.mipmapCount!=target.mipmapCount)
                 throw new ArgumentException("Texture dimensions must match");
+            if(EditorPackages.Rendering is {} pass)
+            {
+                if(target is RenderTexture rt)
+                {
+                    pass.Blit(source,rt,copy:true);
+                    return;
+                }
+                if(source is RenderTexture input)pass.Read(input,input.pixels);
+            }
             if(ReferenceEquals(source,target))return;
             if(target is Texture2D texture)
             {

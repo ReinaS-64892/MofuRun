@@ -247,6 +247,7 @@ namespace UnityEngine
             InvalidateEncoding();
             InvalidateReadback();
             var source=RenderTexture.active;
+            EditorPackages.Rendering?.Read(source,source.pixels.AsSpan(0,source.width*source.height));
             var destination=PixelStorage;
             if(recalculateMipMaps && CanDeferWrites && TextureWork.Current is {} work &&
                 source.pendingPixels is {} blit && source.width==width && source.height==height &&
@@ -280,6 +281,7 @@ namespace UnityEngine
         public void DiscardContents() { }
         public void Release()
         {
+            EditorPackages.Rendering?.Release(this);
             Allocate(width,height,mipmapCount,defer:true);
             Surface=null;
         }
@@ -310,7 +312,7 @@ namespace UnityEngine
         internal bool temporary;
         public RenderTexture(int w,int h,int depth,GraphicsFormat format)
         {
-            Allocate(w,h);
+            Allocate(w,h,defer:EditorPackages.Rendering!=null);
             SurfaceFormat=SystemInfo.GetCompatibleFormat(format,FormatUsage.Render);
             AllocateSurface();
             isDataSRGB=SurfaceFormat==GraphicsFormat.R8G8B8A8_SRGB;
@@ -321,6 +323,7 @@ namespace UnityEngine
         // AAO's atlas passes only draw a scaled rectangle with a UV transform.
         public static void Blit(Texture source,RenderTexture target,Material material)
         {
+            if(EditorPackages.Rendering!=null) throw new NotSupportedException($"Unsupported texture pass shader {material.shader.name}");
             if(BlitBaker(source,target,material)) return;
             bool v2=material.shader.name=="MergeTextureHelperV2";
             if(!v2 && material.shader.name!="MergeTextureHelper") throw new NotSupportedException(material.shader.name);
@@ -379,6 +382,11 @@ namespace UnityEngine
     {
         public static void Blit(Texture source,RenderTexture target)
         {
+            if(EditorPackages.Rendering is {} pass)
+            {
+                pass.Blit(source,target,copy:false);
+                return;
+            }
             int w=target.width,h=target.height;
             var output=target.OutputBuffer;
             bool background=TextureWork.Current!=null && source is Texture2D && target.temporary &&

@@ -7,6 +7,6 @@
     <ProjectReference Include="../../TTT/Runtime/MofuRun.TexTransTool.Runtime.csproj" />
     <InternalsVisibleTo Include="MofuRun.TexTransTool" />
     <InternalsVisibleTo Include="MofuRun.Core" />
-    <None Update="MofuReadback.ttcomp" Link="TexTransCore/MofuReadback.ttcomp" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="*.ttcomp" Link="TexTransCore/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

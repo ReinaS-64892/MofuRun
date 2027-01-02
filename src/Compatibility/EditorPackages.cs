@@ -15,6 +15,8 @@ namespace MofuRun;
 internal abstract class EditorPackages
 {
     internal static EditorPackages Current { get; set; }
+    [field: ThreadStatic]
+    internal static RenderPass Rendering { get; set; }
     internal abstract IReadOnlyList<Assembly> Assemblies { get; }
 
     internal virtual Shader FindShader(string name)=>null;

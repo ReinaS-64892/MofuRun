@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+/*
+BEGIN__TT_COMPUTE_SHADER_HEADER
+
+Language HLSL
+LanguageVersion 2018
+
+TTComputeType General
+
+END__TT_COMPUTE_SHADER_HEADER
+*/
+#include "GammaLinear.hlsl"
+
+RWTexture2D<float4> Source;
+RWTexture2D<float4> Destination;
+cbuffer Region
+{
+    int2 InputSize;
+    int2 OutputSize;
+    int Decode;
+    int Encode;
+    int Nearest;
+    int RepeatAxes;
+};
+
+float4 ReadPixel(int2 p)
+{
+    int2 wrapped = (p + InputSize) % InputSize;
+    p = clamp(p, 0, InputSize - 1);
+    if (RepeatAxes & 1) p.x = wrapped.x;
+    if (RepeatAxes & 2) p.y = wrapped.y;
+    float4 c = Source[p];
+    return Decode ? GammaToLinearSpaceExact(c) : c;
+}
+
+[numthreads(16,16,1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    if (any(id.xy >= (uint2)OutputSize)) return;
+    float2 pos = (id.xy + 0.5) * InputSize / OutputSize;
+    float4 c;
+    if (Nearest) c = ReadPixel((int2)pos);
+    else
+    {
+        int2 p = (int2)floor(pos - 0.5);
+        float2 t = frac(pos - 0.5);
+        c = lerp(lerp(ReadPixel(p), ReadPixel(p + int2(1,0)), t.x),
+                 lerp(ReadPixel(p + int2(0,1)), ReadPixel(p + 1), t.x), t.y);
+    }
+    Destination[id.xy] = Encode ? LinearToGammaSpaceExact(c) : c;
+}
