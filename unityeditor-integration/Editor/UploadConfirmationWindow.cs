@@ -29,12 +29,10 @@ namespace MofuRun.Unity.Editor
         void OnGUI()
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.inspectorDefaultMargins))
+            using (var view = new EditorGUILayout.ScrollViewScope(scroll))
             {
-                using (var view = new EditorGUILayout.ScrollViewScope(scroll))
-                {
-                    scroll = view.scrollPosition;
-                    EditorGUILayout.LabelField(Warning, EditorStyles.wordWrappedLabel);
-                }
+                scroll = view.scrollPosition;
+                EditorGUILayout.LabelField(Warning, EditorStyles.wordWrappedLabel);
                 EditorGUILayout.Space();
                 using (new EditorGUILayout.HorizontalScope())
                 {
