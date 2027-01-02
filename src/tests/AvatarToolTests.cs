@@ -108,10 +108,23 @@ internal static class AvatarToolTests
                 "AO Material Editor persists a shader-only override and preserves the custom render queue");
         }
 
-        // A built-in shader has no project declaration. Never silently export the old shader.
-        var unsupported = LilToonUtilityTests.Avatar();
-        ChangeShader(unsupported, Reference(46, "0000000000000000f000000000000000", 0));
-        run(unsupported, false, []);
+        const string extra = "0000000000000000f000000000000000";
+        foreach (var (fileId, name) in new[] { (46, "Standard"), (10701, "Mobile/VertexLit"), (211, "Particles/Standard Unlit") })
+        {
+            var scene = LilToonUtilityTests.Avatar();
+            ChangeShader(scene, Reference(fileId, extra, 0));
+            var output = run(scene, true, []);
+            // Force another material write after reloading the built-in reference.
+            var owner = output.Roots.Single();
+            owner.AddMonoBehaviour(Script<Aoyon.MaterialEditor.MaterialEditorComponent>(), ("DataVersion", Text("1")),
+                ("TargetSettings", Mapping(("SingleMaterial", Mapping(("TargetMaterial", Reference(2100000, owner.Find("Surface").MaterialId)))))),
+                ("OverrideSettings", Mapping(("OverrideRenderQueue", Text("1")), ("RenderQueueValue", Text("2505")))));
+            var rebuilt = run(output, true, []).Roots.Single();
+            var material = rebuilt.Snapshots["AvatarMaterial." + rebuilt.Find("Surface").MaterialId].Fields;
+            var shader = rebuilt.Snapshots[material.TextOf("shader")].Fields;
+            check(shader.TextOf("guid") == extra && shader.IntOf("fileID") == fileId && shader.TextOf("name") == name &&
+                material.IntOf("queue") == 2505, "AO Material Editor keeps built-in shader " + name + " across rebuilds");
+        }
 
         foreach (var shadow in new[] { false, true })
         {

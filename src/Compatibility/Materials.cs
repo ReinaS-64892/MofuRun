@@ -112,6 +112,14 @@ namespace UnityEngine
             }
             return shaders[id]=s;
         }
+        internal static Shader Builtin(long fileId) => fileId switch
+        {
+            46=>Find("Standard"),
+            211=>Find("Particles/Standard Unlit"),
+            10701=>Find("Mobile/VertexLit"),
+            _=>null
+        };
+
         internal static Shader FromGuid(string guid)
         {
             string name = guid switch
@@ -253,12 +261,7 @@ namespace UnityEditor
                 MofuRun.BuiltinComponents.SdkScript(guid,unchecked((int)id.targetObjectId)) is {} type)
                 return new MonoScript { Script=type,name=type.Name };
             if(id.identifierType!=4 || guid!="0000000000000000f000000000000000")return null;
-            return id.targetObjectId switch
-            {
-                46=>Shader.Find("Standard"),
-                10701=>Shader.Find("Mobile/VertexLit"),
-                _=>null
-            };
+            return Shader.Builtin((long)id.targetObjectId);
         }
     }
 }

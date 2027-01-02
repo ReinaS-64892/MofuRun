@@ -138,6 +138,13 @@ internal sealed partial class SceneBinding
 
     ObjectSnapshot ShaderSchema(ResourceReference shader)
     {
+        // unity_builtin_extra shares a single GUID across all of its shaders.
+        if(shader.Guid==BuiltinExtra)
+        {
+            if(Shader.Builtin(shader.FileId) is not {} builtin)return null;
+            return new("ShaderProperties."+BuiltinExtra+"."+shader.FileId,"Shader",[
+                S("name",builtin.name),S("guid",BuiltinExtra),I("fileID",(int)shader.FileId)]);
+        }
         if(shader.Guid==null || shader.FileId!=4800000)return null;
         var root=Root.Node;
         if(!root.Snapshots.TryGetValue("ShaderProperties."+shader.Guid,out var schema))
@@ -165,7 +172,6 @@ internal sealed partial class SceneBinding
     Shader SourceShader(ResourceReference link)
     {
         if(link.IsNull)return null;
-        if(link is { Guid:BuiltinExtra, FileId:46 })return Shader.Find("Standard");
         var schema=ShaderSchema(link)??throw new InvalidDataException("Missing or unsupported shader declaration.");
         if(!Root.Node.Snapshots.ContainsKey(schema.Key))Root.Node.AddSnapshot(schema);
         return CapturedShader(schema.Key);

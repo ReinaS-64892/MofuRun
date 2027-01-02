@@ -14,11 +14,21 @@ internal sealed partial class SceneBinding
     // A property table can identify obsolete material properties. A shader
     // with a known GUID also enables upstream AAO texture and UV analysis.
     readonly Dictionary<string,Shader> capturedShaders=new(StringComparer.Ordinal);
+    // AAO registers built-ins by object identity. Keep the process-wide
+    // Shader.Find instances free of document-specific snapshot references.
+    readonly Dictionary<Shader,ObjectSnapshot> builtinShaders=new();
+    ObjectSnapshot ShaderSnapshot(Shader shader)=>shader ? shader.Origin??builtinShaders.GetValueOrDefault(shader) : null;
+
     Shader CapturedShader(string key)
     {
         if(capturedShaders.TryGetValue(key,out var shader))return shader;
         shader=capturedShaders[key]=new Shader{name=key,Imported=true};
         if(!Root.Node.Snapshots.TryGetValue(key,out var data) || data.TypeName!="Shader")return shader;
+        if(data.Fields.TextOf("guid")==BuiltinExtra && Shader.Builtin(data.Fields.IntOf("fileID")) is {} builtin)
+        {
+            builtinShaders[builtin]=data;
+            return capturedShaders[key]=builtin;
+        }
         shader.Origin=data;
         shader.name=data.Fields.TextOf("name",key);
         foreach(var prop in data.Fields.Rows("m_PropInfo").Rows("m_Props"))
@@ -132,7 +142,7 @@ internal sealed partial class SceneBinding
         // Keep the captured render settings and any fields unknown to
         // the editor. Rebuild the editable tables from the live material so
         // new properties, replacements and removals all survive a round trip.
-        if(material.shader?.Origin is {} shader)
+        if(ShaderSnapshot(material.shader) is {} shader)
             fields["shader"]=Link("shader","Shader",shader.Key);
         else if(material.shader!=capturedShaders.GetValueOrDefault(source.Fields.TextOf("shader")))
             throw new System.IO.InvalidDataException($"Cannot save replacement shader '{material.shader?.name}' on material '{material.name}' without a shader snapshot.");

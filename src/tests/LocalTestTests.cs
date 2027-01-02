@@ -215,6 +215,31 @@ internal static class LocalTestTests
             using(var file=File.OpenRead(input))
                 UnsupportedComponents(project,ScenePackage.Read(file).Roots.Single(),check);
 
+            // Change only the shader of the existing Toon Lit material. Diffuse
+            // has no Toon Lit dependency, so its presence would reveal a stale link.
+            string edited=Path.Combine(project.FullName,"edited.ulac");
+            using(var file=File.OpenRead(input))
+            {
+                var avatar=ScenePackage.Read(file).Roots.Single();
+                avatar.AddMonoBehaviour(PackageTests.Script<Aoyon.MaterialEditor.MaterialEditorComponent>(),("DataVersion",Text("1")),
+                    ("TargetSettings",Mapping(("SingleMaterial",Mapping(("TargetMaterial",Reference(2100000,Material)))))),
+                    ("OverrideSettings",Mapping(("OverrideShader",Text("1")),("TargetShader",Reference(4800000,diffuse,3)))));
+                using var stream=File.Create(edited);
+                ScenePackage.Write(stream,avatar.Scene);
+            }
+            var projection=Path.Combine(project.FullName,"edited.android.ulac");
+            MofuRun.AvatarBuilder.Build(edited,projection,local);
+            using(var file=File.OpenRead(projection))
+            {
+                var avatar=ScenePackage.Read(file).Roots.Single();
+                var mat=avatar.Snapshots["AvatarMaterial."+avatar.Find("Body").MaterialId];
+                check(mat.Fields.TextOf("shader")=="AvatarShader.Android."+diffuse &&
+                    !avatar.Snapshots.ContainsKey("AvatarShader.Android."+toon),"AO switches Android to SDK Diffuse");
+            }
+            var android=Path.Combine(project.FullName,"edited.android.vrca");
+            MofuRun.AvatarBuilder.Build(edited,android,options);
+            check(new FileInfo(android).Length>0,"AO Android shader override bundle");
+
             // Only VQT references the mobile .mat. The original desktop material
             // must be gone from the player bundle, including its shader dependency.
             const string desktop="19a23ad64a924aed813705783f8345e6";
@@ -234,6 +259,10 @@ internal static class LocalTestTests
                 MofuRun.AvatarBuilder.Build(input,ios,iosOptions);
                 check(new FileInfo(ios).Length>0 && File.Exists(ios+".licenses.txt"),
                     "VQT Material Swap compiles SDK Toon Lit and Diffuse for iOS");
+                var editedIos=Path.Combine(project.FullName,"edited.ios.vrca");
+                MofuRun.AvatarBuilder.Build(edited,editedIos,iosOptions);
+                check(new FileInfo(editedIos).Length>0 && File.Exists(editedIos+".licenses.txt"),
+                    "AO iOS shader override compiles SDK Diffuse for Metal");
             }
         }
         finally {project.Delete(true);}

@@ -180,9 +180,9 @@ internal sealed partial class SceneBinding
     {
         if(!material) throw new InvalidDataException("Missing renderer material");
         // A Standard material acquires a shader snapshot on its first switch
-        // to a project shader. Keep opaque external materials opaque.
+        // to another shader. Keep opaque external materials opaque.
         bool promoted=false;
-        if(material.Origin==null && material.shader?.Origin is {} schema &&
+        if(material.Origin==null && material.shader!=Shader.Find("Standard") && ShaderSnapshot(material.shader) is {} schema &&
             (material.Id??material.CopiedFromId) is {} sourceId && Scene.Materials[sourceId].External==null)
         {
             material.Origin=GeneratedMaterial(material,schema);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Unilacrum;
@@ -93,8 +94,8 @@ internal sealed partial class SceneBinding
             progress?.Invoke("Materials",$"{index+1}/{materials.Length} / {material.Id}",.68f+.06f*index/materials.Length);
             index++;
             root.Snapshots.TryGetValue("AvatarMaterial."+material.Id,out var data);
-            string guid=data!=null && root.Snapshots.TryGetValue(data.Fields.TextOf("shader"),out var shader)
-                ? shader.Fields.TextOf("guid") : "";
+            var shader=data==null ? null : root.Snapshots.GetValueOrDefault(data.Fields.TextOf("shader"));
+            string guid=shader?.Fields.TextOf("guid")??"";
             string Resolve(F link)
             {
                 string asset=link.Children.TextOf("guid");
@@ -108,7 +109,7 @@ internal sealed partial class SceneBinding
                 return "";
             }
             string materialError=null;
-            var fields=data!=null ? LocalMaterialFields(data,guid,Resolve) :
+            var fields=data!=null ? LocalMaterialFields(data,guid,shader?.Fields.IntOf("fileID",4800000)??4800000,Resolve) :
                 material.External is { Guid:BuiltinExtra, FileId:10308 } ? ShaderLabCompiler.DefaultParticleMaterial() :
                 material.External!=null ? MaterialFields(material.External,clearMissing:localTest,
                     preview:previewMaterial,diagnostic:previewMaterial?WarnMissing:message=>materialError=message) : SurfaceFields(material,allowApproximation);
@@ -161,7 +162,9 @@ internal sealed partial class SceneBinding
                 shaderCompiler.MobileAdditive(material.Id,fields);
                 mobileAdd++;
             }
-            else if((allowApproximation || surfaceShaders) && !particle && data==null && material.External==null && material.Smoothness.HasValue)
+            else if((allowApproximation || surfaceShaders) && !particle &&
+                ((data==null && material.External==null && material.Smoothness.HasValue) ||
+                 (Field(fields,"m_Shader") is {} standardLink && new ResourceReference(standardLink) is { Guid:BuiltinExtra, FileId:46 })))
             {
                 shaderCompiler.StandardMaterial(material,fields);
                 standard++;
@@ -267,7 +270,7 @@ internal sealed partial class SceneBinding
             ("m_TexEnvs",V.Sequence(material.Textures.Select(Slot).ToArray())))));
     }
 
-    static V LocalMaterialFields(ObjectSnapshot material,string guid,Func<F,string> resolve)
+    static V LocalMaterialFields(ObjectSnapshot material,string guid,int fileId,Func<F,string> resolve)
     {
         var fields=material.Fields;
         V Pairs(string key)=>V.Sequence(fields.Rows(key).Select(p=>
@@ -281,7 +284,7 @@ internal sealed partial class SceneBinding
                 ("m_Texture",pointer),("m_Scale",RawValue(slot["m_Scale"])),("m_Offset",RawValue(slot["m_Offset"])))));
         }
         return V.Mapping(("m_Name",V.Text(fields.TextOf("name"))),
-            ("m_Shader",V.Reference(4800000,guid,3)),
+            ("m_Shader",V.Reference(fileId,guid,guid==BuiltinExtra?0:3)),
             ("m_CustomRenderQueue",RawValue(material["queue"])),
             ("m_LightmapFlags",RawValue(material["m_LightmapFlags"])),
             ("m_EnableInstancingVariants",RawValue(material["m_EnableInstancingVariants"])),
