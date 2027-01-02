@@ -30,7 +30,7 @@ MofuRun の目的は **NDMF と OSS の NDMF ツールによるアバタービ�
 - [MofuRun.slnx](MofuRun.slnx) の CLI（`src/cli/`）は Core の公開 API を使う。ScenePackage との変換やビルド全体の制御は `src/Core/` に置く。
 - `src/Compatibility/` は UnityEngine、UnityEditor、VRCSDK の互換 API を担当する。各ツールや Core へのプロジェクト参照を作らず、シーン固有の状態は `EditorContext`、上流に委ねる処理は `EditorPackages` を介して受け取る。
 - `src/EditorSupport/` は CLI で省略したツール固有のエディター機能を補う。ツールや Core を参照せず、上流が必要とする最小限の API を提供する。ビルドパスの実装はここに置かない。
-- TTT と TTCE-Wgpu の接続は `src/TexTransSupport/` に置く。Runtime 側は TexTransCore と互換 API の型変換、Editor 側は TTT Runtime を使うデバイス管理と読み戻しを担当する。TTT のコンポーネントがないアバターで Vulkan を初期化しない。
+- TTT と TTCE-Wgpu の接続は `src/TexTransSupport/` に置く。Runtime 側は TexTransCore と互換 API の型変換、Editor 側は TTT Runtime を使うデバイス管理と読み戻しを担当する。Vulkan デバイスを利用できる環境を基本とする。TTT のコンポーネントがないアバターでも、AAO などの NDMF ツールがテクスチャを処理するときは TTCE 経由で Vulkan を使用してよい。
 - `src/NDMF/`、`src/MA/`、`src/AAO/`、`src/TTT/` の各ツールアセンブリは上流のソースだけで構成する。上流の型への `partial` 追加や互換層の内部 API への依存を避け、必要な接続は外に置く。[src/Upstream.targets](src/Upstream.targets) がコンパイル対象を検査する。`src/ttce/` の Rust 生成バインディングは `build-ttce.sh` で上流の生成結果との一致を確認する。
 - ツールを追加するときは上流ソースとリソースをプロジェクトで選択し、Core の `BuildPackages` と `ScriptCatalog`、[依存関係のテスト](src/tests/AssemblyTests.cs) も確認する。
 - アセンブリや参照を変更したら `dotnet build MofuRun.slnx -c Release` で検証プロジェクトを含めてビルドする。共有するコンパイル条件は [BuildProfile.props](BuildProfile.props) と [src/Directory.Build.props](src/Directory.Build.props) にある。
