@@ -34,7 +34,13 @@ namespace MofuRun.Unity.Editor
 
         internal void Check(VRCAvatar avatar, UploadTarget expected)
         {
-            if (target != expected || avatar.ID != id || avatar.PendingUpload != (Image != null) ||
+            if (avatar.PendingUpload != (Image != null)) throw new InvalidDataException("予約状態が変わりました。");
+            Check(avatar.ID, expected);
+        }
+
+        internal void Check(string blueprint, UploadTarget expected)
+        {
+            if (target != expected || blueprint != id ||
                 !digest.SequenceEqual(Hash(Path)) || (Image != null && !imageDigest.SequenceEqual(Hash(Image))))
                 throw new InvalidDataException("確認したファイルまたは送信先が変わりました。");
         }
@@ -87,31 +93,40 @@ namespace MofuRun.Unity.Editor
         {
             publication.Check(token);
             var prefab = FilePath.Combine(folder, "source.prefab");
-            var output = FilePath.Combine(folder, "upload.vrca");
-            var id = publication.Destination.ID;
+            BuildAndTest.Snapshot(root, prefab);
+            var bundle = await Build(prefab, publication.Destination.ID, publication.Target,
+                publication.Destination.PendingUpload ? thumbnail : null, .05f, .78f, token);
+            publication.Check(token);
+            return bundle;
+        }
+
+        internal static async Task<UploadBundle> Build(string prefab, string id, UploadTarget target,
+            byte[] thumbnail, float start, float end, CancellationToken token)
+        {
+            var folder = FilePath.GetDirectoryName(prefab);
+            var output = FilePath.Combine(folder, target.CliPlatform + ".vrca");
             var request = new ServiceClient.Request
             {
                 project = Directory.GetParent(Application.dataPath).FullName, input = prefab,
                 output = output, mode = "avatar-build", blueprint = id
             };
-            BuildAndTest.Snapshot(root, prefab);
             string image = null;
-            if (publication.Destination.PendingUpload)
+            if (thumbnail != null)
             {
                 image = FilePath.Combine(folder, "thumbnail.png");
                 File.WriteAllBytes(image, thumbnail);
             }
-            if (publication.Target == UploadTarget.Android)
-                await BuildAndroid(request, token);
+            if (target == UploadTarget.Windows)
+                await ServiceClient.Run(request, start, end, token);
             else
-                await ServiceClient.Run(request, .05f, .78f, token);
-            publication.Check(token);
-            return new UploadBundle(output, id, image, publication.Target);
+                await BuildMobile(request, target, start, end, token);
+            token.ThrowIfCancellationRequested();
+            return new UploadBundle(output, id, image, target);
         }
 
-        // The shared service client currently requests Windows builds only.
-        // Pass the Android target explicitly so an older CLI cannot default to PC.
-        static async Task BuildAndroid(ServiceClient.Request request, CancellationToken token)
+        // The shared service client requests Windows builds only.
+        static async Task BuildMobile(ServiceClient.Request request, UploadTarget target, float start, float end,
+            CancellationToken token)
         {
             var binary = await RuntimeManager.Resolve();
             token.ThrowIfCancellationRequested();
@@ -120,7 +135,7 @@ namespace MofuRun.Unity.Editor
             string Quote(string value) => "\"" + value.Replace("\"", "\\\"") + "\"";
             var info = new System.Diagnostics.ProcessStartInfo(RuntimeStore.Executable(binary),
                 $"{Quote(request.input)} {Quote(request.output)} --project {Quote(request.project)} " +
-                "--avatar-build --build-target android --progress-jsonl")
+                $"--avatar-build --build-target {target.Platform} --progress-jsonl")
             {
                 WorkingDirectory = request.project,
                 UseShellExecute = false,
@@ -129,8 +144,8 @@ namespace MofuRun.Unity.Editor
             RuntimeManager.Configure(info);
             info.EnvironmentVariables["Uni"] = binary;
             info.EnvironmentVariables["ULAC_AVATAR_ID"] = request.blueprint;
-            BuildProgress.StartSection("CLI", "Android 版をビルド中…", .05f);
-            await BuildProgress.Run(info, .05f, .78f, token);
+            BuildProgress.StartSection("CLI", $"{target.Label} 版をビルド中…", start);
+            await BuildProgress.Run(info, start, end, token);
         }
     }
 }

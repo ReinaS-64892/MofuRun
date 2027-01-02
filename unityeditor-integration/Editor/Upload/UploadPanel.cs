@@ -2,6 +2,8 @@
 #if UNITY_EDITOR_LINUX || UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
 using System;
 using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Threading;
 using UnityEditor;
 using UnityEngine;
@@ -13,9 +15,15 @@ namespace MofuRun.Unity.Editor
     internal sealed class UploadPanel : MofuRunWindow.IUpload
     {
         const string Title = "MofuRun Upload";
-        static readonly string[] Platforms = { UploadTarget.Windows.Label, UploadTarget.Android.Label };
-        UploadTarget platform = EditorUserBuildSettings.activeBuildTarget == BuildTarget.Android
-            ? UploadTarget.Android : UploadTarget.Windows;
+        static readonly string[] Backends = { "この Unity Editor", "VRCSDK-CLI" };
+        static readonly string[] Platforms = UploadTarget.All.Select(t => t.Label).ToArray();
+        UploadTarget platform = UploadTarget.All.FirstOrDefault(t => t.Build == EditorUserBuildSettings.activeBuildTarget)
+            ?? UploadTarget.Windows;
+        readonly bool[] included = { true, false, false };
+        bool cli, rightsConfirmed;
+        int profile;
+        string confirmedId;
+        GUIStyle rightsStyle;
         GameObject target;
         string avatarName, description, status;
         bool verifyInEditor;
@@ -35,6 +43,12 @@ namespace MofuRun.Unity.Editor
         public bool IsUploading => operation != null;
         public void Cancel() => operation?.Cancel();
 
+        void ResetOptions()
+        {
+            rightsConfirmed = verifyInEditor = false;
+            status = "";
+        }
+
         public void Draw()
         {
             if (!BuildAndTest.Running)
@@ -44,25 +58,50 @@ namespace MofuRun.Unity.Editor
                 {
                     target = selected;
                     avatarName = target ? target.name : "";
-                    description = status = "";
-                    verifyInEditor = false;
+                    description = "";
+                    ResetOptions();
                 }
             }
             using (new EditorGUI.DisabledScope(BuildAndTest.Running))
             {
-                int index = platform == UploadTarget.Android ? 1 : 0;
-                int choice = EditorGUILayout.Popup("アップロード先", index, Platforms);
-                if (choice != index)
+                bool useCli = EditorGUILayout.Popup("Upload Backend", cli ? 1 : 0, Backends) == 1;
+                if (cli != useCli)
                 {
-                    platform = choice == 1 ? UploadTarget.Android : UploadTarget.Windows;
-                    verifyInEditor = false;
-                    status = "";
+                    cli = useCli;
+                    ResetOptions();
                 }
-                if (!platform.Active)
+                if (cli)
+                {
+                    int next = Math.Max(0, EditorGUILayout.IntField("CLI プロファイル", profile));
+                    if (next != profile)
+                    {
+                        profile = next;
+                        ResetOptions();
+                    }
+                    EditorGUILayout.LabelField("アップロード先");
+                    for (int i = 0; i < included.Length; i++)
+                    {
+                        bool value = EditorGUILayout.ToggleLeft(Platforms[i], included[i]);
+                        if (value == included[i]) continue;
+                        included[i] = value;
+                        ResetOptions();
+                    }
+                    EditorGUILayout.HelpBox("PATH 上の VRCSDK-CLI を使用します。事前に CLI でログインしてください。選択した順序にかかわらず上から順に送信します。", MessageType.Info);
+                }
+                else
+                {
+                    int index = Array.IndexOf(UploadTarget.All, platform);
+                    int choice = EditorGUILayout.Popup("アップロード先", index, Platforms);
+                    if (choice != index)
+                    {
+                        platform = UploadTarget.All[choice];
+                        ResetOptions();
+                    }
+                }
+                if (!cli && !platform.Active)
                 {
                     var active = EditorUserBuildSettings.activeBuildTarget;
-                    string hint = active == BuildTarget.iOS ? "iOS のアバター送信は未対応です。" : "";
-                    EditorGUILayout.HelpBox($"{hint}現在の Unity ターゲットは {active} です。送信には Unity と SDK を {platform.Label} に合わせてください。",
+                    EditorGUILayout.HelpBox($"現在の Unity ターゲットは {active} です。送信には Unity と SDK を {platform.Label} に合わせてください。",
                         MessageType.Warning);
                     if (active != platform.Build)
                     {
@@ -76,9 +115,14 @@ namespace MofuRun.Unity.Editor
                         }
                     }
                 }
-                if (platform == UploadTarget.Android)
+                if (cli ? included[1] : platform == UploadTarget.Android)
                     EditorGUILayout.HelpBox("Android 版は VRChat/Mobile の Toon Lit、Diffuse、MatCap Lit、Bumped Diffuse、Standard Lite に対応します。", MessageType.Info);
+                if (cli ? included[2] : platform == UploadTarget.IOS)
+                    EditorGUILayout.HelpBox("iOS 版は VRChat/Mobile の Toon Lit と Diffuse に対応します。", MessageType.Info);
             }
+            var targets = cli ? UploadTarget.All.Where((t, i) => included[i]).ToArray() : new[] { platform };
+            string labels = string.Join(" / ", targets.Select(t => t.Label));
+            if (targets.Length == 0) EditorGUILayout.HelpBox("アップロード先を選択してください。", MessageType.Info);
             if (!target)
             {
                 EditorGUILayout.HelpBox("Hierarchy からアバターを選び直してください。", MessageType.Warning);
@@ -88,6 +132,11 @@ namespace MofuRun.Unity.Editor
                 EditorGUILayout.ObjectField("アバター", target, typeof(GameObject), true);
             var manager = target.GetComponent<PipelineManager>();
             var id = manager ? manager.blueprintId : null;
+            if (confirmedId != id)
+            {
+                confirmedId = id;
+                rightsConfirmed = false;
+            }
             using (new EditorGUI.DisabledScope(BuildAndTest.Running))
             {
                 if (string.IsNullOrEmpty(id))
@@ -100,13 +149,21 @@ namespace MofuRun.Unity.Editor
                 else
                 {
                     EditorGUILayout.SelectableLabel(id, GUILayout.Height(22));
-                    EditorGUILayout.HelpBox($"既存アバターは公開範囲を維持して {platform.Label} 版を更新します。予約中の ID は新規作成を再開します。", MessageType.Info);
+                    if (targets.Length > 0)
+                        EditorGUILayout.HelpBox($"既存アバターは公開範囲を維持して {labels} 版を更新します。", MessageType.Info);
                 }
                 verifyInEditor = EditorGUILayout.ToggleLeft("Unity Editor で AssetBundle を読み戻して検査する", verifyInEditor);
-                EditorGUILayout.HelpBox("実験版。SDK の Build は実行しません。最終確認後に MofuRun の出力を SDK で送信します。", MessageType.Warning);
-                using (new EditorGUI.DisabledScope(!platform.Active || EditorApplication.isCompiling || EditorApplication.isUpdating))
-                    if (GUILayout.Button($"{platform.Label} 版をビルドしてアップロード…", GUILayout.Height(30)))
-                        StartUpload(platform);
+                EditorGUILayout.HelpBox(cli
+                    ? "実験版。CLI の応答では所有者とプラットフォーム別の更新を確認できません。送信後は SDK で確認してください。"
+                    : "実験版。SDK の Build は実行しません。最終確認後に MofuRun の出力を SDK で送信します。", MessageType.Warning);
+                EditorGUILayout.LabelField("VRChat 利用規約第8節に基づき、アップロードするコンテンツに関する権利を確認してください。", EditorStyles.wordWrappedLabel);
+                rightsStyle ??= new GUIStyle(EditorStyles.toggle) { wordWrap = true, fixedHeight = 0 };
+                rightsConfirmed = GUILayout.Toggle(rightsConfirmed,
+                    "私は、このコンテンツに含まれるすべてのアセットについて、VRChat へのアップロードおよび同利用規約に定められたライセンスの付与に必要な権利・許可を有していることを明示します。", rightsStyle);
+                using (new EditorGUI.DisabledScope(targets.Length == 0 || (!cli && !platform.Active) ||
+                    EditorApplication.isCompiling || EditorApplication.isUpdating))
+                    if (GUILayout.Button("ビルドしてアップロード…", GUILayout.Height(30)))
+                        StartUpload(targets);
             }
             if (operation != null && GUILayout.Button("中止")) operation.Cancel();
             EditorGUILayout.LabelField(operation != null ? BuildProgress.Status : status, EditorStyles.wordWrappedLabel);
@@ -137,9 +194,111 @@ namespace MofuRun.Unity.Editor
             }
         }
 
-        async void StartUpload(UploadTarget selected)
+        async Task UploadBatch(CliPublisher publisher, UploadTarget[] targets, GameObject root, string folder,
+            bool verify, CancellationToken token, Action sending, Action<string> completed)
+        {
+            var manager = root.GetComponent<PipelineManager>();
+            string id = manager ? manager.blueprintId : null;
+            void CheckScene()
+            {
+                token.ThrowIfCancellationRequested();
+                Publication.RequireScene(root);
+                if (root.GetComponent<PipelineManager>() != manager || (manager && manager.blueprintId != id))
+                    throw new InvalidOperationException("シーンの送信先が変更されました。");
+            }
+
+            BuildProgress.StartSection("送信先の確認", "VRCSDK-CLI でアカウントを確認中…", .01f);
+            string account = await publisher.Account();
+            string sender = $"VRCSDK-CLI #{profile}　{account}";
+            var first = targets[0];
+            byte[] image = null;
+            CheckScene();
+            if (string.IsNullOrEmpty(id))
+            {
+                if (string.IsNullOrWhiteSpace(avatarName)) throw new ArgumentException("名前を入力してください。");
+                image = Thumbnail();
+                if (!EditorUtility.DisplayDialog(Title,
+                    $"{sender}\n「{avatarName}」の非公開 ID を予約し、名前と説明を送信します。\n中止しても予約は残ります。",
+                    "予約する", "中止")) throw new OperationCanceledException();
+                CheckScene();
+                string reserved = await publisher.Reserve(first);
+                BuildProgress.AddDiagnostics($"VRCSDK-CLI 予約 ID　{reserved}");
+                var draft = await publisher.Read(reserved, first);
+                CheckScene();
+                if (draft.releaseStatus != "private") throw new InvalidOperationException("非公開の予約を確認できません。");
+                manager = Publication.AssignId(root, manager, reserved);
+                id = reserved;
+                await publisher.Update(id, first, avatarName.Trim(), description ?? "");
+            }
+            var destination = await publisher.Read(id, first);
+            CheckScene();
+            if (image != null && destination.releaseStatus != "private")
+                throw new InvalidOperationException("予約の公開範囲が変わりました。");
+
+            BuildProgress.StartSection("Prefab", "共通の Prefab を準備中…", .05f);
+            var prefab = Path.Combine(folder, "source.prefab");
+            BuildAndTest.Snapshot(root, prefab);
+            var bundles = new UploadBundle[targets.Length];
+            string summary = "";
+            float Fraction(int index) => .05f + .73f * index / targets.Length;
+            for (int i = 0; i < targets.Length; i++)
+            {
+                CheckScene();
+                var bundle = await UploadBundle.Build(prefab, id, targets[i], i == 0 ? image : null,
+                    Fraction(i), Fraction(i + 1), token);
+                if (verify)
+                {
+                    BuildProgress.StartSection("検査", $"{targets[i].Label} 版を検査中…", Fraction(i + 1));
+                    bundle.VerifyInEditor();
+                }
+                bundles[i] = bundle;
+                summary += $"\n{targets[i].Label}　{bundle.Size / 1048576d:F2} MiB";
+            }
+
+            CheckScene();
+            BuildProgress.StartSection("最終確認", "送信内容を確認中", .8f);
+            string verification = verify ? "読み戻し検査済み" : "読み戻し検査なし";
+            if (!EditorUtility.DisplayDialog(Title,
+                $"{sender}\n{destination.name}\n{id}\n公開範囲　{destination.releaseStatus}{summary}\n{verification}\n\n上から順に送信します。途中で中止しても送信済みの変更は残ります。",
+                "送信する", "中止")) throw new OperationCanceledException();
+
+            for (int i = 0; i < targets.Length; i++)
+            {
+                var current = targets[i];
+                var bundle = bundles[i];
+                BuildProgress.StartSection("送信", $"{current.Label} 版を送信中… ({i + 1}/{targets.Length})",
+                    .82f + .17f * i / targets.Length);
+                if (await publisher.Account() != account) throw new InvalidOperationException("アカウントが変わりました。");
+                var remote = await publisher.Read(id, current);
+                if (remote.releaseStatus != destination.releaseStatus || remote.name != destination.name)
+                    throw new InvalidOperationException("送信先の公開範囲または名前が変わりました。");
+                CheckScene();
+                bundle.Check(id, current);
+                sending();
+                var reply = await publisher.Upload(id, current, bundle.Path, image: false);
+                completed(current.Label);
+                if (reply.releaseStatus != destination.releaseStatus)
+                    throw new InvalidOperationException("送信先の公開範囲が変わりました。");
+                if (bundle.Image != null)
+                {
+                    CheckScene();
+                    bundle.Check(id, current);
+                    await publisher.Upload(id, current, bundle.Image, image: true);
+                }
+            }
+        }
+
+        async void StartUpload(UploadTarget[] targets)
         {
             if (!MofuRunSettings.UploadEnabled || operation != null || BuildAndTest.Running) return;
+            if (cli && !rightsConfirmed)
+            {
+                EditorUtility.DisplayDialog(Title, "権利確認にチェックがついていないため、VRCSDK-CLI でのアップロードを実行できません。", "OK");
+                return;
+            }
+            var selected = targets[0];
+            bool consent = rightsConfirmed;
+            rightsConfirmed = false;
             var root = target;
             bool verify = verifyInEditor;
             var folder = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Temp", $"MofuRun-{Guid.NewGuid():N}");
@@ -147,13 +306,25 @@ namespace MofuRun.Unity.Editor
             var token = operation.Token;
             BuildAndTest.Running = true;
             bool sending = false;
+            string completed = "";
+            string Partial() => completed.Length == 0 ? "" : $"送信済み　{completed}\n";
             try
             {
                 BuildProgress.Begin("Upload", root.name);
-                Publication.RequireScene(root, selected);
+                Publication.RequireScene(root);
                 if (Selection.activeGameObject != root) throw new InvalidOperationException("対象を選択し直してください。");
                 Directory.CreateDirectory(folder);
-                var sdk = new SdkPublisher();
+                if (cli)
+                {
+                    var publisher = new CliPublisher(profile, consent, token);
+                    await UploadBatch(publisher, targets, root, folder, verify, token,
+                        () => sending = true, label => completed += label + " ");
+                    status = $"VRCSDK-CLI で送信しました。{completed}";
+                    BuildProgress.Finish(status, Progress.Status.Succeeded);
+                    return;
+                }
+                selected.RequireActive();
+                var sdk = new SdkPublisher(consent);
                 var account = sdk.Account;
                 byte[] image = null;
                 if (!root.TryGetComponent<PipelineManager>(out var manager) || string.IsNullOrEmpty(manager.blueprintId))
@@ -196,12 +367,12 @@ namespace MofuRun.Unity.Editor
             }
             catch (OperationCanceledException)
             {
-                status = "中止しました。" + (sending ? "再試行前に SDK で反映状況を確認してください。" : "");
+                status = Partial() + "中止しました。" + (sending ? "再試行前に SDK で反映状況を確認してください。" : "");
                 BuildProgress.Finish(status, Progress.Status.Canceled);
             }
             catch (Exception e)
             {
-                status = e.Message + (sending ? " 再試行前に SDK で反映状況を確認してください。" : "");
+                status = Partial() + e.Message + (sending ? " 再試行前に SDK で反映状況を確認してください。" : "");
                 BuildProgress.Finish(status, Progress.Status.Failed);
             }
             finally

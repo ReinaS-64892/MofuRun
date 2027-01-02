@@ -1,6 +1,6 @@
 # MofuRun-Unilacrum
 
-Unity Editor から外部 CLI を呼び、Humanoid アバターの Local Test と Windows 版のアップロードを行います。
+Unity Editor から外部 CLI を呼び、Humanoid アバターの Local Test と Windows・Android・iOS 版のアップロードを行います。
 
 [GitHub Releases](https://github.com/ReinaS-64892/MofuRun/releases) の `ui-v*` リリースから `MofuRun-UnityIntegration-<version>.zip` を展開し、UPM の Add package from disk で package.json を選ぶか、VPM のローカルパッケージとしてこのフォルダーを追加します。全 OS 共通で、MofuRun 本体はユーザー単位で管理します。Local Test だけなら VRChat SDK は不要です。
 
@@ -81,15 +81,20 @@ Windows ではユーザーフォルダーの `AppData/LocalLow/VRChat/VRChat/Ava
 
 ## Build And Upload（実験版）
 
-Unity 6000.0.67f1、Windows x64 ターゲット、VRChat SDK Base と Avatars が必要です。3.11.0-beta.1 と beta.3 で模擬送信を検証しています。信頼できるプロジェクトでのみ使用してください。
+Unity 6000.0.67f1、VRChat SDK Base と Avatars が必要です。信頼できるプロジェクトでのみ使用してください。**Tools → MofuRun** の Settings で Upload を有効化し、Hierarchy でアバターのルートを選んで Upload タブを開きます。
 
-1. SDK で投稿可能なアカウントにログインします。**Tools → MofuRun** を開き、Settings の「実験的機能」で **MofuRun Upload 機能の有効化** をオンにし、確認ウィンドウでリスクを確認して有効化します。Hierarchy でアバターのルートを選択し、Upload タブを開きます。
-2. ID が空なら名前、説明、サムネイルを指定します。予約を承認すると名前と説明が VRChat に送信されます。所有者と非公開の予約を確認して、シーンの PipelineManager に ID を書き込みます。必要ならシーンを保存してください。元の Prefab には自動適用しません。途中で中止しても予約は残り、同じ ID で再試行できます。サムネイルは中央を 4:3 に切り抜いて 800 × 600 の PNG に変換します。
-3. MofuRun がシーンの一時 Prefab を `--avatar-build --surface-shaders` で処理します。SDK の Build を呼ばず、NDMF と互換前処理、Unilacrum Writer を通ったファイルをそのまま使用します。簡易シェーダーへの置換は許可しません。
-4. **Unity Editor で AssetBundle を読み戻して検査する** は初期状態でオフです。アップロード対象を変更するとオフに戻ります。有効にした場合だけ同じ Editor で Bundle を読み戻し、コンテナ、ID、リグ、メッシュ、テストマーカー、禁止コンポーネント、Missing Script と同期容量を検査します。SDK の全バリデーションを網羅していません。
-5. 名前、ID、公開範囲、サイズを確認してから送信します。SDK の権利確認を通り、ビルド後のファイル変更と送信先の変更を確認して SDK の公開 API に渡します。既存アバターは公開範囲や画像を維持して Windows 版だけを更新します。公開中なら更新後も公開されます。
+**Upload Backend** で送信方法を選びます。
 
-SDK の応答または再取得で Windows 版の更新を確認します。送信中に中断やエラーがあれば、再試行前に SDK で反映状況を確認してください。一時ファイルは終了時に削除します。強制終了後に残る `Temp/MofuRun-*` は非公開データとして扱ってください。
+- **この Unity Editor** では投稿可能なアカウントで SDK にログインします。Windows x64・Android・iOS から 1 つ選び、Unity と SDK のターゲットを合わせます。送信後は SDK の応答または再取得で対象のパッケージの更新を確認します。
+- **VRCSDK-CLI** では Linux 版の `VRCSDK-CLI` を Unity から見える PATH に配置し、事前に端末でログインします。たとえば `VRCSDK-CLI login --backend dotnet --profile 1` を使った場合は CLI プロファイルを 1 にします（既定は 0）。Unity のログイン情報は渡しません。対話入力が必要なプロファイルや追加認証には対応していません。Unity のターゲットを切り替えず、チェックした Windows → Android → iOS の順に同じ ID へ送信します。
+
+1. ID が空なら名前、説明、サムネイルを指定します。予約を承認すると非公開 ID を取得し、名前と説明を送信します。シーンの PipelineManager に ID を書き込みます。必要ならシーンを保存してください。元の Prefab には自動適用しません。途中で中止しても予約は残ります。サムネイルは中央を 4:3 に切り抜いて 800 × 600 の PNG に変換します。
+2. **Unity Editor で AssetBundle を読み戻して検査する** は初期状態でオフです。有効にした場合は各 Bundle のコンテナ、ID、リグ、メッシュ、テストマーカー、禁止コンポーネント、Missing Script と同期容量を検査します。SDK の全バリデーションを網羅していません。
+3. [VRChat 利用規約第8節](https://hello.vrchat.com/legal) に基づく権利を確認し、**ビルドしてアップロード** を押します。チェックは今回の操作だけに適用されます。未チェックの場合、この Unity Editor では SDK の権利確認に進み、VRCSDK-CLI ではダイアログを表示して開始を取りやめます。CLI のバンドルと画像の送信にはチェック時のみ `--yes` を渡します。
+4. MofuRun はシーンから一度だけ一時 Prefab を作成し、選択した各プラットフォーム用にビルドします。SDK の Build は実行しません。名前、ID、公開範囲、送信先、サイズを確認して送信します。公開中のアバターは更新後も公開されます。
+5. CLI は各コマンドの成功と応答の ID を確認します。CLI の応答には所有者 ID、予約状態、プラットフォーム別の更新情報が含まれません。新規作成時の画像は最初のバンドルの後に別途送信します。失敗・中止時は後続の送信を止めます。送信済みの変更は残るため、再試行前に SDK で反映状況を確認してください。
+
+一時ファイルは終了時に削除します。強制終了後に残る `Temp/MofuRun-*` は非公開データとして扱ってください。
 
 ## ソースからの準備
 
@@ -103,7 +108,7 @@ SDK の応答または再取得で Windows 版の更新を確認します。送�
 
 このスクリプトは [ネイティブビルド環境](../README.md#vrchat-の-local-test-で確認する) を使い、CLI と Linux 用シェーダーコンパイラ `mofurun-shader` を `Binary~/Linux-x86_64/` に配置します。Local Test とアップロードの両方で、`Unilacrum/native/vkd3d` の `SV_InstanceID` 修正版とパッケージ内の `BuiltinShaders~/Shaders/CGIncludes` を使います。Wine や Windows の DLL は不要です。
 
-同じスクリプトで iOS 用の変換ツールも固定ソースからビルドし、`Binary~/Linux-x86_64/metal/` に配置します。C++ コンパイラ、CMake、Ninja が必要です。Unity 連携からの iOS 送信は未対応です。
+同じスクリプトで iOS 用の変換ツールも固定ソースからビルドし、`Binary~/Linux-x86_64/metal/` に配置します。C++ コンパイラ、CMake、Ninja が必要です。iOS 版の対応シェーダーは VRChat/Mobile の Toon Lit と Diffuse です。
 
 シェーダー生成後の診断に `Native vkd3d:` で始まる行が出れば、C# 側のキャッシュと Linux 版コンパイラが使われています。`shader_cache.py` や `wine compile.exe` が出る場合は、パッケージを再ビルドし、Unity が参照するパスを確認してください。コピーで導入した場合はプロジェクト側のパッケージも更新します。
 
@@ -111,7 +116,7 @@ SDK の応答または再取得で Windows 版の更新を確認します。送�
 
 別のヘッダーを使う場合は、Unity 起動時の `ULAC_BUILTIN_SHADERS` に Shaders/CGIncludes と license.txt の親ディレクトリを指定します。UnityCG.cginc または license.txt が見つからなければ同梱版を使います。
 
-`VRC_PACKAGES=/path/to/Packages bash unityeditor-integration/Tests~/verify.sh` で、自作 Humanoid と模擬アカウントによる予約・生成・読み戻し・新規送信・更新・変更拒否を検査できます。実際の予約と送信は行いません。
+`VRC_PACKAGES=/path/to/Packages bash unityeditor-integration/Tests~/verify.sh` で、自作 Humanoid と模擬アカウントによる予約・生成・読み戻し・新規送信・更新・変更拒否と、模擬 VRCSDK-CLI の引数・応答を検査できます。実際の予約と送信は行いません。
 
 ## ライセンス
 

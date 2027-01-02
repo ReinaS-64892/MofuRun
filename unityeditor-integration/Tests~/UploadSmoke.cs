@@ -51,6 +51,32 @@ public static class UploadSmoke
         if (!success) throw new Exception("MofuRun upload assertion failed.");
     }
 
+    static async Task CheckCli(string dir)
+    {
+        var token = CancellationToken.None;
+        var fake = Path.GetFullPath("Packages/net.rs64.mofurun.unity/Tests~/fake-publisher.py");
+        Assert(File.Exists(fake));
+        try { new CliPublisher(7, false, token, fake); Assert(false); }
+        catch (InvalidOperationException) { }
+        var cli = new CliPublisher(7, true, token, fake);
+        Assert(await cli.Account() == "Offline");
+        string id = await cli.Reserve(UploadTarget.Windows);
+        await cli.Update(id, UploadTarget.Windows, "Test \"名前\"", "line\n2");
+        Assert(UploadTarget.IOS.Build == BuildTarget.iOS && UploadTarget.IOS.Platform == "ios");
+        foreach (var target in UploadTarget.All)
+        {
+            Assert((await cli.Read(id, target)).releaseStatus == "private");
+            string path = Path.Combine(dir, target.CliPlatform + ".vrca");
+            File.WriteAllText(path, "offline");
+            await cli.Upload(id, target, path, false);
+        }
+        string image = Path.Combine(dir, "thumbnail.png");
+        File.WriteAllText(image, "offline");
+        await cli.Upload(id, UploadTarget.Windows, image, true);
+        try { await cli.Read("avtr_" + Guid.NewGuid().ToString("D"), UploadTarget.IOS); Assert(false); }
+        catch (InvalidDataException) { }
+    }
+
     static async Task CheckSceneSave(GameObject root)
     {
         Assert(!MofuRunSettings.UploadEnabled);
@@ -227,18 +253,18 @@ public static class UploadSmoke
             AssetDatabase.CreateAsset(rig, "Assets/Rig.asset");
             animator.avatar = rig;
             PrefabUtility.RecordPrefabInstancePropertyModifications(animator);
-            bool android = EditorUserBuildSettings.activeBuildTarget == BuildTarget.Android;
-            var platform = android ? UploadTarget.Android : UploadTarget.Windows;
-            var other = android ? UploadTarget.Windows : UploadTarget.Android;
-            Assert(platform.Active && !other.Active);
-            var material = new Material(Shader.Find(android ? "VRChat/Mobile/Toon Lit" : "Standard"));
+            var platform = Array.Find(UploadTarget.All, t => t.Build == EditorUserBuildSettings.activeBuildTarget);
+            bool mobile = platform != UploadTarget.Windows;
+            var other = mobile ? UploadTarget.Windows : UploadTarget.Android;
+            Assert(platform != null && platform.Active && !other.Active);
+            var material = new Material(Shader.Find(mobile ? "VRChat/Mobile/Toon Lit" : "Standard"));
             AssetDatabase.CreateAsset(material, "Assets/Test.mat");
             var renderer = root.GetComponentInChildren<Renderer>();
             renderer.sharedMaterial = material;
             PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
             await ProgressSmoke.Verify();
-            if (!android) await CheckSceneSave(root);
-            var sdk = new Fake { platform = android ? "android" : "standalonewindows" };
+            if (!mobile) await CheckSceneSave(root);
+            var sdk = new Fake { platform = platform.Platform };
             var token = CancellationToken.None;
             try { await Publication.Prepare(sdk, root, other, "Wrong", "", token); Assert(false); }
             catch (InvalidOperationException) { }
@@ -247,6 +273,7 @@ public static class UploadSmoke
             var manager = root.GetComponent<PipelineManager>();
             Assert(manager.blueprintId == sdk.row.ID && sdk.row.PendingUpload);
             var dir = Directory.CreateDirectory("Temp/" + Guid.NewGuid().ToString("N")).FullName;
+            await CheckCli(Directory.CreateDirectory(Path.Combine(dir, "CLI test")).FullName);
             var bundle = await UploadBundle.Build(root, dir, first, new byte[] { 1 }, token);
             await first.Send(bundle, null, token);
             var update = await Publication.Prepare(sdk, root, platform, "", "", token);
@@ -271,7 +298,7 @@ public static class UploadSmoke
             try { await Publication.Prepare(sdk, root, platform, "", "", token); Assert(false); }
             catch (InvalidOperationException) { }
             Assert(sdk.uploads == 2 && sdk.reservations == 1);
-            if (!android)
+            if (!mobile)
             {
                 Assert(await RuntimeManager.ServerStatus() == "MofuRun Server : 起動中 : 同梱版");
                 await ServiceClient.Stop(RuntimeManager.BundledFolder);

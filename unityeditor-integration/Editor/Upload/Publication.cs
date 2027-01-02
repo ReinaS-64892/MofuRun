@@ -14,7 +14,7 @@ using VRC.SDK3.Avatars.Components;
 
 namespace MofuRun.Unity.Editor
 {
-    // Only the editor adapter talks to VRChat. Never forward a session to the CLI.
+    // The in-editor SDK owns its session. The external CLI uses its own profile.
     internal interface IPublisher
     {
         string Account { get; }
@@ -26,6 +26,10 @@ namespace MofuRun.Unity.Editor
 
     internal sealed class SdkPublisher : IPublisher
     {
+        readonly bool rightsConfirmed;
+
+        internal SdkPublisher(bool rightsConfirmed) => this.rightsConfirmed = rightsConfirmed;
+
         public string Account
         {
             get
@@ -47,7 +51,7 @@ namespace MofuRun.Unity.Editor
             VRCApi.GetAvatar(id, forceRefresh: true, cancellationToken: token);
 
         public Task Consent(PipelineManager manager, VRCAvatar avatar) =>
-            VRCCopyrightAgreement.CheckCopyrightAgreement(manager, avatar);
+            rightsConfirmed ? Task.CompletedTask : VRCCopyrightAgreement.CheckCopyrightAgreement(manager, avatar);
 
         public Task<VRCAvatar> Upload(VRCAvatar avatar, string file, string image, Action<string, float> progress, CancellationToken token)
         {
@@ -65,6 +69,10 @@ namespace MofuRun.Unity.Editor
             BuildTarget.StandaloneWindows64, "standalonewindows", "Windows x64");
         internal static readonly UploadTarget Android = new UploadTarget(
             BuildTarget.Android, "android", "Android");
+        internal static readonly UploadTarget IOS = new UploadTarget(
+            BuildTarget.iOS, "ios", "iOS");
+        internal static readonly UploadTarget[] All = { Windows, Android, IOS };
+        internal string CliPlatform => this == Windows ? "win" : Platform;
 
         internal readonly BuildTarget Build;
         internal readonly string Platform, Label;
@@ -105,6 +113,12 @@ namespace MofuRun.Unity.Editor
 
         internal static void RequireScene(GameObject root, UploadTarget target)
         {
+            RequireScene(root);
+            target.RequireActive();
+        }
+
+        internal static void RequireScene(GameObject root)
+        {
             if (!root || !root.scene.IsValid() || !root.scene.isLoaded || !root.activeInHierarchy ||
                 EditorUtility.IsPersistent(root) || EditorApplication.isPlayingOrWillChangePlaymode ||
                 EditorApplication.isCompiling || !root.TryGetComponent<VRCAvatarDescriptor>(out var descriptor) ||
@@ -112,10 +126,9 @@ namespace MofuRun.Unity.Editor
                 root.GetComponents<PipelineManager>().Length > 1 ||
                 (PrefabUtility.IsPartOfPrefabInstance(root) && !PrefabUtility.IsAnyPrefabInstanceRoot(root)))
                 throw new InvalidOperationException("シーンの有効な Humanoid アバターのルートを選択してください。");
-            target.RequireActive();
         }
 
-        static void CheckId(string id)
+        internal static void CheckId(string id)
         {
             if (id == null || !id.StartsWith("avtr_", StringComparison.Ordinal) ||
                 !Guid.TryParseExact(id.Substring(5), "D", out var guid) || guid == Guid.Empty || id != $"avtr_{guid:D}")
@@ -153,16 +166,19 @@ namespace MofuRun.Unity.Editor
                 string.IsNullOrEmpty(avatar.ReleaseStatus) || (create && !avatar.PendingUpload) ||
                 (avatar.PendingUpload && avatar.ReleaseStatus != "private"))
                 throw new InvalidOperationException("所有者、公開範囲、予約状態、またはシーンの ID を確認できませんでした。");
-            if (create)
-            {
-                if (!manager) manager = Undo.AddComponent<PipelineManager>(root);
-                Undo.RecordObject(manager, "MofuRun: Assign Blueprint ID");
-                manager.blueprintId = id;
-                if (PrefabUtility.IsPartOfPrefabInstance(manager))
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(manager);
-                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.scene);
-            }
+            if (create) manager = AssignId(root, manager, id);
             return new Publication(sdk, manager, owner, avatar, target);
+        }
+
+        internal static PipelineManager AssignId(GameObject root, PipelineManager manager, string id)
+        {
+            if (!manager) manager = Undo.AddComponent<PipelineManager>(root);
+            Undo.RecordObject(manager, "MofuRun: Assign Blueprint ID");
+            manager.blueprintId = id;
+            if (PrefabUtility.IsPartOfPrefabInstance(manager))
+                PrefabUtility.RecordPrefabInstancePropertyModifications(manager);
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.scene);
+            return manager;
         }
 
         internal void Check(CancellationToken token)
