@@ -54,8 +54,8 @@ jobs:
           - { runner: ubuntu-24.04-arm, rid: linux-arm64 }
           - { runner: windows-2025, rid: win-x64 }
           - { runner: windows-11-arm, rid: win-arm64 }
-          - { runner: macos-15, rid: osx-x64 }
-          - { runner: macos-15, rid: osx-arm64 }
+          - { runner: macos-26, rid: osx-x64 }
+          - { runner: macos-26, rid: osx-arm64 }
     uses: ./.github/workflows/ttce.yml
     with:
       runner: ${{ matrix.runner }}
@@ -118,8 +118,8 @@ jobs:
           # Build the Windows native libraries and shader compiler with MinGW.
           - { runner: ubuntu-24.04, rid: win-x64, target: Win-x86_64 }
           - { runner: ubuntu-24.04, rid: win-arm64, target: Win-Arm64 }
-          - { runner: macos-15, rid: osx-x64, target: Mac-x86_64 }
-          - { runner: macos-15, rid: osx-arm64, target: Mac-Arm64 }
+          - { runner: macos-26, rid: osx-x64, target: Mac-x86_64 }
+          - { runner: macos-26, rid: osx-arm64, target: Mac-Arm64 }
     steps:
       - uses: actions/checkout@v4
         with:
