@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 #if UNITY_EDITOR_LINUX || UNITY_EDITOR_WIN || UNITY_EDITOR_OSX
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -20,9 +21,11 @@ namespace MofuRun.Unity.Editor
         UploadTarget platform = UploadTarget.All.FirstOrDefault(t => t.Build == EditorUserBuildSettings.activeBuildTarget)
             ?? UploadTarget.Windows;
         readonly bool[] included = { true, false, false };
-        bool cli, rightsConfirmed;
+        bool cli;
         int profile;
-        string confirmedId;
+        // Consent belongs to a scene instance, even before a Blueprint ID is assigned.
+        static readonly HashSet<GameObject> ConfirmedAvatars = new HashSet<GameObject>();
+        bool RightsConfirmed => target && ConfirmedAvatars.Contains(target);
         GUIStyle rightsStyle;
         GameObject target;
         string avatarName, description, status;
@@ -45,7 +48,7 @@ namespace MofuRun.Unity.Editor
 
         void ResetOptions()
         {
-            rightsConfirmed = verifyInEditor = false;
+            verifyInEditor = false;
             status = "";
         }
 
@@ -57,6 +60,7 @@ namespace MofuRun.Unity.Editor
                 if (target != selected)
                 {
                     target = selected;
+                    ConfirmedAvatars.RemoveWhere(avatar => !avatar);
                     avatarName = target ? target.name : "";
                     description = "";
                     ResetOptions();
@@ -132,11 +136,6 @@ namespace MofuRun.Unity.Editor
                 EditorGUILayout.ObjectField("アバター", target, typeof(GameObject), true);
             var manager = target.GetComponent<PipelineManager>();
             var id = manager ? manager.blueprintId : null;
-            if (confirmedId != id)
-            {
-                confirmedId = id;
-                rightsConfirmed = false;
-            }
             using (new EditorGUI.DisabledScope(BuildAndTest.Running))
             {
                 if (string.IsNullOrEmpty(id))
@@ -158,8 +157,13 @@ namespace MofuRun.Unity.Editor
                     : "実験版。SDK の Build は実行しません。最終確認後に MofuRun の出力を SDK で送信します。", MessageType.Warning);
                 EditorGUILayout.LabelField("VRChat 利用規約第8節に基づき、アップロードするコンテンツに関する権利を確認してください。", EditorStyles.wordWrappedLabel);
                 rightsStyle ??= new GUIStyle(EditorStyles.toggle) { wordWrap = true, fixedHeight = 0 };
-                rightsConfirmed = GUILayout.Toggle(rightsConfirmed,
+                bool confirmed = GUILayout.Toggle(RightsConfirmed,
                     "私は、このコンテンツに含まれるすべてのアセットについて、VRChat へのアップロードおよび同利用規約に定められたライセンスの付与に必要な権利・許可を有していることを明示します。", rightsStyle);
+                if (confirmed != RightsConfirmed)
+                {
+                    if (confirmed) ConfirmedAvatars.Add(target);
+                    else ConfirmedAvatars.Remove(target);
+                }
                 using (new EditorGUI.DisabledScope(targets.Length == 0 || (!cli && !platform.Active) ||
                     EditorApplication.isCompiling || EditorApplication.isUpdating))
                     if (GUILayout.Button("ビルドしてアップロード…", GUILayout.Height(30)))
@@ -291,14 +295,13 @@ namespace MofuRun.Unity.Editor
         async void StartUpload(UploadTarget[] targets)
         {
             if (!MofuRunSettings.UploadEnabled || operation != null || BuildAndTest.Running) return;
-            if (cli && !rightsConfirmed)
+            if (cli && !RightsConfirmed)
             {
                 EditorUtility.DisplayDialog(Title, "権利確認にチェックがついていないため、VRCSDK-CLI でのアップロードを実行できません。", "OK");
                 return;
             }
             var selected = targets[0];
-            bool consent = rightsConfirmed;
-            rightsConfirmed = false;
+            bool consent = RightsConfirmed;
             var root = target;
             bool verify = verifyInEditor;
             var folder = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Temp", $"MofuRun-{Guid.NewGuid():N}");
