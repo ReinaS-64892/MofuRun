@@ -79,6 +79,40 @@ internal static class AvatarToolTests
         check(data.Rows("m_Floats").Single(p => p.Children.TextOf("first") == "_LightMaxLimit").Children.FloatOf("second") == .625f,
             "AO Material Editor changes the selected material");
 
+        static void ChangeShader(SceneDocument scene, ComponentValue replacement)
+        {
+            var root = scene.Roots.Single();
+            var source = Reference(2100000, root.Find("Surface").MaterialId);
+            root.AddMonoBehaviour(Script<Aoyon.MaterialEditor.MaterialEditorComponent>(), ("DataVersion", Text("1")),
+                ("TargetSettings", Mapping(("SingleMaterial", Mapping(("TargetMaterial", source))))),
+                ("OverrideSettings", Mapping(("OverrideShader", Text("1")), ("TargetShader", replacement))));
+        }
+
+        foreach (var captured in new[] { true, false })
+        {
+            var switched = captured ? LilToonUtilityTests.Avatar() : TexTransTests.Avatar(16, 16);
+            var rootWithOverride = switched.Roots.Single();
+            const string guid = "5797a58cd5e242c598f2ac70b78af932";
+            const string shader = "ShaderProperties." + guid;
+            rootWithOverride.AddSnapshot(new(shader, "Shader", [S("name", "Test/Replacement"), S("guid", guid)]));
+            ChangeShader(switched, Reference(4800000, guid, 3));
+            var output = run(switched, true, []);
+            var switchedRoot = output.Roots.Single();
+            var id = switchedRoot.Find("Surface").MaterialId;
+            var material = switchedRoot.Snapshots["AvatarMaterial." + id].Fields;
+            if (!captured)
+                check(output.Materials[id].Textures.Any(t => t.Property == "_MainTex" && t.Id == TexTransTests.Target),
+                    "Keep the Standard material's main texture when switching shaders");
+            check(material.TextOf("shader") == shader && switchedRoot.Snapshots[shader].Fields.TextOf("guid") == guid &&
+                material.IntOf("queue") == (captured ? 2451 : -1),
+                "AO Material Editor persists a shader-only override and preserves the custom render queue");
+        }
+
+        // A built-in shader has no project declaration. Never silently export the old shader.
+        var unsupported = LilToonUtilityTests.Avatar();
+        ChangeShader(unsupported, Reference(46, "0000000000000000f000000000000000", 0));
+        run(unsupported, false, []);
+
         foreach (var shadow in new[] { false, true })
         {
             var scene = LilToonUtilityTests.Avatar(referenceShadow: true);

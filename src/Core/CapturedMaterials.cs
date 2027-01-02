@@ -19,13 +19,14 @@ internal sealed partial class SceneBinding
         if(capturedShaders.TryGetValue(key,out var shader))return shader;
         shader=capturedShaders[key]=new Shader{name=key,Imported=true};
         if(!Root.Node.Snapshots.TryGetValue(key,out var data) || data.TypeName!="Shader")return shader;
+        shader.Origin=data;
         shader.name=data.Fields.TextOf("name",key);
         foreach(var prop in data.Fields.Rows("m_PropInfo").Rows("m_Props"))
         {
             string name=prop.Children.TextOf("m_Name");
             int type=prop.Children.IntOf("m_Type",-1);
             if(name.Length==0 || type is <0 or >5)
-                return capturedShaders[key]=new Shader{name=shader.name,Imported=true};
+                return capturedShaders[key]=new Shader{name=shader.name,Imported=true,Origin=data};
             shader.Declare(name,(ShaderPropertyType)type);
             int id=Shader.PropertyToID(name);
             var f=prop.Children;
@@ -73,8 +74,8 @@ internal sealed partial class SceneBinding
         var fields=data.Fields;
         mat.Origin=data;
         mat.name=fields.TextOf("name",mat.Id);
-        mat.renderQueue=fields.IntOf("queue",-1);
         mat.shader=CapturedShader(fields.TextOf("shader"));
+        mat.renderQueue=fields.IntOf("queue",-1);
         if(mat.shader.SavedPropertiesOnly)
         {
             foreach(var slot in fields.Rows("textureSlots"))mat.shader.Declare(slot.Children.TextOf("property"),ShaderPropertyType.Texture);
@@ -128,9 +129,13 @@ internal sealed partial class SceneBinding
     {
         var source=material.Origin;
         var fields=source.Fields.ToDictionary(f=>f.Name);
-        // Keep the captured shader, render settings and any fields unknown to
+        // Keep the captured render settings and any fields unknown to
         // the editor. Rebuild the editable tables from the live material so
         // new properties, replacements and removals all survive a round trip.
+        if(material.shader?.Origin is {} shader)
+            fields["shader"]=Link("shader","Shader",shader.Key);
+        else if(material.shader!=capturedShaders.GetValueOrDefault(source.Fields.TextOf("shader")))
+            throw new System.IO.InvalidDataException($"Cannot save replacement shader '{material.shader?.name}' on material '{material.name}' without a shader snapshot.");
         fields["name"]=S("name",material.name);
         fields["queue"]=I("queue",material.renderQueue);
         fields["m_ValidKeywords"]=Vec("m_ValidKeywords","string",material.keywords.Select(k=>S("data",k)));

@@ -139,7 +139,17 @@ namespace UnityEngine
         // Instantiate creates a distinct editable asset. Keep the source ID for
         // reconstructing its shader and captured properties when it is exported.
         internal string CopiedFromId;
-        public Shader shader;
+        public Shader shader
+        {
+            get;
+            set
+            {
+                if(field==value)return;
+                field=value;
+                renderQueue=-1;
+                Modified=true;
+            }
+        }
         public Material() : this(Shader.Find("Standard")) {}
         public Material(Shader shader)
         {

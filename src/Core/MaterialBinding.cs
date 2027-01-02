@@ -161,11 +161,17 @@ internal sealed partial class SceneBinding
         if (schema.Fields.TextOf("name")!=shader.Name)
             throw new InvalidDataException("Unexpected SDK shader for "+shader.Name);
         Store(schema);
+        // This only attaches the schema to the same SDK shader.
+        int queue=material.renderQueue;
         material.shader=CapturedShader(schema.Key);
-        material.Origin=new("AvatarMaterial.generated","Material",[
+        material.renderQueue=queue;
+        material.Origin=GeneratedMaterial(material,schema);
+    }
+
+    static ObjectSnapshot GeneratedMaterial(Material material,ObjectSnapshot schema) =>
+        new("AvatarMaterial.generated","Material",[
             Link("shader","Shader",schema.Key),I("m_LightmapFlags",4),B("m_EnableInstancingVariants",material.enableInstancing),
             B("m_DoubleSidedGI",material.doubleSidedGI)]);
-    }
 
     Texture2D QuestFlatRamp() =>
         resourceFiles.ContainsKey("8ed41581528c4fa4fa11970aca4edb8d") ? LoadTexture("8ed41581528c4fa4fa11970aca4edb8d") : Texture2D.whiteTexture;
@@ -173,6 +179,15 @@ internal sealed partial class SceneBinding
     string ExportMaterial(Material material)
     {
         if(!material) throw new InvalidDataException("Missing renderer material");
+        // A Standard material acquires a shader snapshot on its first switch
+        // to a project shader. Keep opaque external materials opaque.
+        bool promoted=false;
+        if(material.Origin==null && material.shader?.Origin is {} schema &&
+            (material.Id??material.CopiedFromId) is {} sourceId && Scene.Materials[sourceId].External==null)
+        {
+            material.Origin=GeneratedMaterial(material,schema);
+            promoted=true;
+        }
         if(material.Id!=null)
         {
             if(material.Modified)
@@ -183,6 +198,7 @@ internal sealed partial class SceneBinding
                 for(int i=source.Textures.Count-1;i>=0;i--)
                 {
                     var dest=source.Textures[i];
+                    if(promoted)dest.Property=TextureKey(dest.Property);
                     var key=captured?dest.Property:TextureKey(dest.Property);
                     if(!Scene.Textures.ContainsKey(dest.Id)) continue;
                     var changed=material.GetTexture(key);

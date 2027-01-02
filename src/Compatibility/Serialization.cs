@@ -102,6 +102,12 @@ namespace UnityEditor
                 };
             if(root.targetObject is Material material)
             {
+                if(parent==null && key=="m_CustomRenderQueue")
+                    return new SerializedProperty
+                    {
+                        serializedObject=root,name=key,propertyType=SerializedPropertyType.Integer,
+                        read=()=>material.renderQueue,write=value=>material.renderQueue=(int)value
+                    };
                 if(key=="m_SavedProperties")return new SerializedProperty{serializedObject=root,name=key,read=()=>material};
                 if(parent?.name=="m_SavedProperties")return SavedProperties(root,material,parent.name+"."+key);
                 if(key.StartsWith("m_SavedProperties."))return SavedProperties(root,material,key);
