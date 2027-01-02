@@ -263,6 +263,28 @@ namespace MofuRun.Unity.Editor
                     else UploadConfirmationWindow.Open(this);
                     Repaint();
                 }
+
+                EditorGUILayout.LabelField("VRCSDK-CLI 実行パス（全プロジェクト共通）");
+                var cliPath = MofuRunSettings.VrcSdkCliPath;
+                using (new EditorGUILayout.HorizontalScope())
+                {
+                    var edited = EditorGUILayout.DelayedTextField(cliPath);
+                    if (edited != cliPath) MofuRunSettings.VrcSdkCliPath = edited;
+                    if (GUILayout.Button("参照…", GUILayout.Width(60)))
+                    {
+                        var directory = File.Exists(cliPath) ? Path.GetDirectoryName(cliPath) : "";
+                        var file = EditorUtility.OpenFilePanel("VRCSDK-CLI を選択", directory, "");
+                        if (!string.IsNullOrEmpty(file))
+                        {
+                            GUI.FocusControl(null);
+                            MofuRunSettings.VrcSdkCliPath = file;
+                        }
+                    }
+                }
+                if (string.IsNullOrEmpty(cliPath))
+                    EditorGUILayout.HelpBox("空欄の場合は PATH 上の VRCSDK-CLI を使用します。", MessageType.Info);
+                else if (!Path.IsPathFullyQualified(cliPath) || !File.Exists(cliPath))
+                    EditorGUILayout.HelpBox("VRCSDK-CLI の実行ファイルを絶対パスで指定してください。", MessageType.Warning);
             }
         }
     }

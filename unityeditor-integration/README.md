@@ -86,7 +86,7 @@ Unity 6000.0.67f1、VRChat SDK Base と Avatars が必要です。信頼でき�
 **Upload Backend** で送信方法を選びます。
 
 - **この Unity Editor** では投稿可能なアカウントで SDK にログインします。Windows x64・Android・iOS から 1 つ選び、Unity と SDK のターゲットを合わせます。送信後は SDK の応答または再取得で対象のパッケージの更新を確認します。
-- **VRCSDK-CLI** では Linux 版の `VRCSDK-CLI` を Unity から見える PATH に配置し、事前に端末でログインします。たとえば `VRCSDK-CLI login --backend dotnet --profile 1` を使った場合は CLI プロファイルを 1 にします（既定は 0）。Unity のログイン情報は渡しません。対話入力が必要なプロファイルや追加認証には対応していません。Unity のターゲットを切り替えず、チェックした Windows → Android → iOS の順に同じ ID へ送信します。
+- **VRCSDK-CLI** では Settings → 実験的機能 → **VRCSDK-CLI 実行パス** の「参照…」から Linux 版の実行ファイルを選び、事前に端末でログインします。絶対パスの直接入力も可能です。設定は全プロジェクト共通で、空欄に戻すと Unity から見える PATH 上の `VRCSDK-CLI` を使います。たとえば `VRCSDK-CLI login --backend dotnet --profile 1` を使った場合は CLI プロファイルを 1 にします（既定は 0）。Unity のログイン情報は渡しません。対話入力が必要なプロファイルや追加認証には対応していません。Unity のターゲットを切り替えず、チェックした Windows → Android → iOS の順に同じ ID へ送信します。
 
 1. ID が空なら名前、説明、サムネイルを指定します。予約を承認すると非公開 ID を取得し、名前と説明を送信します。シーンの PipelineManager に ID を書き込みます。必要ならシーンを保存してください。元の Prefab には自動適用しません。途中で中止しても予約は残ります。サムネイルは中央を 4:3 に切り抜いて 800 × 600 の PNG に変換します。
 2. **Unity Editor で AssetBundle を読み戻して検査する** は初期状態でオフです。有効にした場合は各 Bundle のコンテナ、ID、リグ、メッシュ、テストマーカー、禁止コンポーネント、Missing Script と同期容量を検査します。SDK の全バリデーションを網羅していません。

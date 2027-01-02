@@ -9,6 +9,7 @@ namespace MofuRun.Unity.Editor
     internal static class MofuRunSettings
     {
         const string PathKey = "net.rs64.mofurun.AvatarPath";
+        const string CliPathKey = "net.rs64.mofurun.VrcSdkCliPath";
         const string SaveKey = "net.rs64.mofurun.BuildOnSave";
         const string UploadKey = "net.rs64.mofurun.UploadEnabled";
         const string NameKey = "net.rs64.mofurun.SceneSaveName";
@@ -42,6 +43,16 @@ namespace MofuRun.Unity.Editor
             {
                 if (string.IsNullOrWhiteSpace(value)) EditorPrefs.DeleteKey(PathKey);
                 else EditorPrefs.SetString(PathKey, value);
+            }
+        }
+
+        internal static string VrcSdkCliPath
+        {
+            get => EditorPrefs.GetString(CliPathKey, "");
+            set
+            {
+                if (string.IsNullOrWhiteSpace(value)) EditorPrefs.DeleteKey(CliPathKey);
+                else EditorPrefs.SetString(CliPathKey, value);
             }
         }
 

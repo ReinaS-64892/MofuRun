@@ -39,12 +39,15 @@ namespace MofuRun.Unity.Editor
         readonly CancellationToken token;
         readonly string executable;
 
-        internal CliPublisher(int profile, bool rightsConfirmed, CancellationToken token, string executable = "VRCSDK-CLI")
+        internal CliPublisher(int profile, bool rightsConfirmed, CancellationToken token, string executable)
         {
             if (!rightsConfirmed) throw new InvalidOperationException("権利の確認が必要です。");
             if (profile < 0) throw new ArgumentOutOfRangeException(nameof(profile));
             this.profile = profile;
             this.token = token;
+            if (string.IsNullOrEmpty(executable)) executable = "VRCSDK-CLI";
+            else if (!Path.IsPathFullyQualified(executable) || !File.Exists(executable))
+                throw new FileNotFoundException("Settings の「実験的機能」で VRCSDK-CLI の実行パスを確認してください。", executable);
             this.executable = executable;
         }
 

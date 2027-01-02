@@ -86,7 +86,7 @@ namespace MofuRun.Unity.Editor
                         included[i] = value;
                         ResetOptions();
                     }
-                    EditorGUILayout.HelpBox("PATH 上の VRCSDK-CLI を使用します。事前に CLI でログインしてください。選択した順序にかかわらず上から順に送信します。", MessageType.Info);
+                    EditorGUILayout.HelpBox("実行パスは Settings の「実験的機能」で変更できます。事前に CLI でログインしてください。選択した順序にかかわらず上から順に送信します。", MessageType.Info);
                 }
                 else
                 {
@@ -316,7 +316,7 @@ namespace MofuRun.Unity.Editor
                 Directory.CreateDirectory(folder);
                 if (cli)
                 {
-                    var publisher = new CliPublisher(profile, consent, token);
+                    var publisher = new CliPublisher(profile, consent, token, MofuRunSettings.VrcSdkCliPath);
                     await UploadBatch(publisher, targets, root, folder, verify, token,
                         () => sending = true, label => completed += label + " ");
                     status = $"VRCSDK-CLI で送信しました。{completed}";
