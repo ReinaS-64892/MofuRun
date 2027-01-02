@@ -1,6 +1,16 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OpenExrTarget Condition="'$(MOFU_RID)' == ''">host</OpenExrTarget>
+    <OpenExrTarget Condition="'$(MOFU_RID)' != ''">$(MOFU_RID)</OpenExrTarget>
+    <OpenExrPath>$(MSBuildProjectDirectory)/../../obj/openexr/$(OpenExrTarget)/bin</OpenExrPath>
+  </PropertyGroup>
   <ItemGroup>
+    <None Include="$(OpenExrPath)/*mofurun_openexr.*" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(OpenExrPath)/*-LICENSE" Link="licenses/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <PackageReference Include="TinyEXR.NET" Version="1.3.0" />
+    <PackageReference Include="QuickDraw.Pict" Version="0.1.0" />
+    <PackageReference Include="BitMiracle.LibTiff.NET" Version="2.4.660" />
     <PackageReference Include="NLayer" Version="3.1.1" />
     <PackageReference Include="NVorbis" Version="0.10.5" />
     <!-- The command line and importer hosts only compile against the public Core API. -->
@@ -68,6 +78,10 @@
     <None Include="$(NuGetPackageRoot)/communitytoolkit.highperformance/8.4.0/ThirdPartyNotices.txt"
              Link="licenses/CommunityToolkit-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="$(NuGetPackageRoot)/astcsharp/3.1.0/NOTICE" Link="licenses/AstcSharp-NOTICE" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/tinyexr.net/1.3.0/LICENSE" Link="licenses/TinyEXR.NET.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/tinyexr.net/1.3.0/THIRD-PARTY-NOTICES" Link="licenses/TinyEXR.NET-ThirdPartyNotices.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/quickdraw.pict/0.1.0/LICENSE" Link="licenses/QuickDraw.Pict.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)/quickdraw.pict/0.1.0/THIRD-PARTY-NOTICES.md" Link="licenses/QuickDraw.Pict-ThirdPartyNotices.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

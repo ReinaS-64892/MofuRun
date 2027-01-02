@@ -10,3 +10,10 @@
 - [VYaml and VYaml.Annotations 1.6.2](https://github.com/hadashiA/VYaml/tree/283f8959e948591f15286f7b178221de8252b69c) use the MIT license in VYaml.txt.
 - [NLayer 3.1.1](https://github.com/naudio/NLayer/tree/491a8517a7406caf39fc28c4410eff21b9e6ab78) uses the MIT license in NLayer.txt.
 - [NVorbis 0.10.5](https://github.com/NVorbis/NVorbis) uses the MIT license in NVorbis.txt.
+
+## Texture import
+
+- [TinyEXR.NET 1.3.0](https://github.com/ksgfk/TinyEXR.NET/tree/51f8eeecb5e954eb53656a7e35186c8b694ef69b) uses MIT. The package includes BSD-3-Clause notices for TinyEXR and OpenEXR and the BSD-2-Clause notice for OpenJPH. See TinyEXR.NET.txt and TinyEXR.NET-ThirdPartyNotices.txt.
+- [QuickDraw.Pict 0.1.0](https://www.nuget.org/packages/QuickDraw.Pict/0.1.0) uses MIT and includes the MIT notice for Executor. See QuickDraw.Pict.txt and QuickDraw.Pict-ThirdPartyNotices.md. Only the dependency-free core is used.
+- [BitMiracle.LibTiff.NET 2.4.660](https://www.nuget.org/packages/BitMiracle.LibTiff.NET/2.4.660) uses a BSD-3-Clause license. [The upstream notice](https://github.com/BitMiracle/libtiff.net/blob/5ad1a8053becd52fa6ad91ca120aec1ad2763024/license.txt) is included in LibTiff.NET.txt. This software is based in part on the work of the Independent JPEG Group.
+- [OpenEXR 3.5.5](https://github.com/AcademySoftwareFoundation/openexr/tree/v3.5.5) and [Imath 3.2.3](https://github.com/AcademySoftwareFoundation/Imath/tree/v3.2.3) use BSD-3-Clause. The native build uses the vendored OpenJPH (BSD-2-Clause), libdeflate (MIT) and Zstandard (BSD-3-Clause) sources in OpenEXR. The build copies all five notices as separate files ending in `-LICENSE`.

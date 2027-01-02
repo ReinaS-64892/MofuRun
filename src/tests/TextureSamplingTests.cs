@@ -212,15 +212,11 @@ internal static class TextureSamplingTests
         var scene=new SceneDocument();
         scene.CreateGameObject("Avatar");
         var binding=new MofuRun.SceneBinding(scene,directory);
-        try { binding.LoadTexture(guid,8900000); }
-        catch(NotSupportedException e) when(e.InnerException is DllNotFoundException)
-        {
-            Console.Error.WriteLine(e.Message);
-            return;
-        }
+        var texture=binding.LoadTexture(guid,8900000);
         var data=binding.Scene.Roots.Single().Snapshots["AvatarTexture."+guid+":8900000"]["rgbaHalf"].GetValue<ReadOnlyMemory<byte>>().Span;
-        check(!binding.LoadTexture(guid,8900000).isDataSRGB && BitConverter.ToHalf(data)==(Half)3 && BitConverter.ToHalf(data[8..])==Half.MaxValue,
-            "Read OpenEXR by signature and limit highlights before generating mipmaps");
+        check(!texture.isDataSRGB && texture.format==TextureFormat.RGBAFloat &&
+            texture.GetPixel(1,0).r==100000 && BitConverter.ToHalf(data)==(Half)3 && BitConverter.ToHalf(data[8..])==Half.MaxValue,
+            "OpenEXR keeps float highlights and a separate half-precision bundle preview");
     }
 
     static void PrecisionImport(string directory,Action<bool,string> check)
@@ -340,6 +336,7 @@ internal static class TextureSamplingTests
         using(var metadata=new MemoryStream("fileFormatVersion: 2\nguid: 1234567890abcdef1234567890abcdef\n  TextureImporter:\n  maxTextureSize: 512\n"u8.ToArray()))
             check(MofuRun.SceneBinding.ImporterMetadata(metadata).Documents.Single().RootNode["TextureImporter"]["maxTextureSize"].ToString()=="512",
                 "Repair only a misplaced TextureImporter header");
+        ImageImportTests.Verify(directory,check);
         PrecisionImport(directory,check);
         CubeLayouts(directory,check);
         Hdr(directory,check);

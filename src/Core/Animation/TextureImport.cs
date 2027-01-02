@@ -4,6 +4,7 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using StbImageSharp;
+using QuickDraw.Pict;
 using UnityEngine;
 using Unilacrum;
 using static MofuRun.PlaybackFields;
@@ -13,7 +14,8 @@ namespace MofuRun;
 internal sealed partial class SceneBinding
 {
     readonly Dictionary<string,string> resourceFiles=new(StringComparer.OrdinalIgnoreCase);
-    static bool ImagePath(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".tga" or ".bmp" or ".psd" or ".psb" or ".hdr" or ".exr";
+    static bool ImagePath(string path)=>Path.GetExtension(path).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".tga" or ".bmp" or ".psd" or ".psb" or ".hdr" or ".exr"
+        or ".gif" or ".tif" or ".tiff" or ".iff" or ".pict" or ".pic" or ".pct";
 
     internal Texture2D LoadTexture(string guid,long fileId=2800000)=>TextureAsset(ReadTextureAsset(guid,fileId));
 
@@ -81,7 +83,6 @@ internal sealed partial class SceneBinding
     sealed record ImageJob(Texture2D Image,string Path,Stream Stream,int Width,int Height,
         Dictionary<string,int> Options,string Group)
     {
-        internal byte[] HalfPixels;
         internal ImportCache PixelCache;
     }
 
@@ -128,7 +129,7 @@ internal sealed partial class SceneBinding
         Store(new("AvatarTexture."+guid,cube?"Cubemap":"Texture2D",[
             ..(cube ? new[]{I("generateCubemap",options.GetValueOrDefault("generateCubemap",6))} : Array.Empty<SnapshotField>()),
             I("m_TextureFormat",image.format==TextureFormat.RGBA32?format:(int)image.format),
-            ..(job.HalfPixels==null ? NativeTextureFields(image.format,image.StoredBytes) : [SnapshotField.Scalar("rgbaHalf","bytes",job.HalfPixels)]),
+            ..NativeTextureFields(image.format,image.StoredBytes,!image.isDataSRGB),
             B("normalMap",options.GetValueOrDefault("textureType")==1),
             B("m_IsReadable",options.GetValueOrDefault("isReadable",1)!=0),
             B("m_IgnoreMipmapLimit",options.GetValueOrDefault("ignoreMipmapLimit",1)!=0),
@@ -149,29 +150,38 @@ internal sealed partial class SceneBinding
     static ImageJob CreateImage(string id,string path,Stream stream,Dictionary<string,int> options,float mipBias,string group,bool cube=false)
     {
         (int Width,int Height) info;
-        int depth=8;
+        var extension=Path.GetExtension(path).ToLowerInvariant();
+        var format=TextureFormat.RGBA32;
         if(PsdComposite.Matches(path))
         {
             if(File.Exists(path+".meta") && !TexTransToolPsdImporter.IsTexture(path))
                 throw new InvalidDataException("PSD importer does not provide a standard Texture2D.");
-            info=PsdComposite.Header(stream,out depth);
+            info=PsdComposite.Header(stream,out int depth);
+            format=depth switch {16=>TextureFormat.RGBA64,32=>TextureFormat.RGBAFloat,_=>TextureFormat.RGBA32};
         }
         else if(IsHdr(path) && ExrImage.Matches(stream))
         {
-            var header=ExrImage.Read(path,false);
-            info=(header.Width,header.Height);
+            info=ExrImage.Header(stream,out format);
+        }
+        else if(extension is ".tif" or ".tiff")info=TiffImage.Header(stream,out format);
+        else if(extension==".iff")info=IffImage.Header(stream,out format);
+        else if(extension is ".pict" or ".pic" or ".pct")
+        {
+            var bounds=PictHeader.ReadInfo(stream).Bounds;
+            info=(bounds.Width,bounds.Height);
         }
         else
         {
             var header=ImageInfo.FromStream(stream) ?? throw new InvalidDataException("Unsupported texture "+path);
-            if(!IsHdr(path) && header.BitsPerChannel==16)depth=16;
+            if(IsHdr(path))format=TextureFormat.RGBAFloat;
+            else if(header.BitsPerChannel==16)format=TextureFormat.RGBA64;
             info=(header.Width,header.Height);
         }
         if(info.Width<=0 || info.Height<=0 || (long)info.Width*info.Height>67108864)
             throw new InvalidDataException("Invalid texture dimensions in "+path);
         stream.Position=0;
         int Get(string key,int fallback,int limit)=>options.TryGetValue(key,out var n) && n>=0 && n<=limit?n:fallback;
-        bool hdr=IsHdr(path);
+        bool hdr=IsHdr(path) || format is TextureFormat.RGBAHalf or TextureFormat.RGBAFloat;
         bool linear=hdr || Get("sRGBTexture",1,1)==0 || Get("textureType",0,100)==1;
         var (width,height)=TextureSize(info.Width,info.Height,Get("nPOTScale",0,3),Get("maxTextureSize",0,16384));
         if(cube)
@@ -189,7 +199,6 @@ internal sealed partial class SceneBinding
             height=layout.Rows*size;
             if((long)width*height>67108864)throw new InvalidDataException("Cubemap dimensions too large in "+path);
         }
-        var format=depth switch {16=>TextureFormat.RGBA64,32=>TextureFormat.RGBAFloat,_=>TextureFormat.RGBA32};
         var texture=new Texture2D(width,height,format,Get("enableMipMap",0,1)!=0?-1:1,linear,defer:true)
         {
             name=Path.GetFileNameWithoutExtension(path),Id=id,
@@ -204,25 +213,23 @@ internal sealed partial class SceneBinding
     void FillPixels(ImageJob job)
     {
         var (texture,_,stream,w,h,options,_)=job;
-        if(IsHdr(job.Path))
-        {
-            FillHdr(job);
-            return;
-        }
         // Only effective importer options influence pixels. Name, GUID and
         // sampler metadata are rebound from the current asset even on a hit.
         var (swizzle,alpha,flip)=ChannelSettings(options);
         string settings=FormattableString.Invariant(
             $"{typeof(ImageResult).Module.ModuleVersionId}:{texture.width}:{texture.height}:{texture.mipmapCount}:{texture.isDataSRGB}:{swizzle}:{alpha}:{flip}");
         bool psd=PsdComposite.Matches(job.Path);
+        var ext=Path.GetExtension(job.Path).ToLowerInvariant();
         if(texture.DirectPixels)
         {
-            var data=psd?PsdComposite.Read(stream,w,h):TexturePixels.Decode16(stream,w,h);
+            var data=Decode();
             ConvertChannels(data,texture.format,swizzle,alpha,flip);
             texture.ImportNativeImage(data,w,h);
             return;
         }
         if(psd)settings+=":composite:"+typeof(PsdComposite).Module.ModuleVersionId+":"+typeof(net.rs64.PSDParser.PSDLowLevelParser).Module.ModuleVersionId;
+        if(ext is ".tif" or ".tiff" or ".iff" or ".pict" or ".pic" or ".pct")
+            settings+=":"+ext+":"+typeof(SceneBinding).Module.ModuleVersionId+":"+typeof(PictReader).Module.ModuleVersionId+":"+typeof(BitMiracle.LibTiff.Classic.Tiff).Module.ModuleVersionId;
         var cache=ImportCache.Open("texture",ImportCache.TexturePixelsVersion,settings,stream);
         if(imports?.Pixels(cache) is {} frozen)
         {
@@ -238,6 +245,16 @@ internal sealed partial class SceneBinding
         byte[] Decode()
         {
             if(psd)return PsdComposite.Read(stream,w,h);
+            if(IsHdr(job.Path))return ReadHdr(job);
+            if(ext is ".tif" or ".tiff")return TiffImage.Read(stream,w,h,texture.format);
+            if(ext==".iff")return IffImage.Read(stream,w,h,texture.format);
+            if(ext is ".pict" or ".pic" or ".pct")
+            {
+                var picture=PictReader.Decode(stream,new PictDecodeOptions {PreserveAlpha=true});
+                if(picture.Width!=w || picture.Height!=h)throw new InvalidDataException("PICT dimensions changed");
+                return picture.Pixels;
+            }
+            if(texture.DirectPixels)return TexturePixels.Decode16(stream,w,h);
             var data=ImageResult.FromStream(stream,ColorComponents.RedGreenBlueAlpha);
             if(data.Width!=w || data.Height!=h)throw new InvalidDataException("Texture dimensions changed");
             return data.Data;

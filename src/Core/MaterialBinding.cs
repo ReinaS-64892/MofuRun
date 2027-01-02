@@ -149,10 +149,15 @@ internal sealed partial class SceneBinding
 
     // The scene's RGBA8 preview stays consumable by older readers. Keep
     // authoritative native levels alongside it, including block padding.
-    static IEnumerable<SnapshotField> NativeTextureFields(TextureFormat format,byte[] data)
+    static IEnumerable<SnapshotField> NativeTextureFields(TextureFormat format,byte[] data,bool hdr=false)
     {
-        if(format!=TextureFormat.RGBA32 && data!=null)
-            yield return SnapshotField.Scalar("rawTextureData","bytes",data);
+        if(format==TextureFormat.RGBA32 || data==null)yield break;
+        if(hdr && format is TextureFormat.RGBAHalf or TextureFormat.RGBAFloat)
+        {
+            yield return SnapshotField.Scalar("rgbaHalf","bytes",format==TextureFormat.RGBAHalf?data:HalfPreview(data));
+            if(format==TextureFormat.RGBAHalf)yield break;
+        }
+        yield return SnapshotField.Scalar("rawTextureData","bytes",data);
     }
 
     internal void CommitTexturePixels()
@@ -173,8 +178,7 @@ internal sealed partial class SceneBinding
             var fields=snapshot?.Fields.Where(f=>f.Name is not ("rawTextureData" or "rgbaHalf" or "m_TextureFormat"))??[];
             Store(new(key,snapshot?.TypeName??"Texture2D",[
                 ..fields,I("m_TextureFormat",(int)image.format),
-                ..(raw?.Name=="rgbaHalf" && image.format==TextureFormat.RGBAHalf && bytes!=null
-                    ? new[]{SnapshotField.Scalar("rgbaHalf","bytes",bytes)} : NativeTextureFields(image.format,bytes))]));
+                ..NativeTextureFields(image.format,bytes,snapshot?.Fields.Find("rgbaHalf")!=null)]));
         }
     }
 

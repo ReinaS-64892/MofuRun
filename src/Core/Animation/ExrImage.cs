@@ -1,29 +1,33 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 using System;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
-using V4=System.Numerics.Vector4;
+using TinyEXR;
+using static System.Buffers.Binary.BinaryPrimitives;
+using UnityEngine;
 
 namespace MofuRun;
 
-// Some panorama exports have a .hdr suffix but contain OpenEXR (including PIZ).
-// Use the optional OpenEXR C RGBA reader only for files with its signature.
 internal static class ExrImage
 {
-    const string Library="OpenEXR";
-    [DllImport(Library,CallingConvention=CallingConvention.Cdecl)]
-    static extern IntPtr ImfOpenInputFile([MarshalAs(UnmanagedType.LPUTF8Str)]string path);
-    [DllImport(Library,CallingConvention=CallingConvention.Cdecl)]
-    static extern int ImfCloseInputFile(IntPtr file);
-    [DllImport(Library,CallingConvention=CallingConvention.Cdecl)]
-    static extern IntPtr ImfInputHeader(IntPtr file);
-    [DllImport(Library,CallingConvention=CallingConvention.Cdecl)]
-    static extern void ImfHeaderDataWindow(IntPtr header,out int x,out int y,out int right,out int bottom);
-    [DllImport(Library,CallingConvention=CallingConvention.Cdecl)]
-    static extern int ImfInputSetFrameBuffer(IntPtr file,IntPtr pixels,nuint xStride,nuint yStride);
-    [DllImport(Library,CallingConvention=CallingConvention.Cdecl)]
-    static extern int ImfInputReadPixels(IntPtr file,int first,int last);
+    // Only load the library shipped with this CLI. Plain dotnet builds and
+    // in-memory images use the managed reader, without a system EXR runtime.
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    delegate int ReadNative([MarshalAs(UnmanagedType.LPUTF8Str)] string path,ref int width,ref int height,
+        ref int bytes,[Out] byte[] dst,int capacity);
 
+    static readonly Lazy<ReadNative> Native=new(()=>
+    {
+        string filename=OperatingSystem.IsWindows()?"mofurun_openexr.dll":
+            OperatingSystem.IsMacOS()?"libmofurun_openexr.dylib":"libmofurun_openexr.so";
+        string path=Path.Combine(AppContext.BaseDirectory,filename);
+        if(!File.Exists(path))return null;
+        var library=NativeLibrary.Load(path);
+        return Marshal.GetDelegateForFunctionPointer<ReadNative>(NativeLibrary.GetExport(library,"mofu_read_exr"));
+    });
+
+    // Some panorama exports have a .hdr suffix but contain OpenEXR.
     internal static bool Matches(Stream stream)
     {
         Span<byte> magic=stackalloc byte[4];
@@ -32,45 +36,72 @@ internal static class ExrImage
         return count==4 && magic.SequenceEqual("\x76\x2f\x31\x01"u8);
     }
 
-    internal static (int Width,int Height,V4[] Pixels) Read(string path,bool decode)
+    internal static (int Width,int Height) Header(Stream stream,out TextureFormat format)
     {
-        IntPtr file;
-        try { file=ImfOpenInputFile(path); }
-        catch(DllNotFoundException error)
+        if(stream is FileStream file && Native.Value is {} read)
         {
-            throw new NotSupportedException("This HDR contains OpenEXR data. Install OpenEXR with libOpenEXR.so.",error);
+            int width=0,height=0,size=0;
+            if(read(file.Name,ref width,ref height,ref size,null,0)==0)
+                throw new InvalidDataException("Cannot read OpenEXR header: "+file.Name);
+            format=size==2?TextureFormat.RGBAHalf:TextureFormat.RGBAFloat;
+            return (width,height);
         }
-        if(file==IntPtr.Zero)throw new InvalidDataException("Cannot open OpenEXR image");
-        try
+        var status=Exr.ParseEXRHeaderFromStream(stream,out _,out var header);
+        if(status!=ExrResult.Success)throw new InvalidDataException($"Cannot read OpenEXR header: {status}");
+        if(header.IsDeep)throw new NotSupportedException("Deep OpenEXR has no single color per pixel.");
+        format=header.Channels.All(c=>c.PixelType==PixelType.Half)?TextureFormat.RGBAHalf:TextureFormat.RGBAFloat;
+        return (checked((int)header.DataWindow.Width),checked((int)header.DataWindow.Height));
+    }
+
+    internal static byte[] Read(Stream stream,int width,int height,TextureFormat format)
+    {
+        if(stream is FileStream file && Native.Value is {} read)
         {
-            ImfHeaderDataWindow(ImfInputHeader(file),out int x,out int y,out int right,out int bottom);
-            if(x!=0 || y!=0 || right<0 || bottom<0 || (right+1L)*(bottom+1L)>67108864)
-                throw new InvalidDataException("Unsupported OpenEXR data window");
-            int w=right+1,h=bottom+1;
-            if(!decode)return (w,h,null);
-            var samples=new Half[checked(w*h*4)];
-            var pin=GCHandle.Alloc(samples,GCHandleType.Pinned);
-            try
-            {
-                if(ImfInputSetFrameBuffer(file,pin.AddrOfPinnedObject(),1,(nuint)w)==0 ||
-                    ImfInputReadPixels(file,0,bottom)==0)throw new InvalidDataException("Cannot decode OpenEXR pixels");
-            }
-            finally { pin.Free(); }
-            // The RGBA API converts float channels to half. A bright light
-            // can overflow during that conversion. Clamp before filtering.
-            int clipped=0;
-            float Sample(Half value)
-            {
-                if(Half.IsFinite(value))return (float)value;
-                clipped++;
-                return Half.IsNaN(value)?0:Half.IsNegative(value)?-65504:65504;
-            }
-            var pixels=new V4[w*h];
-            for(int i=0;i<pixels.Length;i++)
-                pixels[i]=new(Sample(samples[i*4]),Sample(samples[i*4+1]),Sample(samples[i*4+2]),Sample(samples[i*4+3]));
-            if(clipped!=0)Console.Error.WriteLine($"Warning: Replaced {clipped} non-finite OpenEXR channel values before filtering.");
-            return (w,h,pixels);
+            int size=format==TextureFormat.RGBAHalf?2:4;
+            var pixels=new byte[checked(width*height*4*size)];
+            if(read(file.Name,ref width,ref height,ref size,pixels,pixels.Length)==0)
+                throw new InvalidDataException("Cannot decode OpenEXR image: "+file.Name);
+            return pixels;
         }
-        finally { ImfCloseInputFile(file); }
+        var status=Exr.LoadEXRImageFromStream(stream,out var image);
+        if(status!=ExrResult.Success)throw new InvalidDataException($"Cannot decode OpenEXR image: {status}");
+        var level=image.GetLevel(0,0);
+        if(level.Width!=width || level.Height!=height)throw new InvalidDataException("OpenEXR dimensions changed");
+
+        // Prefer unqualified color channels, otherwise use one layer consistently.
+        // TinyEXR's convenience loader also copies a single Y channel to alpha.
+        var names=level.Channels.Select(c=>c.Name).ToArray();
+        bool ColorChannel(string name)=>name[(name.LastIndexOf('.')+1)..] is "R" or "G" or "B" or "Y" or "A";
+        var name=names.Where(ColorChannel).OrderBy(n=>n.Contains('.')).FirstOrDefault()
+            ??throw new NotSupportedException("No OpenEXR color channels.");
+        string prefix=name[..(name.LastIndexOf('.')+1)];
+        ChannelBuffer Find(string suffix)=>level.Channels.FirstOrDefault(c=>c.Name==prefix+suffix);
+        var gray=Find("Y");
+        ChannelBuffer[] channels=[Find("R")??gray,Find("G")??gray,Find("B")??gray,Find("A")];
+        int bytes=format==TextureFormat.RGBAHalf?2:4,count=checked(width*height);
+        var data=new byte[checked(count*4*bytes)];
+        for(int c=0;c<4;c++)
+        {
+            var channel=channels[c];
+            if(channel!=null && channel.SampleCount!=count)
+                throw new NotSupportedException("Subsampled OpenEXR color channels are unsupported.");
+            int size=channel?.PixelType==PixelType.Half?2:4;
+            for(int i=0;i<count;i++)
+            {
+                var dst=data.AsSpan((i*4+c)*bytes,bytes);
+                if(channel==null)
+                {
+                    if(c!=3)continue;
+                    if(bytes==2)WriteHalfLittleEndian(dst,(Half)1);
+                    else WriteSingleLittleEndian(dst,1);
+                    continue;
+                }
+                var src=channel.Data.Slice(i*size,size);
+                if(channel.PixelType==PixelType.UInt)WriteSingleLittleEndian(dst,ReadUInt32LittleEndian(src));
+                else if(size==bytes)src.CopyTo(dst);
+                else WriteSingleLittleEndian(dst,(float)ReadHalfLittleEndian(src));
+            }
+        }
+        return data;
     }
 }

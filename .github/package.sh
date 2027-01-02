@@ -21,6 +21,7 @@ if [[ ${MOFU_NATIVE_CACHED:-} != true ]]; then
         win-arm64) CC=aarch64-w64-mingw32-gcc ./build-ufbx.sh ;;
         *) ./build-ufbx.sh ;;
     esac
+    ./build-openexr.sh
     metal=$(bash "$Uni/native/metal/build.sh" "$MOFU_RID")
     mkdir -p "$native/metal"
     cp -R "$metal/." "$native/metal/"
@@ -36,6 +37,12 @@ for lib in mofurun_ufbx unilacrum_ufbx; do
         osx-*) mv "$cli/lib$lib.so" "$cli/lib$lib.dylib" ;;
     esac
 done
+case "$MOFU_RID" in
+    win-*) test -s "$cli/mofurun_openexr.dll" ;;
+    osx-*) test -s "$cli/libmofurun_openexr.dylib" ;;
+    *) test -s "$cli/libmofurun_openexr.so" ;;
+esac
+test -s "$cli/licenses/OpenEXR-LICENSE"
 install -m 755 "$compiler" "$cli/mofurun-shader$suffix"
 cp -R "$native/metal" "$cli/"
 for tool in glslang spirv-opt spirv-cross; do test -s "$cli/metal/$tool$suffix"; done
@@ -46,7 +53,7 @@ git -C "$Uni/native/vkd3d" rev-parse HEAD > "$cli/licenses/vkd3d/revision"
 test -s "$cli/MofuRun$suffix"
 grep -q '"System.GC.Server": true' "$cli/MofuRun.runtimeconfig.json"
 if [[ $MOFU_RID == osx-* ]]; then
-    for binary in "$cli"/{MofuRun,mofurun-shader,libmofurun_ufbx.dylib,libunilacrum_ufbx.dylib,metal/glslang,metal/spirv-opt,metal/spirv-cross}; do
+    for binary in "$cli"/{MofuRun,mofurun-shader,libmofurun_openexr.dylib,libmofurun_ufbx.dylib,libunilacrum_ufbx.dylib,metal/glslang,metal/spirv-opt,metal/spirv-cross}; do
         lipo "$binary" -verify_arch "$ULAC_MACOS_ARCH"
     done
 fi

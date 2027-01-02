@@ -42,7 +42,7 @@ Linux ではビルド開始時にコマンドやヘッダーなどを確認し�
 
 Unity 連携には [vkd3d のビルド環境](#vrchat-の-local-test-で確認する) も必要です。どちらのコマンドも [TTCE-Wgpu](#textranstooltextranscore-と-ttce-wgpu) を標準でビルドします。第1引数に `--without-ttce` を指定するとネイティブの Rust コアと DXC を省けます。C# バインディングの生成にはこの場合も Rust、Cargo、Python 3.11 以降が必要です。従来の `--with-ttce` も引き続き使えます。
 
-両方のスクリプトが `./fetch.sh` で Unilacrum と `upstream/` の各サブモジュールを固定コミットに揃え、`./build-ufbx.sh` で FBX・OBJ インポーターをビルドします。Unilacrum のみ再帰的に取得します。別の Unilacrum を使う場合は環境変数 `Uni` に絶対パスを指定します。`dotnet msbuild src/cli/MofuRun.csproj -getProperty:Uni` で参照先を確認できます。
+両方のスクリプトが `./fetch.sh` で Unilacrum と `upstream/` の各サブモジュールを固定コミットに揃え、`./build-ufbx.sh` で FBX・OBJ インポーターをビルドします。さらに `./build-openexr.sh` で公式 OpenEXR と Imath のソースを取得し、SHA-256 を照合してから CMake と Ninja でビルドします。Unilacrum のみ再帰的に取得します。別の Unilacrum を使う場合は環境変数 `Uni` に絶対パスを指定します。`dotnet msbuild src/cli/MofuRun.csproj -getProperty:Uni` で参照先を確認できます。
 
 CLI でリポジトリ直下の `avatar.ulac` を処理する例です。
 
@@ -517,8 +517,9 @@ Local Test での描画には次の制約があります。近似や代替を使
 - プロジェクト画像は `.meta` の `TextureImporter.textureShape: 2`（Cube）を確認してから Cubemap として取り込みます。画像の寸法だけで Texture2D を Cubemap に変換することはありません。
 - Cube の配置は `generateCubemap` に従います。自動判定（6）は横十字（4:3）、縦十字（3:4）、横一列（6:1）、縦一列（1:6）、緯度経度パノラマ（2:1）、球面マップ（1:1）に対応します。明示指定では 6 面配置（5）、緯度経度（2）、球面（1、旧設定の 3 と 4）を使えます。
 - Radiance RGBE（`.hdr`）は幅が高さの2倍から1ピクセルずれていても受け付け、面のサイズを2の累乗に揃えます。
-- OpenEXR（`.exr` および中身が OpenEXR の `.hdr`）には、システムの OpenEXR（Linux では `libOpenEXR.so`）を使用します。原点から始まるデータウィンドウが対象で、半精度への変換で生じた無限大は ±65504、NaN は 0 に置き換えて警告します。
-- HDR の互換 API で参照できる画素は8ビットですが、出力には別に保持したリニア RGBAHalf を使い、1 を超える輝度を残します。
+- OpenEXR（`.exr` および中身が OpenEXR の `.hdr`）は配布物に含めた OpenEXR 3.5.5 で読みます。システムの OpenEXR は使用しません。原点がずれたデータウィンドウやタイル画像にも対応します。単一のカラー画像を対象とし、Deep EXR や複数レイヤーの合成には対応しません。
+- `dotnet build` だけで同梱ライブラリを作っていない場合とメモリ上の画像には、純 C# の TinyEXR.NET を使用します。この経路では DWAA / DWAB の圧縮データ、LJ2K、Zstd などは読めません。公式版を使用するには、先に `./build-openexr.sh` を実行してください。
+- EXR の HALF は RGBAHalf、FLOAT を含む画像と Radiance RGBE は RGBAFloat で保持します。バンドル用にはリニア RGBAHalf も保存し、32 bit から変換する際に ±65504 の範囲に収めます。`.ulac` 内の元の浮動小数点データは変わりません。
 - 各面のサイズ上限とミップ設定を反映します。反射用の畳み込み、面境界の補正、NDMF 内での Cubemap の編集には対応していません。
 
 MA がメッシュの一部を隠すために生成した 3 軸すべてが NaN の定数スケールと、初期状態を保つ単一ソースの VRCScaleConstraint の重みは、そのまま書き出します。
@@ -659,11 +660,21 @@ Mesh、Avatar、Texture2D、Material は YAML に加え、型情報を含むリ�
 
 圧縮メッシュは `m_CompressedMesh` から位置、法線、接線、頂点色、UV、ウェイト、インデックスを展開します。[AssetStudio のメッシュ処理](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/Mesh.cs) と [ビット列の形式](https://github.com/Perfare/AssetStudio/blob/master/AssetStudio/Classes/AnimationClip.cs) を参照し、合成データで検証しています。
 
-PNG、JPEG、TGA、BMP に加え、PSD / PSB の合成画像を扱えます。標準の PSD / PSB 読み込みでは RGB とグレースケール（非圧縮または RLE）の合成画像を使います。各チャンネルが 8 bit の場合は RGBA32、16 bit は RGBA64、32 bit 浮動小数点は RGBAFloat で保持します。16 bit PNG も RGBA64 で読み込みます。TTT のレイヤーは [PSD インポーター](#ttt-の-psd-インポーター) で扱います。`.meta` にあるミップマップやフィルター、ストリーミングなどの設定を SceneTexture と `AvatarTexture.*` に格納します。ミップを生成するときは画素の重なり面積で重み付けし、[sRGB の色成分](https://www.w3.org/TR/css-color-4/#predefined-sRGB) を線形に変換してから平均します。
+PNG、JPEG、TGA、BMP、Radiance RGBE、OpenEXR に加え、次の画像を通常のテクスチャとして読み込みます。チャンネルごとに 8 bit は RGBA32、16 bit 整数は RGBA64、半精度は RGBAHalf、単精度は RGBAFloat を使います。16 bit PNG にも対応します。
+
+| 形式 | 読み込み範囲 |
+| --- | --- |
+| PSD / PSB | 保存された合成画像。非圧縮、RLE、ZIP、予測付き ZIP。RGB・グレースケールは 8 / 16 / 32 bit、ビットマップは 1 bit、インデックスは 8 bit。CMYK と Lab は ICC プロファイルを適用せず近似変換します。マルチチャンネルとダブルトーンは対象外です。 |
+| TIFF（`.tif`、`.tiff`） | 最初のページ。RGB とグレースケールはストリップ・タイルに対応します。16 / 32 bit 浮動小数点の負値や 1 を超える値を保持します。64 bit 浮動小数点と 32 bit 整数は単精度に変換します。パレットなどは LibTiff.NET の 8 bit RGBA 変換に依存します。 |
+| GIF | 最初のフレームを 1 枚の画像として使います。 |
+| IFF | Amiga ILBM / PBM の非圧縮・ByteRun1（HAM は対象外）、Maya CIMG の RGB / RGBA 8 / 16 bit タイルと RLE。 |
+| PICT（`.pict`、`.pic`、`.pct`） | QuickDraw.Pict で描画できる PICT。512 バイトのヘッダーがあるファイルとリソース形式を扱います。外部コーデックやフォントが必要な描画は未対応です。 |
+
+TTT のレイヤーは [PSD インポーター](#ttt-の-psd-インポーター) で扱います。`.meta` にあるミップマップやフィルター、ストリーミングなどの設定を SceneTexture と `AvatarTexture.*` に格納します。ミップを生成するときは画素の重なり面積で重み付けし、[sRGB の色成分](https://www.w3.org/TR/css-color-4/#predefined-sRGB) を線形に変換してから平均します。
 
 Texture2D の `.asset` は画像の向き、ミップマップ、サンプラー設定を保持します。非圧縮の [TextureFormat](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/TextureFormat.html) のうち対応する形式は [TexturePixels.cs](src/Compatibility/TexturePixels.cs) を参照してください。DXT1・3・5、BC4〜7、ASTC の LDR、ETC、ETC2、EAC、ATC、PVRTC は [AssetRipper.TextureDecoder](https://github.com/AssetRipper/AssetRipper.TextureDecoder/tree/2.6.3) で展開します。独立した圧縮ブロックでは、Trace and Optimize のアトラス化と Max Texture Size のミップ抽出で AAO がブロック単位のコピーを使えます。PVRTC は隣接ブロックにも依存するため、部分コピーの結果は未検証です。MA や AAO が作成したテクスチャの圧縮データを別の処理が要求すると、Unilacrum の DirectXTex と astcenc を利用できます。サブモジュールを使用する場合は .NET のビルド前に `bash Unilacrum/native/texture/build.sh` を実行します。BC6H、ASTC HDR およびネイティブライブラリがない環境では [BCnEncoder.Net](https://github.com/Nominom/BCnEncoder.NET) または [AstcSharp](https://github.com/Erik-White/AstcSharp/tree/v3.1.0) で各ミップを個別にエンコードします。ASTC HDR の 6 形式は AstcSharp で展開します。Crunch は未対応です。
 
-対応する Texture2D の元データはミップ単位の配置を保って `LoadRawTextureData`、`GetRawTextureData<T>`、`GetPixelData<T>`、`SetPixelData<T>` から読み書きできます。`.ulac` では SceneTexture に RGBA8 のプレビューを残し、他の形式のバイト列は `AvatarTexture.*` の `rawTextureData`（従来の HDR 入力では `rgbaHalf`）に保存します。再ビルド時はこのデータを復元します。圧縮画像の `SetPixel` などによる画素編集は RGBA32 に展開します。Unilacrum のバンドル出力で `rawTextureData` を利用する処理は未対応です。
+対応する Texture2D の元データはミップ単位の配置を保って `LoadRawTextureData`、`GetRawTextureData<T>`、`GetPixelData<T>`、`SetPixelData<T>` から読み書きできます。`.ulac` では SceneTexture に RGBA8 のプレビューを残し、他の形式のバイト列は `AvatarTexture.*` の `rawTextureData`（リニア RGBAHalf では `rgbaHalf`）に保存します。再ビルド時はこのデータを復元します。圧縮画像の `SetPixel` などによる画素編集は RGBA32 に展開します。Unilacrum のバンドル出力で `rawTextureData` を利用する処理は未対応です。
 
 画像の [TextureImporter 設定](https://docs.unity3d.com/2022.3/Documentation/Manual/texture-type-default.html) から、2 のべき乗への変換、最大サイズ、アルファの生成、法線マップの緑チャンネル反転、[チャンネルの入れ替え](https://docs.unity3d.com/ja/2022.3/ScriptReference/TextureImporterSwizzle.html) を読み取ります。`--build-target` に対応する `Standalone`、`Android`、`iPhone` のサイズ上書きが有効な場合はその値を使います。拡大縮小は面積平均による近似です。.ulac は RGBA32 を保持し、モバイル向けバンドルの出力時に Unilacrum が自動設定の画像を ASTC 6×6 に圧縮します。
 

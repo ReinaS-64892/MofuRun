@@ -88,8 +88,10 @@ jobs:
           dotnet-version: 11.0.x
       - name: Fetch pinned dependencies
         run: ./fetch.sh
-      - name: Build FBX importer
-        run: ./build-ufbx.sh
+      - name: Build FBX and OpenEXR importers
+        run: |
+          ./build-ufbx.sh
+          ./build-openexr.sh
       - uses: actions/download-artifact@v4
         if: env.MOFU_TTCE == 'true'
         with:
@@ -147,12 +149,14 @@ jobs:
           echo "ufbx=$(git -C Unilacrum rev-parse HEAD:native/ufbx)" >> "$GITHUB_OUTPUT"
           echo "metal=$(git -C Unilacrum rev-parse HEAD:native/metal)" >> "$GITHUB_OUTPUT"
           echo "vkd3d=$(git -C Unilacrum rev-parse HEAD:native/vkd3d)" >> "$GITHUB_OUTPUT"
-      - name: Cache FBX libraries and shader compiler
+      - name: Cache native libraries and shader compiler
         id: native
         uses: actions/cache@v4
         with:
-          path: obj/ufbx/${{ matrix.rid }}/bin
-          key: native-v1-${{ matrix.runner }}-${{ matrix.rid }}-${{ steps.sources.outputs.ufbx }}-${{ steps.sources.outputs.vkd3d }}-${{ steps.sources.outputs.metal }}-${{ hashFiles('build-ufbx.sh', 'build-vkd3d.sh', 'src/unilacrum/ufbx_texture.c', 'src/unilacrum/shaders/compile.c', '.github/package.sh', '.github/workflows/ci.yml') }}
+          path: |
+            obj/ufbx/${{ matrix.rid }}/bin
+            obj/openexr/${{ matrix.rid }}/bin
+          key: native-v1-${{ matrix.runner }}-${{ matrix.rid }}-${{ steps.sources.outputs.ufbx }}-${{ steps.sources.outputs.vkd3d }}-${{ steps.sources.outputs.metal }}-${{ hashFiles('build-openexr.sh', 'src/openexr/**', 'build-ufbx.sh', 'build-vkd3d.sh', 'src/unilacrum/ufbx_texture.c', 'src/unilacrum/shaders/compile.c', '.github/package.sh', '.github/workflows/ci.yml') }}
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
         run: |

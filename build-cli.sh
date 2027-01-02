@@ -13,5 +13,6 @@ fi
 source ./check-build-deps.sh cli --advisory
 if [[ $MOFU_TTCE == true ]]; then ./build-ttce.sh; else ./fetch.sh; fi
 ./build-ufbx.sh
+./build-openexr.sh
 dotnet build src/cli/MofuRun.csproj -c Release "$@"
 printf '\nCLI ready. Try:\n  cd %q\n  dotnet run -c Release --no-build -- --help\n' "$PWD/src/cli"

@@ -13,6 +13,7 @@ fi
 source ./check-build-deps.sh unity --advisory
 if [[ $MOFU_TTCE == true ]]; then ./build-ttce.sh; else ./fetch.sh; fi
 ./build-ufbx.sh
+./build-openexr.sh
 export Uni="${Uni:-$(realpath Unilacrum)}"
 tools="$Uni/checks/LocalAvatar"
 out="$PWD/unityeditor-integration/Binary~/Linux-x86_64"
