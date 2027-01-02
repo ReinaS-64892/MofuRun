@@ -10,7 +10,7 @@ namespace MofuRun.Unity.Editor
         const string Warning =
             "<size=16>この機能は、非常に実験的な機能です。</size>\n\n" +
             "MofuRun/Unilacrum (その他 OSS シェーダーコンパイラー) によって生成した Assetbundle を VRCSDK を使用し VRChat に アップロード する機能です。\n\n" +
-            "アップロードには [PublicAPI] と明確に許可された範囲の VRCSDK の API を使用します。\n\n" +
+            "アップロードには、VRCSDK の [PublicAPI] が付与された、VRChat 公式の Public API のみを使用します。\n\n" +
             "ですが、 Unity Editor 以外から生成された AssetBundle をアップロードすることに対した明確な許可は、利用規約等に明文化されていない状況です。\n\n" +
             "VRCSDK/VRChat の利用規約に明確に保証された行為ではなく\n\n" +
             "<size=16>アカウントの BAN などの可能性を完全に否定することが出来ません。</size>\n\n" +
