@@ -164,6 +164,67 @@ internal static class TextureSamplingTests
             "Read OpenEXR by signature and limit highlights before generating mipmaps");
     }
 
+    static void CubeLayouts(string directory,Action<bool,string> check)
+    {
+        const string guid="89123456789abcdef0123456789abcde";
+        var path=Path.Combine(directory,"layout.tga");
+        void Input(int width,int height)
+        {
+            File.WriteAllBytes(path,[0,0,2,0,0,0,0,0,0,0,0,0,(byte)width,0,(byte)height,0,32,8,
+                ..Enumerable.Repeat((byte)255,width*height*4)]);
+        }
+        void Meta(int shape,int mode,int limit=128)=>File.WriteAllText(path+".meta",
+            $"guid: {guid}\nTextureImporter:\n  textureShape: {shape}\n  generateCubemap: {mode}\n  maxTextureSize: {limit}\n  textureCompression: 0\n");
+        MofuRun.SceneBinding Bind()
+        {
+            var scene=new SceneDocument();
+            scene.CreateGameObject("Avatar");
+            return new MofuRun.SceneBinding(scene,directory);
+        }
+        void Reject(MofuRun.SceneBinding binding)
+        {
+            try { binding.LoadTexture(guid,8900000); }
+            catch(InvalidDataException e) when(e.Message.Contains("Unsupported cubemap")) { return; }
+            throw new Exception("Unexpected cubemap import");
+        }
+        foreach(var (w,h) in new[]{(32,24),(24,32),(48,8),(8,48),(16,8),(16,16)})
+        {
+            Input(w,h);
+            Meta(1,6);
+            var flat=Bind();
+            check(flat.LoadTexture(guid).width==w,"Non-cube texture retains its original layout");
+            Reject(flat);
+            Meta(2,6);
+            var auto=Bind();
+            var cube=auto.LoadTexture(guid,8900000);
+            check(cube.width==w && cube.height==h,"Automatic cubemap layout "+w+"x"+h);
+            using var stream=new MemoryStream();
+            ScenePackage.Write(stream,auto.Scene);
+            stream.Position=0;
+            var saved=ScenePackage.Read(stream);
+            var settings=saved.Roots.Single().Snapshots["AvatarTexture."+cube.Id];
+            var packed=Unilacrum.AssetBundle.PrefabBundleWriter.PackTexture(saved.Textures[cube.Id],settings,null);
+            check(packed.Data.Length==6*8*8*4,"Six 8x8 faces after .ulac round trip");
+            Meta(1,6);
+            Reject(auto);
+            Meta(2,5);
+            if(w==16)Reject(Bind());
+            else check(Bind().LoadTexture(guid,8900000).width==w,"Explicit six-face layout");
+        }
+        Input(32,32);
+        Meta(2,2);
+        check(Bind().LoadTexture(guid,8900000).height==16,"Explicit latitude-longitude overrides square auto mapping");
+        Input(32,16);
+        Meta(2,1);
+        check(Bind().LoadTexture(guid,8900000).height==32,"Explicit sphere overrides panorama aspect ratio");
+        Input(80,60);
+        Meta(2,5,16);
+        var cross=Bind().LoadTexture(guid,8900000);
+        check(cross.width==64 && cross.height==48,"Limit the face size without distorting a cross");
+        Meta(2,0);
+        Reject(Bind());
+    }
+
     static void Hdr(string directory,Action<bool,string> check)
     {
         const string guid="33333333333333333333333333333333";
@@ -188,6 +249,7 @@ internal static class TextureSamplingTests
         using(var metadata=new MemoryStream("fileFormatVersion: 2\nguid: 1234567890abcdef1234567890abcdef\n  TextureImporter:\n  maxTextureSize: 512\n"u8.ToArray()))
             check(MofuRun.SceneBinding.ImporterMetadata(metadata).Documents.Single().RootNode["TextureImporter"]["maxTextureSize"].ToString()=="512",
                 "Repair only a misplaced TextureImporter header");
+        CubeLayouts(directory,check);
         Hdr(directory,check);
         Exr(directory,check,".hdr");
         Exr(directory,check,".exr");

@@ -91,25 +91,22 @@ internal sealed partial class SceneBinding
         return CreateImage(guid,path,stream,options,mipBias,group);
     }
 
-    // Only project the surviving material slots. Keep the panorama separate
+    // Only project the surviving material slots. Keep cube inputs separate
     // from any ordinary 2D view and defer face projection to the player writer.
     string ImportCubemap(string guid)
     {
         if(!resourceFiles.TryGetValue(guid,out var path) || !ImagePath(path))return null;
+        if(!File.Exists(path+".meta"))return null;
+        var options=TextureOptions(path+".meta",out var bias,out var group);
+        if(options.GetValueOrDefault("textureShape")!=2 || options.GetValueOrDefault("cubemapConvolution")!=0)return null;
         string id=guid+":8900000";
         if(Scene.Textures.ContainsKey(id))
             return Root.Node.Snapshots.TryGetValue("AvatarTexture."+id,out var existing) &&
-                existing.TypeName=="Cubemap" ? id : null;
-        var options=TextureOptions(path+".meta",out var bias,out var group);
-        if(options.GetValueOrDefault("textureShape")!=2 || options.GetValueOrDefault("generateCubemap",6)!=6 ||
-            options.GetValueOrDefault("cubemapConvolution")!=0)return null;
+                existing.TypeName=="Cubemap" && existing.Fields.IntOf("generateCubemap",6)==options.GetValueOrDefault("generateCubemap",6)
+                ? id : null;
         using var stream=File.OpenRead(path);
-        // For a latitude-longitude map the size limit is per square face.
-        if(options.TryGetValue("maxTextureSize",out int limit) && limit is >0 and <=8192)
-            options["maxTextureSize"]=limit*2;
         var job=CreateImage(id,path,stream,options,bias,group,cube:true);
-        int size=job.Image.height;
-        if(Math.Abs(job.Width-2L*job.Height)>(IsHdr(path)?1:0) || job.Image.width!=2*size || (size&(size-1))!=0)return null;
+        if(job==null)return null;
         FillPixels(job);
         RegisterImage(job,true);
         return id;
@@ -129,6 +126,7 @@ internal sealed partial class SceneBinding
         // Build passes always have access to decoded RGBA. Readability here
         // describes the texture written by Unilacrum's player bundle writer.
         Store(new("AvatarTexture."+guid,cube?"Cubemap":"Texture2D",[
+            ..(cube ? new[]{I("generateCubemap",options.GetValueOrDefault("generateCubemap",6))} : Array.Empty<SnapshotField>()),
             I("m_TextureFormat",job.HalfPixels==null?format:(int)TextureFormat.RGBAHalf),
             ..(job.HalfPixels==null ? Array.Empty<SnapshotField>() : [SnapshotField.Scalar("rgbaHalf","bytes",job.HalfPixels)]),
             B("normalMap",options.GetValueOrDefault("textureType")==1),
@@ -174,15 +172,20 @@ internal sealed partial class SceneBinding
         bool hdr=IsHdr(path);
         bool linear=hdr || Get("sRGBTexture",1,1)==0 || Get("textureType",0,100)==1;
         var (width,height)=TextureSize(info.Width,info.Height,Get("nPOTScale",0,3),Get("maxTextureSize",0,16384));
-        if(hdr && cube && Math.Abs(info.Width-2L*info.Height)<=1)
+        if(cube)
         {
-            // Exporters can round the two dimensions independently. Normalize
-            // the face size even for NPOT input with an odd panorama width.
-            int limit=Get("maxTextureSize",0,16384)/2;
-            (height,_)=TextureSize(info.Height,info.Height,Get("nPOTScale",1,3),0);
-            if(limit>0)height=Math.Min(height,limit);
-            height=1<<System.Numerics.BitOperations.Log2((uint)height);
-            width=2*height;
+            // Only TextureImporter.textureShape selects Cube. Resolve its layout on the
+            // original dimensions, before NPOT rounding can distort a cross.
+            if(Unilacrum.AssetBundle.CubemapLayout.Detect(info.Width,info.Height,
+                options.GetValueOrDefault("generateCubemap",6),hdr) is not {} layout)return null;
+            int side=layout.Columns==2 ? Math.Max(info.Width,info.Height)/2 : info.Width/layout.Columns;
+            if(side<1)return null;
+            int size=(int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)side);
+            int limit=Get("maxTextureSize",0,16384);
+            if(limit>0)size=Math.Min(size,1<<System.Numerics.BitOperations.Log2((uint)limit));
+            width=layout.Columns*size;
+            height=layout.Rows*size;
+            if((long)width*height>67108864)throw new InvalidDataException("Cubemap dimensions too large in "+path);
         }
         var texture=new Texture2D(width,height,TextureFormat.RGBA32,Get("enableMipMap",0,1)!=0?-1:1,linear,defer:true)
         {

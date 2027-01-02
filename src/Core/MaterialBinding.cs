@@ -37,6 +37,16 @@ internal sealed partial class SceneBinding
     Texture2D EmbeddedImage(ResourceReference reference)
     {
         var guid=reference.Guid;
+        // A Texture2D view of the same source is not a cube. Project images
+        // must pass the TextureImporter metadata check in ImportCubemap.
+        if(reference.FileId==8900000)
+        {
+            if(resourceFiles.ContainsKey(guid))return null;
+            string cubeId=guid+":8900000";
+            return Scene.Textures.ContainsKey(cubeId) &&
+                Root.Node.Snapshots.TryGetValue("AvatarTexture."+cubeId,out var data) && data.TypeName=="Cubemap"
+                ? TextureAsset(cubeId) : null;
+        }
         foreach(var id in new[]{guid+":"+reference.FileId,guid+"-"+reference.FileId,guid})
             if(Scene.Textures.ContainsKey(id))return TextureAsset(id);
         return null;
