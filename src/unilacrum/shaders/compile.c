@@ -9,6 +9,11 @@
 #include <vkd3d_d3d11shader.h>
 #include <stdio.h>
 #include <string.h>
+#ifdef _WIN32
+#define strncasecmp _strnicmp
+#else
+#include <strings.h>
+#endif
 
 static HRESULT read_file(const char *path, const void **data, UINT *len)
 {
@@ -37,6 +42,10 @@ static HRESULT read_file(const char *path, const void **data, UINT *len)
     return S_OK;
 }
 
+// One process compiles every stage of one job. Only certify independence
+// when the preprocessor never opened lilToon's per-avatar input.
+static int used_optimized_input;
+
 static HRESULT WINAPI include_file(ID3DInclude *self, D3D_INCLUDE_TYPE type, const char *name,
                                    const void *parent, const void **data, UINT *len)
 {
@@ -51,6 +60,9 @@ static HRESULT WINAPI include_file(ID3DInclude *self, D3D_INCLUDE_TYPE type, con
         snprintf(path, sizeof path, "Shaders/CGIncludes/%s", name);
         return read_file(path, data, len);
     }
+    // Also cover case-insensitive filesystems and trailing dots on Windows.
+    static const char opt[] = "lil_common_input_opt.hlsl";
+    if (!strncasecmp(name, opt, sizeof opt - 1)) used_optimized_input = 1;
     return read_file(name, data, len);
 }
 
@@ -189,5 +201,7 @@ int main(int argc, char **argv)
              (!geometry || compile(id, 2, "geom", text, len)) &&
              (!tess || (compile(id, 3, hull, text, len) && compile(id, 4, domain, text, len)));
     free((void *)text);
+    if (ok && !used_optimized_input && getenv("MFR_REPORT_LIL_INPUT"))
+        puts("unused:lil_common_input_opt.hlsl");
     return ok ? 0 : 1;
 }

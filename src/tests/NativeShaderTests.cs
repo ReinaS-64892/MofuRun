@@ -44,6 +44,37 @@ internal static class NativeShaderTests
         check(!first.SequenceEqual(Run("changed",1)),"shared include invalidation");
         File.WriteAllBytes(entry,[1,2,3]);
         check(first.SequenceEqual(Run("corrupt",0)) && new FileInfo(entry).Length>3,"corrupt cache rebuild");
+        // A single batch can mix regular passes with passes specialized by
+        // lilToon. Only the fragment stage of the latter opens the nested input.
+        var lil=root.CreateSubdirectory("lil-input").FullName;
+        File.WriteAllText(Path.Combine(lil,"lil_wrapper.hlsl"),"""
+            #if defined(SPECIALIZE) && defined(SHADER_STAGE_FRAGMENT)
+            #include "Includes/lil_common_input_opt.hlsl"
+            #else
+            #define RED 0
+            #endif
+            """);
+        const string program="""
+            #include "lil_wrapper.hlsl"
+            float4 vert(float4 pos : POSITION) : SV_Position { return pos; }
+            float4 frag() : SV_Target { return float4(RED,0,0,1); }
+            """;
+        File.WriteAllText(Path.Combine(lil,"0.hlsl"),program);
+        File.WriteAllText(Path.Combine(lil,"1.hlsl"),"#define SPECIALIZE 1\n"+program);
+        byte[] CompilePair(int red,int hits)
+        {
+            File.WriteAllText(Path.Combine(lil,"lil_common_input_opt.hlsl"),$"#define RED {red}\n");
+            var progress=new System.Collections.Generic.List<int>();
+            NativeShaderCompiler.Compile(lil,2,progress:progress.Add);
+            check(progress[0]==hits && progress[^1]==2,"Invalidate only jobs reading optimized lilToon input");
+            check(first.SequenceEqual(File.ReadAllBytes(Path.Combine(lil,"0.frag.dxbc"))),"Regular pass stays unchanged");
+            return File.ReadAllBytes(Path.Combine(lil,"1.frag.dxbc"));
+        }
+        var zero=CompilePair(0,0);
+        var one=CompilePair(1,1);
+        check(!zero.SequenceEqual(one) && one.SequenceEqual(CompilePair(1,2)) &&
+            zero.SequenceEqual(CompilePair(0,2)),"Reuse both versions of specialized lilToon programs");
+
         // Older Light Volumes headers start with a UTF-8 signature.
         var bom=root.CreateSubdirectory("bom");
         var volumes=bom.CreateSubdirectory("VRC Light Volumes");

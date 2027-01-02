@@ -457,6 +457,8 @@ MofuRun は未コンパイルのシェーダーを既定で最大 8 並列で処
 `ULAC_SHADER_WORKERS`（1〜64）で並列度を指定できます。
 Linux では `$XDG_CACHE_HOME/MofuRun/d3d11/v1`（既定は `~/.cache/MofuRun/d3d11/v1`）に
 コンパイラ本体、共有ヘッダー、各ジョブのソースに対応する DXBC とリフレクション結果を保存します。`ULAC_SHADER_CACHE=0` でキャッシュを無効にできます。
+lilToon がビルド時に書き換える `lil_common_input_opt.hlsl` は、コンパイラが全ステージで未使用と確認したジョブに限り、内容が変わってもキャッシュを再利用します。
+読み込んだジョブはヘッダーの内容ごとに保存します。`.shader` の書き換えで生成する HLSL 自体が変わった場合は別のジョブとして扱います。
 Local Test は既定で非圧縮の UnityFS を出力します（`ULAC_LOCAL_LZMA=none`）。圧縮時間を省けますが、出力サイズは大きくなります。
 LZMA 圧縮を使うには `ULAC_LOCAL_LZMA=fast` を指定します。7-Zip を使う場合は `compact` で圧縮率を優先し、`classic` で従来設定に戻せます。
 

@@ -13,6 +13,8 @@ namespace MofuRun;
 
 internal static class NativeShaderCompiler
 {
+    const string OptimizedInput="lil_common_input_opt.hlsl";
+
     // Resolve tools relative to the installed CLI, never the input avatar.
     static string Compiler(string root)
     {
@@ -59,16 +61,17 @@ internal static class NativeShaderCompiler
             throw new ArgumentException("ULAC_SHADER_WORKERS must be between 1 and 64.");
         string cache=Environment.GetEnvironmentVariable("ULAC_SHADER_CACHE")!="0" && ImportCacheEntry.UserCache is {} home
             ?Path.Combine(home,"MofuRun","d3d11","v1"):null;
-        string shared=cache==null?null:SharedKey(folder,compiler);
-        var missing=new List<(int Id,ImportCacheEntry Entry,string[] Files)>();
+        var (shared,optimized)=cache==null?(null,null):SharedKey(folder,compiler);
+        var missing=new List<(int Id,ImportCacheEntry Entry,ImportCacheEntry Specialized,string[] Files)>();
         for(int id=0;id<count;id++)
         {
-            ImportCacheEntry entry=null;
+            ImportCacheEntry entry=null,specialized=null;
             string[] files=null;
             if(cache!=null)
             {
                 byte[] source=File.ReadAllBytes(Path.Combine(folder,$"{id}.hlsl"));
-                entry=new ImportCacheEntry(cache,shared,SHA256.HashData(source));
+                byte[] digest=SHA256.HashData(source);
+                entry=new ImportCacheEntry(cache,shared,digest);
                 var stages=new List<string>{"vert","frag"};
                 ReadOnlySpan<byte> header=source;
                 if(header.StartsWith("// ULAC_GEOMETRY\n"u8))
@@ -79,8 +82,13 @@ internal static class NativeShaderCompiler
                 if(header.StartsWith("// ULAC_TESSELLATION\n"u8))stages.AddRange(["hull","domain"]);
                 files=stages.SelectMany(stage=>new[]{stage,stage+".dxbc"}).Select(s=>Path.Combine(folder,$"{id}.{s}")).ToArray();
                 if(entry.Read() is {} data && Restore(data,files))continue;
+                if(optimized!=null)
+                {
+                    specialized=new ImportCacheEntry(cache,optimized,digest);
+                    if(specialized.Read() is {} variant && Restore(variant,files))continue;
+                }
             }
-            missing.Add((id,entry,files));
+            missing.Add((id,entry,specialized,files));
         }
         Console.Error.WriteLine($"Native vkd3d: {count-missing.Count}/{count} cache hits, {missing.Count} to compile.");
         int completed=count-missing.Count;
@@ -96,14 +104,19 @@ internal static class NativeShaderCompiler
         Parallel.ForEach(missing,new ParallelOptions{MaxDegreeOfParallelism=workers},(job,loop)=>
         {
             var info=new ProcessStartInfo(compiler){UseShellExecute=false,WorkingDirectory=folder,
-                RedirectStandardError=invalidVariants!=null};
+                RedirectStandardError=invalidVariants!=null,RedirectStandardOutput=job.Specialized!=null};
+            if(info.RedirectStandardOutput)info.Environment["MFR_REPORT_LIL_INPUT"]="1";
             info.Environment.TryAdd("VKD3D_DEBUG","err");
             info.Environment.TryAdd("VKD3D_SHADER_DEBUG","err");
             info.ArgumentList.Add(job.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
             using var process=Process.Start(info) ?? throw new IOException("Cannot start native vkd3d.");
+            // Require an explicit result from the driver. Older binaries and
+            // unknown responses retain the full key including the optimized input.
+            var report=info.RedirectStandardOutput?process.StandardOutput.ReadToEndAsync():null;
             string diagnostics=info.RedirectStandardError?process.StandardError.ReadToEnd():"";
             if(diagnostics.Length!=0)Console.Error.Write(diagnostics);
             process.WaitForExit();
+            bool independent=report!=null && report.GetAwaiter().GetResult().Trim()=="unused:"+OptimizedInput;
             if(process.ExitCode!=0)
             {
                 // D3DCompile rejects assignments to literals. Unity keeps the other
@@ -128,7 +141,8 @@ internal static class NativeShaderCompiler
                 writer.Write(bytes.Length);
                 writer.Write(bytes);
             }
-            job.Entry.Write(output.GetBuffer().AsSpan(0,(int)output.Length));
+            var target=independent?job.Entry:job.Specialized??job.Entry;
+            target.Write(output.GetBuffer().AsSpan(0,(int)output.Length));
         });
         if(failed>=0)throw new InvalidDataException($"Native vkd3d failed on shader job {failed}.");
         return notices.ToString();
@@ -143,13 +157,19 @@ internal static class NativeShaderCompiler
 
     // Match compile.c's include allowlist. A retry may see outputs from a
     // partially completed batch, which must not invalidate successful jobs.
-    static string SharedKey(string folder,string compiler)
+    static (string Shared,string Optimized) SharedKey(string folder,string compiler)
     {
+        string input=null;
         using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(SHA256.HashData(File.ReadAllBytes(compiler)));
         foreach(var path in Directory.EnumerateFiles(folder,"*",SearchOption.AllDirectories).Order(StringComparer.Ordinal))
         {
-            string name=Path.GetRelativePath(folder,path);
+            string name=Path.GetRelativePath(folder,path).Replace(Path.DirectorySeparatorChar,'/');
+            if(name==OptimizedInput)
+            {
+                input=Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
+                continue;
+            }
             if(!name.StartsWith("Shaders/CGIncludes/",StringComparison.Ordinal) &&
                !name.StartsWith("lil_",StringComparison.Ordinal) &&
                name is not ("openlit_core.hlsl" or "VRC Light Volumes/LightVolumes.cginc" or
@@ -157,7 +177,8 @@ internal static class NativeShaderCompiler
             hash.AppendData(Encoding.UTF8.GetBytes(name+"\0"));
             hash.AppendData(SHA256.HashData(File.ReadAllBytes(path)));
         }
-        return Convert.ToHexString(hash.GetHashAndReset());
+        var shared=Convert.ToHexString(hash.GetHashAndReset());
+        return (shared,input==null?null:shared+":"+OptimizedInput+":"+input);
     }
 
     static bool Restore(ReadOnlySpan<byte> data,string[] files)
