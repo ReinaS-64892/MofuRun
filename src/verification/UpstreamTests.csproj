@@ -15,6 +15,7 @@
          InvokeStub methods have no DeclaringType for NDMF's stack walker. -->
     <RuntimeHostConfigurationOption Include="Switch.System.Reflection.ForceInterpretedInvoke" Value="true" />
     <ProjectReference Include="../Core/MofuRun.Core.csproj" />
+    <ProjectReference Include="../TexTransSupport/Editor/MofuRun.TexTrans.EditorSupport.csproj" />
     <ProjectReference Include="../Compatibility/MofuRun.Compatibility.csproj" />
     <ProjectReference Include="../NDMF/MofuRun.NDMF.csproj" />
     <ProjectReference Include="../MA/MofuRun.ModularAvatar.csproj" />

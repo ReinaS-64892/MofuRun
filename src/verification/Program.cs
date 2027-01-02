@@ -18,7 +18,7 @@ try
     Directory.CreateDirectory("Library");
     // Upstream tests invoke AvatarProcessor directly, bypassing the host's
     // per-avatar plugin selection. These suites load only MA, AAO and NDMF
-    // fixtures. Keep the optional native TexTransTool device out of them.
+    // fixtures. MA uses TTCE directly for blits even with the TTT plugin disabled.
     MofuRun.Build.EnsureInitialized();
     nadena.dev.ndmf.PluginDisablePrefs.SetPluginDisabled("net.rs64.tex-trans-tool",true);
     // Some MA fixtures mix build and preview cases in one upstream file.

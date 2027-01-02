@@ -29,6 +29,7 @@ internal sealed class ModularAvatarSupport:ITestSupport
     {
         ErrorReport.Clear();
         scene=new SceneBinding(Fixtures.Prefab(Path.Combine(Common,"MinimalAvatarVRC.prefab")));
+        scene.Blits=net.rs64.TexTransTool.TTCEWgpuDeviceWithTTT4UnityHolder.BeginBlits();
         scene.Enter();
         foreach(var path in Directory.GetFiles(Common,"*.fbx"))
         {
@@ -40,7 +41,11 @@ internal sealed class ModularAvatarSupport:ITestSupport
             scene.assetFactories[Package+"_CommonAssets/"+Path.GetFileName(path)]=()=>Prefab(path);
     }
 
-    public void Teardown()=>scene.Exit();
+    public void Teardown()
+    {
+        try { scene.Exit(); }
+        finally { scene.Blits.Dispose(); }
+    }
     public GameObject CreateTestAvatar(string name)
     {
         var avatar=Object.Instantiate(scene.Root);
