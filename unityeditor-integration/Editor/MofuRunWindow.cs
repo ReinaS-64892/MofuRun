@@ -259,7 +259,8 @@ namespace MofuRun.Unity.Editor
                 bool uploadEnabled = MofuRunSettings.UploadEnabled;
                 if (EditorGUILayout.ToggleLeft("MofuRun Upload 機能の有効化", uploadEnabled) != uploadEnabled)
                 {
-                    MofuRunSettings.UploadEnabled = !uploadEnabled;
+                    if (uploadEnabled) MofuRunSettings.UploadEnabled = false;
+                    else UploadConfirmationWindow.Open(this);
                     Repaint();
                 }
             }
