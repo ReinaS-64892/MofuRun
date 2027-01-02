@@ -22,6 +22,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/release.sh publish-ui
+      - name: Notify VPM repository
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.VPM_REPO_TOKEN }}
+          repository: ReinaS-64892/vpm.rs64.net
+          event-type: add_new_version
+          client-payload: '{"repository":"MofuRun","tag":${{ toJSON(github.ref_name) }}}'
 
   ci:
     if: startsWith(github.ref_name, 'cli-v')

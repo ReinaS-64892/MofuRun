@@ -16,6 +16,8 @@ Unity 連携は全環境共通の `MofuRun-UnityIntegration-ui-v<version>.zip` �
 - `cli-v1.2.0` は [CI](.github/workflows/ci.yml) のビルドとテストを経て、6環境の CLI と SHA-256・サイズ・サービスのプロトコル番号を含む `manifest.json` を公開します。
 - どちらも接頭辞に続けて99文字以内の SemVer を指定します。`ui-v0.3.0-beta.1` や `cli-v1.2.0-rc.1` はプレリリースになります。`+build.7` などのビルド情報はバージョンの比較やプレリリース判定に影響しません。
 
+Unity 連携の公開後、`ReinaS-64892/vpm.rs64.net` に `add_new_version` イベントでリポジトリ名とタグを通知します。MofuRun の Actions Secret `VPM_REPO_TOKEN` には通知先にイベントを送信できるトークンを設定してください。通知に失敗しても公開済みの Release は残ります。
+
 main、プルリクエスト、手動実行では両方の ZIP と Unity 連携の `package.json` を Artifacts に保存します。Unity 連携には開発版の `0.0.0-dev`、CLI には `0.0.0-dev.g<コミットID>` を使います。リポジトリの `package.json` は開発版のままにし、タグのバージョンは配布物にだけ反映します。
 
 CI は環境ごとに [TTCE-Wgpu の Rust コアと DXC](.github/workflows/ttce.yml) を別々にキャッシュし、配布用の FBX ライブラリとシェーダーコンパイラも再利用します。固定したソースやビルドスクリプトが変わると該当分を作り直します。Linux x64 のテストは他の環境の DXC ビルドを待たずに開始します。
